@@ -1,17 +1,13 @@
-//! The Ribbon home screen: the time inside an orbit, applications and a dock, and the drawer
+//! The home screen: the header of the chosen style, applications and a dock, and the drawer
 //! with all of them. Everything that can be is drawn once, so that a moving frame is copies.
 
 use crate::layout;
 use crate::motion::Motion;
+use crate::styles;
 use rd_interfaces::apps::App;
 use rd_ui::icons::AppIcon;
 use rd_ui::theme::Theme;
 use rd_ui::{Canvas, Fonts, Rect, SCREEN, Sprite, centred, keyboard};
-
-const ORBIT: (u32, u32) = (360, 330);
-const RADIUS: f32 = 236.0;
-/// Room around the orbit's centre in its picture.
-const HALF: u32 = 256;
 
 /// What the screen says, apart from where the finger has put things.
 #[derive(Debug, Clone, PartialEq)]
@@ -83,19 +79,26 @@ fn wallpaper(theme: &Theme) -> Canvas {
     canvas
 }
 
-/// The two comets on the orbit. `turned` is how far they are from where they rest.
-fn comets(canvas: &mut Canvas, centre: (u32, u32), theme: &Theme, turned: f32) {
-    canvas.ring(centre, RADIUS, 1.0, theme.muted, 40);
-    canvas.comet(centre, RADIUS, 3.5, 0.81 - turned, 0.4, theme.accent);
-    canvas.comet(centre, RADIUS, 3.5, 0.19 - turned, 0.25, theme.cool);
+/// The first page above its applications: at rest, comets and all.
+fn header(fonts: &Fonts, home: &Home) -> Sprite {
+    Sprite::render(SCREEN.0, styles::HEIGHT, |canvas| {
+        styles::header(canvas, fonts, home);
+        styles::comets(canvas, home, 0.0);
+    })
+}
+
+/// The same without the comets, to draw them under way.
+fn bare_header(fonts: &Fonts, home: &Home) -> Sprite {
+    Sprite::render(SCREEN.0, styles::HEIGHT, |canvas| {
+        styles::header(canvas, fonts, home);
+    })
 }
 
 /// The pictures kept for one theme and one list of applications.
 pub struct Art {
     wallpaper: Canvas,
-    ring: Sprite,
-    clock: Sprite,
-    status: Sprite,
+    header: Sprite,
+    bare: Sprite,
     hint: Sprite,
     docked: Vec<Sprite>,
     paged: Vec<Sprite>,
@@ -135,14 +138,10 @@ impl Art {
                 })
             })
             .collect();
-        let ring = Sprite::render(HALF * 2, HALF * 2, |canvas| {
-            comets(canvas, (HALF, HALF), &theme, 0.0);
-        });
         let mut art = Self {
             wallpaper: wallpaper(&theme),
-            ring,
-            clock: clock(fonts, &home),
-            status: status(fonts, &home),
+            header: header(fonts, &home),
+            bare: bare_header(fonts, &home),
             hint: Sprite::render(SCREEN.0, 40, |canvas| {
                 let text = "Swipe up for all apps";
                 centred(
@@ -181,8 +180,8 @@ impl Art {
             self.search(fonts, &searched);
             return;
         }
-        self.clock = clock(fonts, &home);
-        self.status = status(fonts, &home);
+        self.header = header(fonts, &home);
+        self.bare = bare_header(fonts, &home);
         self.home = home;
     }
 
@@ -261,18 +260,13 @@ impl Art {
                 continue;
             }
             if page == 0 {
-                let corner = (
-                    ORBIT.0 as i32 - HALF as i32 + across,
-                    ORBIT.1 as i32 - HALF as i32,
-                );
                 if intro < 1.0 && across == 0 {
+                    canvas.stamp(&self.bare, 0, 0);
                     let left = (1.0 - intro).powi(3);
-                    comets(canvas, ORBIT, theme, left * 0.6);
+                    styles::comets(canvas, &self.home, left * 0.6);
                 } else {
-                    canvas.stamp(&self.ring, corner.0, corner.1);
+                    canvas.stamp(&self.header, across, 0);
                 }
-                canvas.stamp(&self.clock, corner.0, corner.1);
-                canvas.stamp(&self.status, across, 600);
                 // Only while the page has nothing else to show.
                 if count <= layout::DOCK {
                     canvas.stamp(&self.hint, across, 1090);
@@ -328,57 +322,6 @@ impl Art {
         let to = from + layout::grid_height(keys);
         canvas.blit(&self.grid, 0, from as i32 - motion.scroll as i32, from, to);
     }
-}
-
-/// The time and date, to go in the middle of the orbit.
-fn clock(fonts: &Fonts, home: &Home) -> Sprite {
-    let theme = home.theme;
-    Sprite::render(HALF * 2, HALF * 2, |canvas| {
-        centred(
-            canvas,
-            &fonts.semibold,
-            &home.time,
-            HALF,
-            160,
-            140.0,
-            theme.text,
-        );
-        centred(
-            canvas,
-            &fonts.regular,
-            &home.date,
-            HALF,
-            328,
-            28.0,
-            theme.muted,
-        );
-    })
-}
-
-/// The network and storage, in one pill.
-fn status(fonts: &Fonts, home: &Home) -> Sprite {
-    let theme = home.theme;
-    let network = match home.online {
-        Some(true) => "Online",
-        Some(false) => "Offline",
-        None => "Network unknown",
-    };
-    let free = home
-        .free_mib
-        .map_or("storage unknown".into(), |m| format!("{m} MB free"));
-    let line = format!("{network}  ·  {free}");
-    Sprite::render(SCREEN.0, 64, |canvas| {
-        let width = fonts.regular.width(&line, 26.0) + 88;
-        let left = (SCREEN.0 - width) / 2;
-        canvas.round(
-            Rect::new(left, 0, width, 64),
-            32.0,
-            theme.card,
-            theme.card_alpha,
-        );
-        canvas.circle(left + 32, 32, 8, theme.accent);
-        canvas.text(&fonts.regular, &line, left + 54, 16, 26.0, theme.text);
-    })
 }
 
 #[cfg(test)]

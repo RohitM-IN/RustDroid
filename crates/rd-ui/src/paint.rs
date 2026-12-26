@@ -143,6 +143,29 @@ impl Canvas {
         });
     }
 
+    /// The system's mark, an R of round strokes, about `centre`.
+    pub fn monogram(&mut self, centre: (u32, u32), colour: u32, accent: u32) {
+        let (x, y) = (centre.0 as i32, centre.1 as i32);
+        let (width, height) = self.size();
+        let mut ink = Ink::new(width, height);
+        let mut stroke = |canvas: &mut Self, points: &[(i32, i32)], colour| {
+            ink.clear();
+            for pair in points.windows(2) {
+                let at = |(dx, dy): (i32, i32)| (x + dx, y + dy);
+                canvas.line(&mut ink, at(pair[0]), at(pair[1]), 11, colour);
+            }
+        };
+        stroke(self, &[(-36, -60), (-36, 60)], colour);
+        let mut bowl = vec![(-36, -60)];
+        bowl.extend((0u8..=12).map(|step| {
+            let (sin, cos) = (std::f32::consts::PI * f32::from(step) / 12.0).sin_cos();
+            (10 + (34.0 * sin) as i32, -26 - (34.0 * cos) as i32)
+        }));
+        bowl.push((-36, 8));
+        stroke(self, &bowl, colour);
+        stroke(self, &[(2, 8), (42, 60)], accent);
+    }
+
     /// The outline of a circle. `alpha` out of 255 lets what is beneath show through.
     pub fn ring(&mut self, centre: (u32, u32), radius: f32, half_width: f32, rgb: u32, alpha: u8) {
         let reach = (radius + half_width).ceil() as u32 + 1;

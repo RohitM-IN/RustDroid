@@ -18,7 +18,7 @@ pub fn dark() -> Result<bool, Error> {
 #[cfg(target_os = "linux")]
 fn choose(dark: bool) -> Result<(), Error> {
     use rd_ui::theme::{self, Theme};
-    let chosen = Theme::new(!dark, theme::current()?.pack);
+    let chosen: Theme = theme::current()?.with_light(!dark);
     theme::choose(chosen)?;
     println!("[SETTINGS] theme = {}", if dark { "dark" } else { "light" });
     Ok(())

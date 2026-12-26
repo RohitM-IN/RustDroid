@@ -47,13 +47,29 @@ wait_for("the home screen again", shows(ICONS))
 
 # Themes: a ready-made one changes colours and icons everywhere, the bar included.
 tap(117, 764, "[THEMES] opened")
-tap(531, 476, "[THEMES] appearance = light:mono")
+tap(531, 413, "[THEMES] appearance = light:mono:split")
 wait_for("the bar follow the theme", shows({HANDLE: LIGHT_HANDLE}))
 save("themes")
 tap(*HANDLE, "[THEMES] closed")
 save("launcher-mono")
 tap(117, 764, "[THEMES] opened")
-tap(189, 280, "[THEMES] appearance = dark:orbit")
+tap(189, 250, "[THEMES] appearance = dark:orbit:ribbon")
+# Every other home style, then back to the first.
+STYLES = {"horizon": (360, 1096), "monogram": (588, 1096), "split": (132, 1268), "dial": (360, 1268)}
+for style, at in STYLES.items():
+    tap(*at, f"[THEMES] appearance = dark:orbit:{style}")
+    tap(*HANDLE, "[THEMES] closed")
+    wait_for(f"the {style} home screen", shows(ICONS))
+    time.sleep(1)
+    save(f"home-{style}")
+    tap(117, 764, "[THEMES] opened")
+tap(531, 890, "[THEMES] appearance = dark:comet:dial")
+save("themes-comet")
+tap(*HANDLE, "[THEMES] closed")
+time.sleep(1)
+save("home-comet")
+tap(117, 764, "[THEMES] opened")
+tap(189, 250, "[THEMES] appearance = dark:orbit:ribbon")
 tap(*HANDLE, "[THEMES] closed")
 wait_for("the home screen in the first theme", shows(ICONS))
 

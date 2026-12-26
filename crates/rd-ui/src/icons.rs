@@ -15,6 +15,8 @@ pub struct Style {
     pub ink: u32,
     /// Around the tile.
     pub border: Option<u32>,
+    /// A comet circling the symbol.
+    pub comet: Option<u32>,
 }
 
 /// An icon pack: a look for every symbol. Each pack draws the same symbols, so that none is
@@ -27,10 +29,12 @@ pub enum Pack {
     Line,
     /// One colour, the theme's accent.
     Mono,
+    /// A dark tile with a comet of the symbol's colour around it.
+    Comet,
 }
 
 impl Pack {
-    pub const ALL: &[Self] = &[Self::Orbit, Self::Line, Self::Mono];
+    pub const ALL: &[Self] = &[Self::Orbit, Self::Line, Self::Mono, Self::Comet];
 
     /// As the setting holds it.
     pub fn name(self) -> &'static str {
@@ -38,6 +42,7 @@ impl Pack {
             Self::Orbit => "orbit",
             Self::Line => "line",
             Self::Mono => "mono",
+            Self::Comet => "comet",
         }
     }
 
@@ -47,6 +52,7 @@ impl Pack {
             Self::Orbit => "Orbit",
             Self::Line => "Line",
             Self::Mono => "Mono",
+            Self::Comet => "Comet",
         }
     }
 
@@ -63,16 +69,25 @@ impl Theme {
                 tile: colour,
                 ink: WHITE,
                 border: None,
+                comet: None,
             },
             Pack::Line => Style {
                 tile: if self.is_light() { WHITE } else { 0x22_1F33 },
                 ink: colour,
                 border: Some(colour),
+                comet: None,
             },
             Pack::Mono => Style {
                 tile: self.accent,
                 ink: self.on_accent,
                 border: None,
+                comet: None,
+            },
+            Pack::Comet => Style {
+                tile: 0x1C_1930,
+                ink: WHITE,
+                border: None,
+                comet: Some(colour),
             },
         }
     }
@@ -453,11 +468,22 @@ impl Canvas {
             self.round(area, radius, style.tile, 255);
         }
         let (x, y) = (area.x + area.width / 2, area.y + area.height / 2);
+        let mut side = area.width;
+        if let Some(colour) = style.comet {
+            let radius = area.width as f32 * 0.4;
+            let width = (area.width as f32 / 50.0).max(1.5);
+            self.comet((x, y), radius, width, 0.875, 0.7, colour);
+            let reach = (radius * std::f32::consts::FRAC_1_SQRT_2) as u32;
+            let dot = (area.width / 22).max(3);
+            self.circle(x + reach, y.saturating_sub(reach), dot, colour);
+            // Room for the comet.
+            side = side * 3 / 4;
+        }
         if let Some(glyph) = icon.glyph {
-            self.glyph(glyph, (x, y), area.width, style.ink, style.tile);
+            self.glyph(glyph, (x, y), side, style.ink, style.tile);
         } else {
             let initial: String = name.chars().take(1).flat_map(char::to_uppercase).collect();
-            let size = area.width as f32 / 2.0;
+            let size = side as f32 / 2.0;
             let top = y.saturating_sub((size * 0.6) as u32);
             centred(self, &fonts.semibold, &initial, x, top, size, style.ink);
         }

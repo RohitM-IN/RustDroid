@@ -2,47 +2,55 @@
 //! in the look it offers, by the code that draws the real thing.
 
 use rd_ui::icons::{AppIcon, Glyph, Pack};
-use rd_ui::theme::Theme;
+use rd_ui::theme::{HomeStyle, Theme};
 use rd_ui::{Canvas, Fonts, Rect, SCREEN, centred};
 
 /// The window's height: the screen above the Home bar.
 pub const HEIGHT: u32 = SCREEN.1 - rd_interfaces::window::BAR_HEIGHT;
 
-/// Ready-made themes, each a choice of colours and icons.
-const PRESETS: [(&str, bool, Pack); 4] = [
-    ("Midnight", false, Pack::Orbit),
-    ("Daylight", true, Pack::Orbit),
-    ("Neon", false, Pack::Line),
-    ("Paper", true, Pack::Mono),
+/// Ready-made themes: colours, icons and home screen together.
+const PRESETS: [(&str, bool, Pack, HomeStyle); 4] = [
+    ("Midnight", false, Pack::Orbit, HomeStyle::Ribbon),
+    ("Daylight", true, Pack::Orbit, HomeStyle::Horizon),
+    ("Neon", false, Pack::Comet, HomeStyle::Dial),
+    ("Paper", true, Pack::Mono, HomeStyle::Split),
 ];
 
 const SAMPLES: [Glyph; 4] = [Glyph::Phone, Glyph::Messages, Glyph::Camera, Glyph::Music];
 
 const fn preset_card(index: u32) -> Rect {
-    Rect::new(24 + index % 2 * 342, 190 + index / 2 * 196, 330, 180)
+    Rect::new(24 + index % 2 * 342, 176 + index / 2 * 162, 330, 150)
 }
 
 const fn mode_button(index: u32) -> Rect {
-    Rect::new(24 + index * 342, 640, 330, 96)
+    Rect::new(24 + index * 342, 546, 330, 80)
 }
 
-const fn pack_row(index: u32) -> Rect {
-    Rect::new(24, 820 + index * 150, 672, 134)
+const fn pack_card(index: u32) -> Rect {
+    Rect::new(24 + index % 2 * 342, 686 + index / 2 * 140, 330, 128)
+}
+
+const fn style_card(index: u32) -> Rect {
+    Rect::new(24 + index % 3 * 228, 1016 + index / 3 * 172, 216, 160)
 }
 
 /// Every area that can be chosen, with the look it gives when `now` is in force.
 pub fn choices(now: Theme) -> Vec<(Rect, Theme)> {
-    let presets = (0..)
-        .zip(PRESETS)
-        .map(|(i, (_, light, pack))| (preset_card(i), Theme::new(light, pack)));
+    let presets = (0..).zip(PRESETS).map(|(i, (_, light, pack, style))| {
+        (preset_card(i), Theme::new(light, pack).with_style(style))
+    });
     let modes = [false, true]
         .into_iter()
         .zip(0..)
-        .map(move |(light, i)| (mode_button(i), Theme::new(light, now.pack)));
-    let packs = (0..)
-        .zip(Pack::ALL)
-        .map(move |(i, &pack)| (pack_row(i), Theme::new(now.is_light(), pack)));
-    presets.chain(modes).chain(packs).collect()
+        .map(move |(light, i)| (mode_button(i), now.with_light(light)));
+    let packs = (0..).zip(Pack::ALL).map(move |(i, &pack)| {
+        let look = Theme::new(now.is_light(), pack).with_style(now.style);
+        (pack_card(i), look)
+    });
+    let styles = (0..)
+        .zip(HomeStyle::ALL)
+        .map(move |(i, &style)| (style_card(i), now.with_style(style)));
+    presets.chain(modes).chain(packs).chain(styles).collect()
 }
 
 /// A rounded panel, ringed with the accent if chosen.
@@ -75,27 +83,68 @@ fn sample(
     canvas.app_icon(fonts, look, icon, "", area);
 }
 
+/// A small sketch of where a home style puts things.
+fn sketch(canvas: &mut Canvas, look: &Theme, style: HomeStyle, area: Rect) {
+    let (x, y) = (area.x + area.width / 2, area.y + 62);
+    match style {
+        HomeStyle::Ribbon => {
+            canvas.ring((x, y), 40.0, 1.0, look.muted, 90);
+            canvas.comet((x, y), 40.0, 3.0, 0.81, 0.5, look.accent);
+        }
+        HomeStyle::Horizon => {
+            canvas.circle(x, y, 36, look.muted);
+            canvas.circle(x, y, 34, look.top);
+            canvas.comet((x, y), 46.0, 3.0, 0.86, 0.45, look.accent);
+        }
+        HomeStyle::Monogram => {
+            canvas.comet((x, y), 40.0, 3.0, 0.9, 0.6, look.accent);
+            canvas.circle(x, y, 14, look.text);
+        }
+        HomeStyle::Split => {
+            canvas.round(Rect::new(x - 76, y - 24, 70, 20), 6.0, look.text, 255);
+            canvas.comet((x + 40, y - 6), 32.0, 3.0, 0.1, 0.6, look.accent);
+            for left in [x - 76, x + 6] {
+                canvas.round(Rect::new(left, y + 18, 70, 28), 8.0, look.muted, 110);
+            }
+        }
+        HomeStyle::Dial => {
+            for tick in 0u8..12 {
+                let (sin, cos) = (f32::from(tick) / 12.0 * std::f32::consts::TAU).sin_cos();
+                let at = |from: u32, by: f32| (from as f32 + by * 42.0) as u32;
+                canvas.circle(at(x, sin), at(y, -cos), 2, look.muted);
+            }
+            canvas.comet((x, y), 32.0, 3.0, 0.2, 0.5, look.accent);
+        }
+    }
+}
+
 pub fn draw(canvas: &mut Canvas, fonts: &Fonts, now: Theme) {
     canvas.gradient(now.top, now.bottom);
     canvas.text(&fonts.semibold, "Themes", 40, 48, 56.0, now.text);
-    for (title, y) in [("Ready-made", 146), ("Colours", 598), ("Icon pack", 778)] {
+    let headings = [
+        ("Ready-made", 134),
+        ("Colours", 506),
+        ("Icon pack", 646),
+        ("Home style", 976),
+    ];
+    for (title, y) in headings {
         canvas.text(&fonts.semibold, title, 40, y, 26.0, now.accent);
     }
-    for (index, (name, light, pack)) in (0..).zip(PRESETS) {
-        let look = Theme::new(light, pack);
+    for (index, (name, light, pack, style)) in (0..).zip(PRESETS) {
+        let look = Theme::new(light, pack).with_style(style);
         let area = preset_card(index);
         panel(canvas, now, area, look.top, look == now);
         for (column, &glyph) in (0..).zip(&SAMPLES[..3]) {
-            let at = (area.x + 33 + column * 96, area.y + 28);
-            sample(canvas, fonts, &look, glyph, at, 72);
+            let at = (area.x + 45 + column * 88, area.y + 20);
+            sample(canvas, fonts, &look, glyph, at, 64);
         }
         let middle = area.x + area.width / 2;
-        let (font, y) = (&fonts.semibold, area.y + 120);
-        centred(canvas, font, name, middle, y, 30.0, look.text);
+        let (font, y) = (&fonts.semibold, area.y + 100);
+        centred(canvas, font, name, middle, y, 28.0, look.text);
     }
     for (index, (label, light)) in (0..).zip([("Dark", false), ("Light", true)]) {
         let area = mode_button(index);
-        let look = Theme::new(light, now.pack);
+        let look = now.with_light(light);
         panel(canvas, now, area, look.top, light == now.is_light());
         let middle = area.x + area.width / 2;
         centred(
@@ -103,27 +152,44 @@ pub fn draw(canvas: &mut Canvas, fonts: &Fonts, now: Theme) {
             &fonts.semibold,
             label,
             middle,
-            area.y + 30,
+            area.y + 22,
             30.0,
             look.text,
         );
     }
     for (index, &pack) in (0..).zip(Pack::ALL) {
-        let area = pack_row(index);
+        let area = pack_card(index);
         panel(canvas, now, area, now.top, pack == now.pack);
         let look = Theme::new(now.is_light(), pack);
-        canvas.text(
+        let middle = area.x + area.width / 2;
+        for (column, &glyph) in (0..).zip(&SAMPLES[..3]) {
+            let at = (area.x + 57 + column * 76, area.y + 12);
+            sample(canvas, fonts, &look, glyph, at, 64);
+        }
+        centred(
+            canvas,
             &fonts.semibold,
             pack.title(),
-            area.x + 32,
-            area.y + 48,
-            32.0,
+            middle,
+            area.y + 86,
+            26.0,
             now.text,
         );
-        for (column, &glyph) in (0..).zip(&SAMPLES) {
-            let at = (area.x + 250 + column * 100, area.y + 27);
-            sample(canvas, fonts, &look, glyph, at, 80);
-        }
+    }
+    for (index, &style) in (0..).zip(HomeStyle::ALL) {
+        let area = style_card(index);
+        panel(canvas, now, area, now.top, style == now.style);
+        sketch(canvas, &now, style, area);
+        let middle = area.x + area.width / 2;
+        centred(
+            canvas,
+            &fonts.semibold,
+            style.title(),
+            middle,
+            area.y + 120,
+            24.0,
+            now.text,
+        );
     }
 }
 
@@ -140,8 +206,9 @@ mod tests {
             found.map(|(_, look)| look)
         };
         assert_eq!(at(100, 250), Some(DARK));
-        assert_eq!(at(100, 680), Some(Theme::new(false, Pack::Line)));
-        assert_eq!(at(100, 1180), Some(Theme::new(true, Pack::Mono)));
+        assert_eq!(at(100, 580), Some(Theme::new(false, Pack::Line)));
+        assert_eq!(at(100, 850), Some(Theme::new(true, Pack::Mono)));
+        assert_eq!(at(360, 1096), Some(now.with_style(HomeStyle::Horizon)));
         assert_eq!(at(100, 100), None);
         assert!(choices(now).iter().all(|(a, _)| a.y + a.height <= HEIGHT));
     }

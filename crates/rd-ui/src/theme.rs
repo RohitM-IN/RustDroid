@@ -19,6 +19,54 @@ pub struct Theme {
     pub on_accent: u32,
     /// How icons look.
     pub pack: Pack,
+    /// How the home screen is laid out.
+    pub style: HomeStyle,
+}
+
+/// The layouts of the home screen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum HomeStyle {
+    Ribbon,
+    Horizon,
+    Monogram,
+    Split,
+    Dial,
+}
+
+impl HomeStyle {
+    pub const ALL: &[Self] = &[
+        Self::Ribbon,
+        Self::Horizon,
+        Self::Monogram,
+        Self::Split,
+        Self::Dial,
+    ];
+
+    /// As the setting holds it.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Ribbon => "ribbon",
+            Self::Horizon => "horizon",
+            Self::Monogram => "monogram",
+            Self::Split => "split",
+            Self::Dial => "dial",
+        }
+    }
+
+    /// As the user sees it.
+    pub fn title(self) -> &'static str {
+        match self {
+            Self::Ribbon => "Ribbon",
+            Self::Horizon => "Horizon",
+            Self::Monogram => "Monogram",
+            Self::Split => "Split",
+            Self::Dial => "Dial",
+        }
+    }
+
+    pub fn named(name: &str) -> Option<Self> {
+        Self::ALL.iter().copied().find(|s| s.name() == name)
+    }
 }
 
 pub const DARK: Theme = Theme {
@@ -34,6 +82,7 @@ pub const DARK: Theme = Theme {
     accent: 0xFF_8A5C,
     on_accent: 0x23_0F07,
     pack: Pack::Orbit,
+    style: HomeStyle::Ribbon,
 };
 
 pub const LIGHT: Theme = Theme {
@@ -49,6 +98,7 @@ pub const LIGHT: Theme = Theme {
     accent: 0xC2_4E20,
     on_accent: 0xFF_FFFF,
     pack: Pack::Orbit,
+    style: HomeStyle::Ribbon,
 };
 
 impl Theme {
@@ -61,18 +111,30 @@ impl Theme {
         self.top == LIGHT.top
     }
 
-    /// The theme for a value of the `ui.theme` setting: `dark` or `light`, then optionally a
-    /// colon and the icon pack. Anything not understood is the default.
+    /// The same theme with another home screen.
+    pub fn with_style(self, style: HomeStyle) -> Self {
+        Self { style, ..self }
+    }
+
+    /// The same icons and home screen in the other colours.
+    pub fn with_light(self, light: bool) -> Self {
+        Self::new(light, self.pack).with_style(self.style)
+    }
+
+    /// The theme for a value of the `ui.theme` setting: `dark` or `light`, then optionally the
+    /// icon pack and the home style, each after a colon. Anything not understood is the default.
     pub fn named(setting: Option<&str>) -> Self {
-        let value = setting.unwrap_or_default();
-        let (mode, pack) = value.split_once(':').unwrap_or((value, ""));
-        Self::new(mode == "light", Pack::named(pack).unwrap_or(Pack::Orbit))
+        let mut parts = setting.unwrap_or_default().split(':');
+        let light = parts.next() == Some("light");
+        let pack = parts.next().and_then(Pack::named).unwrap_or(Pack::Orbit);
+        let style = parts.next().and_then(HomeStyle::named);
+        Self::new(light, pack).with_style(style.unwrap_or(HomeStyle::Ribbon))
     }
 
     /// As the setting holds it.
     pub fn value(&self) -> String {
         let mode = if self.is_light() { "light" } else { "dark" };
-        format!("{mode}:{}", self.pack.name())
+        format!("{mode}:{}:{}", self.pack.name(), self.style.name())
     }
 }
 
@@ -102,8 +164,10 @@ mod tests {
     fn the_setting_is_read_back_as_written() {
         for light in [false, true] {
             for &pack in Pack::ALL {
-                let theme = Theme::new(light, pack);
-                assert_eq!(Theme::named(Some(&theme.value())), theme);
+                for &style in HomeStyle::ALL {
+                    let theme = Theme::new(light, pack).with_style(style);
+                    assert_eq!(Theme::named(Some(&theme.value())), theme);
+                }
             }
         }
         assert_eq!(Theme::named(Some("light")), LIGHT);

@@ -7,6 +7,7 @@ mod clock;
 mod layout;
 mod motion;
 mod ribbon;
+mod styles;
 
 #[cfg(target_os = "linux")]
 fn main() {
