@@ -46,6 +46,9 @@ mod linux {
                 next.0 = theme::current()?;
             }
             for event in events {
+                if matches!(event, Event::Restyle { .. }) {
+                    next.0 = theme::current()?;
+                }
                 let Event::Button { pressed: down, .. } = event else {
                     continue;
                 };

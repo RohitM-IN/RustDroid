@@ -217,6 +217,7 @@ mod linux {
                         self.put_away();
                     }
                 }
+                Event::Restyle { .. } => self.art.update(&self.fonts, read()?),
                 Event::Focus { .. } | Event::Key { .. } => {}
             }
             Ok(())

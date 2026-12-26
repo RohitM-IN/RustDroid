@@ -45,6 +45,18 @@ save("drawer-search")
 drag([(360, 110), (360, 900)])
 wait_for("the home screen again", shows(ICONS))
 
+# Themes: a ready-made one changes colours and icons everywhere, the bar included.
+tap(117, 764, "[THEMES] opened")
+tap(531, 476, "[THEMES] appearance = light:mono")
+wait_for("the bar follow the theme", shows({HANDLE: LIGHT_HANDLE}))
+save("themes")
+tap(*HANDLE, "[THEMES] closed")
+save("launcher-mono")
+tap(117, 764, "[THEMES] opened")
+tap(189, 280, "[THEMES] appearance = dark:orbit")
+tap(*HANDLE, "[THEMES] closed")
+wait_for("the home screen in the first theme", shows(ICONS))
+
 def at(y, expected):
     """Taps the row of Settings at that height."""
     tap(360, y, expected)

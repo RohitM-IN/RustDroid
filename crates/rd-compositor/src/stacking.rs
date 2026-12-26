@@ -6,7 +6,7 @@ use rd_interfaces::window::Event;
 
 impl Manager {
     pub(crate) fn shown(&self, uid: u32) -> bool {
-        let application = uid >= ids::FIRST_APP || uid == ids::SETTINGS;
+        let application = uid >= ids::FIRST_APP || ids::SYSTEM_APPS.contains(&uid);
         !self.managed || !application || self.foreground == Some(uid)
     }
 
@@ -30,6 +30,14 @@ impl Manager {
                 .any(|s| Some(s.owner.uid) == user && s.pixels.is_some())
         };
         (drawn(self.home), drawn(self.bar))
+    }
+
+    /// Tells every window that the theme changed.
+    pub fn restyle(&mut self) {
+        let all: Vec<_> = self.surfaces.iter().map(|s| s.id).collect();
+        for surface in all {
+            self.send(surface, Event::Restyle { surface });
+        }
     }
 
     /// Returns whether the screen changed.

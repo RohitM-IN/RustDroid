@@ -2,9 +2,81 @@
 //! one, or with a name the pack does not have, it gets its initial. Every screen that shows an
 //! icon draws it from here, so that they match.
 
+use crate::theme::Theme;
 use crate::{Canvas, Fonts, Ink, Rect, centred};
 
 const WHITE: u32 = 0xFF_FFFF;
+
+/// How a symbol and what is behind it are coloured.
+#[derive(Debug, Clone, Copy)]
+pub struct Style {
+    pub tile: u32,
+    /// Of the symbol.
+    pub ink: u32,
+    /// Around the tile.
+    pub border: Option<u32>,
+}
+
+/// An icon pack: a look for every symbol. Each pack draws the same symbols, so that none is
+/// ever missing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Pack {
+    /// White symbols on colour.
+    Orbit,
+    /// Coloured outlines on a plain tile.
+    Line,
+    /// One colour, the theme's accent.
+    Mono,
+}
+
+impl Pack {
+    pub const ALL: &[Self] = &[Self::Orbit, Self::Line, Self::Mono];
+
+    /// As the setting holds it.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Orbit => "orbit",
+            Self::Line => "line",
+            Self::Mono => "mono",
+        }
+    }
+
+    /// As the user sees it.
+    pub fn title(self) -> &'static str {
+        match self {
+            Self::Orbit => "Orbit",
+            Self::Line => "Line",
+            Self::Mono => "Mono",
+        }
+    }
+
+    pub fn named(name: &str) -> Option<Self> {
+        Self::ALL.iter().copied().find(|p| p.name() == name)
+    }
+}
+
+impl Theme {
+    /// How an icon of this `colour` is drawn under this theme.
+    pub fn icon_style(&self, colour: u32) -> Style {
+        match self.pack {
+            Pack::Orbit => Style {
+                tile: colour,
+                ink: WHITE,
+                border: None,
+            },
+            Pack::Line => Style {
+                tile: if self.is_light() { WHITE } else { 0x22_1F33 },
+                ink: colour,
+                border: Some(colour),
+            },
+            Pack::Mono => Style {
+                tile: self.accent,
+                ink: self.on_accent,
+                border: None,
+            },
+        }
+    }
+}
 /// For initials.
 const COLOURS: [u32; 6] = [
     0xD9_5B35, 0x2F_9E6B, 0x2F_7DD1, 0xC2_417A, 0x7C_5CD6, 0x3B_8C8C,
@@ -63,6 +135,7 @@ glyphs! {
     Monitor = "monitor" on 0x3F_5E8C,
     Network = "network" on 0x2F_7DD1,
     Vault = "vault" on 0x7C_5CD6,
+    Themes = "themes" on 0xB0_489B,
 }
 
 impl Glyph {
@@ -99,6 +172,8 @@ struct Pen<'a> {
     scale: f32,
     /// What it draws on, for cutting holes.
     under: u32,
+    /// What it draws in.
+    paint: u32,
 }
 
 impl Pen<'_> {
@@ -120,7 +195,7 @@ impl Pen<'_> {
         let mut from = None;
         for to in points {
             if let Some(from) = from.replace(to) {
-                self.canvas.line(&mut self.ink, from, to, width, WHITE);
+                self.canvas.line(&mut self.ink, from, to, width, self.paint);
             }
         }
     }
@@ -148,7 +223,7 @@ impl Pen<'_> {
 
     /// A whole circle, as wide as a line. Draw it before what goes inside, which it clears.
     fn ring(&mut self, centre: (i32, i32), radius: i32) {
-        self.dot(centre, radius + 4, WHITE);
+        self.dot(centre, radius + 4, self.paint);
         self.dot(centre, radius - 4, self.under);
     }
 
@@ -165,7 +240,7 @@ impl Pen<'_> {
     }
 
     fn block(&mut self, x: i32, y: i32, width: i32, height: i32, round: i32) {
-        self.filled(x, y, width, height, round, WHITE);
+        self.filled(x, y, width, height, round, self.paint);
     }
 
     fn dot(&mut self, centre: (i32, i32), radius: i32, colour: u32) {
@@ -181,12 +256,12 @@ impl Pen<'_> {
             Glyph::Settings => {
                 for (y, knob) in [(-22, 12), (0, -16), (22, 4)] {
                     self.line(&[(-28, y), (28, y)]);
-                    self.dot((knob, y), 9, WHITE);
+                    self.dot((knob, y), 9, self.paint);
                 }
             }
             Glyph::Info => {
                 self.ring((0, 0), 28);
-                self.dot((0, -13), 5, WHITE);
+                self.dot((0, -13), 5, self.paint);
                 self.line(&[(0, -1), (0, 15)]);
             }
             Glyph::Sketch => {
@@ -216,7 +291,7 @@ impl Pen<'_> {
                 self.block(-30, -16, 60, 42, 10);
                 self.block(-12, -26, 24, 16, 5);
                 self.dot((0, 5), 14, hole);
-                self.dot((0, 5), 7, WHITE);
+                self.dot((0, 5), 7, self.paint);
             }
             Glyph::Phone => {
                 self.arc((18, -18), 40, 90, 180);
@@ -232,8 +307,8 @@ impl Pen<'_> {
             }
             Glyph::Music => {
                 self.line(&[(-10, 18), (-10, -18), (22, -26), (22, 10)]);
-                self.dot((-17, 19), 10, WHITE);
-                self.dot((15, 11), 10, WHITE);
+                self.dot((-17, 19), 10, self.paint);
+                self.dot((15, 11), 10, self.paint);
             }
             Glyph::Calendar => {
                 self.block(-28, -22, 56, 50, 9);
@@ -241,7 +316,7 @@ impl Pen<'_> {
                 self.line(&[(-13, -28), (-13, -18)]);
                 self.line(&[(13, -28), (13, -18)]);
                 for (x, y) in [(-11, 2), (0, 2), (11, 2), (-11, 13), (0, 13)] {
-                    self.dot((x, y), 4, WHITE);
+                    self.dot((x, y), 4, self.paint);
                 }
             }
             Glyph::Files => {
@@ -250,7 +325,7 @@ impl Pen<'_> {
             }
             Glyph::Photos => {
                 self.ring((0, 0), 28);
-                self.dot((9, -10), 6, WHITE);
+                self.dot((9, -10), 6, self.paint);
                 self.line(&[(-23, 14), (-8, -4), (3, 10), (11, 2), (23, 15)]);
             }
             Glyph::Clock => {
@@ -275,10 +350,10 @@ impl Pen<'_> {
             Glyph::Maps => {
                 self.arc((0, -8), 19, 140, 400);
                 self.line(&[(-15, 4), (0, 28), (15, 4)]);
-                self.dot((0, -8), 7, WHITE);
+                self.dot((0, -8), 7, self.paint);
             }
             Glyph::Weather => {
-                self.dot((0, 0), 13, WHITE);
+                self.dot((0, 0), 13, self.paint);
                 for (x, y) in [(0, 1), (1, 0), (0, -1), (-1, 0)] {
                     self.line(&[(x * 21, y * 21), (x * 28, y * 28)]);
                 }
@@ -316,9 +391,16 @@ impl Pen<'_> {
                 self.line(&[(-30, 4), (-16, 4), (-7, -20), (6, 22), (15, -4), (30, -4)]);
             }
             Glyph::Network => {
-                self.dot((0, 18), 6, WHITE);
+                self.dot((0, 18), 6, self.paint);
                 self.arc((0, 20), 18, 225, 315);
                 self.arc((0, 20), 33, 225, 315);
+            }
+            Glyph::Themes => {
+                self.ring((0, 0), 28);
+                for at in [(-11, -9), (8, -13), (14, 6)] {
+                    self.dot(at, 6, self.paint);
+                }
+                self.dot((-6, 13), 9, self.paint);
             }
             Glyph::Vault => {
                 self.line(&[
@@ -337,8 +419,9 @@ impl Pen<'_> {
 }
 
 impl Canvas {
-    /// The symbol alone, filling a square of side `side` around `x`, `y`, drawn on `under`.
-    pub fn glyph(&mut self, glyph: Glyph, (x, y): (u32, u32), side: u32, under: u32) {
+    /// The symbol alone, filling a square of side `side` around `x`, `y`, drawn in `ink` on
+    /// `under`.
+    pub fn glyph(&mut self, glyph: Glyph, (x, y): (u32, u32), side: u32, ink: u32, under: u32) {
         let (width, height) = self.size();
         let mut pen = Pen {
             ink: Ink::new(width, height),
@@ -346,21 +429,37 @@ impl Canvas {
             middle: (x as f32, y as f32),
             scale: side as f32 / 100.0,
             under,
+            paint: ink,
         };
         pen.draw(glyph);
     }
 
     /// An application's icon: its symbol, or the initial of `name`, on a rounded square.
-    pub fn app_icon(&mut self, fonts: &Fonts, icon: AppIcon, name: &str, area: Rect) {
-        self.round(area, area.width as f32 * 0.32, icon.colour, 255);
+    pub fn app_icon(
+        &mut self,
+        fonts: &Fonts,
+        theme: &Theme,
+        icon: AppIcon,
+        name: &str,
+        area: Rect,
+    ) {
+        let style = theme.icon_style(icon.colour);
+        let radius = area.width as f32 * 0.32;
+        if let Some(border) = style.border {
+            self.round(area, radius, border, 255);
+            let inner = Rect::new(area.x + 3, area.y + 3, area.width - 6, area.height - 6);
+            self.round(inner, radius - 3.0, style.tile, 255);
+        } else {
+            self.round(area, radius, style.tile, 255);
+        }
         let (x, y) = (area.x + area.width / 2, area.y + area.height / 2);
         if let Some(glyph) = icon.glyph {
-            self.glyph(glyph, (x, y), area.width, icon.colour);
+            self.glyph(glyph, (x, y), area.width, style.ink, style.tile);
         } else {
             let initial: String = name.chars().take(1).flat_map(char::to_uppercase).collect();
             let size = area.width as f32 / 2.0;
             let top = y.saturating_sub((size * 0.6) as u32);
-            centred(self, &fonts.semibold, &initial, x, top, size, WHITE);
+            centred(self, &fonts.semibold, &initial, x, top, size, style.ink);
         }
     }
 }
@@ -374,7 +473,7 @@ mod tests {
         for &glyph in Glyph::ALL {
             assert_eq!(Glyph::named(glyph.name()), Some(glyph));
             let mut canvas = Canvas::new(100, 100);
-            canvas.glyph(glyph, (50, 50), 100, 0);
+            canvas.glyph(glyph, (50, 50), 100, 0x00FF_FFFF, 0);
             assert!(canvas.pixels().contains(&255), "{}", glyph.name());
             assert_eq!(canvas.colour_at(2, 2), 0, "{}", glyph.name());
         }
@@ -385,12 +484,13 @@ mod tests {
     #[test]
     #[ignore = "run by hand with RD_SHEET set to a file"]
     fn sheet() {
-        let mut canvas = Canvas::new(960, 640);
-        canvas.fill(Rect::new(0, 0, 960, 640), 0x17_1426);
+        let mut canvas = Canvas::new(960, 800);
+        canvas.fill(Rect::new(0, 0, 960, 800), 0x17_1426);
         for (at, &glyph) in (0u32..).zip(Glyph::ALL) {
             let area = Rect::new(at % 6 * 160 + 20, at / 6 * 160 + 20, 120, 120);
             canvas.round(area, 38.0, glyph.colour(), 255);
-            canvas.glyph(glyph, (area.x + 60, area.y + 60), 120, glyph.colour());
+            let middle = (area.x + 60, area.y + 60);
+            canvas.glyph(glyph, middle, 120, 0x00FF_FFFF, glyph.colour());
         }
         std::fs::write(std::env::var("RD_SHEET").unwrap(), canvas.pixels()).unwrap();
     }

@@ -155,6 +155,7 @@ fn handle(screen: &mut Screen, touch: &mut Touch, event: Event) -> Result<(), Er
                 screen.key(key)?;
             }
         }
+        Event::Restyle { .. } => screen.refresh()?,
         Event::Focus { .. } => {}
     }
     Ok(())

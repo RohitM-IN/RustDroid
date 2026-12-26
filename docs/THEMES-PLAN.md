@@ -52,6 +52,9 @@ to take a list of system applications first.
 1. Ribbon home: pages, dock, app drawer with search. Sprites and the frame timing test.
 2. Home style as a choice, and the Themes app with colours and home style.
 3. Icon packs: Orbit, Line, Mono, chosen in the Themes app.
+
+Done: 1, 3, and from 2 the Themes app with ready-made themes and colours. Home style becomes a
+choice when there is a second style.
 4. Dial, Split and Monogram styles.
 5. Wallpapers and accent colours.
 6. Installable icon packs.

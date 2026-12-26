@@ -45,13 +45,14 @@ fn short(name: &str) -> String {
     name.chars().take(11).collect()
 }
 
-fn icon(canvas: &mut Canvas, fonts: &Fonts, app: &App, area: Rect) {
+fn icon(canvas: &mut Canvas, fonts: &Fonts, theme: &Theme, app: &App, area: Rect) {
     canvas.shadow(area, 36.0, 16, 60);
-    canvas.app_icon(fonts, AppIcon::of(&app.id, &app.icon), &app.name, area);
+    let symbol = AppIcon::of(&app.id, &app.icon);
+    canvas.app_icon(fonts, theme, symbol, &app.name, area);
 }
 
 /// An icon with its name, in a tile.
-fn tile(canvas: &mut Canvas, fonts: &Fonts, app: &App, at: (u32, u32), text: u32) {
+fn tile(canvas: &mut Canvas, fonts: &Fonts, theme: &Theme, app: &App, at: (u32, u32)) {
     let middle = at.0 + layout::TILE.0 / 2;
     let area = Rect::new(
         middle - layout::ICON / 2,
@@ -59,7 +60,7 @@ fn tile(canvas: &mut Canvas, fonts: &Fonts, app: &App, at: (u32, u32), text: u32
         layout::ICON,
         layout::ICON,
     );
-    icon(canvas, fonts, app, area);
+    icon(canvas, fonts, theme, app, area);
     let name = short(&app.name);
     centred(
         canvas,
@@ -68,7 +69,7 @@ fn tile(canvas: &mut Canvas, fonts: &Fonts, app: &App, at: (u32, u32), text: u32
         middle,
         at.1 + 132,
         24.0,
-        text,
+        theme.text,
     );
 }
 
@@ -117,6 +118,7 @@ impl Art {
                     icon(
                         canvas,
                         fonts,
+                        &theme,
                         app,
                         Rect::new(16, 8, layout::ICON, layout::ICON),
                     );
@@ -129,7 +131,7 @@ impl Art {
             .skip(layout::DOCK)
             .map(|app| {
                 Sprite::render(layout::TILE.0, layout::TILE.1, |canvas| {
-                    tile(canvas, fonts, app, (0, 0), theme.text);
+                    tile(canvas, fonts, &theme, app, (0, 0));
                 })
             })
             .collect();
@@ -232,9 +234,9 @@ impl Art {
             tile(
                 &mut grid,
                 fonts,
+                &theme,
                 &self.home.apps[app],
                 (area.x, area.y),
-                theme.text,
             );
         }
         self.grid = grid;

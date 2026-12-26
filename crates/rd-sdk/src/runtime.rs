@@ -119,6 +119,7 @@ fn session(app: &mut impl App, fonts: &Fonts) -> Result<Infallible, Error> {
                         look = chosen_theme();
                     }
                 }
+                Event::Restyle { .. } => look = chosen_theme(),
                 Event::Button {
                     x,
                     y,

@@ -1,5 +1,7 @@
 //! The colours of the system. Applications take them from here, so that screens match.
 
+use crate::icons::Pack;
+
 /// `0xRRGGBB` values; `card_alpha` is out of 255.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Theme {
@@ -15,6 +17,8 @@ pub struct Theme {
     pub muted: u32,
     pub accent: u32,
     pub on_accent: u32,
+    /// How icons look.
+    pub pack: Pack,
 }
 
 pub const DARK: Theme = Theme {
@@ -29,6 +33,7 @@ pub const DARK: Theme = Theme {
     muted: 0xA9_A3B8,
     accent: 0xFF_8A5C,
     on_accent: 0x23_0F07,
+    pack: Pack::Orbit,
 };
 
 pub const LIGHT: Theme = Theme {
@@ -43,15 +48,31 @@ pub const LIGHT: Theme = Theme {
     muted: 0x6A_6478,
     accent: 0xC2_4E20,
     on_accent: 0xFF_FFFF,
+    pack: Pack::Orbit,
 };
 
 impl Theme {
-    /// The theme for a value of the `ui.theme` setting.
+    pub fn new(light: bool, pack: Pack) -> Self {
+        let colours = if light { LIGHT } else { DARK };
+        Self { pack, ..colours }
+    }
+
+    pub fn is_light(&self) -> bool {
+        self.top == LIGHT.top
+    }
+
+    /// The theme for a value of the `ui.theme` setting: `dark` or `light`, then optionally a
+    /// colon and the icon pack. Anything not understood is the default.
     pub fn named(setting: Option<&str>) -> Self {
-        match setting {
-            Some("light") => LIGHT,
-            _ => DARK,
-        }
+        let value = setting.unwrap_or_default();
+        let (mode, pack) = value.split_once(':').unwrap_or((value, ""));
+        Self::new(mode == "light", Pack::named(pack).unwrap_or(Pack::Orbit))
+    }
+
+    /// As the setting holds it.
+    pub fn value(&self) -> String {
+        let mode = if self.is_light() { "light" } else { "dark" };
+        format!("{mode}:{}", self.pack.name())
     }
 }
 
@@ -61,4 +82,32 @@ pub fn current() -> Result<Theme, rd_service::Error> {
     use rd_interfaces::config::{Get, NAME, THEME};
     let chosen = rd_service::connect(NAME)?.invoke::<Get>(&THEME.into())?;
     Ok(Theme::named(chosen.as_deref()))
+}
+
+/// Changes the system's theme, and has every window redraw at once. For system programs.
+#[cfg(target_os = "linux")]
+pub fn choose(theme: Theme) -> Result<(), rd_service::Error> {
+    use rd_interfaces::config::{NAME, Set, THEME};
+    use rd_interfaces::window;
+    rd_service::connect(NAME)?.invoke::<Set>(&(THEME.into(), theme.value()))?;
+    rd_service::connect(window::NAME)?.invoke::<window::Restyle>(&())?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_setting_is_read_back_as_written() {
+        for light in [false, true] {
+            for &pack in Pack::ALL {
+                let theme = Theme::new(light, pack);
+                assert_eq!(Theme::named(Some(&theme.value())), theme);
+            }
+        }
+        assert_eq!(Theme::named(Some("light")), LIGHT);
+        assert_eq!(Theme::named(Some("x:y")), DARK);
+        assert_eq!(Theme::named(None), DARK);
+    }
 }

@@ -60,12 +60,16 @@ pub enum Event {
         surface: u32,
         visible: bool,
     },
+    /// The theme changed.
+    Restyle {
+        surface: u32,
+    },
 }
 
 /// The bottom of the screen belongs to the system bar, which covers whatever is there.
 pub const BAR_HEIGHT: u32 = 72;
 
-methods!("rustdroid.window" version 4 {
+methods!("rustdroid.window" version 5 {
     // Screen width and height.
     Info = 0 (()) -> (u32, u32);
     Create = 1 (Placement) -> u32;
@@ -78,4 +82,6 @@ methods!("rustdroid.window" version 4 {
     SetForeground = 5 (Option<u32>) -> ();
     // As `NextEvents`, without waiting. For a client that is animating.
     Poll = 6 (()) -> Vec<Event>;
+    // Tells every window that the theme changed. Only a system program may say.
+    Restyle = 7 (()) -> ();
 });

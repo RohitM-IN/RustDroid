@@ -42,7 +42,7 @@ fn draw_row(
 
     let mut left = 32;
     if row.icon != Icon::None {
-        icons::draw(canvas, fonts, row.icon, &row.title, 56, ROW / 2);
+        icons::draw(canvas, fonts, &theme, row.icon, &row.title, 56, ROW / 2);
         left = 112;
     }
     let taken = if row.control == Control::None {
