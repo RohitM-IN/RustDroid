@@ -3,8 +3,8 @@
 An independent mobile operating system with a Rust userspace on the Linux kernel.
 It is not an AOSP fork, an Android derivative or a launcher.
 
-**Status:** v0.1 in development. It boots in QEMU to a Rust PID 1 that supervises one service.
-There is no graphics, IPC or application support yet.
+**Status:** v0.2 in development. It boots in QEMU to a Rust PID 1 that supervises system services,
+which find and call each other over typed IPC. There is no graphics or application support yet.
 
 ## Quick start
 

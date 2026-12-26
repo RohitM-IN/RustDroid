@@ -1,0 +1,6 @@
+name = "rd-hello-service"
+exec = "/usr/bin/rd-hello-service"
+after = ["rd-logd"]
+
+[test_args]
+restart = ["--exit-after", "3"]

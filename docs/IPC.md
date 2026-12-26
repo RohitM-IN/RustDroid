@@ -38,3 +38,22 @@ Method arguments and return values are serde types encoded into `body`.
 
 Known limits: the connection cap is shared, so one user can take every slot; a peer sending one
 byte at a time within the timeout keeps its slot.
+
+## Services
+
+A service manager listens on `/run/rd/servicemanager.sock`. Services register a name and a socket
+in `/run/rd`, and clients look names up there.
+
+- Only root or the manager's user may register. A live name cannot be taken over.
+- Dead services are dropped when next looked up or listed.
+- Services re-register every second, so a restarted manager recovers.
+
+| Interface | Methods |
+|---|---|
+| `rustdroid.manager` | `Register`, `Lookup`, `List` |
+| `rustdroid.log` | `Write` |
+| `rustdroid.config` | `Get`, `Set` |
+| `rustdroid.events` | `Publish`, `Since` |
+| `rustdroid.hello` | `Greet` |
+
+Definitions are in `crates/rd-interfaces`; each is at version 1.

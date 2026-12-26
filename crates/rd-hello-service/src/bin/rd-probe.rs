@@ -1,0 +1,51 @@
+//! Exercises every system service in a loop. The boot tests read its output.
+
+#[cfg(target_os = "linux")]
+fn main() {
+    use rd_interfaces::log::Level;
+    use rd_interfaces::{config, events, hello};
+    use rd_service::{Error, connect, log};
+    use std::{thread, time::Duration};
+
+    // `--poweroff-after N` asks for shutdown after N successful rounds.
+    let args: Vec<String> = std::env::args().collect();
+    let poweroff_after: Option<u64> = args
+        .windows(2)
+        .find(|pair| pair[0] == "--poweroff-after")
+        .and_then(|pair| pair[1].parse().ok());
+
+    fn round(number: u64) -> Result<String, Error> {
+        let greeting = connect(hello::NAME)?.invoke::<hello::Greet>(&"probe".into())?;
+        let name = connect(config::NAME)?.invoke::<config::Get>(&"os.name".into())?;
+        let mut bus = connect(events::NAME)?;
+        let sequence = bus.invoke::<events::Publish>(&("probe".into(), vec![]))?;
+        let seen = bus.invoke::<events::Since>(&("probe".into(), sequence - 1))?;
+        log(Level::Info, &format!("round {number} complete"));
+        Ok(format!(
+            "{greeting}; os={}; events={}",
+            name.unwrap_or_default(),
+            seen.len()
+        ))
+    }
+
+    let mut successes = 0;
+    loop {
+        match round(successes + 1) {
+            Ok(summary) => {
+                successes += 1;
+                println!("[PROBE] ok #{successes}: {summary}");
+                if poweroff_after == Some(successes) {
+                    println!("[PROBE] Requesting power off");
+                    if let Err(error) = std::process::Command::new("/sbin/poweroff").status() {
+                        println!("[PROBE] poweroff failed: {error}");
+                    }
+                }
+            }
+            Err(error) => println!("[PROBE] waiting: {error}"),
+        }
+        thread::sleep(Duration::from_secs(2));
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+fn main() {}

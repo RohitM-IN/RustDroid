@@ -1,0 +1,219 @@
+//! Keeps services running and stops them on shutdown.
+
+use crate::config::ServiceSpec;
+use rd_platform_api::Platform;
+use std::thread;
+use std::time::{Duration, Instant};
+
+const MAX_DELAY: Duration = Duration::from_secs(30);
+/// A service that ran this long is no longer considered to be crash looping.
+const STABLE_AFTER: Duration = Duration::from_secs(60);
+const STOP_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// 1 s, doubling with each consecutive failure up to 30 s.
+fn restart_delay(failures: u32) -> Duration {
+    Duration::from_secs(1u64 << failures.min(5)).min(MAX_DELAY)
+}
+
+enum State {
+    Running { pid: u32, since: Instant },
+    Waiting { until: Instant },
+}
+
+struct Service {
+    spec: ServiceSpec,
+    state: State,
+    failures: u32,
+}
+
+pub struct Supervisor<P> {
+    platform: P,
+    services: Vec<Service>,
+}
+
+impl<P: Platform> Supervisor<P> {
+    /// `specs` must already be in start order.
+    pub fn new(platform: P, specs: Vec<ServiceSpec>, now: Instant) -> Self {
+        let services = specs
+            .into_iter()
+            .map(|spec| Service {
+                spec,
+                state: State::Waiting { until: now },
+                failures: 0,
+            })
+            .collect();
+        Self { platform, services }
+    }
+
+    /// Records exits, then starts whatever is due.
+    pub fn tick(&mut self, now: Instant) {
+        for exit in self.platform.reap() {
+            // Anything not found here is an adopted orphan; reaping it was enough.
+            let Some(service) = self
+                .services
+                .iter_mut()
+                .find(|s| matches!(s.state, State::Running { pid, .. } if pid == exit.pid))
+            else {
+                continue;
+            };
+            if let State::Running { since, .. } = service.state
+                && now.duration_since(since) >= STABLE_AFTER
+            {
+                service.failures = 0;
+            }
+            schedule(service, &format!("exited ({:?})", exit.reason), now);
+        }
+
+        for service in &mut self.services {
+            if !matches!(service.state, State::Waiting { until } if until <= now) {
+                continue;
+            }
+            match self.platform.spawn(&service.spec.exec, &service.spec.args) {
+                Ok(pid) => {
+                    println!("[SUPERVISOR] Started {} (PID {pid})", service.spec.name);
+                    service.state = State::Running { pid, since: now };
+                }
+                Err(e) => schedule(service, &format!("failed to start: {e}"), now),
+            }
+        }
+    }
+
+    /// Stops services in reverse start order, forcing any that do not exit in time.
+    pub fn stop_all(&mut self) {
+        let mut running: Vec<u32> = self
+            .services
+            .iter()
+            .rev()
+            .filter_map(|s| match s.state {
+                State::Running { pid, .. } => Some(pid),
+                State::Waiting { .. } => None,
+            })
+            .collect();
+        for &pid in &running {
+            if let Err(e) = self.platform.terminate(pid) {
+                println!("[ERROR] Cannot terminate PID {pid}: {e}");
+            }
+        }
+        let deadline = Instant::now() + STOP_TIMEOUT;
+        while !running.is_empty() && Instant::now() < deadline {
+            for exit in self.platform.reap() {
+                running.retain(|&pid| pid != exit.pid);
+            }
+            thread::sleep(Duration::from_millis(20));
+        }
+        for pid in running {
+            println!("[SUPERVISOR] Killing PID {pid}");
+            if let Err(e) = self.platform.kill(pid) {
+                println!("[ERROR] Cannot kill PID {pid}: {e}");
+            }
+        }
+        self.platform.reap();
+    }
+
+    pub fn platform(&self) -> &P {
+        &self.platform
+    }
+}
+
+fn schedule(service: &mut Service, what: &str, now: Instant) {
+    let delay = restart_delay(service.failures);
+    service.failures = service.failures.saturating_add(1);
+    service.state = State::Waiting { until: now + delay };
+    println!(
+        "[SUPERVISOR] {} {what}; restarting in {}s",
+        service.spec.name,
+        delay.as_secs()
+    );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rd_platform_api::{ChildExit, ExitReason, PowerAction};
+    use std::cell::RefCell;
+    use std::io;
+
+    #[derive(Default)]
+    struct Fake {
+        spawned: RefCell<u32>,
+        exits: RefCell<Vec<ChildExit>>,
+        killed: RefCell<Vec<u32>>,
+    }
+
+    impl Fake {
+        fn exit(&self, pid: u32) {
+            let reason = ExitReason::Code(1);
+            self.exits.borrow_mut().push(ChildExit { pid, reason });
+        }
+    }
+
+    impl Platform for Fake {
+        fn mount_essential_filesystems(&self) -> io::Result<()> {
+            Ok(())
+        }
+        fn spawn(&self, _: &str, _: &[String]) -> io::Result<u32> {
+            *self.spawned.borrow_mut() += 1;
+            Ok(*self.spawned.borrow())
+        }
+        fn reap(&self) -> Vec<ChildExit> {
+            self.exits.take()
+        }
+        fn terminate(&self, pid: u32) -> io::Result<()> {
+            self.exit(pid);
+            Ok(())
+        }
+        fn kill(&self, pid: u32) -> io::Result<()> {
+            self.killed.borrow_mut().push(pid);
+            Ok(())
+        }
+        fn power(&self, _: PowerAction) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    fn supervisor(now: Instant) -> Supervisor<Fake> {
+        let spec = toml::from_str("name='a'\nexec='/a'").unwrap();
+        Supervisor::new(Fake::default(), vec![spec], now)
+    }
+
+    #[test]
+    fn crash_loops_back_off_and_stable_runs_reset() {
+        let start = Instant::now();
+        let at = |secs| start + Duration::from_secs(secs);
+        let mut s = supervisor(start);
+        let spawned = |s: &Supervisor<Fake>| *s.platform.spawned.borrow();
+        s.tick(at(0));
+
+        // First failure waits 1 s, the second 2 s.
+        s.platform.exit(1);
+        s.tick(at(0));
+        assert_eq!(spawned(&s), 1);
+        s.tick(at(1));
+        assert_eq!(spawned(&s), 2);
+        s.platform.exit(2);
+        s.tick(at(1));
+        s.tick(at(2));
+        assert_eq!(spawned(&s), 2);
+        s.tick(at(3));
+        assert_eq!(spawned(&s), 3);
+
+        // After a stable run the delay is back to 1 s.
+        s.platform.exit(3);
+        s.tick(at(100));
+        s.tick(at(101));
+        assert_eq!(spawned(&s), 4);
+        assert_eq!(restart_delay(40), MAX_DELAY);
+    }
+
+    #[test]
+    fn orphans_are_ignored_and_stop_does_not_kill_cooperative_services() {
+        let now = Instant::now();
+        let mut s = supervisor(now);
+        s.tick(now);
+        s.platform.exit(99);
+        s.tick(now + Duration::from_secs(5));
+        assert_eq!(*s.platform.spawned.borrow(), 1);
+        s.stop_all();
+        assert!(s.platform.killed.borrow().is_empty());
+    }
+}

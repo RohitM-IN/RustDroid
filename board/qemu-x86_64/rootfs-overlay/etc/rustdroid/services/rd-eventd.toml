@@ -1,0 +1,3 @@
+name = "rd-eventd"
+exec = "/usr/bin/rd-eventd"
+after = ["rd-servicemanager"]

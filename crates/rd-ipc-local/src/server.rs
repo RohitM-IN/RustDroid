@@ -63,7 +63,7 @@ impl Server {
             let stream = match self.listener.accept() {
                 Ok((stream, _)) => stream,
                 Err(error) => {
-                    eprintln!("[IPC] accept failed: {error}");
+                    println!("[IPC] accept failed: {error}");
                     // Running out of descriptors would otherwise spin.
                     thread::sleep(Duration::from_millis(100));
                     continue;
@@ -79,11 +79,11 @@ impl Server {
             let spawned = thread::Builder::new().spawn(move || {
                 let _slot = slot;
                 if let Err(error) = serve_connection(stream, timeout, handler.as_ref()) {
-                    eprintln!("[IPC] connection closed: {error}");
+                    println!("[IPC] connection closed: {error}");
                 }
             });
             if let Err(error) = spawned {
-                eprintln!("[IPC] cannot start a connection thread: {error}");
+                println!("[IPC] cannot start a connection thread: {error}");
             }
         }
     }

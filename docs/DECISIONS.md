@@ -15,5 +15,8 @@
 | 11 | Add crates only when they have code | Avoids dozens of empty placeholders |
 | 12 | IPC uses serde with postcard, not Protobuf | All peers are Rust; less tooling. A non-Rust client would need another format |
 | 13 | Plain threads, not Tokio | Simpler and enough for a few services |
+| 14 | Events are polled, not pushed | Fits request/response IPC; revisit when a subscriber needs low latency |
+| 15 | Service manager checks liveness on lookup | No long-lived connections or death notifications needed yet |
+| 16 | `signal-hook` for init's signals | Safe API; keeps `unsafe` forbidden |
 
 Open: target ARM64 device, and native application format (the manifest format is not fixed).

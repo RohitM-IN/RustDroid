@@ -26,39 +26,65 @@ Linux kernel and hardware
 
 A layer depends only on layers below it. Framework crates reach services through IPC.
 
-## What exists today (v0.1)
+## What exists today (v0.2)
 
 ```text
 QEMU x86-64
 └── Linux kernel (Buildroot qemu_x86_64 configuration)
     └── initramfs
-        └── rd-init (PID 1)          mounts /dev /proc /sys, supervises, reaps orphans
-            └── rd-hello-service     prints a heartbeat every 5 s
+        └── rd-init (PID 1)        mounts filesystems, supervises, shuts down
+            ├── rd-servicemanager  maps service names to sockets
+            ├── rd-logd            console log, stamped with the caller
+            ├── rd-configd         key/value system configuration
+            ├── rd-eventd          publish and poll events
+            ├── rd-hello-service   example service
+            └── rd-probe           calls all of the above; used by the boot tests
 ```
 
 | Crate | Role |
 |---|---|
-| `rd-common` | Constants shared across userspace |
-| `rd-init` | PID 1. Linux calls are confined to `src/linux.rs` |
-| `rd-hello-service` | First independent service |
-| `rd-ipc-core` | IPC message types and framing ([IPC.md](IPC.md)) |
-| `rd-ipc-local` | Unix socket client and server; not yet used by a service |
+| `rd-common` | OS name and version |
+| `rd-platform-api` | Kernel operations init needs, as a trait |
+| `rd-platform-linux` | Linux implementation |
+| `rd-init` | PID 1: service files, start order, supervision, shutdown |
+| `rd-ipc-core` | Message types, framing and typed methods ([IPC.md](IPC.md)) |
+| `rd-ipc-local` | Unix socket client and server |
+| `rd-interfaces` | Interface definitions shared by clients and servers |
+| `rd-service` | What a service uses to publish itself and find others |
+| `rd-system-services` | Service manager, log, configuration and event daemons |
+| `rd-hello-service` | Example service and probe client |
 
 Buildroot also provides BusyBox and a C library in the initramfs. RustDroid binaries are static and
-do not use them; they remain for debugging until an image without them is worth the work.
+do not use them, except that `rd-probe` runs BusyBox `poweroff` in the shutdown test.
 
-## Known limits of rd-init
+## Services
 
-- One hard-coded service; no configuration, dependencies or ordering.
-- Fixed 2 s restart delay with no crash-loop backoff.
-- No signal handling or orderly shutdown; `poweroff` and `reboot` requests are not handled.
-- No security isolation: every process runs as root.
+Each service is a TOML file in `/etc/rustdroid/services/`:
+
+```toml
+name = "rd-logd"
+exec = "/usr/bin/rd-logd"
+args = []                        # optional
+after = ["rd-servicemanager"]    # optional: start order only, not readiness
+```
+
+A service that exits is restarted after 1 s, doubling to 30 s while it keeps failing. On
+`poweroff`, `reboot` or `halt`, init sends SIGTERM in reverse start order, waits 5 s, then kills.
+
+## Known limits
+
+- No security isolation: every process runs as root. Services authorize callers by UID, which
+  has no effect until applications get their own UIDs.
+- Anything may read configuration and events; only root or the daemon's user may change them.
+- Nothing is persistent: the root filesystem is in memory.
+- Events are polled, and only the latest 256 are kept.
+- Init supervises processes, not health: a hung service is not detected.
 
 ## Planned subsystems
 
 | Area | Direction |
 |---|---|
-| IPC | Service manager next; Binder-compatible transport later |
+| IPC | Event push, per-user limits, Binder-compatible transport |
 | Hardware | Traits per device class, implementations per platform |
 | Graphics | Smithay-based compositor prototype, Slint for first UI |
 | Security | UID per app, namespaces, seccomp, SELinux, signed packages |

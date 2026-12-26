@@ -1,5 +1,5 @@
-use rd_ipc_core::{CallError, FrameError, Message, Request};
-use rd_ipc_core::{read_message, write_message};
+use rd_ipc_core::{CallError, FrameError, Message, Method, Request};
+use rd_ipc_core::{decode_body, encode_body, read_message, write_message};
 use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::time::Duration;
@@ -47,6 +47,14 @@ impl Client {
             next_id: 0,
             broken: false,
         })
+    }
+
+    /// Calls a typed method.
+    pub fn invoke<M: Method>(&mut self, args: &M::Args) -> Result<M::Reply, ClientError> {
+        let body =
+            encode_body(args).map_err(|e| ClientError::Transport(FrameError::Decode(e.into())))?;
+        let reply = self.call(M::INTERFACE, M::VERSION, M::ID, body)?;
+        decode_body(&reply).map_err(|e| ClientError::Transport(e.into()))
     }
 
     pub fn call(

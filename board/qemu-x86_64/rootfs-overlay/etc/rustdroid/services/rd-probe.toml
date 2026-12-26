@@ -1,0 +1,6 @@
+name = "rd-probe"
+exec = "/usr/bin/rd-probe"
+after = ["rd-hello-service", "rd-configd", "rd-eventd"]
+
+[test_args]
+shutdown = ["--poweroff-after", "3"]

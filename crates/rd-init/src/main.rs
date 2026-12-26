@@ -1,15 +1,97 @@
-//! RustDroid init: PID 1. Mounts the pseudo filesystems, then supervises services.
+//! RustDroid init: PID 1. Mounts filesystems, supervises services and shuts the system down.
 
-#[cfg(target_os = "linux")]
-mod linux;
+// Only the unit tests use these outside Linux.
+#![cfg_attr(not(target_os = "linux"), allow(dead_code))]
+
+mod config;
+mod supervisor;
 
 #[cfg(target_os = "linux")]
 fn main() {
-    linux::run()
+    use rd_common::{OS_NAME, OS_VERSION};
+    use rd_platform_api::{Platform, PowerAction};
+    use rd_platform_linux::Linux;
+    use signal_hook::consts::{SIGINT, SIGTERM, SIGUSR1, SIGUSR2};
+    use std::path::Path;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::time::{Duration, Instant};
+
+    const SERVICES: &str = "/etc/rustdroid/services";
+
+    if std::process::id() != 1 {
+        println!("rd-init must run as PID 1");
+        std::process::exit(1);
+    }
+
+    println!("\n=================================");
+    println!("{OS_NAME} OS v{OS_VERSION}");
+    println!("=================================");
+    println!("[BOOT] Rust initialization started");
+    println!("[BOOT] Platform: Linux {}", std::env::consts::ARCH);
+
+    // The signals BusyBox `halt`, `poweroff` and `reboot` send, and Ctrl+Alt+Del.
+    let requested = Arc::new(AtomicUsize::new(0));
+    for signal in [SIGUSR1, SIGUSR2, SIGTERM, SIGINT] {
+        if let Err(e) =
+            signal_hook::flag::register_usize(signal, requested.clone(), signal as usize)
+        {
+            println!("[ERROR] Cannot handle signal {signal}: {e}");
+        }
+    }
+
+    match Linux.mount_essential_filesystems() {
+        Ok(()) => println!("[BOOT] Filesystem initialized"),
+        Err(e) => println!("[ERROR] Filesystem initialization failed: {e}"),
+    }
+
+    let (mut specs, mut errors) = config::load(Path::new(SERVICES))
+        .unwrap_or_else(|e| (vec![], vec![format!("{SERVICES}: {e}")]));
+
+    // `--test NAME` adds each service's arguments for that boot test.
+    let args: Vec<String> = std::env::args().collect();
+    if let Some(test) = args.windows(2).find(|p| p[0] == "--test").map(|p| &p[1]) {
+        for spec in &mut specs {
+            if let Some(extra) = spec.test_args.get(test) {
+                spec.args.extend(extra.clone());
+            }
+        }
+    }
+
+    let (specs, order_errors) = config::start_order(specs);
+    errors.extend(order_errors);
+    for error in &errors {
+        println!("[ERROR] {error}");
+    }
+
+    println!("[BOOT] Starting {} system services", specs.len());
+    let mut supervisor = supervisor::Supervisor::new(Linux, specs, Instant::now());
+    supervisor.tick(Instant::now());
+    println!("\n[READY] {OS_NAME} is operational\n");
+
+    // PID 1 must never return: the kernel panics if it does.
+    loop {
+        let action = match requested.swap(0, Ordering::SeqCst) as i32 {
+            0 => {
+                std::thread::sleep(Duration::from_millis(100));
+                supervisor.tick(Instant::now());
+                continue;
+            }
+            SIGUSR1 => PowerAction::Halt,
+            SIGUSR2 => PowerAction::PowerOff,
+            _ => PowerAction::Reboot,
+        };
+        println!("[SHUTDOWN] Stopping services");
+        supervisor.stop_all();
+        println!("[SHUTDOWN] {action:?}");
+        if let Err(e) = supervisor.platform().power(action) {
+            println!("[ERROR] {action:?} failed: {e}");
+        }
+    }
 }
 
 #[cfg(not(target_os = "linux"))]
 fn main() {
-    eprintln!("rd-init only runs on Linux");
+    println!("rd-init only runs on Linux");
     std::process::exit(1);
 }

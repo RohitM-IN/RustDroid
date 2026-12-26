@@ -9,7 +9,7 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 cargo build --workspace --release --locked --target "$TARGET"
 
-for bin in rd-init rd-hello-service; do
+for bin in rd-init rd-servicemanager rd-logd rd-configd rd-eventd rd-hello-service rd-probe; do
     path="$CARGO_TARGET_DIR/$TARGET/release/$bin"
     if readelf -l "$path" | grep -q INTERP; then
         echo "[FAIL] $bin is dynamically linked"

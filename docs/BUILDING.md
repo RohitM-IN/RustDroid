@@ -17,7 +17,8 @@ Prefix each with `docker compose run --rm dev`.
 | `scripts/test-host.sh` | Format, Clippy, unit tests, static-link check |
 | `scripts/build.sh` | Builds userspace, kernel and initramfs |
 | `scripts/qemu.sh` | Boots on the serial console (exit: Ctrl+A, X) |
-| `scripts/test-qemu.sh restart` | 60 s boot test including service restart |
+| `scripts/test-qemu.sh restart` | 60 s boot test: calls between services, crash recovery |
+| `scripts/test-qemu.sh shutdown` | Boot test ending in an orderly power off |
 | `scripts/test-qemu.sh soak` | 10 min stability test |
 
 `scripts/build.sh` uses 8 parallel jobs; override with `-e JOBS=4` on `docker compose run` if

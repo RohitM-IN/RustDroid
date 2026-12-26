@@ -24,3 +24,16 @@ interfaces.
 - [x] Ten-minute stability test passes
 - [x] Clean rebuild succeeds
 - [ ] CI passes on GitHub
+
+## v0.2 checklist
+
+- [x] Typed, versioned IPC over Unix sockets
+- [x] Service manager: register, discover, drop dead services
+- [x] Independent processes call each other through typed interfaces
+- [x] Log, configuration and event services
+- [x] Platform API with a Linux implementation
+- [x] Init: service files, start order, crash-loop backoff, orderly shutdown
+- [x] QEMU restart and shutdown tests pass
+- [x] Ten-minute stability test passes
+- [ ] Clean rebuild succeeds
+- [ ] CI passes on GitHub

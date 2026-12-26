@@ -9,6 +9,10 @@ workspace = true
 
 [dependencies]
 rd-common.workspace = true
+rd-platform-api.workspace = true
+serde.workspace = true
+toml.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
-nix.workspace = true
+rd-platform-linux.workspace = true
+signal-hook.workspace = true
