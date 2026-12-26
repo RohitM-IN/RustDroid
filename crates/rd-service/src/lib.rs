@@ -119,6 +119,8 @@ where
     server.serve_with_files(handler)
 }
 
+const QUICK_RETRIES: u32 = 20;
+
 fn keep_registered(registration: &Registration) -> ! {
     let mut failures = 0u32;
     loop {
@@ -129,12 +131,17 @@ fn keep_registered(registration: &Registration) -> ! {
             Err(error) => {
                 failures = failures.saturating_add(1);
                 // Once per outage. The first misses are normal while the manager starts.
-                if failures == 3 {
+                if failures == QUICK_RETRIES + 3 {
                     println!("[IPC] cannot register {}: {error}", registration.name);
                 }
             }
         }
-        thread::sleep(REGISTER_INTERVAL);
+        // At boot the manager is about to appear, so the first tries come close together.
+        thread::sleep(if (1..=QUICK_RETRIES).contains(&failures) {
+            Duration::from_millis(50)
+        } else {
+            REGISTER_INTERVAL
+        });
     }
 }
 

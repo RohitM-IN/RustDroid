@@ -16,3 +16,4 @@ rd-ipc-core.workspace = true
 rd-buffer.workspace = true
 rd-hal-linux.workspace = true
 rd-service.workspace = true
+rd-ui.workspace = true

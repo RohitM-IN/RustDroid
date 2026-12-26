@@ -288,3 +288,15 @@ fn the_dialog_covers_the_application_that_asked() {
             .any(|e| matches!(e, Event::Button { surface, .. } if *surface == asking))
     );
 }
+
+#[test]
+fn home_and_bar_are_reported_once_they_have_drawn() {
+    let mut m = Manager::new(100, 100, 0).with_home(A.uid).with_bar(B.uid);
+    let at = area(0, 0, 100, 100);
+    let home = m.create(A, at).unwrap();
+    assert_eq!(m.drawn(), (false, false));
+    m.commit(A, home, at, vec![0; 100 * 100 * 4]).unwrap();
+    assert_eq!(m.drawn(), (true, false));
+    window(&mut m, B, 0);
+    assert_eq!(m.drawn(), (true, true));
+}

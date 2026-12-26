@@ -22,6 +22,16 @@ impl Manager {
         });
     }
 
+    /// Whether the home screen and the bar have pictures to show.
+    pub fn drawn(&self) -> (bool, bool) {
+        let drawn = |user: Option<u32>| {
+            self.surfaces
+                .iter()
+                .any(|s| Some(s.owner.uid) == user && s.pixels.is_some())
+        };
+        (drawn(self.home), drawn(self.bar))
+    }
+
     /// Returns whether the screen changed.
     pub fn set_foreground(&mut self, uid: Option<u32>) -> bool {
         if self.foreground == uid {

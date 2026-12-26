@@ -27,7 +27,7 @@ mod linux {
     use rd_ui::theme::{self, Theme};
     use rd_ui::{Canvas, Fonts, Rect, SCREEN, Window, centred};
     use std::convert::Infallible;
-    use std::time::{SystemTime, UNIX_EPOCH};
+    use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
     /// What the screen shows. It is redrawn only when this changes.
     #[derive(Clone, PartialEq)]
@@ -198,7 +198,17 @@ mod linux {
         })?;
         let mut canvas = Canvas::new(width, height);
         let mut backdrop = Backdrop::default();
-        let mut home = Home::read(None)?;
+        // The boot logo is up until the first picture, so that one should be complete. It needs
+        // the applications; a summary that stays away is shown as unknown after a while.
+        let started = Instant::now();
+        let mut home = loop {
+            let home = Home::read(None)?;
+            let summaries = home.online.is_some() && home.free_mib.is_some();
+            if !home.apps.is_empty() && (summaries || started.elapsed() > Duration::from_secs(5)) {
+                break home;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        };
         draw(&mut canvas, &mut backdrop, &fonts, &home);
         window.show(&canvas)?;
         println!("[LAUNCHER] shown");

@@ -474,6 +474,7 @@ dependencies = [
  "rd-interfaces",
  "rd-ipc-core",
  "rd-service",
+ "rd-ui",
 ]
 
 [[package]]
