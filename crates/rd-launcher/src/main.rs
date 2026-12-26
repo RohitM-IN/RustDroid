@@ -3,12 +3,6 @@
 // Only the unit tests use these outside Linux.
 #![cfg_attr(not(target_os = "linux"), allow(dead_code))]
 
-mod clock;
-mod layout;
-mod motion;
-mod ribbon;
-mod styles;
-
 #[cfg(target_os = "linux")]
 fn main() {
     rd_ui::keep_running("LAUNCHER", linux::session)
@@ -19,50 +13,30 @@ fn main() {}
 
 #[cfg(target_os = "linux")]
 mod linux {
-    use crate::clock::clock;
-    use crate::layout;
-    use crate::motion::Motion;
-    use crate::ribbon::{Art, Home, Search, listed};
     use rd_interfaces::window::{Event, Placement};
-    use rd_interfaces::{apps, network, storage};
+    use rd_interfaces::{apps, config};
+    use rd_launcher::data::read;
+    use rd_launcher::layout;
+    use rd_launcher::menu::{Item, Menu, moved};
+    use rd_launcher::motion::Motion;
+    use rd_launcher::ribbon::{Art, Search, listed};
     use rd_service::{Error, connect};
     use rd_ui::keyboard::{self, Keyboard, Typed};
-    use rd_ui::theme;
     use rd_ui::{Canvas, Fonts, Rect, SCREEN, Window};
     use std::convert::Infallible;
-    use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+    use std::time::{Duration, Instant};
 
     /// The time between pictures of something moving.
     const FRAME: Duration = Duration::from_millis(16);
     /// How long the orbit takes to come to rest on returning home.
     const INTRO: f32 = 0.6;
     const LONGEST_QUERY: usize = 24;
+    /// A finger resting this long on an application opens its menu.
+    const HOLD: Duration = Duration::from_millis(500);
 
-    fn read() -> Result<Home, Error> {
-        let now = SystemTime::now().duration_since(UNIX_EPOCH);
-        let (time, date) = clock(now.map_or(0, |elapsed| elapsed.as_secs()));
-        // The summaries are optional: the home screen works without their services.
-        let online = connect(network::NAME)
-            .and_then(|mut c| Ok(c.invoke::<network::Interfaces>(&())?))
-            .ok()
-            .map(|found| found.iter().any(|i| i.up && i.name != "lo"));
-        let free_mib = connect(storage::NAME)
-            .and_then(|mut c| Ok(c.invoke::<storage::Volumes>(&())?))
-            .ok()
-            .and_then(|volumes| volumes.into_iter().find(|v| v.mount_point == "/data"))
-            .map(|v| v.available_bytes >> 20);
-        // Empty while the application manager is starting; read again when idle.
-        let apps = connect(apps::NAME)
-            .and_then(|mut c| Ok(c.invoke::<apps::List>(&())?))
-            .unwrap_or_default();
-        Ok(Home {
-            theme: theme::current()?,
-            time,
-            date,
-            online,
-            free_mib,
-            apps,
-        })
+    fn set(key: &str, value: String) -> Result<(), Error> {
+        connect(config::NAME)?.invoke::<config::Set>(&(key.into(), value))?;
+        Ok(())
     }
 
     struct Screen {
@@ -71,6 +45,11 @@ mod linux {
         motion: Motion,
         search: Search,
         keyboard: Keyboard,
+        menu: Option<Menu>,
+        /// Since when a finger has rested on an application.
+        held: Option<Instant>,
+        /// The finger that opened the menu has not yet lifted.
+        lifting: bool,
         /// Where a finger is holding an application down, and which.
         pressed: Option<(Rect, usize)>,
         /// Since when the orbit has been coming to rest.
@@ -185,10 +164,83 @@ mod linux {
             self.search = Search::default();
             self.keyboard = Keyboard::default();
             self.pressed = None;
+            self.menu = None;
+            self.held = None;
+        }
+
+        /// Whether a finger is resting on an application, so that time has to be watched.
+        fn holding(&self) -> bool {
+            self.held.is_some() && self.pressed.is_some()
+        }
+
+        /// Opens the menu once a finger has rested long enough.
+        fn hold(&mut self) {
+            if !self.holding() || self.held.is_none_or(|since| since.elapsed() < HOLD) {
+                return;
+            }
+            self.held = None;
+            if let Some((_, app)) = self.pressed.take() {
+                let menu = Menu::new(&self.art.home().apps, app);
+                println!("[LAUNCHER] menu for {}", menu.id);
+                self.menu = Some(menu);
+                self.lifting = true;
+            }
+        }
+
+        fn choose(&mut self, x: i32, y: i32) -> Result<(), Error> {
+            let Some(menu) = &self.menu else {
+                return Ok(());
+            };
+            let id = menu.id.clone();
+            let done = match menu.choose(x, y) {
+                Err(_) => Ok(()),
+                Ok(None) => return Ok(()),
+                // Only Settings may uninstall, so both go to the application's page there.
+                Ok(Some(Item::Info | Item::Uninstall)) => {
+                    set(config::SETTINGS_ROUTE, format!("apps/{id}")).and_then(|()| {
+                        let mut manager = connect(apps::NAME)?;
+                        manager.invoke::<apps::Open>(&apps::SETTINGS.into())?;
+                        Ok(())
+                    })
+                }
+                Ok(Some(Item::ToDock | Item::FromDock)) => {
+                    set(config::DOCK, moved(&self.art.home().apps, &id)).map(|()| {
+                        println!("[LAUNCHER] dock changed");
+                    })
+                }
+            };
+            // Failing must not take the home screen down.
+            if let Err(error) = done {
+                println!("[LAUNCHER] cannot do that: {error}");
+            }
+            self.menu = None;
+            self.art.update(&self.fonts, read()?);
+            Ok(())
         }
 
         fn event(&mut self, event: Event) -> Result<(), Error> {
             match event {
+                Event::Back { .. } => {
+                    if self.menu.take().is_some() {
+                        self.lifting = false;
+                    } else if self.search.typing {
+                        self.search.typing = false;
+                    } else if self.motion.drawer > 0.0 {
+                        self.motion.settle(false);
+                    }
+                }
+                // The menu has every touch while it is open.
+                Event::Button { x, y, pressed, .. } if self.menu.is_some() => {
+                    if !pressed {
+                        if self.lifting {
+                            self.lifting = false;
+                            self.motion.release(x, y, self.now());
+                        } else {
+                            self.choose(x, y)?;
+                        }
+                    }
+                }
+                Event::Motion { .. } if self.menu.is_some() => {}
                 // The keyboard has a finger on it from landing to lifting: none of it scrolls
                 // or closes the drawer.
                 Event::Button { x, y, pressed, .. }
@@ -210,6 +262,7 @@ mod linux {
                     let still = !self.motion.animating();
                     self.motion.press(x, y, self.now());
                     self.pressed = self.under(x, y).filter(|_| still);
+                    self.held = self.pressed.map(|_| Instant::now());
                 }
                 Event::Button { x, y, .. } => {
                     let was_open = self.motion.open();
@@ -277,9 +330,12 @@ mod linux {
             let pressed = self.pressed.map(|p| p.0).filter(|a| a.width > 0);
             self.art
                 .compose(canvas, &self.motion, intro.min(1.0), pressed);
+            let theme = self.art.home().theme;
             if self.search.typing {
-                let theme = self.art.home().theme;
                 self.keyboard.draw_touched(canvas, &self.fonts, theme);
+            }
+            if let Some(menu) = &self.menu {
+                menu.draw(canvas, &self.fonts, theme);
             }
         }
     }
@@ -311,6 +367,9 @@ mod linux {
             motion: Motion::new(),
             search: Search::default(),
             keyboard: Keyboard::default(),
+            menu: None,
+            held: None,
+            lifting: false,
             pressed: None,
             intro: None,
             visible: true,
@@ -324,8 +383,10 @@ mod linux {
         let mut was_open = false;
         loop {
             // A held key types as time goes by, so is waited on like something moving.
-            let moving =
-                screen.motion.animating() || screen.intro.is_some() || screen.keyboard.repeating();
+            let moving = screen.motion.animating()
+                || screen.intro.is_some()
+                || screen.keyboard.repeating()
+                || screen.holding();
             let events = if moving {
                 std::thread::sleep(FRAME.saturating_sub(frame.elapsed()));
                 window.poll_events()?
@@ -356,6 +417,7 @@ mod linux {
             if let Some(typed) = screen.keyboard.repeat(Instant::now()) {
                 screen.key(typed);
             }
+            screen.hold();
             if screen.motion.drawer <= 0.0 && !screen.motion.touching() {
                 screen.search = Search::default();
                 screen.keyboard = Keyboard::default();

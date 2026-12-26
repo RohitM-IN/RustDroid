@@ -64,12 +64,16 @@ pub enum Event {
     Restyle {
         surface: u32,
     },
+    /// The user swiped in from a side of the screen, to go back.
+    Back {
+        surface: u32,
+    },
 }
 
 /// The bottom of the screen belongs to the system bar, which covers whatever is there.
 pub const BAR_HEIGHT: u32 = 72;
 
-methods!("rustdroid.window" version 5 {
+methods!("rustdroid.window" version 6 {
     // Screen width and height.
     Info = 0 (()) -> (u32, u32);
     Create = 1 (Placement) -> u32;

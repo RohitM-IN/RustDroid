@@ -99,6 +99,9 @@ do not use them, except that `rd-probe` runs BusyBox `poweroff` in the shutdown 
 Only the compositor reaches the screen and input devices. It gives each event to one window: the
 one pressed, or for keys the focused one.
 
+**Gestures:** swiping up on the Home bar goes home. Swiping in from either side sends the window
+under the finger `Back`; the compositor holds a press at a side until it knows which it is.
+
 ## Applications
 
 The launcher asks `rd-appmanager` to open an application. The manager has init start it, if it is
@@ -131,17 +134,21 @@ Init runs every installed application through `rd-sandbox`, which as root builds
 then drops to the application's user and starts the program:
 
 - The tree holds only `/dev/null`, `/usr/share/rustdroid` (fonts), `/run/rd` (service sockets) and
-  `/app` (the installed application), all read-only. There is no `/proc`, `/sys` or `/data`.
+  `/app` (the installed application), all read-only, and `/data`, the one directory it can write
+  to: its own, kept on the data partition as `/data/appdata/<id>`, with nothing in it executable.
+  There is no `/proc` or `/sys`.
 - Mount, network, IPC and host name namespaces of its own, so no network interfaces to reach.
 - Limits of 64 open files, 64 processes and 512 MiB of address space; no core dumps.
 - A seccomp allowlist, with `no_new_privs`. Only Unix sockets can be made. Any other system call
   ends the process.
 
-Applications have no private storage yet.
+Saved data has no size limit yet. What an uninstalled application saved is removed when any
+application next starts, and a reinstalled one never sees it. Settings shows how much each takes:
+init, which alone can look, reports sizes and nothing else.
 
 Settings is part of the system: it always runs, and is shown and hidden like an application. Its
 pages are Network & internet, Apps (permissions, force stop, uninstall), Privacy (permissions by
-kind), Storage, Display (theme) and About phone, with search over all of them. Applications built
+kind), Storage, Display (theme), Date & time and About phone, with search over all of them. Applications built
 into the image cannot be uninstalled.
 
 To add a setting, add a `Row` to the page in its section's crate; a new section is a crate of its

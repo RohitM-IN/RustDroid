@@ -8,4 +8,4 @@ SYSTEM_PROGRAMS=(
     rd-probe rd-probe-app
 )
 # Shipped as packages, and installed at boot: program, then package name.
-BUNDLED_APPS=(rd-sketch:sketch rd-info:info)
+BUNDLED_APPS=(rd-sketch:sketch rd-info:info rd-notes:notes rd-calculator:calculator rd-clock:clock)

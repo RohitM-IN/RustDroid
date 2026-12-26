@@ -3,7 +3,7 @@
 
 use crate::supervisor::Supervisor;
 use rd_interfaces::ids;
-use rd_interfaces::init::{Running, SOCKET, Start, Stop};
+use rd_interfaces::init::{Running, SOCKET, Size, Start, Stop};
 use rd_ipc_core::{CallError, Method, Request, dispatch};
 use rd_ipc_local::{Limits, Server};
 use rd_platform_api::Platform;
@@ -12,6 +12,20 @@ use std::{fs, io, thread};
 
 /// Where installed applications are.
 const APPS: &str = "/data/apps";
+
+/// Where they keep what they save.
+const APP_DATA: &str = "/data/appdata";
+
+/// The bytes of the files under `path`. Links are not followed.
+fn size(path: &std::path::Path) -> u64 {
+    match fs::symlink_metadata(path) {
+        Ok(found) if found.is_dir() => fs::read_dir(path).map_or(0, |entries| {
+            entries.flatten().map(|entry| size(&entry.path())).sum()
+        }),
+        Ok(found) if found.is_file() => found.len(),
+        _ => 0,
+    }
+}
 
 /// A call waiting for the main loop, which alone starts processes, and where to answer.
 pub struct Call {
@@ -69,6 +83,11 @@ pub fn handle(supervisor: &mut Supervisor<impl Platform>, call: Call) {
             Ok(uid)
         }),
         Stop::ID => dispatch::<Stop>(request, |id| supervisor.stop_app(&id).map_err(failed)),
+        Size::ID => dispatch::<Size>(request, |id| {
+            installed(&id).ok_or_else(|| CallError::Failed("not installed".into()))?;
+            let own = |root: &str| size(&std::path::Path::new(root).join(&id));
+            Ok((own(APPS), own(APP_DATA)))
+        }),
         _ => dispatch::<Running>(request, |()| Ok(supervisor.running_apps())),
     };
     // The caller may have given up.

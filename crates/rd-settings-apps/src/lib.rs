@@ -29,6 +29,11 @@ mod system {
         Ok(connect(permissions::NAME)?.invoke::<permissions::List>(&())?)
     }
 
+    pub fn size(id: &str) -> Option<(u64, u64)> {
+        let mut apps = connect(apps::NAME).ok()?;
+        apps.invoke::<apps::Size>(&id.to_owned()).ok()
+    }
+
     pub fn stop(id: &str) -> Result<(), Error> {
         connect(apps::NAME)?.invoke::<apps::Stop>(&id.to_owned())?;
         println!("[SETTINGS] stopped {id}");
@@ -52,6 +57,10 @@ mod system {
 
     pub fn permissions() -> Result<Vec<AppPermissions>, Error> {
         Ok(Vec::new())
+    }
+
+    pub fn size(_id: &str) -> Option<(u64, u64)> {
+        None
     }
 
     pub fn stop(_id: &str) -> Result<(), Error> {
@@ -110,6 +119,17 @@ struct App {
     installed: Option<Installed>,
     /// Where each of its permissions stands.
     permissions: Vec<(String, State)>,
+    /// The bytes it takes: itself, and what it has saved.
+    size: Option<(u64, u64)>,
+}
+
+/// A number of bytes, in the unit that suits it.
+fn bytes(count: u64) -> String {
+    match count {
+        0..1024 => format!("{count} bytes"),
+        1024..0x10_0000 => format!("{} KB", count >> 10),
+        _ => format!("{:.1} MB", count as f64 / f64::from(1 << 20)),
+    }
 }
 
 impl Panel for App {
@@ -122,6 +142,7 @@ impl Panel for App {
         self.installed = system::installed()?.into_iter().find(|a| a.id == self.id);
         let found = system::permissions()?.into_iter().find(|a| a.id == self.id);
         self.permissions = found.map_or_else(Vec::new, |a| a.permissions);
+        self.size = system::size(&self.id);
         Ok(())
     }
 
@@ -149,7 +170,15 @@ impl Panel for App {
             sections.push(Section::new("Permissions", permissions));
         }
         let version = Row::new("Version", app.version.to_string());
-        sections.push(Section::new("About", vec![version]));
+        let mut about = vec![version];
+        if let Some((app, data)) = self.size {
+            let saved = format!("{} saved data", bytes(data));
+            about.push(Row::new(
+                "Space used",
+                format!("{} app, {saved}", bytes(app)),
+            ));
+        }
+        sections.push(Section::new("About", about));
         sections
     }
 
@@ -186,6 +215,7 @@ mod tests {
                 system: false,
             }),
             permissions: vec![(STORAGE_INFO.into(), State::Denied)],
+            size: None,
         };
         let rows: Vec<_> = app.sections().into_iter().flat_map(|s| s.rows).collect();
         let titles: Vec<_> = rows.iter().map(|r| r.title.as_str()).collect();

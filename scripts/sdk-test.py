@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Opens the sample application, built outside the workspace and installed, and uses it."""
 import sys
+import time
 
 import qmp
-from qmp import HANDLE, command, count, logged, save, tap, wait_for
+from qmp import HANDLE, button, command, count, logged, position, save, tap, wait_for
 
 qmp.connect(sys.argv[1], sys.argv[2])
 if not logged("[PACKAGES] installed com.example.tally 1")():
@@ -27,5 +28,15 @@ tap(360, 620, "[TALLY] count 3")
 if count("[TALLY] opened") != 1:
     qmp.fail("the application did not stay running")
 
-print("[PASS] the sample application installs and runs")
+# Holding its icon offers to uninstall it, which its page in Settings does.
+tap(*HANDLE, "[APPS] home")
+time.sleep(1)
+position(278, 1258)
+button(True)
+wait_for("the menu", logged("[LAUNCHER] menu for com.example.tally"))
+button(False)
+save("launcher-uninstall")
+tap(360, 864, "[SETTINGS] page: Tally")
+tap(360, 412, "[SETTINGS] uninstalled com.example.tally")
+print("[PASS] the sample application installs, runs and uninstalls")
 command("quit")

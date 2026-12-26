@@ -16,6 +16,7 @@ rd-settings-apps.workspace = true
 rd-settings-privacy.workspace = true
 rd-settings-storage.workspace = true
 rd-settings-display.workspace = true
+rd-settings-time.workspace = true
 rd-ui.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]

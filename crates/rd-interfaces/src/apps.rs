@@ -24,9 +24,11 @@ pub struct App {
     pub name: String,
     /// As in its manifest; empty for none.
     pub icon: String,
+    /// Whether the user may uninstall it.
+    pub removable: bool,
 }
 
-methods!("rustdroid.apps" version 4 {
+methods!("rustdroid.apps" version 5 {
     Open = 0 (String) -> ();
     Home = 1 (()) -> ();
     List = 2 (()) -> Vec<App>;
@@ -34,4 +36,6 @@ methods!("rustdroid.apps" version 4 {
     Current = 3 (()) -> Option<String>;
     // Force stop.
     Stop = 4 (String) -> ();
+    // The bytes an application takes: itself, and what it has saved.
+    Size = 5 (String) -> (u64, u64);
 });

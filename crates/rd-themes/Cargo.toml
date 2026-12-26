@@ -12,4 +12,5 @@ rd-interfaces.workspace = true
 rd-ui.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
+rd-launcher.workspace = true
 rd-service.workspace = true

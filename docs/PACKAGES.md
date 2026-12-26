@@ -77,6 +77,10 @@ An application is an ordinary static program that depends on `crates/rd-sdk`: im
 Home bar, follows the theme, redraws only when the application's state changes and asks for
 permissions.
 
+For typing, `App::keyboard` shows the keyboard and `App::typed` receives what is typed; `Screen::field`
+draws a line of text. `Device::storage` keeps named files between runs, `App::drag` receives
+scrolling, `App::every` asks for regular updates and `Device::system` describes the device.
+
 [examples/tally](../examples/tally/) is a complete application in a workspace of its own. Copy it,
 change the `id` and `name` in `manifest.toml`, and point the `rd-sdk` dependency at this
 repository. Then, after `scripts/build.sh` has made the system image:
@@ -98,7 +102,7 @@ on the data partition afterwards. Running it again replaces it, even at the same
 version or a different key is refused.
 
 The program runs as `/app/app`, with its assets in `/app/assets`, inside a sandbox
-([ARCHITECTURE.md](ARCHITECTURE.md#sandbox)): it has no other files to read, cannot write any, and
+([ARCHITECTURE.md](ARCHITECTURE.md#sandbox)): it has no other files to read, none to write but its own saved data, and
 is ended by a system call the sandbox does not allow. It gets no environment variables.
 
 A permission must be listed in the manifest. Call `Device::ask` when the user does something that

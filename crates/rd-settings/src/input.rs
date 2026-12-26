@@ -139,6 +139,7 @@ fn handle(screen: &mut Screen, touch: &mut Touch, event: Event) -> Result<(), Er
             // The figures may have changed since it was last seen.
             screen.refresh()?;
             println!("[SETTINGS] opened");
+            screen.follow()?;
         }
         Event::Visible { visible: false, .. } => {
             *touch = Touch::default();
@@ -168,6 +169,7 @@ fn handle(screen: &mut Screen, touch: &mut Touch, event: Event) -> Result<(), Er
             }
         }
         Event::Restyle { .. } => screen.refresh()?,
+        Event::Back { .. } => screen.go_back()?,
         Event::Focus { .. } => {}
     }
     Ok(())

@@ -11,5 +11,7 @@ workspace = true
 rd-ui.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
+rd-common.workspace = true
 rd-interfaces.workspace = true
 rd-service.workspace = true
+rustix = { workspace = true, features = ["system"] }

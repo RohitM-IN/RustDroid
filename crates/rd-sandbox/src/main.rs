@@ -2,8 +2,9 @@
 //! `rd-sandbox ID UID`. It builds the application's view of the system, becomes its user, limits
 //! what it may ask of the kernel, and then becomes the application.
 //!
-//! The application sees its own directory at `/app`, the system fonts, the service sockets and
-//! `/dev/null`. Nothing else exists for it, and it has no network.
+//! The application sees its own directory at `/app`, the system fonts, the service sockets,
+//! `/dev/null` and, at `/data`, the one directory it can write to. Nothing else exists for it, and
+//! it has no network.
 
 #[cfg(target_os = "linux")]
 mod filter;
@@ -32,15 +33,45 @@ mod linux {
     use nix::sched::{CloneFlags, unshare};
     use nix::sys::prctl::set_no_new_privs;
     use nix::sys::resource::{Resource, setrlimit};
-    use nix::unistd::{Gid, Uid, chdir, chroot, setgid, setgroups, setuid};
+    use nix::unistd::{Gid, Uid, chdir, chown, chroot, setgid, setgroups, setuid};
     use std::error::Error;
-    use std::fs::{self, File};
+    use std::fs::{self, File, Permissions};
+    use std::os::unix::fs::{MetadataExt, PermissionsExt};
     use std::os::unix::process::CommandExt;
     use std::path::Path;
     use std::process::{Command, Stdio};
 
     /// Where the new view is put together. Mounted over, so nothing is written to it.
     const ROOT: &str = "/run/rd-sandbox";
+
+    /// Where each application keeps what it saves, in a directory named after it.
+    const APP_DATA: &str = "/data/appdata";
+
+    /// Removes what uninstalled applications left, and returns this one's directory. One left
+    /// by an earlier installation belongs to another user, and is started afresh.
+    fn own_data(id: &str, uid: u32) -> Result<String, Box<dyn Error>> {
+        fs::create_dir_all(APP_DATA)?;
+        fs::set_permissions(APP_DATA, Permissions::from_mode(0o755))?;
+        for entry in fs::read_dir(APP_DATA)? {
+            let entry = entry?;
+            if !Path::new("/data/apps").join(entry.file_name()).exists() {
+                // Another application may be starting, and doing the same.
+                let _ = fs::remove_dir_all(entry.path());
+            }
+        }
+        let own = format!("{APP_DATA}/{id}");
+        if fs::symlink_metadata(&own).is_ok_and(|found| found.uid() != uid) {
+            fs::remove_dir_all(&own)?;
+        }
+        fs::create_dir_all(&own)?;
+        fs::set_permissions(&own, Permissions::from_mode(0o700))?;
+        chown(
+            Path::new(&own),
+            Some(Uid::from_raw(uid)),
+            Some(Gid::from_raw(uid)),
+        )?;
+        Ok(own)
+    }
 
     /// The ID names one directory. Init checks it too; this is the last step before using it.
     fn plain(id: &str) -> bool {
@@ -98,6 +129,18 @@ mod linux {
         show("/usr/share/rustdroid", "/usr/share/rustdroid")?;
         show("/run/rd", "/run/rd")?;
         show(&format!("/data/apps/{id}"), "/app")?;
+        let data = own_data(id, uid)?;
+        let kept = format!("{ROOT}/data");
+        fs::create_dir_all(&kept)?;
+        mount(
+            Some(data.as_str()),
+            kept.as_str(),
+            none,
+            MsFlags::MS_BIND,
+            none,
+        )?;
+        let writable = MsFlags::MS_REMOUNT | MsFlags::MS_BIND | MsFlags::MS_NOEXEC | flags;
+        mount(none, kept.as_str(), none, writable, none)?;
         // The view itself cannot be written to either.
         let read_only = MsFlags::MS_REMOUNT | MsFlags::MS_RDONLY | flags;
         mount(none, ROOT, none, read_only, none)?;

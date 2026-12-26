@@ -1,6 +1,6 @@
 //! Where pointer and keys go, and the events clients collect.
 
-use crate::{BACKLOG, BUTTON, FIRST_BUTTON, Manager, Owner, QUEUE, Surface};
+use crate::{BACK_AFTER, BACKLOG, BUTTON, EDGE, FIRST_BUTTON, Manager, Owner, QUEUE, Surface};
 use rd_hal::{InputEvent, POINTER_SIZE};
 use rd_interfaces::window::{Event, Placement};
 
@@ -80,11 +80,22 @@ impl Manager {
             let under = self.surface_at(x, y);
             self.focus_on(under);
             self.grab = under;
+            // A press at a side is kept back until it is clear whether it goes back.
+            let side = x < EDGE || x >= self.screen.0.saturating_sub(EDGE);
+            if self.back_gesture && side && under.is_some_and(|id| self.goes_back(id)) {
+                self.edge = Some((x, y));
+                return;
+            }
             under
         } else {
+            self.give_up_edge();
             self.grab.take()
         };
         let Some(id) = target else { return };
+        self.send_button(id, (x, y), pressed);
+    }
+
+    fn send_button(&mut self, id: u32, (x, y): (u32, u32), pressed: bool) {
         let Some(at) = self.surfaces.iter().find(|s| s.id == id).map(|s| s.at) else {
             return;
         };
@@ -96,6 +107,45 @@ impl Manager {
             pressed,
         };
         self.send(id, event);
+    }
+
+    /// Whether a swipe from the side means going back there: not on the bar or a dialog.
+    fn goes_back(&self, id: u32) -> bool {
+        let uid = self
+            .surfaces
+            .iter()
+            .find(|s| s.id == id)
+            .map(|s| s.owner.uid);
+        uid.is_some() && uid != self.bar && uid != self.dialog
+    }
+
+    /// The press kept back was not a swipe after all: it is passed on as it happened.
+    fn give_up_edge(&mut self) {
+        if let Some((at, id)) = self.edge.take().zip(self.grab) {
+            self.send_button(id, at, true);
+        }
+    }
+
+    /// Follows a finger that started at a side. True while the surface is told nothing.
+    fn follow_edge(&mut self) -> bool {
+        let Some(((from_x, from_y), (x, y))) = self.edge.zip(self.cursor()) else {
+            return false;
+        };
+        let across = x.abs_diff(from_x);
+        let along = y.abs_diff(from_y);
+        if across >= BACK_AFTER && across > along {
+            self.edge = None;
+            if let Some(surface) = self.grab.take() {
+                self.send(surface, Event::Back { surface });
+            }
+            return true;
+        }
+        if along >= EDGE && along > across {
+            // Scrolling that happened to start at the side.
+            self.give_up_edge();
+            return false;
+        }
+        true
     }
 
     pub(crate) fn damage_pointer(&mut self) {
@@ -111,6 +161,9 @@ impl Manager {
 
     /// Tells the pressed surface where the pointer is now.
     pub(crate) fn drag(&mut self) {
+        if self.follow_edge() {
+            return;
+        }
         let Some(((x, y), id)) = self.cursor().zip(self.grab) else {
             return;
         };

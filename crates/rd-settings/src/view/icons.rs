@@ -25,6 +25,7 @@ pub(super) fn draw(
         Icon::Privacy => (Glyph::Vault, Glyph::Vault.colour()),
         Icon::Storage => (Glyph::Files, 0xC2_417A),
         Icon::Display => (Glyph::Weather, 0xD9_5B35),
+        Icon::Time => (Glyph::Clock, Glyph::Clock.colour()),
         Icon::About => (Glyph::Info, 0x6A_6478),
         Icon::App(app) => {
             let side = RADIUS * 2;
