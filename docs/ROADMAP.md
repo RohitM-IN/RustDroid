@@ -53,3 +53,14 @@ interfaces.
 - [x] Ten-minute stability test passes
 - [x] Clean rebuild succeeds
 - [ ] CI passes on GitHub
+
+## v0.4 checklist
+
+- [x] DRM/KMS display with page flips
+- [x] Keyboard and absolute pointer input
+- [x] Shared buffers between processes
+- [x] Compositor: windows, stacking, focus, input routing
+- [x] Launcher and settings with text
+- [x] Ten-minute stability test passes
+- [x] Clean rebuild succeeds
+- [ ] CI passes on GitHub

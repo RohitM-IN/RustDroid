@@ -197,6 +197,8 @@ pub mod ids {
     pub const COMPOSITOR: u32 = 906;
     pub const STORAGE: u32 = 908;
     pub const NETWORK: u32 = 909;
+    pub const LAUNCHER: u32 = 910;
+    pub const SETTINGS: u32 = 911;
     pub const FIRST_APP: u32 = 10_000;
 
     pub fn is_system(uid: u32) -> bool {

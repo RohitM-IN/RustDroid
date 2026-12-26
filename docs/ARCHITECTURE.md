@@ -26,7 +26,7 @@ Linux kernel and hardware
 
 A layer depends only on layers below it. Framework crates reach services through IPC.
 
-## What exists today (v0.3)
+## What exists today (v0.4)
 
 ```text
 QEMU x86-64
@@ -41,7 +41,9 @@ QEMU x86-64
             ├── rd-storaged        space on volumes
             ├── rd-netd            network interface list
             ├── rd-hello-service   example service
-            ├── rd-demo (twice)    example applications, one window each
+            ├── rd-launcher        home screen
+            ├── rd-settings        system information and theme
+            ├── rd-demo (twice)    example applications, opened from the launcher
             └── rd-probe           calls all of the above; used by the boot tests
 ```
 
@@ -62,6 +64,8 @@ QEMU x86-64
 | `rd-hal-services` | Storage and network daemons |
 | `rd-compositor` | Window manager and `rustdroid.window` |
 | `rd-demo-app` | Example application |
+| `rd-ui` | Text, rectangles and windows for applications |
+| `rd-apps` | Launcher and settings |
 | `rd-hello-service` | Example service and probe client |
 
 Buildroot also provides BusyBox and a C library in the initramfs. RustDroid binaries are static and
@@ -78,6 +82,11 @@ do not use them, except that `rd-probe` runs BusyBox `poweroff` in the shutdown 
 
 Only the compositor reaches the screen and input devices. It gives each event to one window: the
 one pressed, or for keys the focused one.
+
+## Opening applications
+
+The launcher publishes the application's name on the `ui.open` event topic. The application, already
+running, then creates its window. Init starts every process; there is no application manager yet.
 
 ## Services
 

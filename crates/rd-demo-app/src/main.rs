@@ -1,4 +1,5 @@
-//! A minimal application: one coloured window that marks where it is clicked.
+//! A minimal application: one coloured window that marks where it is clicked. It opens when the
+//! launcher asks.
 //! Usage: `rd-demo NAME X Y RRGGBB`.
 
 #[cfg(target_os = "linux")]
@@ -17,6 +18,7 @@ fn main() {
         println!("usage: rd-demo NAME X Y RRGGBB");
         std::process::exit(2);
     };
+    rd_ui::wait_open(&mut rd_ui::watch_open("demo"));
     loop {
         // Fails while the compositor is away; a new session creates a new window.
         let Err(error) = linux::session(&name, x, y, colour);

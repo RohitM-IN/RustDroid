@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Drives QEMU through QMP: clicks two application windows and reads the screen back."""
+"""Drives QEMU through QMP: uses the launcher, settings and two windows, and reads the screen."""
 import json
 import pathlib
 import socket
+import struct
 import sys
 import time
+import zlib
 
 log, qmp_path, colour = pathlib.Path(sys.argv[1]), sys.argv[2], bytes.fromhex(sys.argv[3])
 SCREEN = pathlib.Path("/tmp/rd-screen.ppm")
@@ -55,8 +57,7 @@ def move(x, y):
             events=[{"type": "abs", "data": {"axis": a, "value": v}} for a, v in axes])
 
 
-wait_for("both application windows",
-         lambda: all(logged(f"[APP {n}] window ready")() for n in "ab"))
+wait_for("the launcher", logged("[LAUNCHER] shown"))
 # The boot test also checks that services can call each other.
 wait_for("a round of service calls", logged("[PROBE] ok #1:"))
 connection = socket.socket(socket.AF_UNIX)
@@ -72,6 +73,26 @@ width, height, _ = screenshot()
 def pixel(pixels, column, row):
     at = 3 * (row * width + column)
     return pixels[at:at + 3]
+
+
+def save(name):
+    """Keeps a PNG of the screen in dist/screens, for people to look at."""
+    pixels = screenshot()[2]
+    rows = b"".join(b"\0" + pixels[3 * width * r:3 * width * (r + 1)] for r in range(height))
+    chunk = lambda kind, data: (struct.pack(">I", len(data)) + kind + data
+                                + struct.pack(">I", zlib.crc32(kind + data)))
+    path = log.parent / "screens" / f"{name}.png"
+    path.parent.mkdir(exist_ok=True)
+    path.write_bytes(b"\x89PNG\r\n\x1a\n"
+                     + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+                     + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+
+
+def inked(x, y, w, h, background):
+    """How many pixels of an area differ from its background: a sign of drawn text."""
+    pixels = screenshot()[2]
+    return sum(pixel(pixels, c, r) != background
+               for r in range(y, y + h) for c in range(x, x + w))
 
 
 def shows(expected):
@@ -90,9 +111,34 @@ def click(x, y):
                 events=[{"type": "btn", "data": {"down": down, "button": "left"}}])
 
 
+BLUE, DARK = colour, bytes.fromhex("202830")
+TILE, PAPER = bytes.fromhex("e0e6ee"), bytes.fromhex("f4f4f4")
+
+wait_for("the home screen", shows({(100, 500): BLUE, (50, 130): TILE, (330, 130): TILE}))
+if inked(64, 182, 180, 36, TILE) < 200:
+    fail("the Settings tile has no label")
+save("launcher")
+
+click(160, 200)
+wait_for("settings to open", logged("[SETTINGS] opened"))
+wait_for("the settings screen", shows({(1200, 780): PAPER}))
+if inked(40, 130, 500, 120, PAPER) < 500:
+    fail("settings shows no information")
+save("settings")
+
+click(200, 635)
+wait_for("the theme to change", logged("[SETTINGS] theme = dark"))
+click(120, 60)
+wait_for("settings to close", logged("[SETTINGS] closed"))
+wait_for("the home screen in the new theme", shows({(100, 500): DARK, (50, 130): TILE}))
+
+click(440, 200)
+wait_for("both application windows",
+         lambda: all(logged(f"[APP {n}] window ready")() for n in "ab"))
 # Window a is at 200,150 and b at 450,300, both 400x300. They overlap around 460,310.
 wait_for("the windows and background on screen",
-         shows({(210, 160): RED, (840, 590): GREEN, (100, 100): colour}))
+         shows({(210, 160): RED, (840, 590): GREEN, (100, 100): DARK}))
+save("windows")
 
 # Clicking a raises it over b.
 click(250, 200)
@@ -116,10 +162,11 @@ wait_for("b to get the key", logged("[APP b] key 30"))
 if logged("[APP a] key 30")():
     fail("an unfocused window received a key")
 
-# Pressing the background removes focus, and draws the cursor there.
+# Pressing the home screen takes focus away, without covering the windows.
 click(100, 100)
 wait_for("b to lose focus", logged("[APP b] focused: false"))
-wait_for("the cursor", shows({(100, 100): bytes(3), (101, 103): WHITE}))
+wait_for("the cursor, with the windows still in front",
+         shows({(100, 100): bytes(3), (101, 103): WHITE, (460, 310): GREEN}))
 
-print(f"[PASS] stacking, focus and input routing between two windows on {width}x{height}")
+print(f"[PASS] launcher, settings, stacking, focus and input routing on {width}x{height}")
 command("quit")

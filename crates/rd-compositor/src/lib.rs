@@ -33,6 +33,8 @@ struct Surface {
 pub struct Manager {
     screen: (u32, u32),
     background: u32,
+    /// Surfaces of this user stay beneath all others.
+    home: Option<u32>,
     /// Bottom first.
     surfaces: Vec<Surface>,
     last_id: u32,
@@ -48,6 +50,7 @@ impl Manager {
         Self {
             screen: (width, height),
             background,
+            home: None,
             surfaces: Vec::new(),
             last_id: 0,
             focus: None,
@@ -55,6 +58,12 @@ impl Manager {
             pointer: None,
             events: HashMap::new(),
         }
+    }
+
+    /// Keeps the surfaces of the launcher's user at the bottom.
+    pub fn with_home(mut self, uid: u32) -> Self {
+        self.home = Some(uid);
+        self
     }
 
     pub fn screen(&self) -> (u32, u32) {
@@ -75,12 +84,17 @@ impl Manager {
             return Err(CallError::Failed("too many surfaces".into()));
         }
         self.last_id += 1;
-        self.surfaces.push(Surface {
+        let surface = Surface {
             id: self.last_id,
             owner,
             at,
             pixels: None,
-        });
+        };
+        if Some(owner.uid) == self.home {
+            self.surfaces.insert(0, surface);
+        } else {
+            self.surfaces.push(surface);
+        }
         self.events.entry(owner).or_default();
         Ok(self.last_id)
     }
@@ -175,7 +189,8 @@ impl Manager {
 
     /// Pressing on a surface raises and focuses it; pressing elsewhere removes focus.
     fn focus_on(&mut self, id: Option<u32>) {
-        if let Some(index) = self.surfaces.iter().position(|s| Some(s.id) == id) {
+        let raisable = |s: &Surface| Some(s.id) == id && Some(s.owner.uid) != self.home;
+        if let Some(index) = self.surfaces.iter().position(raisable) {
             let surface = self.surfaces.remove(index);
             self.surfaces.push(surface);
         }
@@ -383,5 +398,25 @@ mod tests {
         }
         assert!(m.create(A, at(1)).is_err());
         assert!(m.create(B, at(1)).is_ok());
+    }
+
+    #[test]
+    fn the_home_surface_stays_at_the_bottom() {
+        let mut m = Manager::new(100, 100, 0).with_home(B.uid);
+        let a = window(&mut m, A, 0);
+        // Created later, and then clicked: still beneath.
+        window(&mut m, B, 40);
+        click(&mut m, 90);
+        drain(&mut m, B);
+        click(&mut m, 50);
+        assert!(
+            drain(&mut m, B)
+                .iter()
+                .all(|e| matches!(e, Event::Focus { .. }))
+        );
+        assert!(drain(&mut m, A).contains(&Event::Focus {
+            surface: a,
+            focused: true
+        }));
     }
 }

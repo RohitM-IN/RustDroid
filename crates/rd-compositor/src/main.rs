@@ -14,6 +14,7 @@ mod linux {
     use rd_compositor::{Manager, Owner};
     use rd_hal::{DisplayHal, InputHal};
     use rd_hal_linux::{Evdev, Kms};
+    use rd_interfaces::ids;
     use rd_interfaces::window::{Commit, Create, Destroy, Info, NAME, NextEvent};
     use rd_ipc_core::{CallError, Method, dispatch};
     use std::io;
@@ -50,7 +51,7 @@ mod linux {
         let info = screen.info()?;
         let shared = Arc::new(Shared {
             state: Mutex::new(State {
-                manager: Manager::new(info.width, info.height, BACKGROUND),
+                manager: Manager::new(info.width, info.height, BACKGROUND).with_home(ids::LAUNCHER),
                 dirty: true,
             }),
             changed: Condvar::new(),

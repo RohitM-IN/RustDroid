@@ -9,6 +9,7 @@ workspace = true
 
 [dependencies]
 rd-interfaces.workspace = true
+rd-ui.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 rd-buffer.workspace = true

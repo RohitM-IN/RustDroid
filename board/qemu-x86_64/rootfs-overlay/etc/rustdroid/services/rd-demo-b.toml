@@ -1,4 +1,4 @@
-# Stands in for an application until there is a launcher.
+# An example application; it waits to be opened from the launcher.
 name = "rd-demo-b"
 exec = "/usr/bin/rd-demo"
 uid = 10001

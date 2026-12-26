@@ -1,0 +1,4 @@
+name = "rd-settings"
+exec = "/usr/bin/rd-settings"
+uid = 911
+after = ["rd-launcher", "rd-netd", "rd-storaged"]

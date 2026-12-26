@@ -4,7 +4,8 @@
 use rd_interfaces::log::{self, Level};
 use rd_interfaces::manager::{self, Lookup, Register, Registration};
 use rd_ipc_core::{CallError, Request};
-use rd_ipc_local::{Client, ClientError, Limits, Peer, Server};
+pub use rd_ipc_local::Client;
+use rd_ipc_local::{ClientError, Limits, Peer, Server};
 use std::os::fd::OwnedFd;
 use std::path::PathBuf;
 use std::time::Duration;

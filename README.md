@@ -3,9 +3,9 @@
 An independent mobile operating system with a Rust userspace on the Linux kernel.
 It is not an AOSP fork, an Android derivative or a launcher.
 
-**Status:** v0.3 in development. It boots in QEMU to a Rust PID 1 that supervises system services,
-each under its own user, which talk over typed IPC and reach the screen, keyboard, storage and
-network through hardware interfaces. There is no window system or application support yet.
+**Status:** v0.4. It boots in QEMU to a home screen with a settings app, drawn by its own compositor,
+on a Rust userspace with per-service users and typed IPC. There is no application platform yet
+(install, lifecycle, permissions), and it runs only in the emulator.
 
 ## Quick start
 
@@ -26,6 +26,7 @@ docker compose run --rm dev scripts/test-qemu.sh    # automated boot and restart
 - [Roadmap](docs/ROADMAP.md)
 - [Decisions](docs/DECISIONS.md)
 - [IPC protocol](docs/IPC.md)
+- [Display plan](docs/DISPLAY-PLAN.md)
 
 ## License
 

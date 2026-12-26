@@ -23,5 +23,7 @@
 | 19 | DRM/KMS through the `drm` crate, replacing the framebuffer | Current, MIT, safe API. Fork and `[patch]` it if we need changes |
 | 20 | Own compositor instead of Smithay | Smithay needs C libraries, which static musl userspace avoids |
 | 21 | `tiny-skia` and `fontdue` instead of Slint | Slint's royalty-free licence excludes embedded systems |
+| 22 | Only `fontdue` so far, with DejaVu Sans | Rectangles and text are all the screens need |
+| 23 | Applications open on an event; init starts them | No application manager until v0.5 |
 
 Open: target ARM64 device, and native application format (the manifest format is not fixed).

@@ -1,0 +1,4 @@
+name = "rd-launcher"
+exec = "/usr/bin/rd-launcher"
+uid = 910
+after = ["rd-compositor", "rd-configd", "rd-eventd"]

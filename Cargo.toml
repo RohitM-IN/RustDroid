@@ -3,12 +3,14 @@ resolver = "3"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 license = "Apache-2.0"
 
 [workspace.dependencies]
 rd-buffer = { path = "crates/rd-buffer" }
+rd-apps = { path = "crates/rd-apps" }
+rd-ui = { path = "crates/rd-ui" }
 rd-common = { path = "crates/rd-common" }
 rd-platform-api = { path = "crates/rd-platform-api" }
 rd-platform-linux = { path = "crates/rd-platform-linux" }
@@ -23,6 +25,7 @@ rd-ipc-core = { path = "crates/rd-ipc-core" }
 # MIT. If we need changes, fork it and override it with `[patch.crates-io]`.
 drm = "0.15"
 evdev = "0.13"
+fontdue = "0.9"
 rustix = { version = "1.1", features = ["fs", "net"] }
 nix = { version = "0.30", features = ["fs", "mount", "process", "reboot", "signal", "socket"] }
 postcard = { version = "1", default-features = false, features = ["alloc"] }

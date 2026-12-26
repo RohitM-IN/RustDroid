@@ -1,9 +1,14 @@
 # v0.4 display plan
 
-Status: approved; steps 1 to 4 done.
+Status: approved; all five steps done.
 
-`rd-compositor` replaces both the display and input services. Known limits: any application may
-cover any part of the screen, windows cannot be moved, and every change redraws the whole screen.
+`rd-compositor` replaces both the display and input services. The launcher and settings are system
+services (users 910 and 911) rather than applications, because only system services may ask an
+application to open or change settings; example applications use 10000 and up. Text uses `fontdue`
+with DejaVu Sans; `tiny-skia` was not needed.
+
+Known limits: any application may cover any part of the screen, windows cannot be moved, and every
+change redraws the whole screen.
 
 ## Goal
 
