@@ -1,0 +1,39 @@
+# Building and testing
+
+## Environment
+
+Everything runs in the container defined by [docker/Dockerfile](../docker/Dockerfile):
+Ubuntu 24.04, Rust 1.96.0, Buildroot 2026.02.3 and QEMU. CI uses the same image.
+
+Build output (Cargo target, Buildroot tree, downloads) lives in the `work` Docker volume, because
+Buildroot needs a case-sensitive Linux filesystem. Only final artifacts are written to `dist/`.
+
+## Commands
+
+Prefix each with `docker compose run --rm dev`.
+
+| Command | Does |
+|---|---|
+| `scripts/test-host.sh` | Format, Clippy, unit tests, static-link check |
+| `scripts/build.sh` | Builds userspace, kernel and initramfs |
+| `scripts/qemu.sh` | Boots on the serial console (exit: Ctrl+A, X) |
+| `scripts/test-qemu.sh restart` | 60 s boot test including service restart |
+| `scripts/test-qemu.sh soak` | 10 min stability test |
+
+`scripts/build.sh` uses 8 parallel jobs; override with `-e JOBS=4` on `docker compose run` if
+Docker runs out of memory.
+
+## Output
+
+- `dist/rustdroid-kernel`
+- `dist/rustdroid-initramfs.cpio.gz`
+- `dist/qemu-*.log`
+
+## Clean rebuild
+
+`docker compose down --volumes` deletes the `work` volume, including downloads. Remove `dist/` too.
+
+## Editing on Windows
+
+`cargo check` and `cargo test` work natively, but Linux-only code is compiled out there.
+Use `scripts/test-host.sh` in the container as the real check.

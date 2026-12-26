@@ -1,0 +1,6 @@
+# Applied on top of Buildroot's qemu_x86_64_defconfig.
+BR2_TARGET_ROOTFS_CPIO=y
+BR2_TARGET_ROOTFS_CPIO_GZIP=y
+# BR2_TARGET_ROOTFS_EXT2 is not set
+BR2_ROOTFS_POST_BUILD_SCRIPT="/src/scripts/post-build.sh"
+BR2_ROOTFS_POST_IMAGE_SCRIPT=""

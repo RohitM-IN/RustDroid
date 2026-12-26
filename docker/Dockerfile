@@ -1,0 +1,28 @@
+FROM ubuntu:24.04
+
+ARG RUST_VERSION=1.96.0
+ARG BUILDROOT_VERSION=2026.02.3
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    bash bc binutils build-essential bzip2 ca-certificates cpio curl diffutils file \
+    findutils git gzip libncurses-dev patch perl python3 qemu-system-x86 rsync sed tar \
+    unzip wget which xz-utils \
+    && rm -rf /var/lib/apt/lists/*
+
+ENV RUSTUP_HOME=/usr/local/rustup CARGO_HOME=/usr/local/cargo PATH=/usr/local/cargo/bin:$PATH
+RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+    | sh -s -- -y --no-modify-path --profile minimal --default-toolchain ${RUST_VERSION} \
+        -c rustfmt -c clippy -t x86_64-unknown-linux-musl
+
+RUN git clone --depth 1 --branch ${BUILDROOT_VERSION} \
+    https://gitlab.com/buildroot.org/buildroot.git /opt/buildroot
+
+# Buildroot refuses to build some host tools as root.
+# Uses the image's existing uid 1000 user.
+RUN \
+    mkdir -p /work/target /work/br-output /work/dl /work/cargo \
+    && chown -R ubuntu:ubuntu /work
+
+ENV CARGO_HOME=/work/cargo CARGO_TARGET_DIR=/work/target BR2_DL_DIR=/work/dl
+USER ubuntu
+WORKDIR /src

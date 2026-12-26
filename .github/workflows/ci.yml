@@ -1,0 +1,18 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  build-and-boot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      # The container user is uid 1000.
+      - run: sudo chown -R 1000:1000 .
+      - run: docker compose build
+      - run: docker compose run --rm -T dev bash -c "scripts/test-host.sh && scripts/build.sh && scripts/test-qemu.sh restart"

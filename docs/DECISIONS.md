@@ -1,0 +1,17 @@
+# Decisions
+
+| # | Decision | Reason |
+|---|---|---|
+| 1 | Linux kernel first; no custom kernel | Drivers, power management and hardware support |
+| 2 | Independent OS, not an AOSP fork | Keeps control of the architecture |
+| 3 | Buildroot for kernel and initramfs | Reproducible QEMU images without hand-configuring Linux |
+| 4 | Static musl userspace | No dependency on a target C library |
+| 5 | Docker as the build environment, replacing native WSL2 setup | Pinned, reproducible, shared with CI |
+| 6 | `rd-init` mounts `/dev`, `/proc`, `/sys` itself | Booting with `rdinit=` skips Buildroot's mount script |
+| 7 | `rd-init` reaps orphaned processes from the start | PID 1 inherits them; otherwise zombies accumulate |
+| 8 | `unsafe` is forbidden workspace-wide; `nix` provides system calls | Revisit only with a documented safety argument |
+| 9 | Rust linker default instead of `musl-gcc` | No C dependencies; avoids linker mismatch with static-PIE |
+| 10 | No default Cargo build target | Keeps `cargo test` usable on any host; scripts pass `--target` |
+| 11 | Add crates only when they have code | Avoids dozens of empty placeholders |
+
+Open: target ARM64 device, and native application format (the manifest format is not fixed).

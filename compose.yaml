@@ -1,0 +1,12 @@
+services:
+  dev:
+    build: docker
+    image: rustdroid-dev
+    init: true
+    volumes:
+      - .:/src
+      # Buildroot needs a case-sensitive Linux filesystem, so build output stays out of /src.
+      - work:/work
+
+volumes:
+  work:
