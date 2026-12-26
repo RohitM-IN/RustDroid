@@ -65,6 +65,7 @@ QEMU x86-64
 | `rd-hal-services` | Storage and network daemons |
 | `rd-compositor` | Window manager and `rustdroid.window` |
 | `rd-sketch` | Drawing application |
+| `rd-package` | Application package format and `rd-pack` ([PACKAGES.md](PACKAGES.md)) |
 | `rd-ui` | Text, rectangles and windows for applications |
 | `rd-apps` | Launcher and settings |
 | `rd-hello-service` | Example service and probe client |
@@ -125,5 +126,5 @@ A service that exits is restarted after 1 s, doubling to 30 s while it keeps fai
 | Hardware | Traits per device class, implementations per platform |
 | Graphics | Drawing and text with `tiny-skia` and `fontdue` ([DISPLAY-PLAN.md](DISPLAY-PLAN.md)) |
 | Security | UID per app, namespaces, seccomp, SELinux, signed packages |
-| Packages | Native `.rdpkg` format with signed, rollback-resistant updates |
+| Packages | Installing `.rdpkg` files, with rollback-resistant updates |
 | Android | AOSP components (ART, framework) behind a compatibility layer |

@@ -27,5 +27,6 @@
 | 23 | Applications open on an event; init starts them | No application manager until v0.5 |
 | 24 | Own dark-first design, Inter type, shapes drawn in `rd-ui` | A distinct look without a toolkit |
 | 25 | Commits and redraws cover only changed areas | Software drawing cannot afford whole frames for each pointer move |
+| 26 | A package is a tar archive with an Ed25519 signature appended | The signature is checked before anything parses the archive |
 
-Open: target ARM64 device, and native application format (the manifest format is not fixed).
+Open: target ARM64 device.

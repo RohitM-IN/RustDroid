@@ -24,6 +24,9 @@ rd-system-services = { path = "crates/rd-system-services" }
 rd-ipc-core = { path = "crates/rd-ipc-core" }
 # MIT. If we need changes, fork it and override it with `[patch.crates-io]`.
 drm = "0.15"
+ed25519-dalek = "3"
+getrandom = "0.4"
+tar = { version = "0.4", default-features = false }
 evdev = "0.13"
 fontdue = "0.9"
 rustix = { version = "1.1", features = ["fs", "net"] }

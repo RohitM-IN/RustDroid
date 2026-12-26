@@ -1,0 +1,52 @@
+# Application packages
+
+A package (`.rdpkg`) is a tar archive followed by its developer's signature. It is built, signed
+and checked by `crates/rd-package`; nothing installs one yet.
+
+## Making one
+
+Put these in a directory:
+
+| Path | Contents |
+|---|---|
+| `manifest.toml` | Who the application is (below) |
+| `app` | The program: a static Linux executable |
+| `assets/` | Optional data files |
+
+```toml
+id = "com.example.notes"    # two or more lowercase parts; never changes
+name = "Notes"              # shown in the launcher, at most 30 characters
+version = 1                 # an update must be higher
+permissions = []            # "network-state", "storage-info"
+```
+
+Then, from the repository:
+
+```sh
+cargo run -p rd-package -- keygen developer.key
+cargo run -p rd-package -- build my-app developer.key notes.rdpkg
+cargo run -p rd-package -- verify notes.rdpkg
+```
+
+Keep `developer.key` secret and backed up, and out of version control. Updates must be signed with
+the same key; a lost key cannot be replaced.
+
+## Format
+
+| Bytes | Field |
+|---|---|
+| n | tar (ustar) archive |
+| 8 | `RDPKG001` |
+| 32 | Developer's Ed25519 public key |
+| 64 | Signature of `rustdroid package 1\0` followed by the archive |
+
+## What is refused
+
+The signature is checked before the archive is read. Developers sign with their own keys, so a
+valid signature identifies the developer and does not make the contents trustworthy:
+
+- Anything but ordinary files: links, devices, directories, long-name and sparse extensions.
+- Paths other than `manifest.toml`, `app` and `assets/...`; `..`, hidden names, over 100 bytes.
+- A path listed twice, or a file that is also another's directory.
+- More than 256 files, or a package over 32 MiB.
+- A missing or invalid manifest, or a program that is not an ELF executable.
