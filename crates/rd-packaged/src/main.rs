@@ -35,7 +35,10 @@ mod linux {
         let Ok(found) = std::fs::read_dir(BUNDLED) else {
             return;
         };
-        for path in found.filter_map(|entry| Some(entry.ok()?.path())) {
+        // In a fixed order, so that each image gives them the same user IDs.
+        let mut paths: Vec<_> = found.filter_map(|entry| Some(entry.ok()?.path())).collect();
+        paths.sort();
+        for path in paths {
             let installed = std::fs::read(&path)
                 .map_err(|e| e.to_string())
                 .and_then(|package| store.install_bundled(&package));

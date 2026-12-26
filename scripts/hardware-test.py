@@ -112,7 +112,8 @@ def click(x, y):
 
 
 # Flat spots on the two application icons, clear of their drawings.
-ICONS = {(67, 780): bytes.fromhex("6d5bd0"), (229, 780): bytes.fromhex("2f9e6b")}
+ICONS = {(67, 780): bytes.fromhex("6d5bd0"), (229, 780): bytes.fromhex("c2417a"),
+         (391, 780): bytes.fromhex("2f9e6b")}
 # A corner of the wallpaper away from both glows.
 CORNER = (700, 1350)
 # The middle of the system bar's handle, and its colour in each theme.
@@ -179,7 +180,7 @@ wait_for("a light home screen", brightness(600, 765))
 save("launcher-light")
 
 # The installed application: open, leave with Home, and come back.
-click(279, 780)
+click(441, 780)
 wait_for("the sketch app to open", logged("[SKETCH] opened"))
 wait_for("an empty page", shows({(360, 500): PAPER}))
 wait_for("the bar above the application", shows({HANDLE: LIGHT_HANDLE}))
@@ -199,7 +200,7 @@ save("sketch")
 home()
 wait_for("sketch to leave the screen", logged("[SKETCH] visible: false"))
 wait_for("the home screen again", shows(ICONS))
-click(279, 780)
+click(441, 780)
 wait_for("sketch to return", logged("[SKETCH] visible: true"))
 wait_for("the drawing still there", shows({(360, 640): RED, (200, 420): INK}))
 if log.read_text(errors="replace").count("Started com.rustdroid.sketch") != 1:
@@ -212,5 +213,54 @@ wait_for("clear", shows({(200, 420): PAPER}))
 home()
 wait_for("the home screen at the end", shows(ICONS))
 
-print(f"[PASS] launcher, settings and an installed application on {width}x{height}")
+# Permissions: refused when asked, allowed in settings, then taken back.
+def open_info(expected):
+    before = log.read_text(errors="replace").count(expected)
+    click(279, 780)
+    return lambda: log.read_text(errors="replace").count(expected) > before
+
+
+def toggle(expected):
+    click(117, 780)
+    time.sleep(2)
+    click(360, 1106)
+    wait_for("the permissions page", logged("[SETTINGS] permissions"))
+    time.sleep(1)
+    click(360, 332)
+    wait_for("the change", logged(expected))
+    home()
+    wait_for("home from settings", shows(ICONS))
+
+
+def answer(y, what):
+    wait_for("the question", logged(f"[DIALOG] asking com.rustdroid.info {what}"))
+    time.sleep(1)
+    save(f"dialog-{what}")
+    click(360, y)
+
+
+click(279, 780)
+wait_for("device info to open", logged("[INFO] opened"))
+time.sleep(1)
+click(360, 464)
+answer(1158, "network-state")
+wait_for("the refusal", logged("[INFO] network: denied"))
+click(360, 864)
+answer(1054, "storage-info")
+wait_for("the storage figures", logged("[INFO] storage: granted"))
+save("info")
+home()
+wait_for("home from device info", shows(ICONS))
+
+toggle("[SETTINGS] com.rustdroid.info network-state = true")
+wait_for("the permission to take effect", open_info("[INFO] network: granted"))
+home()
+wait_for("home again", shows(ICONS))
+toggle("[SETTINGS] com.rustdroid.info network-state = false")
+wait_for("the permission to be taken back", open_info("[INFO] network: denied"))
+save("info-revoked")
+home()
+wait_for("home at last", shows(ICONS))
+
+print(f"[PASS] launcher, settings, applications and permissions on {width}x{height}")
 command("quit")

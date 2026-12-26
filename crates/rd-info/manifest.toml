@@ -1,0 +1,5 @@
+# Shows what an application may see once the user agrees.
+id = "com.rustdroid.info"
+name = "Device info"
+version = 1
+permissions = ["network-state", "storage-info"]

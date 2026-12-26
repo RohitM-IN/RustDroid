@@ -9,7 +9,7 @@ case $MODE in
     restart)  DURATION=60;  ARGS=(--test restart) ;;
     shutdown) DURATION=90;  ARGS=(--test shutdown); EXPECTED=0 ;;
     soak)     DURATION=600; ARGS=() ;;
-    hardware) DURATION=90;  ARGS=(); EXPECTED=0 ;;
+    hardware) DURATION=150; ARGS=(); EXPECTED=0 ;;
     persist)  DURATION=90;  ARGS=(--test persist); EXPECTED=0 ;;
     *) echo "usage: $0 [restart|shutdown|persist|hardware|soak]"; exit 2 ;;
 esac
@@ -39,7 +39,7 @@ fi
 if [[ $MODE == persist ]]; then
     ((STATUS == 0)) || fail "first boot ended with status $STATUS"
     (($(count "[PROBE] boot.count = 1") == 1)) || fail "first boot did not count"
-    (($(count "[PROBE] packages: installed version 1 as uid 10101") == 1)) || fail "package not installed"
+    (($(count "[PROBE] packages: installed version 1 as uid 10102") == 1)) || fail "package not installed"
     STATUS=0
     timeout "$DURATION" scripts/qemu.sh "${ARGS[@]}" </dev/null >"$LOG" 2>&1 || STATUS=$?
 fi
@@ -56,7 +56,7 @@ fi
 (($(count "[BOOT] Data partition mounted") == 1)) || fail "data partition not mounted"
 (($(count "uid 901)") >= 1)) || fail "services not unprivileged"
 
-SERVICES=(rd-servicemanager rd-logd rd-configd rd-eventd rd-hello-service rd-probe rd-probe-app rd-packaged rd-appmanager rd-bar
+SERVICES=(rd-servicemanager rd-logd rd-configd rd-eventd rd-hello-service rd-probe rd-probe-app rd-packaged rd-appmanager rd-bar rd-permissiond rd-dialog
           rd-compositor rd-storaged rd-netd
           rd-launcher rd-settings)
 case $MODE in
@@ -77,7 +77,7 @@ case $MODE in
         ;;
     persist)
         (($(count "[PROBE] boot.count = 2") == 1)) || fail "configuration was not kept"
-        (($(count "[PROBE] packages: kept version 1 as uid 10101") == 1)) || fail "package was not kept"
+        (($(count "[PROBE] packages: kept version 1 as uid 10102") == 1)) || fail "package was not kept"
         (($(count "[PROBE] packages: updated to 2, downgrade refused true, stranger refused true, 0 left") == 1)) ||
             fail "package update or removal"
         ;;

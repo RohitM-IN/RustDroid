@@ -61,7 +61,8 @@ in `/run/rd`, and clients look names up there.
 | `rustdroid.window` | `Info`, `Create`, `Commit` (a changed area), `Destroy`, `NextEvents`, `SetForeground` |
 | `rustdroid.storage` | `Volumes` |
 | `rustdroid.network` | `Interfaces` |
-| `rustdroid.apps` | `Open`, `Home`, `List` |
+| `rustdroid.apps` | `Open`, `Home`, `List`, `Current` |
+| `rustdroid.permissions` | `Request`, `Check`, `Wait`, `Decide`, `List` |
 | `rustdroid.init` (socket `init.sock`) | `Start`, `Stop`, `Running` |
 | `rustdroid.packages` | `Install` (with the package file), `Remove`, `List` |
 

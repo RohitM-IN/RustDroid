@@ -54,6 +54,7 @@ mod linux {
                 manager: Manager::new(info.width, info.height, BACKGROUND)
                     .with_home(ids::LAUNCHER)
                     .with_bar(ids::BAR)
+                    .with_dialog(ids::DIALOG)
                     .with_apps(),
                 dirty: true,
             }),

@@ -518,6 +518,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "rd-info"
+version = "0.4.0"
+dependencies = [
+ "rd-interfaces",
+ "rd-ipc-core",
+ "rd-ipc-local",
+ "rd-service",
+ "rd-ui",
+]
+
+[[package]]
 name = "rd-init"
 version = "0.4.0"
 dependencies = [
@@ -578,6 +589,15 @@ dependencies = [
  "rd-package",
  "rd-service",
  "rustix",
+]
+
+[[package]]
+name = "rd-permissiond"
+version = "0.4.0"
+dependencies = [
+ "rd-interfaces",
+ "rd-ipc-core",
+ "rd-service",
 ]
 
 [[package]]

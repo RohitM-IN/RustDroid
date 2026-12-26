@@ -17,8 +17,9 @@ fn main() {}
 mod linux {
     use rd_apps::{Backdrop, SCREEN, card, centred, settings};
     use rd_common::{OS_NAME, OS_VERSION};
+    use rd_interfaces::permissions::{AppPermissions, Decide, List, NETWORK_STATE, State};
     use rd_interfaces::window::{Event, Placement};
-    use rd_interfaces::{config, network, storage};
+    use rd_interfaces::{config, network, permissions, storage};
     use rd_service::{Error, connect};
     use rd_ui::theme::Theme;
     use rd_ui::{Canvas, Fonts, Rect, Window};
@@ -37,7 +38,7 @@ mod linux {
     fn information() -> Result<Information, Error> {
         let mut interfaces = connect(network::NAME)?.invoke::<network::Interfaces>(&())?;
         interfaces.retain(|i| i.name != "lo");
-        interfaces.truncate(3);
+        interfaces.truncate(2);
         let mut volumes = connect(storage::NAME)?.invoke::<storage::Volumes>(&())?;
         volumes.truncate(3);
         Ok(Information {
@@ -119,6 +120,20 @@ mod linux {
             canvas.round(Rect::new(68, at + 72, filled, 12), 6.0, theme.accent, 255);
         }
 
+        let area = settings::PERMISSIONS;
+        canvas.round(area, 30.0, theme.card, theme.card_alpha);
+        let x = area.x + area.width / 2;
+        let label = "App permissions";
+        centred(
+            canvas,
+            &fonts.semibold,
+            label,
+            x,
+            area.y + 14,
+            28.0,
+            theme.text,
+        );
+
         canvas.text(&fonts.semibold, "Appearance", 60, 1150, 24.0, theme.accent);
         card(canvas, theme, Rect::new(36, 1198, 648, 128));
         for (area, value, label) in [
@@ -143,6 +158,68 @@ mod linux {
         Ok(())
     }
 
+    fn granted() -> Result<Vec<AppPermissions>, Error> {
+        Ok(connect(permissions::NAME)?.invoke::<List>(&())?)
+    }
+
+    /// One row for each permission of each application.
+    fn rows(apps: &[AppPermissions]) -> Vec<(u32, &str, &str, &str, State)> {
+        apps.iter()
+            .flat_map(|a| {
+                a.permissions
+                    .iter()
+                    .map(|(p, state)| (a.uid, a.id.as_str(), a.name.as_str(), p.as_str(), *state))
+            })
+            .take(settings::ROWS)
+            .collect()
+    }
+
+    fn draw_permissions(
+        canvas: &mut Canvas,
+        backdrop: &mut Backdrop,
+        fonts: &Fonts,
+        setting: &str,
+        apps: &[AppPermissions],
+    ) {
+        let theme = &Theme::named(Some(setting));
+        backdrop.paint(canvas, theme);
+        canvas.round(settings::BACK, 44.0, theme.card, theme.card_alpha);
+        canvas.chevron_left(settings::BACK, theme.text);
+        canvas.text(&fonts.semibold, "Permissions", 40, 170, 56.0, theme.text);
+        let rows = rows(apps);
+        if rows.is_empty() {
+            let none = "No application asks for any.";
+            canvas.text(&fonts.regular, none, 60, 300, 30.0, theme.muted);
+        }
+        for (index, (_, _, name, permission, state)) in rows.into_iter().enumerate() {
+            let area = settings::row(index);
+            card(canvas, theme, area);
+            canvas.text(&fonts.semibold, name, 68, area.y + 18, 30.0, theme.text);
+            let what = if permission == NETWORK_STATE {
+                "Network connections"
+            } else {
+                "Storage space"
+            };
+            canvas.text(&fonts.regular, what, 68, area.y + 60, 24.0, theme.muted);
+            let (label, fill, colour) = match state {
+                State::Granted => ("Allowed", theme.accent, theme.on_accent),
+                State::Denied => ("Not allowed", theme.card, theme.text),
+                State::Undecided => ("Not asked", theme.card, theme.muted),
+            };
+            let pill = Rect::new(456, area.y + 24, 196, 56);
+            canvas.round(pill, 28.0, fill, 255);
+            centred(
+                canvas,
+                &fonts.semibold,
+                label,
+                554,
+                pill.y + 14,
+                24.0,
+                colour,
+            );
+        }
+    }
+
     pub fn session() -> Result<Infallible, Box<dyn std::error::Error>> {
         let fonts = Fonts::load()?;
         let (width, height) = SCREEN;
@@ -165,6 +242,8 @@ mod linux {
         draw(&mut canvas, &mut backdrop, &fonts, theme)?;
         window.show(&canvas)?;
 
+        // Set while the permissions page is showing.
+        let mut page: Option<Vec<AppPermissions>> = None;
         loop {
             for event in window.next_events()? {
                 match event {
@@ -175,7 +254,56 @@ mod linux {
                         window.show(&canvas)?;
                         println!("[SETTINGS] opened");
                     }
-                    Event::Visible { visible: false, .. } => println!("[SETTINGS] closed"),
+                    Event::Visible { visible: false, .. } => {
+                        // The main page is what opening shows.
+                        if page.take().is_some() {
+                            draw(&mut canvas, &mut backdrop, &fonts, theme)?;
+                            window.show(&canvas)?;
+                        }
+                        println!("[SETTINGS] closed");
+                    }
+                    Event::Button {
+                        x,
+                        y,
+                        pressed: false,
+                        ..
+                    } if page.is_some() => {
+                        let apps = page.take().unwrap_or_default();
+                        if settings::BACK.contains(x, y) {
+                            draw(&mut canvas, &mut backdrop, &fonts, theme)?;
+                            window.show(&canvas)?;
+                            continue;
+                        }
+                        let tapped = rows(&apps)
+                            .into_iter()
+                            .enumerate()
+                            .find(|(i, _)| settings::row(*i).contains(x, y));
+                        if let Some((_, (uid, id, _, permission, state))) = tapped {
+                            let allow = state != State::Granted;
+                            connect(permissions::NAME)?.invoke::<Decide>(&(
+                                uid,
+                                permission.to_owned(),
+                                allow,
+                            ))?;
+                            println!("[SETTINGS] {id} {permission} = {allow}");
+                        }
+                        let apps = granted()?;
+                        draw_permissions(&mut canvas, &mut backdrop, &fonts, theme, &apps);
+                        window.show(&canvas)?;
+                        page = Some(apps);
+                    }
+                    Event::Button {
+                        x,
+                        y,
+                        pressed: false,
+                        ..
+                    } if settings::PERMISSIONS.contains(x, y) => {
+                        let apps = granted()?;
+                        draw_permissions(&mut canvas, &mut backdrop, &fonts, theme, &apps);
+                        window.show(&canvas)?;
+                        page = Some(apps);
+                        println!("[SETTINGS] permissions");
+                    }
                     Event::Button {
                         x,
                         y,

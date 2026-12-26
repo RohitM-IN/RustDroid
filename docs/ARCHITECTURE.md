@@ -43,6 +43,8 @@ QEMU x86-64
             ├── rd-packaged        installs, updates and removes packages
             ├── rd-appmanager      opens applications and keeps one on screen
             ├── rd-bar             the Home bar, above everything
+            ├── rd-permissiond     what each application may see
+            ├── rd-dialog          asks the user, above the application
             ├── rd-hello-service   example service
             ├── rd-launcher        home screen
             ├── rd-settings        system information and theme
@@ -69,6 +71,8 @@ QEMU x86-64
 | `rd-sketch` | Drawing application, shipped as a package |
 | `rd-packaged` | Package service |
 | `rd-appmanager` | Application manager |
+| `rd-permissiond` | Permission service |
+| `rd-info` | Device info, an application that needs permissions |
 | `rd-package` | Application package format and `rd-pack` ([PACKAGES.md](PACKAGES.md)) |
 | `rd-ui` | Text, rectangles and windows for applications |
 | `rd-apps` | Launcher and settings |
@@ -101,6 +105,11 @@ given an ID and nothing else: the program and user come from what is installed. 
 not restarted when they exit. `/data/apps` is the one part of the data partition that may hold
 programs, and only the package service can write to it.
 
+An application may see the network list or storage figures only if its manifest declares the
+permission and the user allows it. It asks `rd-permissiond`, which has `rd-dialog` put the question
+while the application is on screen; the network and storage services check the answer on every
+call. Decisions are kept by user ID on the data partition and can be changed in Settings.
+
 Settings is part of the system: it always runs, and is shown and hidden like an application.
 Sketch ships as a package that `rd-packaged` installs at boot.
 
@@ -127,7 +136,7 @@ A service that exits is restarted after 1 s, doubling to 30 s while it keeps fai
 - Isolation is by user ID only: no namespaces, seccomp or SELinux yet. System services trust
   each other with configuration and events.
 - Services refuse applications unless they admit them: applications may look services up, use
-  windows, and read the theme setting. This does not hide what Linux shows every process, such
+  windows, read the theme setting, and use what the user has permitted. This does not hide what Linux shows every process, such
   as `/sys/class/net`, free space or `/etc/rustdroid`.
 - The root filesystem is in memory; only `/data` (a virtio disk) survives a reboot.
 - Events are polled, and only the latest 256 are kept.

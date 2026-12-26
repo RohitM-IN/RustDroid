@@ -1,0 +1,5 @@
+name = "rd-permissiond"
+exec = "/usr/bin/rd-permissiond"
+uid = 915
+data = true
+after = ["rd-appmanager", "rd-packaged"]

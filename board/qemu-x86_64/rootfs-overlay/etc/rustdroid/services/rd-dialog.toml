@@ -1,0 +1,4 @@
+name = "rd-dialog"
+exec = "/usr/bin/rd-dialog"
+uid = 916
+after = ["rd-permissiond", "rd-configd"]

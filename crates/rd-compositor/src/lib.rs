@@ -51,6 +51,8 @@ pub struct Manager {
     events: HashMap<Owner, VecDeque<Event>>,
     /// Surfaces of this user stay above all others.
     bar: Option<u32>,
+    /// Surfaces of this user stay above every application.
+    dialog: Option<u32>,
     /// Whether applications are shown only while in the foreground.
     managed: bool,
     foreground: Option<u32>,
@@ -71,6 +73,7 @@ impl Manager {
             pointer: None,
             events: HashMap::new(),
             bar: None,
+            dialog: None,
             managed: false,
             foreground: None,
             damage: vec![Placement {
@@ -94,6 +97,12 @@ impl Manager {
         self
     }
 
+    /// Keeps the surfaces of the system dialog's user above applications.
+    pub fn with_dialog(mut self, uid: u32) -> Self {
+        self.dialog = Some(uid);
+        self
+    }
+
     /// Hides applications, and settings, unless the foreground belongs to them.
     pub fn with_apps(mut self) -> Self {
         self.managed = true;
@@ -105,12 +114,13 @@ impl Manager {
         !self.managed || !application || self.foreground == Some(uid)
     }
 
-    /// Home at the bottom, then others, the foreground application and the bar.
+    /// Home at the bottom, then others, the foreground application, the dialog and the bar.
     fn restack(&mut self) {
-        let (home, bar, foreground) = (self.home, self.bar, self.foreground);
+        let (home, bar, dialog, foreground) = (self.home, self.bar, self.dialog, self.foreground);
         self.surfaces.sort_by_key(|s| match Some(s.owner.uid) {
             uid if uid == home => 0,
-            uid if uid == bar => 3,
+            uid if uid == bar => 4,
+            uid if uid == dialog => 3,
             uid if uid == foreground => 2,
             _ => 1,
         });
@@ -702,5 +712,27 @@ mod tests {
 
         assert!(m.set_foreground(None));
         assert_eq!(m.frame().layers.len(), 1);
+    }
+
+    #[test]
+    fn the_dialog_covers_the_application_that_asked() {
+        let dialog = Owner {
+            pid: 9,
+            uid: ids::DIALOG,
+        };
+        let mut m = Manager::new(100, 100, 0)
+            .with_dialog(ids::DIALOG)
+            .with_apps();
+        let asking = window(&mut m, dialog, 0);
+        window(&mut m, A, 0);
+        m.set_foreground(Some(A.uid));
+        drain(&mut m, A);
+        click(&mut m, 10);
+        assert!(drain(&mut m, A).is_empty());
+        assert!(
+            drain(&mut m, dialog)
+                .iter()
+                .any(|e| matches!(e, Event::Button { surface, .. } if *surface == asking))
+        );
     }
 }

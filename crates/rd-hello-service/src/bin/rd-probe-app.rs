@@ -23,6 +23,7 @@ fn main() {}
 
 #[cfg(target_os = "linux")]
 mod linux {
+    use rd_interfaces::permissions;
     use rd_interfaces::window::{Create, Destroy, Info, Placement, SetForeground};
     use rd_interfaces::{
         apps, config, events, hello, init, log, manager, network, storage, window,
@@ -86,6 +87,21 @@ mod linux {
             (
                 "window.foreground",
                 refused::<SetForeground>(window::NAME, &None)?,
+            ),
+            (
+                "permissions.request",
+                refused::<permissions::Request>(permissions::NAME, &"storage-info".into())?,
+            ),
+            (
+                "permissions.decide",
+                refused::<permissions::Decide>(
+                    permissions::NAME,
+                    &(10_001, "storage-info".into(), true),
+                )?,
+            ),
+            (
+                "permissions.list",
+                refused::<permissions::List>(permissions::NAME, &())?,
             ),
             // Its socket cannot even be opened.
             (

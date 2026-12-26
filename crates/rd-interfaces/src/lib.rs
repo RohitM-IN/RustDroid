@@ -260,10 +260,58 @@ pub mod apps {
         pub name: String,
     }
 
-    methods!("rustdroid.apps" version 1 {
+    methods!("rustdroid.apps" version 2 {
         Open = 0 (String) -> ();
         Home = 1 (()) -> ();
         List = 2 (()) -> Vec<App>;
+        // The application on screen.
+        Current = 3 (()) -> Option<String>;
+    });
+}
+
+pub mod permissions {
+    use super::*;
+
+    pub const NAME: &str = "rustdroid.permissions";
+
+    /// As written in a manifest.
+    pub const NETWORK_STATE: &str = "network-state";
+    pub const STORAGE_INFO: &str = "storage-info";
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+    pub enum State {
+        Granted,
+        Denied,
+        /// The user has not said. If asked just now, the answer will follow.
+        Undecided,
+    }
+
+    /// A question for the user.
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct Ask {
+        pub uid: u32,
+        pub id: String,
+        pub name: String,
+        pub permission: String,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct AppPermissions {
+        pub uid: u32,
+        pub id: String,
+        pub name: String,
+        pub permissions: Vec<(String, State)>,
+    }
+
+    methods!("rustdroid.permissions" version 1 {
+        // The caller's own, putting the question to the user if it has not been answered.
+        Request = 0 (String) -> State;
+        // Whether a user holds a permission. For services.
+        Check = 1 ((u32, String)) -> bool;
+        // The open question, once it differs from the one given. Waits a while for that.
+        Wait = 2 (Option<Ask>) -> Option<Ask>;
+        Decide = 3 ((u32, String, bool)) -> ();
+        List = 4 (()) -> Vec<AppPermissions>;
     });
 }
 
@@ -300,6 +348,8 @@ pub mod ids {
     pub const PACKAGES: u32 = 912;
     pub const APPS: u32 = 913;
     pub const BAR: u32 = 914;
+    pub const PERMISSIONS: u32 = 915;
+    pub const DIALOG: u32 = 916;
     pub const FIRST_APP: u32 = 10_000;
     /// Installed applications start here; those below are shipped with the system.
     pub const FIRST_INSTALLED: u32 = 10_100;
@@ -320,6 +370,7 @@ pub mod ids {
             super::network::NAME => Some(NETWORK),
             super::packages::NAME => Some(PACKAGES),
             super::apps::NAME => Some(APPS),
+            super::permissions::NAME => Some(PERMISSIONS),
             _ => None,
         }
     }

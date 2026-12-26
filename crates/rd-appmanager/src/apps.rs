@@ -30,6 +30,11 @@ impl Apps {
         }
     }
 
+    /// The application on screen.
+    pub fn foreground(&self) -> Option<&str> {
+        self.foreground.as_deref()
+    }
+
     /// Puts an application, which is running as `uid`, on screen.
     pub fn open(&mut self, id: &str, uid: u32, now: Instant) {
         self.home(now);

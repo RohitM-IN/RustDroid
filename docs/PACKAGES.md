@@ -68,3 +68,7 @@ is no screen for it yet.
 An application is an ordinary static program. It opens a window the size of the screen, leaves the
 bottom 72 pixels for the Home bar, and receives `Visible` events as it enters and leaves the
 foreground. `crates/rd-sketch` is an example.
+
+For a permission, list it in the manifest, and call `rustdroid.permissions` `Request` when the
+user first needs it. Call again until the answer is not `Undecided`, and expect it to be taken
+away later. `crates/rd-info` is an example.

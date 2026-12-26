@@ -14,7 +14,7 @@ fn main() {}
 #[cfg(target_os = "linux")]
 mod linux {
     use crate::apps::Apps;
-    use rd_interfaces::apps::{App, Home, List, NAME, Open, SETTINGS};
+    use rd_interfaces::apps::{App, Current, Home, List, NAME, Open, SETTINGS};
     use rd_interfaces::window::SetForeground;
     use rd_interfaces::{ids, init, packages, window};
     use rd_ipc_core::{CallError, Method, dispatch};
@@ -87,6 +87,9 @@ mod linux {
                     println!("[APPS] home");
                     Ok(())
                 }),
+                Current::ID => {
+                    dispatch::<Current>(request, |()| Ok(apps.foreground().map(str::to_owned)))
+                }
                 _ => dispatch::<List>(request, |()| {
                     let settings = App {
                         id: SETTINGS.into(),

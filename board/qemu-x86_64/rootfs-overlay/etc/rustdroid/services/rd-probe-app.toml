@@ -2,4 +2,4 @@
 name = "rd-probe-app"
 exec = "/usr/bin/rd-probe-app"
 uid = 10001
-after = ["rd-compositor", "rd-appmanager", "rd-configd", "rd-eventd", "rd-hello-service", "rd-logd", "rd-netd", "rd-storaged"]
+after = ["rd-compositor", "rd-appmanager", "rd-permissiond", "rd-configd", "rd-eventd", "rd-hello-service", "rd-logd", "rd-netd", "rd-storaged"]
