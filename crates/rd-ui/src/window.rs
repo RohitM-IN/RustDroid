@@ -1,6 +1,6 @@
 //! A window on the compositor, and the request to open one.
 
-use crate::{Canvas, OPEN_TOPIC};
+use crate::{Canvas, OPEN_TOPIC, changes};
 use rd_buffer::Buffer;
 use rd_interfaces::events::{Publish, Since};
 use rd_interfaces::window::{Commit, Create, Destroy, Event, NAME, NextEvent, Placement};
@@ -15,6 +15,9 @@ use std::time::Duration;
 pub struct Window {
     surface: u32,
     buffer: Buffer,
+    size: (u32, u32),
+    /// What the compositor has, to send only what differs.
+    shown: Vec<u8>,
     events: rd_service::Client,
 }
 
@@ -25,14 +28,40 @@ impl Window {
         Ok(Self {
             surface,
             buffer: Buffer::new(at.width, at.height)?,
+            size: (at.width, at.height),
+            shown: Vec::new(),
             events,
         })
     }
 
-    /// Shows a canvas of the window's size.
-    pub fn show(&self, canvas: &Canvas) -> Result<(), Error> {
-        self.buffer.write(canvas.pixels())?;
-        connect(NAME)?.invoke_with_files::<Commit>(&self.surface, &[self.buffer.as_fd()])?;
+    /// Shows a canvas of the window's size. Only the areas that changed are copied.
+    pub fn show(&mut self, canvas: &Canvas) -> Result<(), Error> {
+        let pixels = canvas.pixels();
+        let areas = changes(&self.shown, pixels, self.size);
+        for &area in &areas {
+            self.buffer
+                .write_area(pixels, area.x, area.y, area.width, area.height)?;
+            let placed = Placement {
+                x: area.x,
+                y: area.y,
+                width: area.width,
+                height: area.height,
+            };
+            connect(NAME)?
+                .invoke_with_files::<Commit>(&(self.surface, placed), &[self.buffer.as_fd()])?;
+        }
+        if self.shown.len() != pixels.len() {
+            self.shown = pixels.to_vec();
+            return Ok(());
+        }
+        let stride = self.size.0 as usize * 4;
+        for area in areas {
+            let width = area.width as usize * 4;
+            for y in area.y..area.y + area.height {
+                let at = y as usize * stride + area.x as usize * 4;
+                self.shown[at..at + width].copy_from_slice(&pixels[at..at + width]);
+            }
+        }
         Ok(())
     }
 

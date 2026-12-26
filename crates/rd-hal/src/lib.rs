@@ -2,6 +2,7 @@
 
 use rd_interfaces::network::Interface;
 use rd_interfaces::storage::Volume;
+use rd_interfaces::window::Placement;
 use std::io;
 use std::sync::Arc;
 
@@ -23,6 +24,9 @@ pub struct Layer {
     pub pixels: Arc<Vec<u8>>,
 }
 
+/// The room the drawn pointer takes to the right of and below its position.
+pub const POINTER_SIZE: (u32, u32) = (16, 24);
+
 /// Everything that is on screen.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Frame {
@@ -32,6 +36,8 @@ pub struct Frame {
     pub layers: Vec<Layer>,
     /// The pointer, scaled to the full `u16` range, if it should be drawn.
     pub pointer: Option<(u16, u16)>,
+    /// The areas that differ from the frame before. Only these need drawing.
+    pub damage: Vec<Placement>,
 }
 
 pub trait DisplayHal: Send + Sync {

@@ -25,5 +25,7 @@
 | 21 | `tiny-skia` and `fontdue` instead of Slint | Slint's royalty-free licence excludes embedded systems |
 | 22 | Only `fontdue` so far, with DejaVu Sans | Rectangles and text are all the screens need |
 | 23 | Applications open on an event; init starts them | No application manager until v0.5 |
+| 24 | Own dark-first design, Inter type, shapes drawn in `rd-ui` | A distinct look without a toolkit |
+| 25 | Commits and redraws cover only changed areas | Software drawing cannot afford whole frames for each pointer move |
 
 Open: target ARM64 device, and native application format (the manifest format is not fixed).

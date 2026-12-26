@@ -1,6 +1,6 @@
 //! Window management: surfaces, stacking, focus and input routing. No I/O, so it can be tested.
 
-use rd_hal::{Frame, InputEvent, Layer};
+use rd_hal::{Frame, InputEvent, Layer, POINTER_SIZE};
 use rd_interfaces::window::{Event, Placement};
 use rd_ipc_core::CallError;
 use std::collections::{HashMap, VecDeque};
@@ -14,6 +14,8 @@ const SURFACES_PER_USER: usize = 4;
 const SURFACES: usize = 16;
 /// A client that does not collect events loses the oldest.
 const QUEUE: usize = 64;
+/// With this many waiting, a client has fallen behind and intermediate positions are dropped.
+const BACKLOG: usize = 16;
 
 /// The process that created a surface, as the kernel reports it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -43,6 +45,8 @@ pub struct Manager {
     grab: Option<u32>,
     pointer: Option<(u16, u16)>,
     events: HashMap<Owner, VecDeque<Event>>,
+    /// Areas of the screen changed since the last frame.
+    damage: Vec<Placement>,
 }
 
 impl Manager {
@@ -57,6 +61,12 @@ impl Manager {
             grab: None,
             pointer: None,
             events: HashMap::new(),
+            damage: vec![Placement {
+                x: 0,
+                y: 0,
+                width,
+                height,
+            }],
         }
     }
 
@@ -113,12 +123,41 @@ impl Manager {
         Ok((at.width, at.height))
     }
 
-    pub fn commit(&mut self, owner: Owner, id: u32, pixels: Vec<u8>) -> Result<(), CallError> {
+    /// Replaces an area of a surface. `pixels` are the rows of that area alone.
+    pub fn commit(
+        &mut self,
+        owner: Owner,
+        id: u32,
+        area: Placement,
+        pixels: Vec<u8>,
+    ) -> Result<(), CallError> {
         let surface = self.owned(owner, id)?;
-        if pixels.len() as u64 != u64::from(surface.at.width) * u64::from(surface.at.height) * 4 {
+        let at = surface.at;
+        let whole = Placement { x: 0, y: 0, ..at };
+        let length = u64::from(area.width) * u64::from(area.height) * 4;
+        if area.intersect(&whole) != Some(area) || pixels.len() as u64 != length {
             return Err(CallError::InvalidArguments);
         }
-        surface.pixels = Some(Arc::new(pixels));
+        if area == whole {
+            surface.pixels = Some(Arc::new(pixels));
+        } else {
+            // The first commit must be of the whole surface.
+            let Some(current) = surface.pixels.as_mut() else {
+                return Err(CallError::InvalidArguments);
+            };
+            // Copies only if the frame being drawn still holds the old pixels.
+            let current = Arc::make_mut(current);
+            let row = area.width as usize * 4;
+            for (y, line) in (area.y..).zip(pixels.chunks_exact(row)) {
+                let start = (y as usize * at.width as usize + area.x as usize) * 4;
+                current[start..start + row].copy_from_slice(line);
+            }
+        }
+        self.damage.push(Placement {
+            x: at.x.saturating_add(area.x),
+            y: at.y.saturating_add(area.y),
+            ..area
+        });
         Ok(())
     }
 
@@ -130,6 +169,8 @@ impl Manager {
 
     fn remove(&mut self, gone: impl Fn(&Surface) -> bool) -> bool {
         let before = self.surfaces.len();
+        let uncovered = self.surfaces.iter().filter(|s| gone(s)).map(|s| s.at);
+        self.damage.extend(uncovered);
         self.surfaces.retain(|s| !gone(s));
         let exists = |id: &u32| self.surfaces.iter().any(|s| s.id == *id);
         self.focus = self.focus.filter(exists);
@@ -190,8 +231,11 @@ impl Manager {
     /// Pressing on a surface raises and focuses it; pressing elsewhere removes focus.
     fn focus_on(&mut self, id: Option<u32>) {
         let raisable = |s: &Surface| Some(s.id) == id && Some(s.owner.uid) != self.home;
-        if let Some(index) = self.surfaces.iter().position(raisable) {
+        if let Some(index) = self.surfaces.iter().position(raisable)
+            && index + 1 != self.surfaces.len()
+        {
             let surface = self.surfaces.remove(index);
+            self.damage.push(surface.at);
             self.surfaces.push(surface);
         }
         if self.focus == id {
@@ -229,11 +273,48 @@ impl Manager {
         self.send(id, event);
     }
 
+    fn damage_pointer(&mut self) {
+        if let Some((x, y)) = self.cursor() {
+            self.damage.push(Placement {
+                x,
+                y,
+                width: POINTER_SIZE.0,
+                height: POINTER_SIZE.1,
+            });
+        }
+    }
+
+    /// Tells the pressed surface where the pointer is now.
+    fn drag(&mut self) {
+        let Some(((x, y), id)) = self.cursor().zip(self.grab) else {
+            return;
+        };
+        let Some(surface) = self.surfaces.iter().find(|s| s.id == id) else {
+            return;
+        };
+        let event = Event::Motion {
+            surface: id,
+            x: x as i32 - surface.at.x as i32,
+            y: y as i32 - surface.at.y as i32,
+        };
+        let queue = self.events.entry(surface.owner).or_default();
+        // Every position matters to a drawing, but not once the client lags far behind.
+        if queue.len() >= BACKLOG
+            && matches!(queue.back(), Some(Event::Motion { surface, .. }) if *surface == id)
+        {
+            queue.pop_back();
+        }
+        self.send(id, event);
+    }
+
     /// Routes input. Returns whether the screen changed.
     pub fn input(&mut self, event: InputEvent) -> bool {
         match event {
             InputEvent::Pointer { x, y } => {
+                self.damage_pointer();
                 self.pointer = Some((x, y));
+                self.damage_pointer();
+                self.drag();
                 true
             }
             InputEvent::Key {
@@ -259,9 +340,11 @@ impl Manager {
         }
     }
 
-    /// Everything on screen now. Cheap: pixels are shared, not copied.
-    pub fn frame(&self) -> Frame {
+    /// Everything on screen now, and what changed since the last call. Cheap: pixels are
+    /// shared, not copied.
+    pub fn frame(&mut self) -> Frame {
         Frame {
+            damage: std::mem::take(&mut self.damage),
             background: self.background,
             layers: self
                 .surfaces
@@ -302,8 +385,19 @@ mod tests {
             height: 100,
         };
         let id = manager.create(owner, at).unwrap();
-        manager.commit(owner, id, vec![0; 60 * 100 * 4]).unwrap();
+        manager
+            .commit(owner, id, area(0, 0, 60, 100), vec![0; 60 * 100 * 4])
+            .unwrap();
         id
+    }
+
+    fn area(x: u32, y: u32, width: u32, height: u32) -> Placement {
+        Placement {
+            x,
+            y,
+            width,
+            height,
+        }
     }
 
     fn click(manager: &mut Manager, x: u32) {
@@ -371,9 +465,11 @@ mod tests {
     fn surfaces_belong_to_their_creator_and_die_with_it() {
         let mut m = Manager::new(100, 100, 0);
         let a = window(&mut m, A, 0);
-        assert!(m.commit(B, a, vec![0; 60 * 100 * 4]).is_err());
+        let all = area(0, 0, 60, 100);
+        assert!(m.commit(B, a, all, vec![0; 60 * 100 * 4]).is_err());
         assert!(m.destroy(B, a).is_err());
-        assert!(m.commit(A, a, vec![0; 4]).is_err());
+        assert!(m.commit(A, a, all, vec![0; 4]).is_err());
+        assert!(m.commit(A, a, area(59, 0, 2, 1), vec![0; 8]).is_err());
 
         click(&mut m, 10);
         assert!(m.retain_clients(|owner| owner != A));
@@ -418,5 +514,56 @@ mod tests {
             surface: a,
             focused: true
         }));
+    }
+
+    #[test]
+    fn only_changed_areas_are_damaged() {
+        let mut m = Manager::new(100, 100, 0);
+        let a = window(&mut m, A, 10);
+        m.frame();
+        assert!(m.frame().damage.is_empty());
+
+        m.commit(A, a, area(5, 6, 2, 1), vec![9; 8]).unwrap();
+        let frame = m.frame();
+        assert_eq!(frame.damage, [area(15, 6, 2, 1)]);
+        let row = (6 * 60 + 5) * 4;
+        assert_eq!(
+            frame.layers[0].pixels[row..row + 9],
+            [9, 9, 9, 9, 9, 9, 9, 9, 0]
+        );
+
+        m.destroy(A, a).unwrap();
+        assert_eq!(m.frame().damage, [area(10, 0, 60, 100)]);
+    }
+
+    #[test]
+    fn dragging_reports_positions_and_bounds_the_backlog() {
+        let mut m = Manager::new(100, 100, 0);
+        let a = window(&mut m, A, 0);
+        let to = |x: u32| InputEvent::Pointer {
+            x: (x * u32::from(u16::MAX) / 99) as u16,
+            y: 0,
+        };
+        m.input(to(10));
+        m.input(InputEvent::Key {
+            code: BUTTON,
+            value: 1,
+        });
+        drain(&mut m, A);
+        let motion = |x| Event::Motion {
+            surface: a,
+            x,
+            y: 0,
+        };
+        m.input(to(20));
+        m.input(to(80));
+        assert_eq!(drain(&mut m, A), [motion(20), motion(80)]);
+
+        for x in 0..50 {
+            m.input(to(x));
+        }
+        let waiting = drain(&mut m, A);
+        assert_eq!(waiting.len(), BACKLOG);
+        assert_eq!(waiting.last(), Some(&motion(49)));
     }
 }

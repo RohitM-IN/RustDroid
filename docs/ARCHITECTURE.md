@@ -43,7 +43,7 @@ QEMU x86-64
             ├── rd-hello-service   example service
             ├── rd-launcher        home screen
             ├── rd-settings        system information and theme
-            ├── rd-demo (twice)    example applications, opened from the launcher
+            ├── rd-sketch          full screen drawing application, opened from the launcher
             └── rd-probe           calls all of the above; used by the boot tests
 ```
 
@@ -63,7 +63,7 @@ QEMU x86-64
 | `rd-hal-linux` | Linux implementations over sysfs and device files |
 | `rd-hal-services` | Storage and network daemons |
 | `rd-compositor` | Window manager and `rustdroid.window` |
-| `rd-demo-app` | Example application |
+| `rd-sketch` | Drawing application |
 | `rd-ui` | Text, rectangles and windows for applications |
 | `rd-apps` | Launcher and settings |
 | `rd-hello-service` | Example service and probe client |

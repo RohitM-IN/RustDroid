@@ -1,6 +1,0 @@
-# An example application; it waits to be opened from the launcher.
-name = "rd-demo-a"
-exec = "/usr/bin/rd-demo"
-uid = 10000
-args = ["a", "200", "150", "aa0000"]
-after = ["rd-compositor"]

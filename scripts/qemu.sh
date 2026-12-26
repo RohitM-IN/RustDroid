@@ -30,5 +30,5 @@ exec qemu-system-x86_64 -machine q35 -cpu qemu64 -smp 2 -m 1024 \
     -kernel "$KERNEL" -initrd "$INITRAMFS" -append "$CMDLINE" \
     -drive "file=$DATA,if=virtio,format=raw" \
     -device virtio-tablet-pci \
-    -vga std -nic user,model=virtio-net-pci,restrict=on \
+    -vga none -device VGA,edid=on,xres=720,yres=1440 -nic user,model=virtio-net-pci,restrict=on \
     "${SCREEN[@]}" -serial stdio -monitor none -no-reboot

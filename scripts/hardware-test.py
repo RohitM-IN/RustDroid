@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Drives QEMU through QMP: uses the launcher, settings and two windows, and reads the screen."""
+"""Drives QEMU through QMP: uses the launcher, settings and the sketch app, and reads the screen."""
 import json
 import pathlib
 import socket
@@ -8,7 +8,7 @@ import sys
 import time
 import zlib
 
-log, qmp_path, colour = pathlib.Path(sys.argv[1]), sys.argv[2], bytes.fromhex(sys.argv[3])
+log, qmp_path = pathlib.Path(sys.argv[1]), sys.argv[2]
 SCREEN = pathlib.Path("/tmp/rd-screen.ppm")
 
 
@@ -111,62 +111,89 @@ def click(x, y):
                 events=[{"type": "btn", "data": {"down": down, "button": "left"}}])
 
 
-BLUE, DARK = colour, bytes.fromhex("202830")
-TILE, PAPER = bytes.fromhex("e0e6ee"), bytes.fromhex("f4f4f4")
+# Flat spots on the two application icons, clear of their drawings.
+ICONS = {(67, 1240): bytes.fromhex("6d5bd0"), (229, 1240): bytes.fromhex("d95b35")}
+# A corner of the wallpaper away from both glows.
+CORNER = (700, 1420)
 
-wait_for("the home screen", shows({(100, 500): BLUE, (50, 130): TILE, (330, 130): TILE}))
-if inked(64, 182, 180, 36, TILE) < 200:
-    fail("the Settings tile has no label")
+
+def brightness(low, high):
+    """Waits until the corner is that bright: dark and light themes differ widely."""
+    return lambda: low <= sum(pixel(screenshot()[2], *CORNER)) <= high
+
+
+if (width, height) != (720, 1440):
+    fail(f"unexpected screen size {width}x{height}")
+wait_for("the home screen", shows(ICONS))
+wait_for("the dark theme", brightness(0, 150))
+if inked(60, 160, 600, 160, pixel(screenshot()[2], 60, 160)) < 2000:
+    fail("there is no clock")
 save("launcher")
 
-click(160, 200)
+click(117, 1240)
 wait_for("settings to open", logged("[SETTINGS] opened"))
-wait_for("the settings screen", shows({(1200, 780): PAPER}))
-if inked(40, 130, 500, 120, PAPER) < 500:
-    fail("settings shows no information")
+wait_for("the settings screen", shows({(100, 1332): bytes.fromhex("ff8a5c")}))
+if inked(40, 170, 320, 70, pixel(screenshot()[2], 40, 170)) < 1000:
+    fail("settings has no title")
 save("settings")
 
-click(200, 635)
-wait_for("the theme to change", logged("[SETTINGS] theme = dark"))
-click(120, 60)
+click(510, 1332)
+wait_for("the theme to change", logged("[SETTINGS] theme = light"))
+wait_for("the light theme", brightness(600, 765))
+save("settings-light")
+click(80, 92)
 wait_for("settings to close", logged("[SETTINGS] closed"))
-wait_for("the home screen in the new theme", shows({(100, 500): DARK, (50, 130): TILE}))
+wait_for("the home screen in the new theme", shows(ICONS))
+wait_for("a light home screen", brightness(600, 765))
+save("launcher-light")
 
-click(440, 200)
-wait_for("both application windows",
-         lambda: all(logged(f"[APP {n}] window ready")() for n in "ab"))
-# Window a is at 200,150 and b at 450,300, both 400x300. They overlap around 460,310.
-wait_for("the windows and background on screen",
-         shows({(210, 160): RED, (840, 590): GREEN, (100, 100): DARK}))
-save("windows")
+def button(down):
+    command("input-send-event",
+            events=[{"type": "btn", "data": {"down": down, "button": "left"}}])
 
-# Clicking a raises it over b.
-click(250, 200)
-wait_for("a to get the click", logged("[APP a] pressed at 50,50"))
-wait_for("a on top, with the click marked", shows({(460, 310): RED, (247, 197): WHITE}))
 
-# Clicking b raises it again.
-click(800, 550)
-wait_for("b to get the click", logged("[APP b] pressed at 350,250"))
-wait_for("b on top", shows({(460, 310): GREEN}))
+def position(x, y):
+    move(round(x * 32767 / (width - 1)), round(y * 32767 / (height - 1)))
 
-# Where they overlap, only the upper window hears of it.
-click(500, 350)
-wait_for("b to get the overlap click", logged("[APP b] pressed at 50,50"))
-if logged("[APP a] pressed at 300,200")():
-    fail("the covered window received a click")
 
-# Keys follow focus. Linux key code 30 is A.
-command("send-key", keys=[{"type": "qcode", "data": "a"}])
-wait_for("b to get the key", logged("[APP b] key 30"))
-if logged("[APP a] key 30")():
-    fail("an unfocused window received a key")
+def drag(points):
+    position(*points[0])
+    button(True)
+    # Give each position time to arrive: the app is told only the latest one.
+    for start, end in zip(points, points[1:]):
+        for step in range(1, 9):
+            time.sleep(0.05)
+            position(*(a + (b - a) * step // 8 for a, b in zip(start, end)))
+    time.sleep(0.2)
+    button(False)
 
-# Pressing the home screen takes focus away, without covering the windows.
-click(100, 100)
-wait_for("b to lose focus", logged("[APP b] focused: false"))
-wait_for("the cursor, with the windows still in front",
-         shows({(100, 100): bytes(3), (101, 103): WHITE, (460, 310): GREEN}))
 
-print(f"[PASS] launcher, settings, stacking, focus and input routing on {width}x{height}")
+PAPER, INK, RED = (bytes.fromhex(c) for c in ("fbf8f4", "1c1826", "e5484d"))
+
+click(279, 1240)
+wait_for("the sketch app to open", logged("[SKETCH] opened"))
+wait_for("an empty page", shows({(360, 500): PAPER}))
+
+drag([(120, 420), (600, 420)])
+wait_for("a stroke", logged("[SKETCH] strokes: 1"))
+wait_for("the ink along the drag", shows({(200, 420): INK, (520, 420): INK, (360, 500): PAPER}))
+
+# The second colour and the widest brush.
+click(192, 1276)
+click(580, 1378)
+drag([(160, 800), (360, 640), (560, 800)])
+wait_for("a second stroke", logged("[SKETCH] strokes: 2"))
+wait_for("red ink", shows({(360, 640): RED, (200, 420): INK}))
+save("sketch")
+
+click(476, 92)
+wait_for("undo", shows({(360, 640): PAPER, (200, 420): INK}))
+click(628, 92)
+wait_for("clear", shows({(200, 420): PAPER}))
+
+click(68, 92)
+wait_for("sketch to close", logged("[SKETCH] closed"))
+wait_for("the home screen again", shows(ICONS))
+
+print(f"[PASS] launcher, settings and sketch on {width}x{height}")
 command("quit")

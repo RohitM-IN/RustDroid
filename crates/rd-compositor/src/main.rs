@@ -21,7 +21,7 @@ mod linux {
     use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
     use std::time::Duration;
 
-    const BACKGROUND: u32 = 0x33_66_99;
+    const BACKGROUND: u32 = 0x0B_0B_12;
 
     struct State {
         manager: Manager,
@@ -121,15 +121,17 @@ mod linux {
                 Create::ID => {
                     dispatch::<Create>(request, |at| shared.lock().manager.create(owner, at))
                 }
-                Commit::ID => dispatch::<Commit>(request, |id| {
+                Commit::ID => dispatch::<Commit>(request, |(id, area)| {
                     let file = files.pop().ok_or(CallError::InvalidArguments)?;
                     let (width, height) = shared.lock().manager.size(owner, id)?;
                     // Read without holding the lock, so that a large buffer stalls nobody.
                     let pixels = Buffer::from_fd(file, width, height)
-                        .and_then(|buffer| buffer.read())
+                        .and_then(|buffer| {
+                            buffer.read_area(area.x, area.y, area.width, area.height)
+                        })
                         .map_err(|_| CallError::InvalidArguments)?;
                     let mut state = shared.lock();
-                    state.manager.commit(owner, id, pixels)?;
+                    state.manager.commit(owner, id, area, pixels)?;
                     state.dirty = true;
                     shared.changed.notify_all();
                     Ok(())

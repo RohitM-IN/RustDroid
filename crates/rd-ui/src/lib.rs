@@ -1,5 +1,8 @@
-//! Just enough drawing for system applications: rectangles, text and hit testing.
+//! Drawing for system applications: shapes, text, colours and hit testing.
 
+mod paint;
+pub use paint::Ink;
+pub mod theme;
 #[cfg(target_os = "linux")]
 mod window;
 
@@ -9,7 +12,8 @@ pub use window::{OpenWatch, Window, request_open, wait_open, watch_open};
 /// Events topic on which the launcher asks an application to show itself.
 pub const OPEN_TOPIC: &str = "ui.open";
 
-pub const FONT_PATH: &str = "/usr/share/rustdroid/font.ttf";
+pub const REGULAR: &str = "/usr/share/rustdroid/font-regular.otf";
+pub const SEMIBOLD: &str = "/usr/share/rustdroid/font-semibold.otf";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Rect {
@@ -47,9 +51,60 @@ impl Font {
             .map(Self)
             .map_err(std::io::Error::other)
     }
+
+    /// How far a line of text advances.
+    pub fn width(&self, text: &str, size: f32) -> u32 {
+        let advance = |c| self.0.metrics(c, size).advance_width;
+        text.chars().map(advance).sum::<f32>().ceil() as u32
+    }
+}
+
+/// The two weights every system screen uses.
+pub struct Fonts {
+    pub regular: Font,
+    pub semibold: Font,
+}
+
+impl Fonts {
+    pub fn load() -> std::io::Result<Self> {
+        Ok(Self {
+            regular: Font::load(REGULAR)?,
+            semibold: Font::load(SEMIBOLD)?,
+        })
+    }
+}
+
+/// The areas in which two pictures of a `size` differ: one for each run of changed rows.
+/// All of it, if there was no picture before.
+pub fn changes(before: &[u8], after: &[u8], size: (u32, u32)) -> Vec<Rect> {
+    if before.len() != after.len() {
+        return vec![Rect::new(0, 0, size.0, size.1)];
+    }
+    let row = size.0 as usize * 4;
+    let mut areas: Vec<Rect> = Vec::new();
+    for (y, (old, new)) in (0..).zip(before.chunks_exact(row).zip(after.chunks_exact(row))) {
+        if old == new {
+            continue;
+        }
+        let differs = |(a, b): (&[u8], &[u8])| a != b;
+        let pairs = || old.chunks_exact(4).zip(new.chunks_exact(4));
+        let left = pairs().position(differs).unwrap_or(0) as u32;
+        let right = size.0 - pairs().rev().position(differs).unwrap_or(0) as u32;
+        match areas.last_mut() {
+            Some(last) if last.y + last.height == y => {
+                let start = last.x.min(left);
+                last.width = (last.x + last.width).max(right) - start;
+                last.x = start;
+                last.height += 1;
+            }
+            _ => areas.push(Rect::new(left, y, right - left, 1)),
+        }
+    }
+    areas
 }
 
 /// XRGB8888 pixels, little-endian.
+#[derive(Clone)]
 pub struct Canvas {
     width: u32,
     height: u32,
@@ -87,6 +142,13 @@ impl Canvas {
         for (target, colour) in self.pixels[at..at + 3].iter_mut().zip(rgb.to_le_bytes()) {
             *target = blend(*target, colour, coverage);
         }
+    }
+
+    /// The colour of a pixel on the canvas.
+    pub fn colour_at(&self, x: u32, y: u32) -> u32 {
+        let at = (y as usize * self.width as usize + x as usize) * 4;
+        let pixel = &self.pixels[at..at + 3];
+        u32::from_le_bytes([pixel[0], pixel[1], pixel[2], 0])
     }
 
     pub fn fill(&mut self, rect: Rect, rgb: u32) {
@@ -144,6 +206,21 @@ mod tests {
     }
 
     #[test]
+    fn only_differences_are_reported() {
+        let before = vec![0; 4 * 4 * 4];
+        let mut after = before.clone();
+        assert!(changes(&before, &after, (4, 4)).is_empty());
+        for (x, y) in [(1, 0), (2, 1), (3, 3)] {
+            after[(y * 4 + x) * 4] = 1;
+        }
+        assert_eq!(
+            changes(&before, &after, (4, 4)),
+            [Rect::new(1, 0, 2, 2), Rect::new(3, 3, 1, 1)]
+        );
+        assert_eq!(changes(&[], &after, (4, 4)), [Rect::new(0, 0, 4, 4)]);
+    }
+
+    #[test]
     fn coverage_blends_between_the_colours() {
         assert_eq!(blend(10, 200, 0), 10);
         assert_eq!(blend(10, 200, 255), 200);
@@ -154,10 +231,11 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn text_marks_pixels_and_stays_inside() {
-        let font = Font::load("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf").unwrap();
+        let font = Font::load("/usr/share/fonts/opentype/inter/Inter-Regular.otf").unwrap();
         let mut canvas = Canvas::new(40, 20);
         canvas.text(&font, "Hi", 0, 0, 16.0, 0x00FF_FFFF);
         assert!(canvas.pixels.contains(&255));
+        assert!(font.width("Hi", 16.0) > font.width("i", 16.0));
         canvas.text(&font, "clipped text", 30, 15, 40.0, 0x00FF_FFFF);
     }
 }

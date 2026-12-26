@@ -5,6 +5,7 @@ use drm::buffer::{Buffer, DrmFourcc};
 use drm::control::dumbbuffer::DumbBuffer;
 use drm::control::{Device, Event, ModeTypeFlags, PageFlipFlags, connector, crtc, framebuffer};
 use rd_hal::{DisplayHal, DisplayInfo, Frame, Layer};
+use rd_interfaces::window::Placement;
 use std::fs::{File, OpenOptions};
 use std::io;
 use std::os::fd::{AsFd, BorrowedFd};
@@ -31,6 +32,8 @@ struct State {
     surfaces: [Surface; 2],
     /// Index of the surface being shown.
     front: usize,
+    /// What the last frame changed: the hidden buffer has not seen it yet.
+    previous: Vec<Placement>,
 }
 
 /// One connected screen at its preferred mode. Opening it takes control of the display,
@@ -96,35 +99,62 @@ impl Kms {
             height: size.1,
             stride: surfaces[0].buffer.pitch(),
         };
+        // Neither buffer has been drawn yet.
+        let previous = vec![screen(info)];
         Ok(Self {
             card,
             crtc,
             info,
-            state: Mutex::new(State { surfaces, front: 0 }),
+            state: Mutex::new(State {
+                surfaces,
+                front: 0,
+                previous,
+            }),
         })
     }
 }
 
-fn paint(frame: &mut [u8], info: DisplayInfo, rgb: u32) {
+fn screen(info: DisplayInfo) -> Placement {
+    Placement {
+        x: 0,
+        y: 0,
+        width: info.width,
+        height: info.height,
+    }
+}
+
+/// Fills an area of the screen with one colour.
+fn paint(frame: &mut [u8], info: DisplayInfo, area: Placement, rgb: u32) {
+    let Some(area) = area.intersect(&screen(info)) else {
+        return;
+    };
     let pixel = rgb.to_le_bytes();
-    for row in frame.chunks_exact_mut(info.stride as usize) {
-        for target in row[..info.width as usize * 4].chunks_exact_mut(4) {
+    let rows = frame.chunks_exact_mut(info.stride as usize);
+    for row in rows.skip(area.y as usize).take(area.height as usize) {
+        let start = area.x as usize * 4;
+        for target in row[start..start + area.width as usize * 4].chunks_exact_mut(4) {
             target.copy_from_slice(&pixel);
         }
     }
 }
 
-/// Copies the part of the layer that is on screen.
-fn blit(frame: &mut [u8], info: DisplayInfo, layer: &Layer) {
-    let columns = layer.width.min(info.width.saturating_sub(layer.x)) as usize;
-    let rows = layer.height.min(info.height.saturating_sub(layer.y));
-    if columns == 0 {
+/// Copies the part of the layer that is on screen and inside `area`.
+fn blit(frame: &mut [u8], info: DisplayInfo, area: Placement, layer: &Layer) {
+    let at = Placement {
+        x: layer.x,
+        y: layer.y,
+        width: layer.width,
+        height: layer.height,
+    };
+    let Some(shared) = area.intersect(&screen(info)).and_then(|a| a.intersect(&at)) else {
         return;
-    }
-    let source = layer.pixels.chunks_exact(layer.width as usize * 4);
-    for (row, line) in (layer.y..layer.y + rows).zip(source) {
-        let at = row as usize * info.stride as usize + layer.x as usize * 4;
-        frame[at..at + columns * 4].copy_from_slice(&line[..columns * 4]);
+    };
+    let length = shared.width as usize * 4;
+    for y in shared.y..shared.y + shared.height {
+        let from =
+            ((y - layer.y) as usize * layer.width as usize + (shared.x - layer.x) as usize) * 4;
+        let to = y as usize * info.stride as usize + shared.x as usize * 4;
+        frame[to..to + length].copy_from_slice(&layer.pixels[from..from + length]);
     }
 }
 
@@ -174,18 +204,22 @@ impl DisplayHal for Kms {
         Ok(self.info)
     }
 
-    /// Shown at the next vertical blank. Buffers hold stale frames, so all of it is drawn.
+    /// Shown at the next vertical blank. The hidden buffer is two frames old, so the areas
+    /// changed by this frame and the one before are drawn.
     fn present(&self, frame: &Frame) -> io::Result<()> {
         let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
         let back = 1 - state.front;
+        let state = &mut *state;
         let surface = &mut state.surfaces[back];
         {
             let mut pixels = self.card.map_dumb_buffer(&mut surface.buffer)?;
-            paint(&mut pixels, self.info, frame.background);
-            for layer in &frame.layers {
-                let length = u64::from(layer.width) * u64::from(layer.height) * 4;
-                if layer.width > 0 && layer.pixels.len() as u64 == length {
-                    blit(&mut pixels, self.info, layer);
+            for &area in state.previous.iter().chain(&frame.damage) {
+                paint(&mut pixels, self.info, area, frame.background);
+                for layer in &frame.layers {
+                    let length = u64::from(layer.width) * u64::from(layer.height) * 4;
+                    if layer.pixels.len() as u64 == length {
+                        blit(&mut pixels, self.info, area, layer);
+                    }
                 }
             }
             if let Some((x, y)) = frame.pointer {
@@ -203,6 +237,7 @@ impl DisplayHal for Kms {
             .any(|e| matches!(e, Event::PageFlip(_)))
         {}
         state.front = back;
+        state.previous.clone_from(&frame.damage);
         Ok(())
     }
 }
@@ -219,7 +254,7 @@ mod tests {
             stride: 12,
         };
         let mut frame = [9; 24];
-        paint(&mut frame, info, 0x0011_2233);
+        paint(&mut frame, info, screen(info), 0x0011_2233);
         let row = [0x33, 0x22, 0x11, 0, 0x33, 0x22, 0x11, 0, 9, 9, 9, 9];
         assert_eq!(frame.to_vec(), row.repeat(2));
     }
@@ -254,10 +289,22 @@ mod tests {
             pixels: vec![1; 16].into(),
         };
         let mut frame = [0; 16];
-        blit(&mut frame, info, &layer(1, 1));
+        blit(&mut frame, info, screen(info), &layer(1, 1));
         assert_eq!(frame[..12], [0; 12]);
         assert_eq!(frame[12..], [1; 4]);
-        blit(&mut frame, info, &layer(5, 0));
+        blit(&mut frame, info, screen(info), &layer(5, 0));
         assert_eq!(frame[..12], [0; 12]);
+
+        // Only the damaged pixel is copied.
+        let mut frame = [0; 16];
+        let corner = Placement {
+            x: 1,
+            y: 0,
+            width: 1,
+            height: 1,
+        };
+        blit(&mut frame, info, corner, &layer(0, 0));
+        assert_eq!(frame[4..8], [1; 4]);
+        assert_eq!(frame.iter().filter(|&&b| b != 0).count(), 4);
     }
 }

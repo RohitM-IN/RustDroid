@@ -5,7 +5,7 @@ ARG BUILDROOT_VERSION=2026.02.3
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     bash bc binutils build-essential bzip2 ca-certificates cmake cpio curl diffutils file \
-    findutils fonts-dejavu-core git gzip libncurses-dev patch perl python3 qemu-system-x86 rsync sed tar \
+    findutils fonts-inter git gzip libncurses-dev patch perl python3 qemu-system-x86 rsync sed tar \
     unzip wget which xz-utils \
     && rm -rf /var/lib/apt/lists/*
 

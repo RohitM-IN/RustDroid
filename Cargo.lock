@@ -340,16 +340,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "rd-demo-app"
-version = "0.4.0"
-dependencies = [
- "rd-buffer",
- "rd-interfaces",
- "rd-service",
- "rd-ui",
-]
-
-[[package]]
 name = "rd-hal"
 version = "0.4.0"
 dependencies = [
@@ -446,6 +436,14 @@ dependencies = [
  "rd-interfaces",
  "rd-ipc-core",
  "rd-ipc-local",
+]
+
+[[package]]
+name = "rd-sketch"
+version = "0.4.0"
+dependencies = [
+ "rd-interfaces",
+ "rd-ui",
 ]
 
 [[package]]

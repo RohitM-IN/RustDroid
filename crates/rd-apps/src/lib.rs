@@ -1,25 +1,102 @@
-//! Screen layouts of the system applications. The hardware test clicks these positions.
+//! Screen layouts and shared drawing of the system applications. The hardware test clicks these
+//! positions.
 
-use rd_ui::Rect;
+use rd_ui::theme::Theme;
+use rd_ui::{Canvas, Font, Rect};
 
-pub const SCREEN: (u32, u32) = (1280, 800);
+pub const SCREEN: (u32, u32) = (720, 1440);
 
-/// Home screen background for each value of the `ui.theme` setting.
-pub fn theme_colour(theme: Option<&str>) -> u32 {
-    match theme {
-        Some("dark") => 0x20_2830,
-        _ => 0x33_6699,
+/// The background shared by the system screens.
+pub fn wallpaper(canvas: &mut Canvas, theme: &Theme) {
+    canvas.gradient(theme.top, theme.bottom);
+    canvas.glow((660, 160), 520, theme.cool, theme.glow_alpha);
+    canvas.glow((20, 760), 480, theme.warm, theme.glow_alpha);
+}
+
+/// The wallpaper, drawn once for each theme and copied from then on.
+#[derive(Default)]
+pub struct Backdrop(Option<(Theme, Canvas)>);
+
+impl Backdrop {
+    pub fn paint(&mut self, canvas: &mut Canvas, theme: &Theme) {
+        match &self.0 {
+            Some((drawn, picture)) if drawn == theme => canvas.clone_from(picture),
+            _ => {
+                wallpaper(canvas, theme);
+                self.0 = Some((*theme, canvas.clone()));
+            }
+        }
     }
+}
+
+/// A panel that lets the wallpaper show through.
+pub fn card(canvas: &mut Canvas, theme: &Theme, area: Rect) {
+    canvas.shadow(area, 36.0, 24, 40);
+    canvas.round(area, 36.0, theme.card, theme.card_alpha);
+}
+
+/// Text centred on `x`.
+pub fn centred(canvas: &mut Canvas, font: &Font, text: &str, x: u32, y: u32, size: f32, rgb: u32) {
+    let left = x.saturating_sub(font.width(text, size) / 2);
+    canvas.text(font, text, left, y, size, rgb);
+}
+
+/// Time and date in UTC, from seconds since 1970.
+pub fn clock(seconds: u64) -> (String, String) {
+    const WEEKDAYS: [&str; 7] = [
+        "Thursday",
+        "Friday",
+        "Saturday",
+        "Sunday",
+        "Monday",
+        "Tuesday",
+        "Wednesday",
+    ];
+    const MONTHS: [&str; 12] = [
+        "January",
+        "February",
+        "March",
+        "April",
+        "May",
+        "June",
+        "July",
+        "August",
+        "September",
+        "October",
+        "November",
+        "December",
+    ];
+    let days = seconds / 86_400;
+    let time = format!("{:02}:{:02}", seconds / 3600 % 24, seconds / 60 % 60);
+
+    // Howard Hinnant's civil-from-days, for years counted from March.
+    let shifted = days + 719_468;
+    let of_era = shifted % 146_097;
+    let year_of_era = (of_era - of_era / 1460 + of_era / 36_524 - of_era / 146_096) / 365;
+    let of_year = of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
+    let shifted_month = (5 * of_year + 2) / 153;
+    let day = of_year - (153 * shifted_month + 2) / 5 + 1;
+    let month = (shifted_month + 2) % 12;
+
+    let weekday = WEEKDAYS[(days % 7) as usize];
+    (time, format!("{weekday}, {day} {}", MONTHS[month as usize]))
 }
 
 pub mod launcher {
     use super::Rect;
 
+    /// Side of an application icon, at the top centre of its tile.
+    pub const ICON: u32 = 120;
+
     /// Name of the application each tile opens, its label and its area.
     pub const TILES: [(&str, &str, Rect); 2] = [
-        ("settings", "Settings", Rect::new(40, 120, 240, 160)),
-        ("demo", "Demo", Rect::new(320, 120, 240, 160)),
+        ("settings", "Settings", Rect::new(36, 1180, 162, 180)),
+        ("sketch", "Sketch", Rect::new(198, 1180, 162, 180)),
     ];
+
+    pub const fn icon(tile: Rect) -> Rect {
+        Rect::new(tile.x + (tile.width - ICON) / 2, tile.y, ICON, ICON)
+    }
 
     pub fn tile_at(x: i32, y: i32) -> Option<&'static str> {
         TILES
@@ -32,8 +109,9 @@ pub mod launcher {
 pub mod settings {
     use super::Rect;
 
-    pub const BACK: Rect = Rect::new(40, 30, 160, 60);
-    pub const THEME: Rect = Rect::new(40, 600, 320, 70);
+    pub const BACK: Rect = Rect::new(36, 48, 88, 88);
+    pub const DARK: Rect = Rect::new(60, 1292, 300, 80);
+    pub const LIGHT: Rect = Rect::new(360, 1292, 300, 80);
 }
 
 #[cfg(test)]
@@ -42,8 +120,18 @@ mod tests {
 
     #[test]
     fn tiles_are_found_by_position() {
-        assert_eq!(launcher::tile_at(160, 200), Some("settings"));
-        assert_eq!(launcher::tile_at(440, 200), Some("demo"));
-        assert_eq!(launcher::tile_at(300, 200), None);
+        assert_eq!(launcher::tile_at(117, 1240), Some("settings"));
+        assert_eq!(launcher::tile_at(279, 1240), Some("sketch"));
+        assert_eq!(launcher::tile_at(500, 1240), None);
+    }
+
+    #[test]
+    fn the_clock_reads_the_calendar() {
+        assert_eq!(clock(0), ("00:00".into(), "Thursday, 1 January".into()));
+        // A leap day, 2028-02-29 13:05 UTC.
+        assert_eq!(
+            clock(1_835_442_300),
+            ("13:05".into(), "Tuesday, 29 February".into())
+        );
     }
 }

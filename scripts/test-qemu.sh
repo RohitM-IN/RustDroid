@@ -30,7 +30,7 @@ if [[ $MODE == hardware ]]; then
     rm -f "$LOG"
     timeout "$DURATION" scripts/qemu.sh </dev/null >"$LOG" 2>&1 &
     QEMU=$!
-    scripts/hardware-test.py "$LOG" /tmp/rd-qmp 336699 || { kill "$QEMU"; fail "hardware"; }
+    scripts/hardware-test.py "$LOG" /tmp/rd-qmp || { kill "$QEMU"; fail "hardware"; }
     wait "$QEMU" || STATUS=$?
 else
     timeout "$DURATION" scripts/qemu.sh "${ARGS[@]}" </dev/null >"$LOG" 2>&1 || STATUS=$?
@@ -56,7 +56,7 @@ fi
 
 SERVICES=(rd-servicemanager rd-logd rd-configd rd-eventd rd-hello-service rd-probe
           rd-compositor rd-storaged rd-netd
-          rd-demo-a rd-demo-b rd-launcher rd-settings)
+          rd-sketch rd-launcher rd-settings)
 case $MODE in
     restart)
         (($(starts rd-hello-service) >= 2)) || fail "hello service was not restarted"

@@ -115,6 +115,24 @@ pub mod window {
         pub height: u32,
     }
 
+    impl Placement {
+        /// The part two areas share.
+        pub fn intersect(&self, other: &Self) -> Option<Self> {
+            let x = self.x.max(other.x);
+            let y = self.y.max(other.y);
+            let right =
+                (self.x.saturating_add(self.width)).min(other.x.saturating_add(other.width));
+            let bottom =
+                (self.y.saturating_add(self.height)).min(other.y.saturating_add(other.height));
+            (right > x && bottom > y).then(|| Self {
+                x,
+                y,
+                width: right - x,
+                height: bottom - y,
+            })
+        }
+    }
+
     /// Input reaches only the surface it is meant for. Variant order is part of the wire format.
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
     pub enum Event {
@@ -135,14 +153,20 @@ pub mod window {
             code: u16,
             value: i32,
         },
+        /// The pointer moving while pressed on the surface. A client that lags misses positions.
+        Motion {
+            surface: u32,
+            x: i32,
+            y: i32,
+        },
     }
 
-    methods!("rustdroid.window" version 1 {
+    methods!("rustdroid.window" version 2 {
         // Screen width and height.
         Info = 0 (()) -> (u32, u32);
         Create = 1 (Placement) -> u32;
-        // Shows the contents of the buffer sent with the call.
-        Commit = 2 (u32) -> ();
+        // Shows an area of the surface, read from the buffer sent with the call.
+        Commit = 2 ((u32, Placement)) -> ();
         Destroy = 3 (u32) -> ();
         // The caller's next event. Waits a while for one.
         NextEvent = 4 (()) -> Option<Event>;
