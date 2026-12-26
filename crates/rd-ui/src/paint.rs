@@ -143,6 +143,85 @@ impl Canvas {
         });
     }
 
+    /// An arc of a ring, brightest at `head` and fading out over `length` behind it. Both are
+    /// in turns, clockwise from the right.
+    pub fn comet(
+        &mut self,
+        centre: (u32, u32),
+        radius: f32,
+        half_width: f32,
+        head: f32,
+        length: f32,
+        rgb: u32,
+    ) {
+        let reach = (radius + half_width).ceil() as u32 + 1;
+        let area = Rect::new(
+            centre.0.saturating_sub(reach),
+            centre.1.saturating_sub(reach),
+            reach * 2,
+            reach * 2,
+        );
+        self.each(area, |canvas, x, y| {
+            let dx = x as f32 + 0.5 - centre.0 as f32;
+            let dy = y as f32 + 0.5 - centre.1 as f32;
+            let across = 0.5 + half_width - (dx.hypot(dy) - radius).abs();
+            if across <= 0.0 {
+                return;
+            }
+            let behind = (head - dy.atan2(dx) / std::f32::consts::TAU).rem_euclid(1.0);
+            let near = (1.0 - behind / length).max(0.0);
+            canvas.paint(
+                x.into(),
+                y.into(),
+                rgb,
+                level(across.min(1.0) * near * near),
+            );
+        });
+    }
+
+    /// Turns light drawn on black into a picture to lay over another: black lets everything
+    /// through. `opacity` out of 255 fades the whole.
+    pub fn key_out(&mut self, opacity: u8) {
+        for pixel in self.pixels.chunks_exact_mut(4) {
+            let strength = pixel[0].max(pixel[1]).max(pixel[2]);
+            if strength > 0 {
+                for channel in &mut pixel[..3] {
+                    *channel = (u32::from(*channel) * 255 / u32::from(strength)) as u8;
+                }
+            }
+            pixel[3] = (u32::from(strength) * u32::from(opacity) / 255) as u8;
+        }
+    }
+
+    /// For a window seen through: a cover of `rgb` with a round hole in it, whose soft edge is
+    /// `soft` pixels wide and lit with `rim`.
+    pub fn iris(&mut self, centre: (u32, u32), radius: f32, soft: f32, rgb: u32, rim: u32) {
+        let (width, height) = self.size();
+        let (clear, solid) = ((radius - soft).max(0.0), radius + soft);
+        for y in 0..height {
+            let dy = y as f32 + 0.5 - centre.1 as f32;
+            for x in 0..width {
+                let dx = x as f32 + 0.5 - centre.0 as f32;
+                let square = dx * dx + dy * dy;
+                let pixel = if square >= solid * solid {
+                    let [b, g, r, _] = rgb.to_le_bytes();
+                    [b, g, r, 255]
+                } else if radius > soft && square <= clear * clear {
+                    [0; 4]
+                } else {
+                    let out = (square.sqrt() - radius) / soft;
+                    // Comes up as the hole opens, so that it does not start as a blot of light.
+                    let lit = (1.0 - out.abs()).max(0.0) * (radius / (2.0 * soft)).clamp(0.0, 1.0);
+                    let [b, g, r] = mix(rgb, rim, lit).map(|c| c as u8);
+                    let cover = (0.5 + out / 2.0).clamp(0.0, 1.0);
+                    [b, g, r, level(cover.max(lit * 0.7))]
+                };
+                let at = (y as usize * width as usize + x as usize) * 4;
+                self.pixels[at..at + 4].copy_from_slice(&pixel);
+            }
+        }
+    }
+
     /// A "back" arrow head in the middle of an area.
     pub fn chevron_left(&mut self, area: Rect, rgb: u32) {
         let (left, middle) = (area.x + area.width / 2 - 10, area.y + area.height / 2);
@@ -210,6 +289,32 @@ mod tests {
         assert_eq!(canvas.colour_at(10, 10), 0x00FF_FFFF);
         let edge = canvas.colour_at(2, 2) & 0xFF;
         assert!(edge > 0 && edge < 255, "{edge}");
+    }
+
+    #[test]
+    fn an_iris_opens_from_its_centre() {
+        let mut canvas = Canvas::new(40, 40);
+        canvas.iris((20, 20), 10.0, 4.0, 0x0000_00FF, 0x00FF_0000);
+        assert_eq!(canvas.pixels()[..4], [255, 0, 0, 255]);
+        let middle = (20 * 40 + 20) * 4;
+        assert_eq!(canvas.pixels()[middle..middle + 4], [0; 4]);
+    }
+
+    #[test]
+    fn black_is_keyed_out() {
+        let mut canvas = Canvas::new(2, 1);
+        canvas.fill(Rect::new(0, 0, 1, 1), 0x0080_4000);
+        canvas.key_out(255);
+        assert_eq!(canvas.pixels(), [0, 127, 255, 128, 0, 0, 0, 0]);
+    }
+
+    #[test]
+    fn a_comet_is_brightest_at_its_head() {
+        let mut canvas = Canvas::new(40, 40);
+        canvas.comet((20, 20), 15.0, 2.0, 0.25, 0.5, 0x00FF_FFFF);
+        let (head, tail) = (canvas.colour_at(20, 35), canvas.colour_at(35, 19));
+        assert!(head > tail, "{head:x} {tail:x}");
+        assert_eq!(canvas.colour_at(20, 4), 0);
     }
 
     #[test]

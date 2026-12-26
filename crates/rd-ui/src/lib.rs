@@ -10,10 +10,21 @@ pub fn keep_running<E: std::fmt::Display>(
     tag: &str,
     mut session: impl FnMut() -> Result<std::convert::Infallible, E>,
 ) -> ! {
+    // Soon at first, as at boot what is missing is about to appear; then once a second.
+    const SOONEST: std::time::Duration = std::time::Duration::from_millis(50);
+    const LATEST: std::time::Duration = std::time::Duration::from_secs(1);
+    let mut wait = SOONEST;
     loop {
+        let began = std::time::Instant::now();
         let Err(error) = session();
-        println!("[{tag}] waiting: {error}");
-        std::thread::sleep(std::time::Duration::from_secs(1));
+        if began.elapsed() > LATEST {
+            wait = SOONEST;
+        }
+        if wait == LATEST {
+            println!("[{tag}] waiting: {error}");
+        }
+        std::thread::sleep(wait);
+        wait = (wait * 2).min(LATEST);
     }
 }
 #[cfg(target_os = "linux")]

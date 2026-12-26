@@ -1,6 +1,9 @@
 //! The compositor: owns the screen and the input devices, and serves `rustdroid.window`.
 
 #[cfg(target_os = "linux")]
+mod splash;
+
+#[cfg(target_os = "linux")]
 fn main() -> std::io::Result<()> {
     linux::run()
 }
@@ -10,14 +13,16 @@ fn main() {}
 
 #[cfg(target_os = "linux")]
 mod linux {
+    use crate::splash::{self, Splash};
     use rd_buffer::Buffer;
     use rd_compositor::{Manager, Owner};
     use rd_hal::{DisplayHal, InputHal, InputSource};
     use rd_hal_linux::{Evdev, Kms};
-    use rd_interfaces::ids;
+    use rd_interfaces::manager::Lookup;
     use rd_interfaces::window::{
         Commit, Create, Destroy, Event, Info, NAME, NextEvents, Placement, Poll, SetForeground,
     };
+    use rd_interfaces::{apps, config, ids, log, network, packages, permissions, storage};
     use rd_ipc_core::{CallError, Method, dispatch};
     use std::io;
     use std::os::fd::OwnedFd;
@@ -30,6 +35,51 @@ mod linux {
         manager: Manager,
         /// The screen is out of date.
         dirty: bool,
+        /// The boot logo hides the windows, so what is typed or tapped goes nowhere.
+        covered: bool,
+        /// Which of `SERVICES` have registered.
+        registered: [bool; SERVICES.len()],
+    }
+
+    /// What has to be running before the home screen is opened, and what to call it.
+    const SERVICES: [(&str, &str); 7] = [
+        (log::NAME, "Starting logging"),
+        (config::NAME, "Reading settings"),
+        (permissions::NAME, "Starting permissions"),
+        (network::NAME, "Starting network"),
+        (storage::NAME, "Mounting storage"),
+        (packages::NAME, "Loading packages"),
+        (apps::NAME, "Loading applications"),
+    ];
+
+    /// Notes which services have registered, until all have.
+    fn watch_services(shared: &Shared) {
+        loop {
+            let found = SERVICES.map(|(name, _)| {
+                rd_service::manager()
+                    .and_then(|mut m| Ok(m.invoke::<Lookup>(&name.to_owned())?))
+                    .is_ok_and(|socket| socket.is_some())
+            });
+            shared.lock().registered = found;
+            if found.iter().all(|&there| there) {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
+
+    /// Everything the boot logo waits for, in the order it comes up.
+    fn steps(state: &State) -> Vec<(&'static str, bool)> {
+        let (home, bar) = state.manager.drawn();
+        SERVICES
+            .iter()
+            .zip(state.registered)
+            .map(|(&(_, label), there)| (label, there))
+            .chain([
+                ("Drawing the home bar", bar),
+                ("Preparing home screen", home),
+            ])
+            .collect()
     }
 
     struct Shared {
@@ -55,6 +105,9 @@ mod linux {
                 }
             };
             let mut state = shared.lock();
+            if state.covered {
+                continue;
+            }
             for event in events {
                 state.dirty |= state.manager.input(event);
             }
@@ -64,19 +117,34 @@ mod linux {
 
     /// Draws a frame whenever the screen is out of date. It has a thread of its own, so that
     /// changes made while one frame is drawn are combined into the next.
-    fn draw(shared: &Shared, screen: &impl DisplayHal) {
+    /// Until the home screen is up it draws the boot logo over, or instead of, the windows.
+    fn draw(shared: &Shared, screen: &impl DisplayHal, mut splash: Option<Splash>) {
         loop {
+            // The next picture of the logo is due. Opening, they come as fast as the screen
+            // takes them.
+            if splash.as_ref().is_some_and(Splash::waiting) {
+                std::thread::sleep(splash::FRAME);
+            }
             let mut state = shared.lock();
-            while !state.dirty {
+            while splash.is_none() && !state.dirty {
                 state = shared
                     .changed
                     .wait(state)
                     .unwrap_or_else(PoisonError::into_inner);
             }
             state.dirty = false;
-            let frame = state.manager.frame();
+            let mut frame = state.manager.frame();
+            let loading = splash.as_ref().map(|_| steps(&state));
             // Not held while drawing, which takes a while.
             drop(state);
+            if let (Some(logo), Some(loading)) = (&mut splash, &loading)
+                && !logo.dress(&mut frame, loading)
+            {
+                splash = None;
+            }
+            if !splash.as_ref().is_some_and(Splash::waiting) {
+                shared.lock().covered = false;
+            }
             if let Err(e) = screen.present(&frame) {
                 println!("[COMPOSITOR] cannot draw: {e}");
             }
@@ -145,6 +213,8 @@ mod linux {
                     .with_dialog(ids::DIALOG)
                     .with_apps(),
                 dirty: true,
+                covered: true,
+                registered: [false; SERVICES.len()],
             }),
             changed: Condvar::new(),
         });
@@ -154,8 +224,11 @@ mod linux {
             let shared = Arc::clone(&shared);
             std::thread::spawn(move || read_input(&shared, source));
         }
+        let watching = Arc::clone(&shared);
+        std::thread::spawn(move || watch_services(&watching));
         let drawing = Arc::clone(&shared);
-        std::thread::spawn(move || draw(&drawing, &screen));
+        let logo = Splash::new((info.width, info.height));
+        std::thread::spawn(move || draw(&drawing, &screen, Some(logo)));
         let cleaning = Arc::clone(&shared);
         std::thread::spawn(move || forget_the_dead(&cleaning));
 
