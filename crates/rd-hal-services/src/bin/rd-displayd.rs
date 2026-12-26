@@ -2,11 +2,12 @@
 
 #[cfg(target_os = "linux")]
 fn main() -> std::io::Result<()> {
-    use rd_hal::DisplayHal;
+    use rd_buffer::Buffer;
+    use rd_hal::{DisplayHal, Image};
     use rd_hal_linux::Kms;
     use rd_hal_services::hardware_error;
-    use rd_interfaces::display::{Fill, Info, NAME};
-    use rd_ipc_core::{Method, dispatch};
+    use rd_interfaces::display::{Fill, Info, NAME, Show};
+    use rd_ipc_core::{CallError, Method, dispatch};
     use rd_system_services::require_system;
     use std::sync::Arc;
 
@@ -16,10 +17,26 @@ fn main() -> std::io::Result<()> {
     let pointer_screen = Arc::clone(&screen);
     std::thread::spawn(move || follow_pointer(pointer_screen.as_ref()));
     let own_uid = nix::unistd::getuid().as_raw();
-    rd_service::publish(NAME, move |peer, request| match request.method {
+    rd_service::publish_with_files(NAME, move |peer, request, mut files| match request.method {
         Fill::ID => dispatch::<Fill>(request, |rgb| {
             require_system(peer.uid, own_uid)?;
             screen.fill(rgb).map_err(hardware_error)
+        }),
+        Show::ID => dispatch::<Show>(request, |at| {
+            require_system(peer.uid, own_uid)?;
+            let file = files.pop().ok_or(CallError::InvalidArguments)?;
+            let pixels = Buffer::from_fd(file, at.width, at.height)
+                .and_then(|buffer| buffer.read())
+                .map_err(|_| CallError::InvalidArguments)?;
+            screen
+                .show(Image {
+                    x: at.x,
+                    y: at.y,
+                    width: at.width,
+                    height: at.height,
+                    pixels,
+                })
+                .map_err(hardware_error)
         }),
         _ => dispatch::<Info>(request, |()| screen.info().map_err(hardware_error)),
     })

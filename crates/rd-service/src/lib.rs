@@ -5,6 +5,7 @@ use rd_interfaces::log::{self, Level};
 use rd_interfaces::manager::{self, Lookup, Register, Registration};
 use rd_ipc_core::{CallError, Request};
 use rd_ipc_local::{Client, ClientError, Limits, Peer, Server};
+use std::os::fd::OwnedFd;
 use std::path::PathBuf;
 use std::time::Duration;
 use std::{env, error, fmt, fs, io, thread};
@@ -77,13 +78,21 @@ pub fn publish<H>(name: &str, handler: H) -> io::Result<()>
 where
     H: Fn(Peer, &Request) -> Result<Vec<u8>, CallError> + Send + Sync + 'static,
 {
+    publish_with_files(name, move |peer, request, _| handler(peer, request))
+}
+
+/// Like [`publish`], for a handler that takes the files sent with a request.
+pub fn publish_with_files<H>(name: &str, handler: H) -> io::Result<()>
+where
+    H: Fn(Peer, &Request, Vec<OwnedFd>) -> Result<Vec<u8>, CallError> + Send + Sync + 'static,
+{
     let registration = Registration {
         name: name.into(),
         socket: format!("{name}.sock"),
     };
     let server = bind(&registration.socket)?;
     thread::spawn(move || keep_registered(&registration));
-    server.serve(handler)
+    server.serve_with_files(handler)
 }
 
 fn keep_registered(registration: &Registration) -> ! {

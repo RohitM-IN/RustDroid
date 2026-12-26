@@ -5,11 +5,24 @@ use rd_interfaces::network::Interface;
 use rd_interfaces::storage::Volume;
 use std::io;
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Image {
+    pub x: u32,
+    pub y: u32,
+    pub width: u32,
+    pub height: u32,
+    pub pixels: Vec<u8>,
+}
+
 pub trait DisplayHal: Send + Sync {
     fn info(&self) -> io::Result<DisplayInfo>;
 
     /// Sets the whole screen behind the pointer to one colour, given as `0xRRGGBB`.
     fn fill(&self, rgb: u32) -> io::Result<()>;
+
+    /// Shows an image, replacing any shown before. `pixels` are XRGB8888 rows without padding.
+    /// Parts outside the screen are cut off.
+    fn show(&self, image: Image) -> io::Result<()>;
 
     /// Shows the pointer at a position scaled to the full `u16` range.
     fn move_pointer(&self, x: u16, y: u16) -> io::Result<()>;

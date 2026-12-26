@@ -2,9 +2,11 @@
 
 #[cfg(target_os = "linux")]
 fn main() {
+    use rd_buffer::Buffer;
     use rd_interfaces::log::Level;
     use rd_interfaces::{config, display, events, hello, input, network, storage};
     use rd_service::{Error, connect, log};
+    use std::os::fd::AsFd;
     use std::{thread, time::Duration};
 
     // `--poweroff-after N` asks for shutdown after N successful rounds.
@@ -46,6 +48,29 @@ fn main() {
             "[PROBE] display filled: {}x{} {}bpp",
             info.width, info.height, info.bits_per_pixel
         );
+        // Four coloured quarters, drawn here and shown by the display service.
+        let buffer = Buffer::new(200, 120)?;
+        let mut pixels = Vec::new();
+        for row in 0..120 {
+            for column in 0..200 {
+                let colour: u32 = match (column < 100, row < 60) {
+                    (true, true) => 0xFF0000,
+                    (false, true) => 0x00FF00,
+                    (true, false) => 0x0000FF,
+                    (false, false) => 0xFFFFFF,
+                };
+                pixels.extend_from_slice(&colour.to_le_bytes());
+            }
+        }
+        buffer.write(&pixels)?;
+        let at = display::Placement {
+            x: 800,
+            y: 500,
+            width: 200,
+            height: 120,
+        };
+        screen.invoke_with_files::<display::Show>(&at, &[buffer.as_fd()])?;
+        println!("[PROBE] buffer shown");
         let interfaces = connect(network::NAME)?.invoke::<network::Interfaces>(&())?;
         let names: Vec<_> = interfaces.iter().map(|i| i.name.as_str()).collect();
         println!("[PROBE] network: {}", names.join(" "));

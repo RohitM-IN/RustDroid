@@ -114,9 +114,20 @@ pub mod display {
         pub stride: u32,
     }
 
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct Placement {
+        pub x: u32,
+        pub y: u32,
+        /// Size of the buffer.
+        pub width: u32,
+        pub height: u32,
+    }
+
     methods!("rustdroid.display" version 1 {
         Info = 0 (()) -> DisplayInfo;
         Fill = 1 (u32) -> ();
+        // Copies the buffer sent with the call to a position on screen.
+        Show = 2 (Placement) -> ();
     });
 }
 

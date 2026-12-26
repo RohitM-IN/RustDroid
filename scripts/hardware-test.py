@@ -55,7 +55,7 @@ def move(x, y):
             events=[{"type": "abs", "data": {"axis": a, "value": v}} for a, v in axes])
 
 
-wait_for("the screen to be painted", logged("[PROBE] display filled"))
+wait_for("the screen to be painted", logged("[PROBE] buffer shown"))
 # The boot test also checks that services can call each other.
 wait_for("a round of service calls", logged("[PROBE] ok #1:"))
 connection = socket.socket(socket.AF_UNIX)
@@ -65,8 +65,16 @@ stream.readline()
 command("qmp_capabilities")
 
 width, height, pixels = screenshot()
-if pixels != colour * (width * height):
-    fail(f"the screen is not the expected colour: first pixel {pixels[:3].hex()}")
+# The background, and on it the 200x120 buffer the probe drew, at 800,500.
+expected = bytearray(colour * (width * height))
+quarters = [["ff0000", "00ff00"], ["0000ff", "ffffff"]]
+for row in range(120):
+    line = b"".join(bytes.fromhex(c) * 100 for c in quarters[row // 60])
+    at = 3 * ((500 + row) * width + 800)
+    expected[at:at + len(line)] = line
+if pixels != expected:
+    wrong = next(i for i in range(len(pixels)) if pixels[i] != expected[i]) // 3
+    fail(f"unexpected pixel at {wrong % width},{wrong // width}")
 
 command("send-key", keys=[{"type": "qcode", "data": "a"}])
 # Linux key code 30 is A.

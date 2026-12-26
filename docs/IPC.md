@@ -35,6 +35,8 @@ Method arguments and return values are serde types encoded into `body`.
 - The socket file mode decides who may connect.
 - At most 64 connections by default, 16 per user; a stalled or idle one is closed after 30 s.
 - A client is unusable after a transport or protocol error, so a late reply is never misread.
+- A request may carry up to 4 open files (`SCM_RIGHTS`), attached to its frame. More closes the
+  connection. Responses carry none.
 
 Known limit: a peer sending one byte at a time within the timeout keeps its slot.
 
@@ -55,7 +57,7 @@ in `/run/rd`, and clients look names up there.
 | `rustdroid.config` | `Get`, `Set` |
 | `rustdroid.events` | `Publish`, `Since` |
 | `rustdroid.hello` | `Greet` |
-| `rustdroid.display` | `Info`, `Fill` |
+| `rustdroid.display` | `Info`, `Fill`, `Show` |
 | `rustdroid.input` (version 2) | `Since`, `AwaitPointer` |
 | `rustdroid.storage` | `Volumes` |
 | `rustdroid.network` | `Interfaces` |

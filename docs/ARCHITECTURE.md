@@ -53,6 +53,7 @@ QEMU x86-64
 | `rd-init` | PID 1: service files, start order, supervision, shutdown |
 | `rd-ipc-core` | Message types, framing and typed methods ([IPC.md](IPC.md)) |
 | `rd-ipc-local` | Unix socket client and server |
+| `rd-buffer` | Pixel buffers in memory files, shared between processes |
 | `rd-interfaces` | Interface definitions shared by clients and servers |
 | `rd-service` | What a service uses to publish itself and find others |
 | `rd-system-services` | Service manager, log, configuration and event daemons |
@@ -68,7 +69,7 @@ do not use them, except that `rd-probe` runs BusyBox `poweroff` in the shutdown 
 
 | Trait | Linux implementation | Limits |
 |---|---|---|
-| `DisplayHal` | DRM/KMS, two buffers with page flips | One screen at its preferred mode; software drawing; the service offers fill only |
+| `DisplayHal` | DRM/KMS, two buffers with page flips | One screen at its preferred mode; software drawing; the service offers fill and one client buffer |
 | `InputHal` | `/dev/input/event*` through `evdev` | Keys, buttons and absolute pointers; no multi-touch or relative mice; devices are found at start |
 | `StorageHal` | `statvfs` | Space only |
 | `NetworkHal` | `/sys/class/net` | Read only; nothing is configured |

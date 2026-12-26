@@ -2,7 +2,9 @@
 #![cfg(target_os = "linux")]
 
 mod client;
+mod files;
 mod server;
 
 pub use client::{Client, ClientError};
+pub use files::MAX_FILES;
 pub use server::{Limits, Peer, Server};

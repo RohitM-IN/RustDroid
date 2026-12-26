@@ -1,8 +1,10 @@
+use crate::files::Receiver;
 use nix::sys::socket::{getsockopt, sockopt::PeerCredentials};
 use rd_ipc_core::{CallError, FrameError, Message, Request, Response};
 use rd_ipc_core::{read_message, write_message};
 use std::collections::HashMap;
 use std::io::{self, ErrorKind};
+use std::os::fd::OwnedFd;
 use std::os::unix::fs::{FileTypeExt, PermissionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::Path;
@@ -55,10 +57,18 @@ impl Server {
         Ok(Self { listener, limits })
     }
 
-    /// Serves forever, with one thread per connection.
+    /// Serves forever, with one thread per connection. Files sent by callers are closed.
     pub fn serve<H>(self, handler: H) -> !
     where
         H: Fn(Peer, &Request) -> Result<Vec<u8>, CallError> + Send + Sync + 'static,
+    {
+        self.serve_with_files(move |peer, request, _| handler(peer, request))
+    }
+
+    /// Like [`Server::serve`], for a handler that takes the files sent with a request.
+    pub fn serve_with_files<H>(self, handler: H) -> !
+    where
+        H: Fn(Peer, &Request, Vec<OwnedFd>) -> Result<Vec<u8>, CallError> + Send + Sync + 'static,
     {
         let handler = Arc::new(handler);
         let active = Arc::new(Mutex::new(HashMap::new()));
@@ -152,27 +162,31 @@ fn remove_stale_socket(path: &Path) -> io::Result<()> {
 }
 
 fn serve_connection<H>(
-    mut stream: UnixStream,
+    stream: UnixStream,
     peer: Peer,
     timeout: Duration,
     handler: &H,
 ) -> Result<(), FrameError>
 where
-    H: Fn(Peer, &Request) -> Result<Vec<u8>, CallError>,
+    H: Fn(Peer, &Request, Vec<OwnedFd>) -> Result<Vec<u8>, CallError>,
 {
     stream.set_read_timeout(Some(timeout))?;
     stream.set_write_timeout(Some(timeout))?;
-    while let Some(message) = read_message(&mut stream)? {
+    let mut reader = Receiver {
+        stream: &stream,
+        files: Vec::new(),
+    };
+    while let Some(message) = read_message(&mut reader)? {
         let Message::Request(request) = message else {
             return Err(io::Error::new(ErrorKind::InvalidData, "peer sent a response").into());
         };
         let id = request.id;
-        let result = handler(peer, &request);
-        match write_message(&mut stream, &Message::Response(Response { id, result })) {
+        let result = handler(peer, &request, std::mem::take(&mut reader.files));
+        match write_message(&mut &stream, &Message::Response(Response { id, result })) {
             // Nothing was written, so the caller can still be told.
             Err(FrameError::TooLarge(_)) => {
                 let result = Err(CallError::Failed("response too large".into()));
-                write_message(&mut stream, &Message::Response(Response { id, result }))?;
+                write_message(&mut &stream, &Message::Response(Response { id, result }))?;
             }
             other => other?,
         }

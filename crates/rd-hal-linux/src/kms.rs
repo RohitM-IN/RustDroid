@@ -4,7 +4,7 @@ use drm::Device as BasicDevice;
 use drm::buffer::{Buffer, DrmFourcc};
 use drm::control::dumbbuffer::DumbBuffer;
 use drm::control::{Device, Event, ModeTypeFlags, PageFlipFlags, connector, crtc, framebuffer};
-use rd_hal::DisplayHal;
+use rd_hal::{DisplayHal, Image};
 use rd_interfaces::display::DisplayInfo;
 use std::fs::{File, OpenOptions};
 use std::io;
@@ -30,6 +30,7 @@ struct Surface {
 
 struct State {
     background: u32,
+    image: Option<Image>,
     /// Where the pointer is, once it has moved, scaled to the full `u16` range.
     pointer: Option<(u16, u16)>,
     surfaces: [Surface; 2],
@@ -107,6 +108,7 @@ impl Kms {
             info,
             state: Mutex::new(State {
                 background: 0,
+                image: None,
                 pointer: None,
                 surfaces,
                 front: 0,
@@ -119,13 +121,22 @@ impl Kms {
     fn update(&self, change: impl FnOnce(&mut State)) -> io::Result<()> {
         let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
         change(&mut state);
-        let (background, pointer) = (state.background, state.pointer);
         let back = 1 - state.front;
-        let surface = &mut state.surfaces[back];
+        let State {
+            background,
+            image,
+            pointer,
+            surfaces,
+            ..
+        } = &mut *state;
+        let surface = &mut surfaces[back];
         {
             let mut frame = self.card.map_dumb_buffer(&mut surface.buffer)?;
-            paint(&mut frame, self.info, background);
-            if let Some((x, y)) = pointer {
+            paint(&mut frame, self.info, *background);
+            if let Some(image) = image {
+                blit(&mut frame, self.info, image);
+            }
+            if let Some((x, y)) = *pointer {
                 draw_cursor(
                     &mut frame,
                     self.info,
@@ -144,6 +155,20 @@ impl Kms {
         {}
         state.front = back;
         Ok(())
+    }
+}
+
+/// Copies the part of the image that is on screen.
+fn blit(frame: &mut [u8], info: DisplayInfo, image: &Image) {
+    let columns = image.width.min(info.width.saturating_sub(image.x)) as usize;
+    let rows = image.height.min(info.height.saturating_sub(image.y));
+    if columns == 0 {
+        return;
+    }
+    let source = image.pixels.chunks_exact(image.width as usize * 4);
+    for (row, line) in (image.y..image.y + rows).zip(source) {
+        let at = row as usize * info.stride as usize + image.x as usize * 4;
+        frame[at..at + columns * 4].copy_from_slice(&line[..columns * 4]);
     }
 }
 
@@ -206,6 +231,14 @@ impl DisplayHal for Kms {
         self.update(|state| state.background = rgb)
     }
 
+    fn show(&self, image: Image) -> io::Result<()> {
+        let length = u64::from(image.width) * u64::from(image.height) * 4;
+        if image.width == 0 || image.pixels.len() as u64 != length {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        self.update(|state| state.image = Some(image))
+    }
+
     fn move_pointer(&self, x: u16, y: u16) -> io::Result<()> {
         self.update(|state| state.pointer = Some((x, y)))
     }
@@ -243,5 +276,28 @@ mod tests {
         assert_eq!(frame[12..], [0; 4]);
         assert_eq!(to_pixel(u16::MAX, 1280), 1279);
         assert_eq!(to_pixel(0, 1280), 0);
+    }
+
+    #[test]
+    fn images_are_clipped() {
+        let info = DisplayInfo {
+            width: 2,
+            height: 2,
+            bits_per_pixel: 32,
+            stride: 8,
+        };
+        let image = |x, y| Image {
+            x,
+            y,
+            width: 2,
+            height: 2,
+            pixels: vec![1; 16],
+        };
+        let mut frame = [0; 16];
+        blit(&mut frame, info, &image(1, 1));
+        assert_eq!(frame[..12], [0; 12]);
+        assert_eq!(frame[12..], [1; 4]);
+        blit(&mut frame, info, &image(5, 0));
+        assert_eq!(frame[..12], [0; 12]);
     }
 }

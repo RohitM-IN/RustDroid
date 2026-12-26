@@ -1,5 +1,7 @@
+use crate::files::Sender;
 use rd_ipc_core::{CallError, FrameError, Message, Method, Request};
 use rd_ipc_core::{decode_body, encode_body, read_message, write_message};
+use std::os::fd::BorrowedFd;
 use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::time::Duration;
@@ -51,9 +53,18 @@ impl Client {
 
     /// Calls a typed method.
     pub fn invoke<M: Method>(&mut self, args: &M::Args) -> Result<M::Reply, ClientError> {
+        self.invoke_with_files::<M>(args, &[])
+    }
+
+    /// Calls a typed method, sending up to [`MAX_FILES`](crate::MAX_FILES) open files with it.
+    pub fn invoke_with_files<M: Method>(
+        &mut self,
+        args: &M::Args,
+        files: &[BorrowedFd<'_>],
+    ) -> Result<M::Reply, ClientError> {
         let body =
             encode_body(args).map_err(|e| ClientError::Transport(FrameError::Decode(e.into())))?;
-        let reply = self.call(M::INTERFACE, M::VERSION, M::ID, body)?;
+        let reply = self.send(M::INTERFACE, M::VERSION, M::ID, body, files)?;
         decode_body(&reply).map_err(|e| ClientError::Transport(e.into()))
     }
 
@@ -63,6 +74,17 @@ impl Client {
         version: u16,
         method: u16,
         body: Vec<u8>,
+    ) -> Result<Vec<u8>, ClientError> {
+        self.send(interface, version, method, body, &[])
+    }
+
+    fn send(
+        &mut self,
+        interface: &str,
+        version: u16,
+        method: u16,
+        body: Vec<u8>,
+        files: &[BorrowedFd<'_>],
     ) -> Result<Vec<u8>, ClientError> {
         if self.broken {
             return Err(ClientError::Broken);
@@ -76,7 +98,11 @@ impl Client {
             method,
             body,
         });
-        match write_message(&mut self.stream, &request) {
+        let mut sender = Sender {
+            stream: &self.stream,
+            files,
+        };
+        match write_message(&mut sender, &request) {
             Ok(()) => {}
             // Rejected before anything was sent.
             Err(error @ FrameError::TooLarge(_)) => return Err(ClientError::Transport(error)),

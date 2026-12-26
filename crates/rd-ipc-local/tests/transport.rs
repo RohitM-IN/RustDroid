@@ -176,3 +176,51 @@ fn one_user_cannot_exceed_its_share() {
     let mut second = Client::connect(&path, TIMEOUT).unwrap();
     assert!(call(&mut second, ECHO, b"").is_err());
 }
+
+/// The client runs as a separate process: the pixels cross a real process boundary.
+#[test]
+fn a_shared_buffer_reaches_another_process() {
+    use rd_buffer::Buffer;
+    use rd_ipc_core::Method;
+    use std::os::fd::AsFd;
+
+    struct Sum;
+    impl Method for Sum {
+        const INTERFACE: &'static str = "test";
+        const VERSION: u16 = 1;
+        const ID: u16 = 0;
+        type Args = ();
+        type Reply = u64;
+    }
+
+    const CHILD: &str = "RD_IPC_TEST_BUFFER_SOCKET";
+    if let Some(path) = env::var_os(CHILD) {
+        let mut client = Client::connect(path, TIMEOUT).unwrap();
+        let buffer = Buffer::new(4, 2).unwrap();
+        buffer.write(&[1; 32]).unwrap();
+        let sum = client.invoke_with_files::<Sum>(&(), &[buffer.as_fd()]);
+        assert_eq!(sum.unwrap(), 32);
+        let files = vec![buffer.as_fd(); rd_ipc_local::MAX_FILES + 1];
+        assert!(client.invoke_with_files::<Sum>(&(), &files).is_err());
+        return;
+    }
+    let path = socket_path("buffer");
+    let server = Server::bind(&path, 0o600, Limits::default()).unwrap();
+    thread::spawn(move || {
+        server.serve_with_files(|_, request, mut files| {
+            rd_ipc_core::dispatch::<Sum>(request, |()| {
+                let file = files.pop().ok_or(CallError::InvalidArguments)?;
+                let buffer =
+                    Buffer::from_fd(file, 4, 2).map_err(|_| CallError::InvalidArguments)?;
+                let pixels = buffer.read().map_err(|_| CallError::InvalidArguments)?;
+                Ok(pixels.iter().map(|&b| u64::from(b)).sum())
+            })
+        })
+    });
+    let status = Command::new(env::current_exe().unwrap())
+        .args(["--exact", "a_shared_buffer_reaches_another_process"])
+        .env(CHILD, &path)
+        .status()
+        .unwrap();
+    assert!(status.success());
+}

@@ -5,6 +5,7 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+rd-buffer.workspace = true
 rd-common.workspace = true
 rd-interfaces.workspace = true
 rd-ipc-core.workspace = true

@@ -16,4 +16,5 @@ rd-system-services.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 rd-hal-linux.workspace = true
+rd-buffer.workspace = true
 nix = { workspace = true, features = ["user"] }

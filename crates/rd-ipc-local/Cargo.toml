@@ -7,6 +7,10 @@ license.workspace = true
 [target.'cfg(target_os = "linux")'.dependencies]
 nix.workspace = true
 rd-ipc-core.workspace = true
+rustix.workspace = true
+
+[dev-dependencies]
+rd-buffer.workspace = true
 
 [lints]
 workspace = true
