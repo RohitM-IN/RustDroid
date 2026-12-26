@@ -16,10 +16,10 @@ fn main() {}
 mod linux {
     use rd_apps::{Backdrop, SCREEN, card, centred, clock, launcher};
     use rd_interfaces::window::{Event, Placement};
-    use rd_interfaces::{config, network, storage};
+    use rd_interfaces::{apps, config, network, storage};
     use rd_service::{Error, connect};
     use rd_ui::theme::Theme;
-    use rd_ui::{Canvas, Fonts, Ink, Rect, Window, request_open};
+    use rd_ui::{Canvas, Fonts, Rect, Window};
     use std::convert::Infallible;
     use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -31,11 +31,12 @@ mod linux {
         date: String,
         online: Option<bool>,
         free_mib: Option<u64>,
-        pressed: Option<&'static str>,
+        apps: Vec<apps::App>,
+        pressed: Option<usize>,
     }
 
     impl Home {
-        fn read(pressed: Option<&'static str>) -> Result<Self, Error> {
+        fn read(pressed: Option<usize>) -> Result<Self, Error> {
             let setting = connect(config::NAME)?.invoke::<config::Get>(&"ui.theme".into())?;
             let now = SystemTime::now().duration_since(UNIX_EPOCH);
             let (time, date) = clock(now.map_or(0, |elapsed| elapsed.as_secs()));
@@ -49,7 +50,13 @@ mod linux {
                 .ok()
                 .and_then(|volumes| volumes.into_iter().find(|v| v.mount_point == "/data"))
                 .map(|v| v.available_bytes >> 20);
+            // Empty while the application manager is starting; read again when idle.
+            let mut apps = connect(apps::NAME)
+                .and_then(|mut c| Ok(c.invoke::<apps::List>(&())?))
+                .unwrap_or_default();
+            apps.truncate(launcher::MOST);
             Ok(Self {
+                apps,
                 theme: Theme::named(setting.as_deref()),
                 time,
                 date,
@@ -89,31 +96,33 @@ mod linux {
         );
     }
 
-    fn icon(canvas: &mut Canvas, name: &str, area: Rect) {
+    fn icon(canvas: &mut Canvas, fonts: &Fonts, app: &apps::App, area: Rect) {
         const WHITE: u32 = 0xFF_FFFF;
-        let colour = if name == "settings" {
+        const COLOURS: [u32; 4] = [0xD9_5B35, 0x2F_9E6B, 0x2F_7DD1, 0xC2_417A];
+        let settings = app.id == apps::SETTINGS;
+        let colour = if settings {
             0x6D_5BD0
         } else {
-            0xD9_5B35
+            let sum: usize = app.id.bytes().map(usize::from).sum();
+            COLOURS[sum % COLOURS.len()]
         };
         canvas.shadow(area, 38.0, 20, 70);
         canvas.round(area, 38.0, colour, 255);
         let (x, y) = (area.x + area.width / 2, area.y + area.height / 2);
-        if name == "settings" {
+        if settings {
             // Three sliders.
             for (row, knob) in [(y - 26, x + 14), (y, x - 18), (y + 26, x + 4)] {
                 canvas.round(Rect::new(x - 34, row - 4, 68, 8), 4.0, WHITE, 150);
                 canvas.circle(knob, row, 11, WHITE);
             }
         } else {
-            // A brush stroke.
-            let mut ink = Ink::new(SCREEN.0, SCREEN.1);
-            let (x, y) = (x as i32, y as i32);
-            let path = [(-30, 18), (-10, -12), (8, 8), (30, -18)];
-            for (from, to) in path.iter().zip(&path[1..]) {
-                let at = |p: &(i32, i32)| (x + p.0, y + p.1);
-                canvas.line(&mut ink, at(from), at(to), 7, WHITE);
-            }
+            let initial: String = app
+                .name
+                .chars()
+                .take(1)
+                .flat_map(char::to_uppercase)
+                .collect();
+            centred(canvas, &fonts.semibold, &initial, x, y - 36, 60.0, WHITE);
         }
     }
 
@@ -151,18 +160,20 @@ mod linux {
             .map_or("Unknown".into(), |m| format!("{m} MB"));
         summary(canvas, fonts, theme, 372, "Free space", &free);
 
-        card(canvas, theme, Rect::new(24, 1148, 672, 244));
-        for (name, label, area) in launcher::TILES {
+        card(canvas, theme, launcher::panel(home.apps.len()));
+        for (index, app) in home.apps.iter().enumerate() {
+            let area = launcher::tile(index);
             let mut at = launcher::icon(area);
-            if home.pressed == Some(name) {
+            if home.pressed == Some(index) {
                 at = Rect::new(at.x + 6, at.y + 6, at.width - 12, at.height - 12);
             }
-            icon(canvas, name, at);
+            icon(canvas, fonts, app, at);
             let x = area.x + area.width / 2;
+            let name: String = app.name.chars().take(11).collect();
             centred(
                 canvas,
                 &fonts.regular,
-                label,
+                &name,
                 x,
                 area.y + 138,
                 26.0,
@@ -198,13 +209,18 @@ mod linux {
                 let Event::Button { x, y, pressed, .. } = event else {
                     continue;
                 };
-                let under = launcher::tile_at(x, y);
+                let under = launcher::tile_at(x, y, next.apps.len());
                 if !pressed
                     && under == next.pressed
-                    && let Some(name) = under
+                    && let Some(app) = under.map(|i| &next.apps[i])
                 {
-                    println!("[LAUNCHER] opening {name}");
-                    request_open(name)?;
+                    println!("[LAUNCHER] opening {}", app.id);
+                    // Failing to open one must not take the home screen down.
+                    let opened =
+                        connect(apps::NAME).and_then(|mut c| Ok(c.invoke::<apps::Open>(&app.id)?));
+                    if let Err(error) = opened {
+                        println!("[LAUNCHER] cannot open {}: {error}", app.id);
+                    }
                 }
                 next.pressed = under.filter(|_| pressed);
             }

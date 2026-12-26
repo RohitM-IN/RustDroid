@@ -185,10 +185,32 @@ impl Store {
 
     /// Installs a new application, or updates one with a later version from the same developer.
     pub fn install(&mut self, bytes: &[u8]) -> Result<Installed, String> {
+        self.place(bytes, false)
+    }
+
+    /// Installs an application that came with the system image, replacing whatever has its ID:
+    /// the image is trusted more than anything on the data partition. `None` if already there.
+    pub fn install_bundled(&mut self, bytes: &[u8]) -> Result<Option<Installed>, String> {
+        let package = rd_package::verify(bytes).map_err(|e| e.to_string())?;
+        let target = self.root.join(&package.manifest.id);
+        let same = |name: &str, contents: &[u8]| {
+            fs::read(target.join(name)).is_ok_and(|found| found == contents)
+        };
+        if self.apps.contains_key(&package.manifest.id)
+            && same(MANIFEST, package.manifest_bytes)
+            && package.files.iter().all(|(path, c)| same(path, c))
+        {
+            return Ok(None);
+        }
+        self.place(bytes, true).map(Some)
+    }
+
+    fn place(&mut self, bytes: &[u8], trusted: bool) -> Result<Installed, String> {
         let package = rd_package::verify(bytes).map_err(|e| e.to_string())?;
         let id = package.manifest.id.clone();
         let target = self.root.join(&id);
         let update = match self.apps.get(&id) {
+            Some(old) if trusted => Some(old.uid),
             Some(old) if old.developer != package.developer => {
                 return Err("signed by a different developer".into());
             }
@@ -200,7 +222,7 @@ impl Store {
             }
             Some(old) => Some(old.uid),
             // Its developer is unknown, so nothing may replace it.
-            None if target.exists() => return Err("damaged; remove it first".into()),
+            None if target.exists() && !trusted => return Err("damaged; remove it first".into()),
             None if self.apps.len() >= MAX_APPS => return Err("too many applications".into()),
             None => None,
         };
@@ -210,13 +232,14 @@ impl Store {
             None => self.take_uid().map_err(failed)?,
         };
 
+        let replace = target.exists();
         let staging = self.root.join(format!(".staging-{id}"));
         let placed = (|| {
             if staging.exists() {
                 fs::remove_dir_all(&staging)?;
             }
             unpack(&staging, &package, uid)?;
-            if update.is_some() {
+            if replace {
                 // Swaps the two in one step; the old one is then under the staging name.
                 renameat_with(CWD, &staging, CWD, &target, RenameFlags::EXCHANGE)?;
             } else {
@@ -329,6 +352,16 @@ mod tests {
         }
         assert_eq!(store.list()[0].version, 2);
         assert_eq!(names(&root), ["com.example.a", NEXT_UID]);
+    }
+
+    #[test]
+    fn bundled_applications_replace_what_is_there_once() {
+        let root = root("bundled");
+        let mut store = Store::open(&root).unwrap();
+        let first = store.install(&package(5, 1)).unwrap();
+        let bundled = store.install_bundled(&package(1, 2)).unwrap().unwrap();
+        assert_eq!((bundled.version, bundled.uid), (1, first.uid));
+        assert_eq!(store.install_bundled(&package(1, 2)).unwrap(), None);
     }
 
     #[test]

@@ -49,6 +49,11 @@ pub struct Manager {
     grab: Option<u32>,
     pointer: Option<(u16, u16)>,
     events: HashMap<Owner, VecDeque<Event>>,
+    /// Surfaces of this user stay above all others.
+    bar: Option<u32>,
+    /// Whether applications are shown only while in the foreground.
+    managed: bool,
+    foreground: Option<u32>,
     /// Areas of the screen changed since the last frame.
     damage: Vec<Placement>,
 }
@@ -65,6 +70,9 @@ impl Manager {
             grab: None,
             pointer: None,
             events: HashMap::new(),
+            bar: None,
+            managed: false,
+            foreground: None,
             damage: vec![Placement {
                 x: 0,
                 y: 0,
@@ -78,6 +86,65 @@ impl Manager {
     pub fn with_home(mut self, uid: u32) -> Self {
         self.home = Some(uid);
         self
+    }
+
+    /// Keeps the surfaces of the system bar's user on top.
+    pub fn with_bar(mut self, uid: u32) -> Self {
+        self.bar = Some(uid);
+        self
+    }
+
+    /// Hides applications, and settings, unless the foreground belongs to them.
+    pub fn with_apps(mut self) -> Self {
+        self.managed = true;
+        self
+    }
+
+    fn shown(&self, uid: u32) -> bool {
+        let application = uid >= ids::FIRST_APP || uid == ids::SETTINGS;
+        !self.managed || !application || self.foreground == Some(uid)
+    }
+
+    /// Home at the bottom, then others, the foreground application and the bar.
+    fn restack(&mut self) {
+        let (home, bar, foreground) = (self.home, self.bar, self.foreground);
+        self.surfaces.sort_by_key(|s| match Some(s.owner.uid) {
+            uid if uid == home => 0,
+            uid if uid == bar => 3,
+            uid if uid == foreground => 2,
+            _ => 1,
+        });
+    }
+
+    /// Returns whether the screen changed.
+    pub fn set_foreground(&mut self, uid: Option<u32>) -> bool {
+        if self.foreground == uid {
+            return false;
+        }
+        let before: Vec<_> = self
+            .surfaces
+            .iter()
+            .map(|s| (s.id, self.shown(s.owner.uid)))
+            .collect();
+        self.foreground = uid;
+        let changed: Vec<_> = before
+            .into_iter()
+            .filter_map(|(id, was)| {
+                let s = self.surfaces.iter().find(|s| s.id == id)?;
+                let visible = self.shown(s.owner.uid);
+                (visible != was).then_some((id, visible, s.at))
+            })
+            .collect();
+        for &(surface, visible, at) in &changed {
+            self.damage.push(at);
+            if !visible {
+                self.focus = self.focus.filter(|&f| f != surface);
+                self.grab = self.grab.filter(|&g| g != surface);
+            }
+            self.send(surface, Event::Visible { surface, visible });
+        }
+        self.restack();
+        !changed.is_empty()
     }
 
     pub fn screen(&self) -> (u32, u32) {
@@ -117,11 +184,8 @@ impl Manager {
             at,
             pixels: None,
         };
-        if Some(owner.uid) == self.home {
-            self.surfaces.insert(0, surface);
-        } else {
-            self.surfaces.push(surface);
-        }
+        self.surfaces.push(surface);
+        self.restack();
         self.events.entry(owner).or_default();
         Ok(self.last_id)
     }
@@ -239,6 +303,7 @@ impl Manager {
             .rev()
             .find(|s| {
                 s.pixels.is_some()
+                    && self.shown(s.owner.uid)
                     && x >= s.at.x
                     && y >= s.at.y
                     && x - s.at.x < s.at.width
@@ -256,6 +321,7 @@ impl Manager {
             let surface = self.surfaces.remove(index);
             self.damage.push(surface.at);
             self.surfaces.push(surface);
+            self.restack();
         }
         if self.focus == id {
             return;
@@ -368,6 +434,7 @@ impl Manager {
             layers: self
                 .surfaces
                 .iter()
+                .filter(|s| self.shown(s.owner.uid))
                 .filter_map(|s| {
                     s.pixels.as_ref().map(|pixels| Layer {
                         x: s.at.x,
@@ -603,5 +670,37 @@ mod tests {
             uid: ids::SETTINGS,
         };
         assert!(m.create(system, one).is_ok());
+    }
+
+    #[test]
+    fn only_the_foreground_application_is_seen_and_the_bar_stays_on_top() {
+        let system = |uid| Owner { pid: 9, uid };
+        let bar = system(ids::BAR);
+        let mut m = Manager::new(100, 100, 0).with_bar(ids::BAR).with_apps();
+        let low = window(&mut m, bar, 0);
+        let a = window(&mut m, A, 0);
+        window(&mut m, B, 0);
+        assert_eq!(m.frame().layers.len(), 1);
+
+        assert!(m.set_foreground(Some(A.uid)));
+        assert_eq!(m.frame().layers.len(), 2);
+        assert_eq!(
+            drain(&mut m, A),
+            [Event::Visible {
+                surface: a,
+                visible: true
+            }]
+        );
+        // The bar was created first, and still gets the click.
+        click(&mut m, 10);
+        assert!(drain(&mut m, A).is_empty());
+        assert!(
+            drain(&mut m, bar)
+                .iter()
+                .any(|e| matches!(e, Event::Button { surface, .. } if *surface == low))
+        );
+
+        assert!(m.set_foreground(None));
+        assert_eq!(m.frame().layers.len(), 1);
     }
 }

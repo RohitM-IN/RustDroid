@@ -9,12 +9,14 @@ workspace = true
 
 [dependencies]
 rd-common.workspace = true
+rd-interfaces.workspace = true
+rd-ipc-core.workspace = true
+rd-ipc-local.workspace = true
 rd-platform-api.workspace = true
 serde.workspace = true
 toml.workspace = true
 
 [dev-dependencies]
-rd-interfaces.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 rd-platform-linux.workspace = true

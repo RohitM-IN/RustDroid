@@ -39,7 +39,7 @@ fi
 if [[ $MODE == persist ]]; then
     ((STATUS == 0)) || fail "first boot ended with status $STATUS"
     (($(count "[PROBE] boot.count = 1") == 1)) || fail "first boot did not count"
-    (($(count "[PROBE] packages: installed version 1 as uid 10100") == 1)) || fail "package not installed"
+    (($(count "[PROBE] packages: installed version 1 as uid 10101") == 1)) || fail "package not installed"
     STATUS=0
     timeout "$DURATION" scripts/qemu.sh "${ARGS[@]}" </dev/null >"$LOG" 2>&1 || STATUS=$?
 fi
@@ -56,9 +56,9 @@ fi
 (($(count "[BOOT] Data partition mounted") == 1)) || fail "data partition not mounted"
 (($(count "uid 901)") >= 1)) || fail "services not unprivileged"
 
-SERVICES=(rd-servicemanager rd-logd rd-configd rd-eventd rd-hello-service rd-probe rd-probe-app rd-packaged
+SERVICES=(rd-servicemanager rd-logd rd-configd rd-eventd rd-hello-service rd-probe rd-probe-app rd-packaged rd-appmanager rd-bar
           rd-compositor rd-storaged rd-netd
-          rd-sketch rd-launcher rd-settings)
+          rd-launcher rd-settings)
 case $MODE in
     restart)
         (($(starts rd-hello-service) >= 2)) || fail "hello service was not restarted"
@@ -77,7 +77,7 @@ case $MODE in
         ;;
     persist)
         (($(count "[PROBE] boot.count = 2") == 1)) || fail "configuration was not kept"
-        (($(count "[PROBE] packages: kept version 1 as uid 10100") == 1)) || fail "package was not kept"
+        (($(count "[PROBE] packages: kept version 1 as uid 10101") == 1)) || fail "package was not kept"
         (($(count "[PROBE] packages: updated to 2, downgrade refused true, stranger refused true, 0 left") == 1)) ||
             fail "package update or removal"
         ;;

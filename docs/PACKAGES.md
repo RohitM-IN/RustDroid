@@ -1,8 +1,8 @@
 # Application packages
 
 A package (`.rdpkg`) is a tar archive followed by its developer's signature. It is built, signed
-and checked by `crates/rd-package`, and installed by `rd-packaged`. Installed applications cannot
-be started yet.
+and checked by `crates/rd-package`, and installed by `rd-packaged`. The launcher lists what is
+installed.
 
 ## Making one
 
@@ -62,3 +62,9 @@ is no screen for it yet.
 - An update needs the same developer key and a higher version.
 - Every change is prepared aside and renamed into place in one step. Unfinished work is deleted at
   the next start.
+
+## Writing one
+
+An application is an ordinary static program. It opens a window the size of the screen, leaves the
+bottom 72 pixels for the Home bar, and receives `Visible` events as it enters and leaves the
+foreground. `crates/rd-sketch` is an example.

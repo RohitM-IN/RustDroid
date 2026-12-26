@@ -1,0 +1,104 @@
+//! The application manager: opens applications, keeps one on screen and stops idle ones.
+
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+mod apps;
+
+#[cfg(target_os = "linux")]
+fn main() -> std::io::Result<()> {
+    linux::run()
+}
+
+#[cfg(not(target_os = "linux"))]
+fn main() {}
+
+#[cfg(target_os = "linux")]
+mod linux {
+    use crate::apps::Apps;
+    use rd_interfaces::apps::{App, Home, List, NAME, Open, SETTINGS};
+    use rd_interfaces::window::SetForeground;
+    use rd_interfaces::{ids, init, packages, window};
+    use rd_ipc_core::{CallError, Method, dispatch};
+    use rd_ipc_local::Client;
+    use rd_service::{Error, connect, runtime_dir};
+    use std::io;
+    use std::sync::{Arc, Mutex, PoisonError};
+    use std::time::{Duration, Instant};
+
+    fn init_process() -> Result<Client, Error> {
+        let socket = runtime_dir().join(init::SOCKET);
+        Ok(Client::connect(socket, Duration::from_secs(5))?)
+    }
+
+    fn installed() -> Result<Vec<packages::Installed>, Error> {
+        Ok(connect(packages::NAME)?.invoke::<packages::List>(&())?)
+    }
+
+    fn show(apps: &Apps) -> Result<(), Error> {
+        connect(window::NAME)?.invoke::<SetForeground>(&apps.foreground_uid())?;
+        Ok(())
+    }
+
+    fn open(apps: &mut Apps, id: &str) -> Result<(), Error> {
+        let uid = if id == SETTINGS {
+            ids::SETTINGS
+        } else {
+            // Starts it, or finds it running. Init refuses what is not installed.
+            init_process()?.invoke::<init::Start>(&id.to_owned())?
+        };
+        apps.open(id, uid, Instant::now());
+        show(apps)
+    }
+
+    /// Catches up with applications that exited or were removed, and with a new compositor.
+    fn tick(apps: &mut Apps) -> Result<(), Error> {
+        let running = init_process()?.invoke::<init::Running>(&())?;
+        let installed: Vec<_> = installed()?.into_iter().map(|a| a.id).collect();
+        for id in apps.reconcile(&running, &installed, Instant::now()) {
+            init_process()?.invoke::<init::Stop>(&id)?;
+        }
+        show(apps)
+    }
+
+    pub fn run() -> io::Result<()> {
+        let apps = Arc::new(Mutex::new(Apps::default()));
+
+        let ticking = Arc::clone(&apps);
+        std::thread::spawn(move || {
+            loop {
+                std::thread::sleep(Duration::from_millis(500));
+                let mut apps = ticking.lock().unwrap_or_else(PoisonError::into_inner);
+                // Fails while another service is restarting; the next round tries again.
+                let _ = tick(&mut apps);
+            }
+        });
+
+        let failed = |e: Error| CallError::Failed(e.to_string());
+        rd_service::publish(NAME, move |_, request| {
+            let mut apps = apps.lock().unwrap_or_else(PoisonError::into_inner);
+            match request.method {
+                Open::ID => dispatch::<Open>(request, |id| {
+                    open(&mut apps, &id).map_err(failed)?;
+                    println!("[APPS] opened {id}");
+                    Ok(())
+                }),
+                Home::ID => dispatch::<Home>(request, |()| {
+                    apps.home(Instant::now());
+                    show(&apps).map_err(failed)?;
+                    println!("[APPS] home");
+                    Ok(())
+                }),
+                _ => dispatch::<List>(request, |()| {
+                    let settings = App {
+                        id: SETTINGS.into(),
+                        name: "Settings".into(),
+                    };
+                    let others = installed().map_err(failed)?.into_iter().map(|a| App {
+                        id: a.id,
+                        name: a.name,
+                    });
+                    Ok(std::iter::once(settings).chain(others).collect())
+                }),
+            }
+        })
+    }
+}

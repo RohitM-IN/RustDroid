@@ -28,6 +28,25 @@ mod linux {
     /// Init makes it, on the data partition.
     const APPS: &str = "/data/apps";
 
+    /// Applications shipped in the system image.
+    const BUNDLED: &str = "/usr/share/rustdroid/apps";
+
+    fn install_bundled(store: &mut Store) {
+        let Ok(found) = std::fs::read_dir(BUNDLED) else {
+            return;
+        };
+        for path in found.filter_map(|entry| Some(entry.ok()?.path())) {
+            let installed = std::fs::read(&path)
+                .map_err(|e| e.to_string())
+                .and_then(|package| store.install_bundled(&package));
+            match installed {
+                Ok(Some(app)) => println!("[PACKAGES] installed {} {}", app.id, app.version),
+                Ok(None) => {}
+                Err(e) => println!("[PACKAGES] cannot install {}: {e}", path.display()),
+            }
+        }
+    }
+
     /// Reads a package from a file the caller opened.
     fn read(file: OwnedFd) -> Result<Vec<u8>, CallError> {
         let failed = |e: io::Error| CallError::Failed(format!("cannot read the package: {e}"));
@@ -48,7 +67,9 @@ mod linux {
     pub fn run() -> io::Result<()> {
         // Without a data partition there is nowhere to install to; say so to callers.
         let store = if Path::new(APPS).is_dir() {
-            Some(Store::open(APPS)?)
+            let mut store = Store::open(APPS)?;
+            install_bundled(&mut store);
+            Some(store)
         } else {
             println!("[PACKAGES] no data partition; nothing can be installed");
             None

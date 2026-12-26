@@ -1,17 +1,12 @@
-//! System information and settings, shown when the launcher asks.
+//! System information and settings. Part of the system: its window always exists, and is on
+//! screen while the application manager has it in the foreground.
 
 #[cfg(target_os = "linux")]
 fn main() {
-    let mut requests = rd_ui::watch_open("settings");
-    // Loaded once: opening must not wait for it.
-    let mut screen = None;
     loop {
-        rd_ui::wait_open(&mut requests);
-        if let Err(error) = linux::session(&mut screen) {
-            println!("[SETTINGS] failed: {error}");
-        }
-        // Requests made while it was already open are stale.
-        let _ = requests.requested();
+        let Err(error) = linux::session();
+        println!("[SETTINGS] waiting: {error}");
+        std::thread::sleep(std::time::Duration::from_secs(1));
     }
 }
 
@@ -27,6 +22,7 @@ mod linux {
     use rd_service::{Error, connect};
     use rd_ui::theme::Theme;
     use rd_ui::{Canvas, Fonts, Rect, Window};
+    use std::convert::Infallible;
 
     fn get(key: &str) -> Result<Option<String>, Error> {
         Ok(connect(config::NAME)?.invoke::<config::Get>(&key.into())?)
@@ -85,20 +81,11 @@ mod linux {
         backdrop: &mut Backdrop,
         fonts: &Fonts,
         setting: &str,
-        pressed: bool,
     ) -> Result<(), Error> {
         let theme = &Theme::named(Some(setting));
         let found = information()?;
         backdrop.paint(canvas, theme);
 
-        let back = settings::BACK;
-        canvas.round(
-            back,
-            44.0,
-            theme.card,
-            if pressed { 90 } else { theme.card_alpha },
-        );
-        canvas.chevron_left(back, theme.text);
         canvas.text(&fonts.semibold, "Settings", 40, 170, 64.0, theme.text);
 
         let mut y = 280;
@@ -132,8 +119,8 @@ mod linux {
             canvas.round(Rect::new(68, at + 72, filled, 12), 6.0, theme.accent, 255);
         }
 
-        canvas.text(&fonts.semibold, "Appearance", 60, 1220, 24.0, theme.accent);
-        card(canvas, theme, Rect::new(36, 1268, 648, 128));
+        canvas.text(&fonts.semibold, "Appearance", 60, 1150, 24.0, theme.accent);
+        card(canvas, theme, Rect::new(36, 1198, 648, 128));
         for (area, value, label) in [
             (settings::DARK, "dark", "Dark"),
             (settings::LIGHT, "light", "Light"),
@@ -156,71 +143,62 @@ mod linux {
         Ok(())
     }
 
-    /// What is kept between openings.
-    pub struct Screen {
-        fonts: Fonts,
-        canvas: Canvas,
-        backdrop: Backdrop,
-    }
-
-    /// Runs until the Back button.
-    pub fn session(kept: &mut Option<Screen>) -> Result<(), Box<dyn std::error::Error>> {
+    pub fn session() -> Result<Infallible, Box<dyn std::error::Error>> {
+        let fonts = Fonts::load()?;
         let (width, height) = SCREEN;
-        let Screen {
-            fonts,
-            canvas,
-            backdrop,
-        } = match kept {
-            Some(screen) => screen,
-            none => none.insert(Screen {
-                fonts: Fonts::load()?,
-                canvas: Canvas::new(width, height),
-                backdrop: Backdrop::default(),
-            }),
-        };
+        let mut canvas = Canvas::new(width, height);
+        let mut backdrop = Backdrop::default();
         let mut window = Window::open(Placement {
             x: 0,
             y: 0,
             width,
             height,
         })?;
-        let mut theme = match get("ui.theme")?.as_deref() {
-            Some("light") => "light",
-            _ => "dark",
+        let current = || -> Result<&'static str, Error> {
+            Ok(match get("ui.theme")?.as_deref() {
+                Some("light") => "light",
+                _ => "dark",
+            })
         };
-        draw(canvas, backdrop, fonts, theme, false)?;
-        window.show(canvas)?;
-        println!("[SETTINGS] opened");
+        // Drawn before it is first opened, so that opening shows it at once.
+        let mut theme = current()?;
+        draw(&mut canvas, &mut backdrop, &fonts, theme)?;
+        window.show(&canvas)?;
 
         loop {
             for event in window.next_events()? {
-                let Event::Button { x, y, pressed, .. } = event else {
-                    continue;
-                };
-                if settings::BACK.contains(x, y) {
-                    if pressed {
-                        draw(canvas, backdrop, fonts, theme, true)?;
-                        window.show(canvas)?;
-                        continue;
+                match event {
+                    Event::Visible { visible: true, .. } => {
+                        // The figures may have changed since it was last seen.
+                        theme = current()?;
+                        draw(&mut canvas, &mut backdrop, &fonts, theme)?;
+                        window.show(&canvas)?;
+                        println!("[SETTINGS] opened");
                     }
-                    window.close()?;
-                    println!("[SETTINGS] closed");
-                    return Ok(());
-                }
-                let chosen = if settings::DARK.contains(x, y) {
-                    "dark"
-                } else if settings::LIGHT.contains(x, y) {
-                    "light"
-                } else {
-                    continue;
-                };
-                if !pressed && chosen != theme {
-                    theme = chosen;
-                    connect(config::NAME)?
-                        .invoke::<config::Set>(&("ui.theme".into(), theme.into()))?;
-                    draw(canvas, backdrop, fonts, theme, false)?;
-                    window.show(canvas)?;
-                    println!("[SETTINGS] theme = {theme}");
+                    Event::Visible { visible: false, .. } => println!("[SETTINGS] closed"),
+                    Event::Button {
+                        x,
+                        y,
+                        pressed: false,
+                        ..
+                    } => {
+                        let chosen = if settings::DARK.contains(x, y) {
+                            "dark"
+                        } else if settings::LIGHT.contains(x, y) {
+                            "light"
+                        } else {
+                            continue;
+                        };
+                        if chosen != theme {
+                            theme = chosen;
+                            connect(config::NAME)?
+                                .invoke::<config::Set>(&("ui.theme".into(), theme.into()))?;
+                            draw(&mut canvas, &mut backdrop, &fonts, theme)?;
+                            window.show(&canvas)?;
+                            println!("[SETTINGS] theme = {theme}");
+                        }
+                    }
+                    _ => {}
                 }
             }
         }

@@ -4,6 +4,8 @@
 #![cfg_attr(not(target_os = "linux"), allow(dead_code))]
 
 mod config;
+#[cfg(target_os = "linux")]
+mod control;
 mod supervisor;
 
 #[cfg(target_os = "linux")]
@@ -102,7 +104,22 @@ fn main() {
                 println!("[ERROR] Cannot create {path}: {e}");
             }
         }
+        for spec in &specs {
+            if let Some(name) = &spec.shared_data
+                && let Err(e) = Linux.allow_programs(&format!("/data/{name}"))
+            {
+                println!("[ERROR] Cannot allow programs in /data/{name}: {e}");
+            }
+        }
     }
+
+    let calls = control::listen(&Linux)
+        .inspect_err(|e| println!("[ERROR] Cannot listen for the application manager: {e}"))
+        .ok();
+    let programs: Vec<String> = specs
+        .iter()
+        .filter_map(|s| s.shared_data.as_ref().map(|name| format!("/data/{name}")))
+        .collect();
 
     println!("[BOOT] Starting {} system services", specs.len());
     let mut supervisor = supervisor::Supervisor::new(Linux, specs, Instant::now());
@@ -113,7 +130,16 @@ fn main() {
     loop {
         let action = match requested.swap(0, Ordering::SeqCst) as i32 {
             0 => {
-                std::thread::sleep(Duration::from_millis(100));
+                // Waits for a call, so that one is answered at once.
+                let wait = Duration::from_millis(100);
+                match calls.as_ref().map(|c| c.recv_timeout(wait)) {
+                    Some(Ok(call)) => {
+                        supervisor.tick(Instant::now());
+                        control::handle(&mut supervisor, call);
+                    }
+                    Some(Err(std::sync::mpsc::RecvTimeoutError::Timeout)) => {}
+                    _ => std::thread::sleep(wait),
+                }
                 supervisor.tick(Instant::now());
                 continue;
             }
@@ -123,8 +149,13 @@ fn main() {
         };
         println!("[SHUTDOWN] Stopping services");
         supervisor.stop_all();
-        if data_mounted && let Err(e) = supervisor.platform().unmount("/data") {
-            println!("[ERROR] Cannot unmount the data partition: {e}");
+        if data_mounted {
+            // What is mounted inside goes first.
+            for path in programs.iter().map(String::as_str).chain(["/data"]) {
+                if let Err(e) = supervisor.platform().unmount(path) {
+                    println!("[ERROR] Cannot unmount {path}: {e}");
+                }
+            }
         }
         println!("[SHUTDOWN] {action:?}");
         if let Err(e) = supervisor.platform().power(action) {

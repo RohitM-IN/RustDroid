@@ -1,15 +1,11 @@
-//! A window on the compositor, and the request to open one.
+//! A window on the compositor.
 
-use crate::{Canvas, OPEN_TOPIC, changes};
+use crate::{Canvas, changes};
 use rd_buffer::Buffer;
-use rd_interfaces::events::{Publish, Since, Wait};
+use rd_interfaces::window;
 use rd_interfaces::window::{Commit, Create, Destroy, Event, NAME, NextEvents, Placement};
-use rd_interfaces::{events, window};
-use rd_ipc_core::Method;
 use rd_service::{Error, connect};
 use std::os::fd::AsFd;
-use std::thread;
-use std::time::Duration;
 
 /// A surface and its buffer. One connection waits for events and another shows pictures, so
 /// that neither is held up by the other.
@@ -90,76 +86,5 @@ impl Window {
     pub fn close(self) -> Result<(), Error> {
         connect(NAME)?.invoke::<Destroy>(&self.surface)?;
         Ok(())
-    }
-}
-
-/// Asks the application called `name` to open. Only system services may.
-pub fn request_open(name: &str) -> Result<(), Error> {
-    connect(events::NAME)?.invoke::<Publish>(&(OPEN_TOPIC.into(), name.into()))?;
-    Ok(())
-}
-
-/// Remembers which requests have been seen.
-pub struct OpenWatch {
-    name: String,
-    seen: u64,
-    bus: Option<rd_service::Client>,
-}
-
-impl OpenWatch {
-    fn ask<M>(&mut self) -> Result<bool, Error>
-    where
-        M: Method<Args = (String, u64), Reply = Vec<events::Event>>,
-    {
-        let bus = match &mut self.bus {
-            Some(bus) => bus,
-            none => none.insert(connect(events::NAME)?),
-        };
-        let page = bus.invoke::<M>(&(OPEN_TOPIC.into(), self.seen));
-        let page = page.inspect_err(|_| self.bus = None)?;
-        if let Some(last) = page.last() {
-            self.seen = last.sequence;
-        }
-        Ok(page.iter().any(|e| e.payload == self.name.as_bytes()))
-    }
-
-    /// Whether the application has been asked to open since the last call.
-    pub fn requested(&mut self) -> Result<bool, Error> {
-        let mut requested = false;
-        loop {
-            let before = self.seen;
-            requested |= self.ask::<Since>()?;
-            if self.seen == before {
-                return Ok(requested);
-            }
-        }
-    }
-}
-
-/// Starts watching for requests, ignoring any made before now.
-pub fn watch_open(name: &str) -> OpenWatch {
-    let mut watch = OpenWatch {
-        name: name.into(),
-        seen: 0,
-        bus: None,
-    };
-    while watch.requested().is_err() {
-        thread::sleep(Duration::from_millis(200));
-    }
-    watch
-}
-
-/// Blocks until the application is asked to open. Returns as soon as it is.
-pub fn wait_open(watch: &mut OpenWatch) {
-    loop {
-        match watch.ask::<Wait>() {
-            Ok(true) => return,
-            Ok(false) => {}
-            Err(_) => {
-                // The event service may have restarted, and with it the numbering.
-                watch.seen = 0;
-                thread::sleep(Duration::from_millis(200));
-            }
-        }
     }
 }

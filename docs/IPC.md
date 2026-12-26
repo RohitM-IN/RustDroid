@@ -56,11 +56,13 @@ in `/run/rd`, and clients look names up there.
 | `rustdroid.manager` | `Register`, `Lookup`, `List` |
 | `rustdroid.log` | `Write` |
 | `rustdroid.config` | `Get`, `Set` |
-| `rustdroid.events` | `Publish`, `Since`, `Wait` |
+| `rustdroid.events` | `Publish`, `Since` |
 | `rustdroid.hello` | `Greet` |
-| `rustdroid.window` | `Info`, `Create`, `Commit` (a changed area), `Destroy`, `NextEvents` |
+| `rustdroid.window` | `Info`, `Create`, `Commit` (a changed area), `Destroy`, `NextEvents`, `SetForeground` |
 | `rustdroid.storage` | `Volumes` |
 | `rustdroid.network` | `Interfaces` |
+| `rustdroid.apps` | `Open`, `Home`, `List` |
+| `rustdroid.init` (socket `init.sock`) | `Start`, `Stop`, `Running` |
 | `rustdroid.packages` | `Install` (with the package file), `Remove`, `List` |
 
 Definitions are in `crates/rd-interfaces`; each is at version 1.

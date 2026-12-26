@@ -15,7 +15,7 @@ mod linux {
     use rd_hal::{DisplayHal, InputHal};
     use rd_hal_linux::{Evdev, Kms};
     use rd_interfaces::ids;
-    use rd_interfaces::window::{Commit, Create, Destroy, Info, NAME, NextEvents};
+    use rd_interfaces::window::{Commit, Create, Destroy, Info, NAME, NextEvents, SetForeground};
     use rd_ipc_core::{CallError, Method, dispatch};
     use std::io;
     use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
@@ -51,7 +51,10 @@ mod linux {
         let info = screen.info()?;
         let shared = Arc::new(Shared {
             state: Mutex::new(State {
-                manager: Manager::new(info.width, info.height, BACKGROUND).with_home(ids::LAUNCHER),
+                manager: Manager::new(info.width, info.height, BACKGROUND)
+                    .with_home(ids::LAUNCHER)
+                    .with_bar(ids::BAR)
+                    .with_apps(),
                 dirty: true,
             }),
             changed: Condvar::new(),
@@ -152,6 +155,17 @@ mod linux {
                         })
                         .unwrap_or_else(PoisonError::into_inner);
                     Ok(state.manager.take_events(owner))
+                }),
+                SetForeground::ID => dispatch::<SetForeground>(request, |uid| {
+                    if ![0, ids::APPS].contains(&owner.uid) {
+                        return Err(CallError::PermissionDenied);
+                    }
+                    let mut state = shared.lock();
+                    if state.manager.set_foreground(uid) {
+                        state.dirty = true;
+                        shared.changed.notify_all();
+                    }
+                    Ok(())
                 }),
                 _ => dispatch::<Info>(request, |()| Ok(shared.lock().manager.screen())),
             }

@@ -435,6 +435,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "dc33ff2d4973d518d823d61aa239014831e521c75da58e3df4840d3f47749d09"
 
 [[package]]
+name = "rd-appmanager"
+version = "0.4.0"
+dependencies = [
+ "rd-interfaces",
+ "rd-ipc-core",
+ "rd-ipc-local",
+ "rd-service",
+]
+
+[[package]]
 name = "rd-apps"
 version = "0.4.0"
 dependencies = [
@@ -513,6 +523,8 @@ version = "0.4.0"
 dependencies = [
  "rd-common",
  "rd-interfaces",
+ "rd-ipc-core",
+ "rd-ipc-local",
  "rd-platform-api",
  "rd-platform-linux",
  "serde",
@@ -594,6 +606,7 @@ name = "rd-sketch"
 version = "0.4.0"
 dependencies = [
  "rd-interfaces",
+ "rd-service",
  "rd-ui",
 ]
 
@@ -615,7 +628,6 @@ dependencies = [
  "fontdue",
  "rd-buffer",
  "rd-interfaces",
- "rd-ipc-core",
  "rd-service",
 ]
 

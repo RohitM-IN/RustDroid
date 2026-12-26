@@ -23,8 +23,10 @@ fn main() {}
 
 #[cfg(target_os = "linux")]
 mod linux {
-    use rd_interfaces::window::{Create, Destroy, Info, Placement};
-    use rd_interfaces::{config, events, hello, log, manager, network, storage, window};
+    use rd_interfaces::window::{Create, Destroy, Info, Placement, SetForeground};
+    use rd_interfaces::{
+        apps, config, events, hello, init, log, manager, network, storage, window,
+    };
     use rd_ipc_core::{CallError, Method};
     use rd_ipc_local::ClientError;
     use rd_service::{Client, Error, connect, runtime_dir};
@@ -58,7 +60,7 @@ mod linux {
             ),
             (
                 "events.publish",
-                refused::<events::Publish>(events::NAME, &(events::OPEN_TOPIC.into(), vec![]))?,
+                refused::<events::Publish>(events::NAME, &("probe".into(), vec![]))?,
             ),
             (
                 "log.write",
@@ -79,6 +81,16 @@ mod linux {
             (
                 "manager.list",
                 refused::<manager::List>(manager::NAME, &())?,
+            ),
+            ("apps.home", refused::<apps::Home>(apps::NAME, &())?),
+            (
+                "window.foreground",
+                refused::<SetForeground>(window::NAME, &None)?,
+            ),
+            // Its socket cannot even be opened.
+            (
+                "init.open",
+                Client::connect(runtime_dir().join(init::SOCKET), Duration::from_secs(5)).is_err(),
             ),
         ];
         let allowed: Vec<_> = tries.iter().filter(|t| !t.1).map(|t| t.0).collect();

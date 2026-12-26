@@ -87,31 +87,36 @@ pub mod launcher {
 
     /// Side of an application icon, at the top centre of its tile.
     pub const ICON: u32 = 120;
+    const COLUMNS: usize = 4;
+    /// As many as fit above the system bar.
+    pub const MOST: usize = 12;
 
-    /// Name of the application each tile opens, its label and its area.
-    pub const TILES: [(&str, &str, Rect); 2] = [
-        ("settings", "Settings", Rect::new(36, 1180, 162, 180)),
-        ("sketch", "Sketch", Rect::new(198, 1180, 162, 180)),
-    ];
+    /// Where the tile of the application at `index` in the list is.
+    pub const fn tile(index: usize) -> Rect {
+        let (column, row) = ((index % COLUMNS) as u32, (index / COLUMNS) as u32);
+        Rect::new(36 + column * 162, 720 + row * 200, 162, 180)
+    }
+
+    /// The panel behind `count` tiles.
+    pub const fn panel(count: usize) -> Rect {
+        let rows = count.div_ceil(COLUMNS) as u32;
+        Rect::new(24, 688, 672, rows * 200 + 44)
+    }
 
     pub const fn icon(tile: Rect) -> Rect {
         Rect::new(tile.x + (tile.width - ICON) / 2, tile.y, ICON, ICON)
     }
 
-    pub fn tile_at(x: i32, y: i32) -> Option<&'static str> {
-        TILES
-            .iter()
-            .find(|(_, _, area)| area.contains(x, y))
-            .map(|(name, _, _)| *name)
+    pub fn tile_at(x: i32, y: i32, count: usize) -> Option<usize> {
+        (0..count.min(MOST)).find(|&i| tile(i).contains(x, y))
     }
 }
 
 pub mod settings {
     use super::Rect;
 
-    pub const BACK: Rect = Rect::new(36, 48, 88, 88);
-    pub const DARK: Rect = Rect::new(60, 1292, 300, 80);
-    pub const LIGHT: Rect = Rect::new(360, 1292, 300, 80);
+    pub const DARK: Rect = Rect::new(60, 1222, 300, 80);
+    pub const LIGHT: Rect = Rect::new(360, 1222, 300, 80);
 }
 
 #[cfg(test)]
@@ -120,9 +125,12 @@ mod tests {
 
     #[test]
     fn tiles_are_found_by_position() {
-        assert_eq!(launcher::tile_at(117, 1240), Some("settings"));
-        assert_eq!(launcher::tile_at(279, 1240), Some("sketch"));
-        assert_eq!(launcher::tile_at(500, 1240), None);
+        assert_eq!(launcher::tile_at(117, 780, 2), Some(0));
+        assert_eq!(launcher::tile_at(279, 780, 2), Some(1));
+        assert_eq!(launcher::tile_at(441, 780, 2), None);
+        assert_eq!(launcher::tile_at(117, 980, 6), Some(4));
+        let last = launcher::panel(launcher::MOST);
+        assert!(last.y + last.height <= SCREEN.1 - 72);
     }
 
     #[test]

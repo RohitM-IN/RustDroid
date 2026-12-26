@@ -26,7 +26,7 @@ Linux kernel and hardware
 
 A layer depends only on layers below it. Framework crates reach services through IPC.
 
-## What exists today (v0.4)
+## What exists today
 
 ```text
 QEMU x86-64
@@ -41,10 +41,11 @@ QEMU x86-64
             ├── rd-storaged        space on volumes
             ├── rd-netd            network interface list
             ├── rd-packaged        installs, updates and removes packages
+            ├── rd-appmanager      opens applications and keeps one on screen
+            ├── rd-bar             the Home bar, above everything
             ├── rd-hello-service   example service
             ├── rd-launcher        home screen
             ├── rd-settings        system information and theme
-            ├── rd-sketch          full screen drawing application, opened from the launcher
             ├── rd-probe           calls all of the above; used by the boot tests
             └── rd-probe-app       tries, as an application, what applications may not
 ```
@@ -65,8 +66,9 @@ QEMU x86-64
 | `rd-hal-linux` | Linux implementations over sysfs and device files |
 | `rd-hal-services` | Storage and network daemons |
 | `rd-compositor` | Window manager and `rustdroid.window` |
-| `rd-sketch` | Drawing application |
+| `rd-sketch` | Drawing application, shipped as a package |
 | `rd-packaged` | Package service |
+| `rd-appmanager` | Application manager |
 | `rd-package` | Application package format and `rd-pack` ([PACKAGES.md](PACKAGES.md)) |
 | `rd-ui` | Text, rectangles and windows for applications |
 | `rd-apps` | Launcher and settings |
@@ -87,10 +89,20 @@ do not use them, except that `rd-probe` runs BusyBox `poweroff` in the shutdown 
 Only the compositor reaches the screen and input devices. It gives each event to one window: the
 one pressed, or for keys the focused one.
 
-## Opening applications
+## Applications
 
-The launcher publishes the application's name on the `ui.open` event topic. The application, already
-running, then creates its window. Init starts every process; there is no application manager yet.
+The launcher asks `rd-appmanager` to open an application. The manager has init start it, if it is
+not running, and tells the compositor whose windows are in the foreground; all other application
+windows are hidden. The Home bar, which nothing can cover, sends the foreground one to the
+background, and it is stopped after five minutes there.
+
+Init starts applications for the manager over a socket only the manager and root can open. It is
+given an ID and nothing else: the program and user come from what is installed. Applications are
+not restarted when they exit. `/data/apps` is the one part of the data partition that may hold
+programs, and only the package service can write to it.
+
+Settings is part of the system: it always runs, and is shown and hidden like an application.
+Sketch ships as a package that `rd-packaged` installs at boot.
 
 ## Services
 
@@ -115,7 +127,7 @@ A service that exits is restarted after 1 s, doubling to 30 s while it keeps fai
 - Isolation is by user ID only: no namespaces, seccomp or SELinux yet. System services trust
   each other with configuration and events.
 - Services refuse applications unless they admit them: applications may look services up, use
-  windows, and read the `ui.open` topic. This does not hide what Linux shows every process, such
+  windows, and read the theme setting. This does not hide what Linux shows every process, such
   as `/sys/class/net`, free space or `/etc/rustdroid`.
 - The root filesystem is in memory; only `/data` (a virtio disk) survives a reboot.
 - Events are polled, and only the latest 256 are kept.
@@ -129,5 +141,5 @@ A service that exits is restarted after 1 s, doubling to 30 s while it keeps fai
 | Hardware | Traits per device class, implementations per platform |
 | Graphics | Drawing and text with `tiny-skia` and `fontdue` ([DISPLAY-PLAN.md](DISPLAY-PLAN.md)) |
 | Security | UID per app, namespaces, seccomp, SELinux, signed packages |
-| Packages | Starting installed applications (v0.5 step 4) |
+| Packages | A screen to install and remove them |
 | Android | AOSP components (ART, framework) behind a compatibility layer |

@@ -7,9 +7,7 @@ pub mod theme;
 mod window;
 
 #[cfg(target_os = "linux")]
-pub use window::{OpenWatch, Window, request_open, wait_open, watch_open};
-
-pub use rd_interfaces::events::OPEN_TOPIC;
+pub use window::Window;
 
 pub const REGULAR: &str = "/usr/share/rustdroid/font-regular.otf";
 pub const SEMIBOLD: &str = "/usr/share/rustdroid/font-semibold.otf";

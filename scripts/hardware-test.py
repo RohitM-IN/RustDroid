@@ -112,9 +112,12 @@ def click(x, y):
 
 
 # Flat spots on the two application icons, clear of their drawings.
-ICONS = {(67, 1240): bytes.fromhex("6d5bd0"), (229, 1240): bytes.fromhex("d95b35")}
+ICONS = {(67, 780): bytes.fromhex("6d5bd0"), (229, 780): bytes.fromhex("2f9e6b")}
 # A corner of the wallpaper away from both glows.
-CORNER = (700, 1420)
+CORNER = (700, 1350)
+# The middle of the system bar's handle, and its colour in each theme.
+HANDLE = (360, 1404)
+LIGHT_HANDLE = bytes.fromhex("1c1826")
 
 
 def brightness(low, high):
@@ -129,23 +132,6 @@ wait_for("the dark theme", brightness(0, 150))
 if inked(60, 160, 600, 160, pixel(screenshot()[2], 60, 160)) < 2000:
     fail("there is no clock")
 save("launcher")
-
-click(117, 1240)
-wait_for("settings to open", logged("[SETTINGS] opened"))
-wait_for("the settings screen", shows({(100, 1332): bytes.fromhex("ff8a5c")}))
-if inked(40, 170, 320, 70, pixel(screenshot()[2], 40, 170)) < 1000:
-    fail("settings has no title")
-save("settings")
-
-click(510, 1332)
-wait_for("the theme to change", logged("[SETTINGS] theme = light"))
-wait_for("the light theme", brightness(600, 765))
-save("settings-light")
-click(80, 92)
-wait_for("settings to close", logged("[SETTINGS] closed"))
-wait_for("the home screen in the new theme", shows(ICONS))
-wait_for("a light home screen", brightness(600, 765))
-save("launcher-light")
 
 def button(down):
     command("input-send-event",
@@ -168,32 +154,63 @@ def drag(points):
     button(False)
 
 
+def home():
+    click(*HANDLE)
+
+
 PAPER, INK, RED = (bytes.fromhex(c) for c in ("fbf8f4", "1c1826", "e5484d"))
 
-click(279, 1240)
+click(117, 780)
+wait_for("settings to open", logged("[SETTINGS] opened"))
+wait_for("the settings screen", shows({(100, 1262): bytes.fromhex("ff8a5c")}))
+if inked(40, 170, 320, 70, pixel(screenshot()[2], 40, 170)) < 1000:
+    fail("settings has no title")
+save("settings")
+
+click(510, 1262)
+wait_for("the theme to change", logged("[SETTINGS] theme = light"))
+wait_for("the light theme", brightness(600, 765))
+wait_for("the bar to follow the theme", shows({HANDLE: LIGHT_HANDLE}))
+save("settings-light")
+home()
+wait_for("settings to close", logged("[SETTINGS] closed"))
+wait_for("the home screen in the new theme", shows(ICONS))
+wait_for("a light home screen", brightness(600, 765))
+save("launcher-light")
+
+# The installed application: open, leave with Home, and come back.
+click(279, 780)
 wait_for("the sketch app to open", logged("[SKETCH] opened"))
 wait_for("an empty page", shows({(360, 500): PAPER}))
+wait_for("the bar above the application", shows({HANDLE: LIGHT_HANDLE}))
 
 drag([(120, 420), (600, 420)])
 wait_for("a stroke", logged("[SKETCH] strokes: 1"))
 wait_for("the ink along the drag", shows({(200, 420): INK, (520, 420): INK, (360, 500): PAPER}))
 
 # The second colour and the widest brush.
-click(192, 1276)
-click(580, 1378)
+click(192, 1206)
+click(580, 1308)
 drag([(160, 800), (360, 640), (560, 800)])
 wait_for("a second stroke", logged("[SKETCH] strokes: 2"))
 wait_for("red ink", shows({(360, 640): RED, (200, 420): INK}))
 save("sketch")
 
+home()
+wait_for("sketch to leave the screen", logged("[SKETCH] visible: false"))
+wait_for("the home screen again", shows(ICONS))
+click(279, 780)
+wait_for("sketch to return", logged("[SKETCH] visible: true"))
+wait_for("the drawing still there", shows({(360, 640): RED, (200, 420): INK}))
+if log.read_text(errors="replace").count("Started com.rustdroid.sketch") != 1:
+    fail("reopening started a second process")
+
 click(476, 92)
 wait_for("undo", shows({(360, 640): PAPER, (200, 420): INK}))
 click(628, 92)
 wait_for("clear", shows({(200, 420): PAPER}))
+home()
+wait_for("the home screen at the end", shows(ICONS))
 
-click(68, 92)
-wait_for("sketch to close", logged("[SKETCH] closed"))
-wait_for("the home screen again", shows(ICONS))
-
-print(f"[PASS] launcher, settings and sketch on {width}x{height}")
+print(f"[PASS] launcher, settings and an installed application on {width}x{height}")
 command("quit")

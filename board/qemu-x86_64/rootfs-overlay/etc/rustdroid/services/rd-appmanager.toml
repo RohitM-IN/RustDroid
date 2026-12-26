@@ -1,0 +1,4 @@
+name = "rd-appmanager"
+exec = "/usr/bin/rd-appmanager"
+uid = 913
+after = ["rd-compositor", "rd-packaged"]

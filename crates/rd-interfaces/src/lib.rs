@@ -63,6 +63,9 @@ pub mod config {
 
     pub const NAME: &str = "rustdroid.config";
 
+    /// `dark` or `light`. The one setting applications may read, so that they can match.
+    pub const THEME: &str = "ui.theme";
+
     methods!("rustdroid.config" version 1 {
         Get = 0 (String) -> Option<String>;
         Set = 1 ((String, String)) -> ();
@@ -74,9 +77,6 @@ pub mod events {
 
     pub const NAME: &str = "rustdroid.events";
 
-    /// The launcher asks an application to show itself here. The only topic applications may read.
-    pub const OPEN_TOPIC: &str = "ui.open";
-
     #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
     pub struct Event {
         /// Increases by one with every event published, across all topics.
@@ -87,12 +87,10 @@ pub mod events {
         pub payload: Vec<u8>,
     }
 
-    methods!("rustdroid.events" version 2 {
+    methods!("rustdroid.events" version 3 {
         Publish = 0 ((String, Vec<u8>)) -> u64;
         // Events on a topic after a sequence number, oldest first, a few at a time.
         Since = 1 ((String, u64)) -> Vec<Event>;
-        // Like `Since`, but waits a while if there is nothing yet.
-        Wait = 2 ((String, u64)) -> Vec<Event>;
     });
 }
 
@@ -165,9 +163,17 @@ pub mod window {
             x: i32,
             y: i32,
         },
+        /// The surface came onto the screen or left it.
+        Visible {
+            surface: u32,
+            visible: bool,
+        },
     }
 
-    methods!("rustdroid.window" version 3 {
+    /// The bottom of the screen belongs to the system bar, which covers whatever is there.
+    pub const BAR_HEIGHT: u32 = 72;
+
+    methods!("rustdroid.window" version 4 {
         // Screen width and height.
         Info = 0 (()) -> (u32, u32);
         Create = 1 (Placement) -> u32;
@@ -176,6 +182,8 @@ pub mod window {
         Destroy = 3 (u32) -> ();
         // Every waiting event, oldest first. Waits a while if there is none.
         NextEvents = 4 (()) -> Vec<Event>;
+        // Which application's surfaces are on screen. Only the application manager may say.
+        SetForeground = 5 (Option<u32>) -> ();
     });
 }
 
@@ -238,6 +246,42 @@ pub mod packages {
     });
 }
 
+pub mod apps {
+    use super::*;
+
+    pub const NAME: &str = "rustdroid.apps";
+
+    /// Settings, which is part of the system and listed with the installed applications.
+    pub const SETTINGS: &str = "settings";
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct App {
+        pub id: String,
+        pub name: String,
+    }
+
+    methods!("rustdroid.apps" version 1 {
+        Open = 0 (String) -> ();
+        Home = 1 (()) -> ();
+        List = 2 (()) -> Vec<App>;
+    });
+}
+
+/// What init does for the application manager. It has a socket of its own, which only that
+/// manager and root may open.
+pub mod init {
+    use super::*;
+
+    pub const SOCKET: &str = "init.sock";
+
+    methods!("rustdroid.init" version 1 {
+        // Starts an installed application, or finds it running. Returns its user.
+        Start = 0 (String) -> u32;
+        Stop = 1 (String) -> ();
+        Running = 2 (()) -> Vec<String>;
+    });
+}
+
 /// User IDs of the system services. Applications will start at [`ids::FIRST_APP`].
 pub mod ids {
     /// Primary group of every system service; it may create sockets in the runtime directory.
@@ -254,6 +298,8 @@ pub mod ids {
     pub const LAUNCHER: u32 = 910;
     pub const SETTINGS: u32 = 911;
     pub const PACKAGES: u32 = 912;
+    pub const APPS: u32 = 913;
+    pub const BAR: u32 = 914;
     pub const FIRST_APP: u32 = 10_000;
     /// Installed applications start here; those below are shipped with the system.
     pub const FIRST_INSTALLED: u32 = 10_100;
@@ -273,6 +319,7 @@ pub mod ids {
             super::storage::NAME => Some(STORAGE),
             super::network::NAME => Some(NETWORK),
             super::packages::NAME => Some(PACKAGES),
+            super::apps::NAME => Some(APPS),
             _ => None,
         }
     }

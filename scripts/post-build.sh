@@ -6,13 +6,24 @@ TARGET_DIR="${1:?Missing Buildroot target directory}"
 BIN_DIR="${CARGO_TARGET_DIR:?}/x86_64-unknown-linux-musl/release"
 OVERLAY=/src/board/qemu-x86_64/rootfs-overlay
 
-for bin in rd-init rd-servicemanager rd-logd rd-configd rd-eventd rd-hello-service rd-probe rd-probe-app rd-packaged rd-compositor rd-sketch rd-launcher rd-settings rd-storaged rd-netd; do
+for bin in rd-init rd-servicemanager rd-logd rd-configd rd-eventd rd-hello-service rd-probe rd-probe-app rd-packaged rd-compositor rd-appmanager rd-bar rd-launcher rd-settings rd-storaged rd-netd; do
     install -D -m 0755 "$BIN_DIR/$bin" "$TARGET_DIR/usr/bin/$bin"
 done
 
 # Replace, so that removed service files do not linger in the image.
 rm -rf "$TARGET_DIR/etc/rustdroid"
 cp -r "$OVERLAY/etc/rustdroid" "$TARGET_DIR/etc/rustdroid"
+
+# Applications that come with the system, as packages. Their key is made for this image.
+BUNDLED="$TARGET_DIR/usr/share/rustdroid/apps"
+rm -rf "$BUNDLED" "$TARGET_DIR/usr/bin/rd-sketch" "$TARGET_DIR/usr/bin/rd-demo"
+mkdir -p "$BUNDLED"
+SYSTEM=$(mktemp -d)
+cp /src/crates/rd-sketch/manifest.toml "$SYSTEM/manifest.toml"
+cp "$BIN_DIR/rd-sketch" "$SYSTEM/app"
+"$BIN_DIR/rd-pack" keygen "$SYSTEM.key" >/dev/null
+"$BIN_DIR/rd-pack" build "$SYSTEM" "$SYSTEM.key" "$BUNDLED/sketch.rdpkg"
+rm -rf "$SYSTEM" "$SYSTEM.key"
 
 # Packages for the boot test to install: two versions, and one signed by somebody else.
 TEST=$(mktemp -d)

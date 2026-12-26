@@ -86,6 +86,15 @@ impl Platform for Linux {
         Ok(true)
     }
 
+    fn allow_programs(&self, directory: &str) -> io::Result<()> {
+        let none = None::<&str>;
+        // A mount of its own, which can then be given flags of its own.
+        mount(Some(directory), directory, none, MsFlags::MS_BIND, none)?;
+        let flags = MsFlags::MS_REMOUNT | MsFlags::MS_BIND | MsFlags::MS_NOSUID | MsFlags::MS_NODEV;
+        mount(none, directory, none, flags, none)?;
+        Ok(())
+    }
+
     fn unmount(&self, target: &str) -> io::Result<()> {
         Ok(umount(target)?)
     }

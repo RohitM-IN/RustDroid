@@ -1,11 +1,11 @@
 //! The strokes and how they look. No I/O, so it can be tested.
 
-use rd_ui::theme::DARK;
+use rd_ui::theme::Theme;
 use rd_ui::{Canvas, Fonts, Ink, Rect};
 
 pub const WIDTH: u32 = 720;
 pub const HEIGHT: u32 = 1440;
-pub const PAPER: Rect = Rect::new(24, 168, 672, 1040);
+pub const PAPER: Rect = Rect::new(24, 168, 672, 970);
 const PAPER_COLOUR: u32 = 0xFB_F8F4;
 
 pub const COLOURS: [u32; 6] = [
@@ -13,23 +13,21 @@ pub const COLOURS: [u32; 6] = [
 ];
 pub const BRUSHES: [u32; 3] = [4, 10, 22];
 
-pub const BACK: Rect = Rect::new(24, 48, 88, 88);
 pub const UNDO: Rect = Rect::new(408, 56, 136, 72);
 pub const CLEAR: Rect = Rect::new(560, 56, 136, 72);
 
 /// Where the button for a colour is.
 pub const fn swatch(index: u32) -> Rect {
-    Rect::new(36 + index * 112, 1232, 88, 88)
+    Rect::new(36 + index * 112, 1162, 88, 88)
 }
 
 /// Where the button for a brush size is.
 pub const fn brush_button(index: u32) -> Rect {
-    Rect::new(36 + index * 220, 1340, 208, 76)
+    Rect::new(36 + index * 220, 1270, 208, 76)
 }
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Action {
-    Back,
     Undo,
     Clear,
     Colour(usize),
@@ -37,11 +35,7 @@ pub enum Action {
 }
 
 pub fn action_at(x: i32, y: i32) -> Option<Action> {
-    let buttons = [
-        (BACK, Action::Back),
-        (UNDO, Action::Undo),
-        (CLEAR, Action::Clear),
-    ];
+    let buttons = [(UNDO, Action::Undo), (CLEAR, Action::Clear)];
     if let Some((_, action)) = buttons.into_iter().find(|(area, _)| area.contains(x, y)) {
         return Some(action);
     }
@@ -110,28 +104,26 @@ pub fn draw_segment(canvas: &mut Canvas, ink: &mut Ink, drawing: &Drawing) {
     canvas.line(ink, from, to, stroke.radius, stroke.colour);
 }
 
-fn button(canvas: &mut Canvas, fonts: &Fonts, area: Rect, label: &str) {
-    canvas.round(area, 36.0, DARK.card, DARK.card_alpha);
+fn button(canvas: &mut Canvas, fonts: &Fonts, theme: &Theme, area: Rect, label: &str) {
+    canvas.round(area, 36.0, theme.card, theme.card_alpha);
     let x = area.x + (area.width - fonts.semibold.width(label, 28.0)) / 2;
-    canvas.text(&fonts.semibold, label, x, area.y + 19, 28.0, DARK.text);
+    canvas.text(&fonts.semibold, label, x, area.y + 19, 28.0, theme.text);
 }
 
 /// The whole screen.
-pub fn draw(canvas: &mut Canvas, ink: &mut Ink, fonts: &Fonts, drawing: &Drawing) {
-    canvas.gradient(DARK.top, DARK.bottom);
+pub fn draw(canvas: &mut Canvas, ink: &mut Ink, fonts: &Fonts, theme: &Theme, drawing: &Drawing) {
+    canvas.gradient(theme.top, theme.bottom);
 
-    canvas.round(BACK, 44.0, DARK.card, DARK.card_alpha);
-    canvas.chevron_left(BACK, DARK.text);
-    canvas.text(&fonts.semibold, "Sketch", 136, 66, 42.0, DARK.text);
-    button(canvas, fonts, UNDO, "Undo");
-    button(canvas, fonts, CLEAR, "Clear");
+    canvas.text(&fonts.semibold, "Sketch", 36, 66, 42.0, theme.text);
+    button(canvas, fonts, theme, UNDO, "Undo");
+    button(canvas, fonts, theme, CLEAR, "Clear");
 
     canvas.shadow(PAPER, 36.0, 28, 90);
     canvas.round(PAPER, 36.0, PAPER_COLOUR, 255);
     if drawing.strokes.is_empty() {
         let hint = "Drag to draw";
         let x = (WIDTH - fonts.regular.width(hint, 30.0)) / 2;
-        canvas.text(&fonts.regular, hint, x, 660, 30.0, 0xA8_A2B0);
+        canvas.text(&fonts.regular, hint, x, 630, 30.0, 0xA8_A2B0);
     }
     for stroke in &drawing.strokes {
         ink.clear();
@@ -146,8 +138,8 @@ pub fn draw(canvas: &mut Canvas, ink: &mut Ink, fonts: &Fonts, drawing: &Drawing
         let area = swatch(index);
         let (x, y) = (area.x + 44, area.y + 44);
         if index as usize == drawing.colour {
-            canvas.circle(x, y, 44, DARK.text);
-            canvas.circle(x, y, 38, DARK.bottom);
+            canvas.circle(x, y, 44, theme.text);
+            canvas.circle(x, y, 38, theme.bottom);
         }
         canvas.circle(x, y, 32, colour);
     }
@@ -155,12 +147,12 @@ pub fn draw(canvas: &mut Canvas, ink: &mut Ink, fonts: &Fonts, drawing: &Drawing
         let area = brush_button(index);
         let chosen = index as usize == drawing.brush;
         let (colour, alpha) = if chosen {
-            (DARK.accent, 255)
+            (theme.accent, 255)
         } else {
-            (DARK.card, DARK.card_alpha)
+            (theme.card, theme.card_alpha)
         };
         canvas.round(area, 38.0, colour, alpha);
-        let dot = if chosen { DARK.on_accent } else { DARK.text };
+        let dot = if chosen { theme.on_accent } else { theme.text };
         canvas.circle(area.x + area.width / 2, area.y + 38, radius, dot);
     }
 }
@@ -171,18 +163,18 @@ mod tests {
 
     #[test]
     fn buttons_are_found_and_strokes_stay_on_the_paper() {
-        assert_eq!(action_at(68, 92), Some(Action::Back));
-        assert_eq!(action_at(192, 1276), Some(Action::Colour(1)));
-        assert_eq!(action_at(580, 1378), Some(Action::Brush(2)));
+        assert_eq!(action_at(476, 92), Some(Action::Undo));
+        assert_eq!(action_at(192, 1206), Some(Action::Colour(1)));
+        assert_eq!(action_at(580, 1308), Some(Action::Brush(2)));
         assert_eq!(action_at(360, 600), None);
 
         let mut drawing = Drawing::default();
         drawing.begin((0, 0));
         drawing.extend((5000, 5000));
-        assert_eq!(drawing.strokes[0].points, [(28, 172), (692, 1204)]);
+        assert_eq!(drawing.strokes[0].points, [(28, 172), (692, 1134)]);
 
         let mut canvas = Canvas::new(WIDTH, HEIGHT);
         draw_segment(&mut canvas, &mut Ink::new(WIDTH, HEIGHT), &drawing);
-        assert_eq!(canvas.colour_at(360, 688), COLOURS[0]);
+        assert_eq!(canvas.colour_at(360, 653), COLOURS[0]);
     }
 }

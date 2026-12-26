@@ -52,7 +52,8 @@ fn main() {
             Ok(connect(packages::NAME)?.invoke_with_files::<packages::Install>(&(), &fd)?)
         };
         let found = client.invoke::<packages::List>(&())?;
-        let Some(old) = found.first() else {
+        let test = |a: &&packages::Installed| a.id == "com.example.test";
+        let Some(old) = found.iter().find(test) else {
             let new = install("v1.rdpkg")?;
             println!(
                 "[PROBE] packages: installed version {} as uid {}",
@@ -68,7 +69,8 @@ fn main() {
         let downgrade = install("v1.rdpkg").is_err();
         let stranger = install("stranger.rdpkg").is_err();
         client.invoke::<packages::Remove>(&new.id)?;
-        let left = client.invoke::<packages::List>(&())?.len();
+        let left = client.invoke::<packages::List>(&())?;
+        let left = left.iter().filter(test).count();
         println!(
             "[PROBE] packages: updated to {}, downgrade refused {downgrade}, stranger refused {stranger}, {left} left",
             new.version

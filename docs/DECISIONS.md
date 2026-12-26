@@ -24,7 +24,7 @@
 | 20 | Own compositor instead of Smithay | Smithay needs C libraries, which static musl userspace avoids |
 | 21 | `tiny-skia` and `fontdue` instead of Slint | Slint's royalty-free licence excludes embedded systems |
 | 22 | Only `fontdue` so far, with DejaVu Sans | Rectangles and text are all the screens need |
-| 23 | Applications open on an event; init starts them | No application manager until v0.5 |
+| 23 | An application manager decides what runs and is on screen; init starts it | Only PID 1 needs to start processes as other users |
 | 24 | Own dark-first design, Inter type, shapes drawn in `rd-ui` | A distinct look without a toolkit |
 | 25 | Commits and redraws cover only changed areas | Software drawing cannot afford whole frames for each pointer move |
 | 26 | A package is a tar archive with an Ed25519 signature appended | The signature is checked before anything parses the archive |
