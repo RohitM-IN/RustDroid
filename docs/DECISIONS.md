@@ -13,5 +13,7 @@
 | 9 | Rust linker default instead of `musl-gcc` | No C dependencies; avoids linker mismatch with static-PIE |
 | 10 | No default Cargo build target | Keeps `cargo test` usable on any host; scripts pass `--target` |
 | 11 | Add crates only when they have code | Avoids dozens of empty placeholders |
+| 12 | IPC uses serde with postcard, not Protobuf | All peers are Rust; less tooling. A non-Rust client would need another format |
+| 13 | Plain threads, not Tokio | Simpler and enough for a few services |
 
 Open: target ARM64 device, and native application format (the manifest format is not fixed).

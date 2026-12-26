@@ -35,5 +35,6 @@ Docker runs out of memory.
 
 ## Editing on Windows
 
-`cargo check` and `cargo test` work natively, but Linux-only code is compiled out there.
+Native `cargo check` and `cargo test` need the MSVC build tools with the Windows C++ libraries
+(without them, linking fails on `msvcrt.lib`). Linux-only code is compiled out natively.
 Use `scripts/test-host.sh` in the container as the real check.

@@ -24,6 +24,7 @@ docker compose run --rm dev scripts/test-qemu.sh    # automated boot and restart
 - [Building and testing](docs/BUILDING.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Decisions](docs/DECISIONS.md)
+- [IPC protocol](docs/IPC.md)
 
 ## License
 

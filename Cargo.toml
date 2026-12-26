@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/rd-common", "crates/rd-init", "crates/rd-hello-service"]
+members = ["crates/rd-common", "crates/rd-init", "crates/rd-hello-service", "crates/rd-ipc-core"]
 
 [workspace.package]
 version = "0.1.0"
@@ -9,7 +9,10 @@ license = "Apache-2.0"
 
 [workspace.dependencies]
 rd-common = { path = "crates/rd-common" }
+rd-ipc-core = { path = "crates/rd-ipc-core" }
 nix = { version = "0.30", features = ["mount", "process"] }
+postcard = { version = "1", default-features = false, features = ["alloc"] }
+serde = { version = "1", features = ["derive"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
