@@ -13,6 +13,9 @@ rd-platform-api.workspace = true
 serde.workspace = true
 toml.workspace = true
 
+[dev-dependencies]
+rd-interfaces.workspace = true
+
 [target.'cfg(target_os = "linux")'.dependencies]
 rd-platform-linux.workspace = true
 signal-hook.workspace = true

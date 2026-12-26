@@ -10,6 +10,17 @@ use std::{fs, io};
 pub struct ServiceSpec {
     pub name: String,
     pub exec: String,
+    /// The user it runs as. Required, so that running as root is always written down.
+    pub uid: u32,
+    /// Device nodes, or directories of them, handed to the service before it starts.
+    #[serde(default)]
+    pub devices: Vec<String>,
+    /// Whether to give it a private directory, `/data/<name>`.
+    #[serde(default)]
+    pub data: bool,
+    /// Another user for the named boot test.
+    #[serde(default)]
+    pub test_uid: BTreeMap<String, u32>,
     #[serde(default)]
     pub args: Vec<String>,
     /// Services to start before this one. Starting does not mean ready: clients retry.
@@ -71,9 +82,13 @@ pub fn start_order(mut pending: Vec<ServiceSpec>) -> (Vec<ServiceSpec>, Vec<Stri
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rd_interfaces::ids;
 
     fn spec(name: &str, after: &[&str]) -> ServiceSpec {
-        toml::from_str(&format!("name = '{name}'\nexec = '/x'\nafter = {after:?}")).unwrap()
+        toml::from_str(&format!(
+            "name = '{name}'\nexec = '/x'\nuid = 1\nafter = {after:?}"
+        ))
+        .unwrap()
     }
 
     #[test]
@@ -92,7 +107,7 @@ mod tests {
 
     #[test]
     fn unknown_keys_are_rejected() {
-        assert!(toml::from_str::<ServiceSpec>("name='a'\nexec='b'\nrestrat=1").is_err());
+        assert!(toml::from_str::<ServiceSpec>("name='a'\nexec='b'\nuid=1\nrestrat=1").is_err());
     }
 
     #[test]
@@ -107,5 +122,12 @@ mod tests {
         assert_eq!((errors, order_errors), (vec![], vec![]));
         assert_eq!(ordered.len(), count);
         assert_eq!(ordered[0].name, "rd-servicemanager");
+
+        // Each service has its own user, and none is root outside a test.
+        let mut uids: Vec<_> = ordered.iter().map(|s| s.uid).collect();
+        uids.sort();
+        uids.dedup();
+        assert_eq!(uids.len(), count);
+        assert!(uids.iter().all(|&uid| uid != 0 && ids::is_system(uid)));
     }
 }

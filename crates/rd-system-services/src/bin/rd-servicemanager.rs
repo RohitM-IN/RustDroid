@@ -4,7 +4,7 @@
 fn main() -> std::io::Result<()> {
     use rd_interfaces::manager::{List, Lookup, Register, SOCKET};
     use rd_ipc_core::{CallError, Method, dispatch};
-    use rd_system_services::{Registry, require_system};
+    use rd_system_services::{Registry, may_register};
     use std::os::unix::net::UnixStream;
     use std::sync::Mutex;
     use std::time::Duration;
@@ -35,7 +35,7 @@ fn main() -> std::io::Result<()> {
             .map_err(|_| CallError::Failed("poisoned".into()))?;
         match request.method {
             Register::ID => dispatch::<Register>(request, |entry| {
-                require_system(peer.uid, own_uid)?;
+                may_register(&entry, peer.uid, own_uid)?;
                 registry.register(entry, &alive)
             }),
             Lookup::ID => dispatch::<Lookup>(request, |name| Ok(registry.lookup(&name, &alive))),

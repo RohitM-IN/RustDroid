@@ -2,12 +2,15 @@
 #![cfg(target_os = "linux")]
 
 use nix::errno::Errno;
-use nix::mount::{MsFlags, mount};
+use nix::mount::{MsFlags, mount, umount};
 use nix::sys::reboot::{RebootMode, reboot};
 use nix::sys::signal::{Signal, kill};
 use nix::sys::wait::{WaitPidFlag, WaitStatus, waitpid};
 use nix::unistd::{Pid, sync};
-use rd_platform_api::{ChildExit, ExitReason, Platform, PowerAction};
+use rd_platform_api::{ChildExit, ExitReason, Launch, Platform, PowerAction};
+use std::os::unix::fs::{PermissionsExt, chown};
+use std::os::unix::process::CommandExt;
+use std::path::Path;
 use std::process::Command;
 use std::{fs, io};
 
@@ -44,8 +47,47 @@ impl Platform for Linux {
 
     // Children are reaped by `reap`, not through the `Child` handle.
     #[allow(clippy::zombie_processes)]
-    fn spawn(&self, program: &str, args: &[String]) -> io::Result<u32> {
-        Ok(Command::new(program).args(args).spawn()?.id())
+    fn spawn(&self, launch: &Launch) -> io::Result<u32> {
+        let mut command = Command::new(&launch.program);
+        command.args(&launch.args);
+        // As root, the standard library also drops supplementary groups.
+        if launch.uid != 0 {
+            command.uid(launch.uid).gid(launch.gid);
+        }
+        Ok(command.spawn()?.id())
+    }
+
+    fn grant_device(&self, path: &str, uid: u32, gid: u32) -> io::Result<()> {
+        let grant = |node: &Path| {
+            chown(node, Some(uid), Some(gid))?;
+            fs::set_permissions(node, fs::Permissions::from_mode(0o600))
+        };
+        if Path::new(path).is_dir() {
+            fs::read_dir(path)?.try_for_each(|entry| grant(&entry?.path()))
+        } else {
+            grant(Path::new(path))
+        }
+    }
+
+    fn create_directory(&self, path: &str, uid: u32, gid: u32, mode: u32) -> io::Result<()> {
+        fs::create_dir_all(path)?;
+        chown(path, Some(uid), Some(gid))?;
+        // After `chown`, which may clear mode bits.
+        fs::set_permissions(path, fs::Permissions::from_mode(mode))
+    }
+
+    fn mount_data(&self, device: &str, target: &str) -> io::Result<bool> {
+        if !Path::new(device).exists() {
+            return Ok(false);
+        }
+        fs::create_dir_all(target)?;
+        let flags = MsFlags::MS_NOSUID | MsFlags::MS_NODEV | MsFlags::MS_NOEXEC;
+        mount(Some(device), target, Some("ext4"), flags, None::<&str>)?;
+        Ok(true)
+    }
+
+    fn unmount(&self, target: &str) -> io::Result<()> {
+        Ok(umount(target)?)
     }
 
     fn reap(&self) -> Vec<ChildExit> {
@@ -97,7 +139,15 @@ mod tests {
     /// One test, because `reap` collects every child of the test process.
     #[test]
     fn spawns_terminates_and_reaps() {
-        let sh = |script: &str| Linux.spawn("sh", &["-c".into(), script.into()]).unwrap();
+        let sh = |script: &str| {
+            let launch = Launch {
+                program: "sh".into(),
+                args: vec!["-c".into(), script.into()],
+                uid: 0,
+                gid: 0,
+            };
+            Linux.spawn(&launch).unwrap()
+        };
         let exits_itself = sh("exit 7");
         let terminated = sh("exec sleep 30");
         Linux.terminate(terminated).unwrap();

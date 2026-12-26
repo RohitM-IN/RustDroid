@@ -156,6 +156,7 @@ name = "rd-init"
 version = "0.1.0"
 dependencies = [
  "rd-common",
+ "rd-interfaces",
  "rd-platform-api",
  "rd-platform-linux",
  "serde",

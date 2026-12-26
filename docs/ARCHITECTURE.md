@@ -66,6 +66,9 @@ name = "rd-logd"
 exec = "/usr/bin/rd-logd"
 args = []                        # optional
 after = ["rd-servicemanager"]    # optional: start order only, not readiness
+uid = 901                        # required; 0 is root
+devices = []                     # optional: device nodes handed to this user
+data = false                     # optional: private directory /data/<name>
 ```
 
 A service that exits is restarted after 1 s, doubling to 30 s while it keeps failing. On
@@ -73,10 +76,10 @@ A service that exits is restarted after 1 s, doubling to 30 s while it keeps fai
 
 ## Known limits
 
-- No security isolation: every process runs as root. Services authorize callers by UID, which
-  has no effect until applications get their own UIDs.
+- Isolation is by user ID only: no namespaces, seccomp or SELinux yet. System services trust
+  each other with configuration and events.
 - Anything may read configuration and events; only root or the daemon's user may change them.
-- Nothing is persistent: the root filesystem is in memory.
+- The root filesystem is in memory; only `/data` (a virtio disk) survives a reboot.
 - Events are polled, and only the latest 256 are kept.
 - Init supervises processes, not health: a hung service is not detected.
 

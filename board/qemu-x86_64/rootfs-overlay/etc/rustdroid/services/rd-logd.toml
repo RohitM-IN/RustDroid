@@ -1,3 +1,4 @@
 name = "rd-logd"
 exec = "/usr/bin/rd-logd"
+uid = 901
 after = ["rd-servicemanager"]

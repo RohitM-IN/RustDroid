@@ -1,12 +1,12 @@
 use nix::sys::socket::{getsockopt, sockopt::PeerCredentials};
 use rd_ipc_core::{CallError, FrameError, Message, Request, Response};
 use rd_ipc_core::{read_message, write_message};
+use std::collections::HashMap;
 use std::io::{self, ErrorKind};
 use std::os::unix::fs::{FileTypeExt, PermissionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::Path;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 use std::{fs, thread};
 
@@ -23,6 +23,8 @@ pub struct Peer {
 pub struct Limits {
     /// Further connections are closed immediately.
     pub connections: usize,
+    /// Of which one user may hold this many.
+    pub per_user: usize,
     /// A connection that stalls this long, reading or writing, is closed.
     pub idle_timeout: Duration,
 }
@@ -31,6 +33,7 @@ impl Default for Limits {
     fn default() -> Self {
         Self {
             connections: 64,
+            per_user: 16,
             idle_timeout: Duration::from_secs(30),
         }
     }
@@ -58,7 +61,7 @@ impl Server {
         H: Fn(Peer, &Request) -> Result<Vec<u8>, CallError> + Send + Sync + 'static,
     {
         let handler = Arc::new(handler);
-        let active = Arc::new(AtomicUsize::new(0));
+        let active = Arc::new(Mutex::new(HashMap::new()));
         loop {
             let stream = match self.listener.accept() {
                 Ok((stream, _)) => stream,
@@ -69,16 +72,21 @@ impl Server {
                     continue;
                 }
             };
-            // Only this thread increments, so the check cannot be raced past.
-            if active.load(Ordering::Acquire) >= self.limits.connections {
+            let peer = match peer_of(&stream) {
+                Ok(peer) => peer,
+                Err(error) => {
+                    println!("[IPC] cannot identify a caller: {error}");
+                    continue;
+                }
+            };
+            let Some(slot) = Slot::take(&active, peer.uid, self.limits) else {
                 continue;
-            }
-            let slot = Slot::take(&active);
+            };
             let handler = Arc::clone(&handler);
             let timeout = self.limits.idle_timeout;
             let spawned = thread::Builder::new().spawn(move || {
                 let _slot = slot;
-                if let Err(error) = serve_connection(stream, timeout, handler.as_ref()) {
+                if let Err(error) = serve_connection(stream, peer, timeout, handler.as_ref()) {
                     println!("[IPC] connection closed: {error}");
                 }
             });
@@ -89,20 +97,44 @@ impl Server {
     }
 }
 
+/// Open connections by user ID.
+type Active = Arc<Mutex<HashMap<u32, usize>>>;
+
 /// One counted connection, released on drop.
-struct Slot(Arc<AtomicUsize>);
+struct Slot(Active, u32);
 
 impl Slot {
-    fn take(active: &Arc<AtomicUsize>) -> Self {
-        active.fetch_add(1, Ordering::AcqRel);
-        Self(Arc::clone(active))
+    fn take(active: &Active, uid: u32, limits: Limits) -> Option<Self> {
+        let mut counts = active.lock().unwrap_or_else(PoisonError::into_inner);
+        let total: usize = counts.values().sum();
+        let own = counts.get(&uid).copied().unwrap_or(0);
+        if total >= limits.connections || own >= limits.per_user {
+            return None;
+        }
+        counts.insert(uid, own + 1);
+        Some(Self(Arc::clone(active), uid))
     }
 }
 
 impl Drop for Slot {
     fn drop(&mut self) {
-        self.0.fetch_sub(1, Ordering::AcqRel);
+        let mut counts = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(count) = counts.get_mut(&self.1) {
+            *count -= 1;
+            if *count == 0 {
+                counts.remove(&self.1);
+            }
+        }
     }
+}
+
+fn peer_of(stream: &UnixStream) -> io::Result<Peer> {
+    let credentials = getsockopt(stream, PeerCredentials)?;
+    Ok(Peer {
+        pid: credentials.pid(),
+        uid: credentials.uid(),
+        gid: credentials.gid(),
+    })
 }
 
 fn remove_stale_socket(path: &Path) -> io::Result<()> {
@@ -121,6 +153,7 @@ fn remove_stale_socket(path: &Path) -> io::Result<()> {
 
 fn serve_connection<H>(
     mut stream: UnixStream,
+    peer: Peer,
     timeout: Duration,
     handler: &H,
 ) -> Result<(), FrameError>
@@ -129,13 +162,6 @@ where
 {
     stream.set_read_timeout(Some(timeout))?;
     stream.set_write_timeout(Some(timeout))?;
-    let credentials = getsockopt(&stream, PeerCredentials).map_err(io::Error::from)?;
-    let peer = Peer {
-        pid: credentials.pid(),
-        uid: credentials.uid(),
-        gid: credentials.gid(),
-    };
-
     while let Some(message) = read_message(&mut stream)? {
         let Message::Request(request) = message else {
             return Err(io::Error::new(ErrorKind::InvalidData, "peer sent a response").into());

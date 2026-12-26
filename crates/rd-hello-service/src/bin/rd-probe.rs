@@ -28,8 +28,27 @@ fn main() {
         ))
     }
 
+    /// Counts boots in configuration, which shows whether changes are kept.
+    fn count_boot() -> Result<u64, Error> {
+        let mut client = connect(config::NAME)?;
+        let previous = client.invoke::<config::Get>(&"boot.count".into())?;
+        let count = previous.and_then(|v| v.parse::<u64>().ok()).unwrap_or(0) + 1;
+        client.invoke::<config::Set>(&("boot.count".into(), count.to_string()))?;
+        Ok(count)
+    }
+
     let mut successes = 0;
+    let mut counted = false;
     loop {
+        if !counted && successes > 0 {
+            match count_boot() {
+                Ok(count) => {
+                    println!("[PROBE] boot.count = {count}");
+                    counted = true;
+                }
+                Err(error) => println!("[PROBE] cannot count this boot: {error}"),
+            }
+        }
         match round(successes + 1) {
             Ok(summary) => {
                 successes += 1;

@@ -1,5 +1,6 @@
 name = "rd-servicemanager"
 exec = "/usr/bin/rd-servicemanager"
+uid = 900
 
 [test_args]
 restart = ["--exit-after-secs", "15"]

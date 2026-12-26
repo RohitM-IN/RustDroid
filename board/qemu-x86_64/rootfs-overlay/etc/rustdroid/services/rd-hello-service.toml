@@ -1,5 +1,6 @@
 name = "rd-hello-service"
 exec = "/usr/bin/rd-hello-service"
+uid = 904
 after = ["rd-logd"]
 
 [test_args]

@@ -1,6 +1,10 @@
 name = "rd-probe"
 exec = "/usr/bin/rd-probe"
+uid = 905
+# BusyBox poweroff signals PID 1, which only root may do.
+test_uid = { shutdown = 0, persist = 0 }
 after = ["rd-hello-service", "rd-configd", "rd-eventd"]
 
 [test_args]
 shutdown = ["--poweroff-after", "3"]
+persist = ["--poweroff-after", "3"]

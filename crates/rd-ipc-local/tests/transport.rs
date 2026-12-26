@@ -163,3 +163,16 @@ fn bind_replaces_only_dead_sockets() {
     drop(Server::bind(&stale, 0o600, Limits::default()).unwrap());
     assert_eq!(kind(&stale), None);
 }
+
+#[test]
+fn one_user_cannot_exceed_its_share() {
+    let limits = Limits {
+        per_user: 1,
+        ..Limits::default()
+    };
+    let path = start("share", limits);
+    let mut first = Client::connect(&path, TIMEOUT).unwrap();
+    call(&mut first, ECHO, b"").unwrap();
+    let mut second = Client::connect(&path, TIMEOUT).unwrap();
+    assert!(call(&mut second, ECHO, b"").is_err());
+}

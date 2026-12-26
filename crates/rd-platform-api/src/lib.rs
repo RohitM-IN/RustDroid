@@ -2,6 +2,15 @@
 
 use std::io;
 
+/// A program to start, and the user to start it as.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Launch {
+    pub program: String,
+    pub args: Vec<String>,
+    pub uid: u32,
+    pub gid: u32,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ExitReason {
     Code(i32),
@@ -26,7 +35,18 @@ pub trait Platform {
     fn mount_essential_filesystems(&self) -> io::Result<()>;
 
     /// Starts a program and returns its process ID.
-    fn spawn(&self, program: &str, args: &[String]) -> io::Result<u32>;
+    fn spawn(&self, launch: &Launch) -> io::Result<u32>;
+
+    /// Gives a user a device node, or every node directly inside a directory.
+    fn grant_device(&self, path: &str, uid: u32, gid: u32) -> io::Result<()>;
+
+    /// Creates a directory, if needed, with this owner and mode.
+    fn create_directory(&self, path: &str, uid: u32, gid: u32, mode: u32) -> io::Result<()>;
+
+    /// Mounts the data partition. `Ok(false)` if the machine has none.
+    fn mount_data(&self, device: &str, target: &str) -> io::Result<bool>;
+
+    fn unmount(&self, target: &str) -> io::Result<()>;
 
     /// Collects every child that has exited, including adopted orphans, without blocking.
     fn reap(&self) -> Vec<ChildExit>;

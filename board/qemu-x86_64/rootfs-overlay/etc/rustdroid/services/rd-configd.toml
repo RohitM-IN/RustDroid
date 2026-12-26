@@ -1,3 +1,5 @@
 name = "rd-configd"
 exec = "/usr/bin/rd-configd"
+uid = 902
+data = true
 after = ["rd-servicemanager"]

@@ -9,9 +9,14 @@ case $MODE in
     restart)  DURATION=60;  ARGS=(--test restart) ;;
     shutdown) DURATION=90;  ARGS=(--test shutdown); EXPECTED=0 ;;
     soak)     DURATION=600; ARGS=() ;;
-    *) echo "usage: $0 [restart|shutdown|soak]"; exit 2 ;;
+    persist)  DURATION=90;  ARGS=(--test persist); EXPECTED=0 ;;
+    *) echo "usage: $0 [restart|shutdown|persist|soak]"; exit 2 ;;
 esac
 LOG="dist/qemu-$MODE.log"
+
+# Each test starts from an empty data partition of its own.
+export RD_DATA_DISK="dist/test-$MODE.img"
+rm -f "$RD_DATA_DISK"
 
 fail() { echo "[FAIL] $1"; tail -n 60 "$LOG"; exit 1; }
 count() { grep -Fc -- "$1" "$LOG" || true; }
@@ -21,6 +26,13 @@ echo "[TEST] $MODE: running QEMU for up to ${DURATION}s"
 STATUS=0
 timeout "$DURATION" scripts/qemu.sh "${ARGS[@]}" </dev/null >"$LOG" 2>&1 || STATUS=$?
 
+if [[ $MODE == persist ]]; then
+    ((STATUS == 0)) || fail "first boot ended with status $STATUS"
+    (($(count "[PROBE] boot.count = 1") == 1)) || fail "first boot did not count"
+    STATUS=0
+    timeout "$DURATION" scripts/qemu.sh "${ARGS[@]}" </dev/null >"$LOG" 2>&1 || STATUS=$?
+fi
+
 ((STATUS == EXPECTED)) || fail "QEMU exit status $STATUS, expected $EXPECTED"
 (($(count "Kernel panic") == 0)) || fail "kernel panic"
 (($(count "[ERROR]") == 0)) || fail "init reported an error"
@@ -29,6 +41,8 @@ timeout "$DURATION" scripts/qemu.sh "${ARGS[@]}" </dev/null >"$LOG" 2>&1 || STAT
 (($(count "[PROBE] ok #1:") >= 1)) || fail "services could not call each other"
 (($(count "hello, probe; os=RustDroid; events=1") >= 1)) || fail "unexpected replies"
 (($(count "[LOG] Info") >= 1)) || fail "nothing reached the log service"
+(($(count "[BOOT] Data partition mounted") == 1)) || fail "data partition not mounted"
+(($(count "uid 901)") >= 1)) || fail "services not unprivileged"
 
 SERVICES=(rd-servicemanager rd-logd rd-configd rd-eventd rd-hello-service rd-probe)
 case $MODE in
@@ -42,6 +56,9 @@ case $MODE in
     shutdown)
         (($(count "[SHUTDOWN] PowerOff") == 1)) || fail "init did not power off"
         (($(count "[SUPERVISOR] Killing") == 0)) || fail "a service ignored SIGTERM"
+        ;;
+    persist)
+        (($(count "[PROBE] boot.count = 2") == 1)) || fail "configuration was not kept"
         ;;
     soak)
         for service in "${SERVICES[@]}"; do

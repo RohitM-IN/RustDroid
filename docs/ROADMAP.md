@@ -4,6 +4,7 @@
 |---|---|---|
 | 0.1 | Bootable foundation | Linux boot, Rust init, supervision, QEMU x86-64 |
 | 0.2 | Infrastructure | IPC core and Unix socket transport, service manager, logging, configuration, events, platform API |
+| 0.2.1 | Hardening | A user per service, per-user connection limit, persistent data partition |
 | 0.3 | Hardware abstraction | Display, input, storage and network interfaces |
 | 0.4 | Graphics | Compositor, window manager, input manager, launcher, settings |
 | 0.5 | Application platform | Native runtime, lifecycle, package manager, permissions |

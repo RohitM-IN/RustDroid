@@ -1,3 +1,4 @@
 name = "rd-eventd"
 exec = "/usr/bin/rd-eventd"
+uid = 903
 after = ["rd-servicemanager"]

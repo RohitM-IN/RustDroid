@@ -1,11 +1,13 @@
 //! Keeps services running and stops them on shutdown.
 
 use crate::config::ServiceSpec;
-use rd_platform_api::Platform;
+use rd_platform_api::{Launch, Platform};
 use std::thread;
 use std::time::{Duration, Instant};
 
 const MAX_DELAY: Duration = Duration::from_secs(30);
+/// Primary group of unprivileged services.
+pub const SERVICE_GROUP: u32 = 900;
 /// A service that ran this long is no longer considered to be crash looping.
 const STABLE_AFTER: Duration = Duration::from_secs(60);
 const STOP_TIMEOUT: Duration = Duration::from_secs(5);
@@ -68,9 +70,26 @@ impl<P: Platform> Supervisor<P> {
             if !matches!(service.state, State::Waiting { until } if until <= now) {
                 continue;
             }
-            match self.platform.spawn(&service.spec.exec, &service.spec.args) {
+            let spec = &service.spec;
+            let gid = if spec.uid == 0 { 0 } else { SERVICE_GROUP };
+            // Granted on every start: a device may appear, or be recreated, after boot.
+            for device in &spec.devices {
+                if let Err(e) = self.platform.grant_device(device, spec.uid, gid) {
+                    println!("[SUPERVISOR] {}: cannot grant {device}: {e}", spec.name);
+                }
+            }
+            let launch = Launch {
+                program: spec.exec.clone(),
+                args: spec.args.clone(),
+                uid: spec.uid,
+                gid,
+            };
+            match self.platform.spawn(&launch) {
                 Ok(pid) => {
-                    println!("[SUPERVISOR] Started {} (PID {pid})", service.spec.name);
+                    println!(
+                        "[SUPERVISOR] Started {} (PID {pid}, uid {})",
+                        service.spec.name, service.spec.uid
+                    );
                     service.state = State::Running { pid, since: now };
                 }
                 Err(e) => schedule(service, &format!("failed to start: {e}"), now),
@@ -151,7 +170,19 @@ mod tests {
         fn mount_essential_filesystems(&self) -> io::Result<()> {
             Ok(())
         }
-        fn spawn(&self, _: &str, _: &[String]) -> io::Result<u32> {
+        fn grant_device(&self, _: &str, _: u32, _: u32) -> io::Result<()> {
+            Ok(())
+        }
+        fn create_directory(&self, _: &str, _: u32, _: u32, _: u32) -> io::Result<()> {
+            Ok(())
+        }
+        fn mount_data(&self, _: &str, _: &str) -> io::Result<bool> {
+            Ok(false)
+        }
+        fn unmount(&self, _: &str) -> io::Result<()> {
+            Ok(())
+        }
+        fn spawn(&self, _: &Launch) -> io::Result<u32> {
             *self.spawned.borrow_mut() += 1;
             Ok(*self.spawned.borrow())
         }
@@ -172,7 +203,7 @@ mod tests {
     }
 
     fn supervisor(now: Instant) -> Supervisor<Fake> {
-        let spec = toml::from_str("name='a'\nexec='/a'").unwrap();
+        let spec = toml::from_str("name='a'\nexec='/a'\nuid=1").unwrap();
         Supervisor::new(Fake::default(), vec![spec], now)
     }
 

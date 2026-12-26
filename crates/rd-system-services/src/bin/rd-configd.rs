@@ -13,21 +13,59 @@ fn main() -> std::io::Result<()> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Config::default(),
         Err(e) => return Err(e),
     };
-    let config = Mutex::new(config);
+    // Changes are stored on the data partition, when there is one, over the shipped defaults.
+    let directory = std::path::Path::new("/data/rd-configd");
+    let stored = directory.is_dir().then(|| directory.join("system.conf"));
+    let mut config = config;
+    let mut changes = Config::default();
+    if let Some(path) = &stored {
+        match std::fs::read_to_string(path) {
+            Ok(text) => match Config::parse(&text) {
+                Ok(saved) => changes = saved,
+                Err(e) => println!("[CONFIG] ignoring {}: {e}", path.display()),
+            },
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => println!("[CONFIG] cannot read {}: {e}", path.display()),
+        }
+    } else {
+        println!("[CONFIG] no data partition; changes will not survive a restart");
+    }
+    config.merge(&changes);
+    let state = Mutex::new((config, changes));
     let own_uid = nix::unistd::getuid().as_raw();
 
     rd_service::publish(NAME, move |peer, request| {
-        let mut config = config
+        let mut state = state
             .lock()
             .map_err(|_| CallError::Failed("poisoned".into()))?;
         match request.method {
             Set::ID => dispatch::<Set>(request, |(key, value)| {
                 require_system(peer.uid, own_uid)?;
-                config.set(&key, &value)
+                let (config, changes) = &mut *state;
+                config.set(&key, &value)?;
+                changes.set(&key, &value)?;
+                if let Some(path) = &stored {
+                    replace_file(path, &changes.serialize())
+                        .map_err(|e| CallError::Failed(format!("not saved: {e}")))?;
+                }
+                Ok(())
             }),
-            _ => dispatch::<Get>(request, |key| Ok(config.get(&key))),
+            _ => dispatch::<Get>(request, |key| Ok(state.0.get(&key))),
         }
     })
+}
+
+/// Writes through a temporary file, so that power loss leaves the old or the new contents.
+#[cfg(target_os = "linux")]
+fn replace_file(path: &std::path::Path, contents: &str) -> std::io::Result<()> {
+    use std::io::Write;
+    let temporary = path.with_extension("tmp");
+    let mut file = std::fs::File::create(&temporary)?;
+    file.write_all(contents.as_bytes())?;
+    file.sync_all()?;
+    std::fs::rename(&temporary, path)?;
+    // The rename itself is durable once the directory is.
+    std::fs::File::open(path.parent().unwrap_or(path))?.sync_all()
 }
 
 #[cfg(not(target_os = "linux"))]

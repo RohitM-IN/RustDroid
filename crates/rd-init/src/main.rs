@@ -18,6 +18,8 @@ fn main() {
     use std::time::{Duration, Instant};
 
     const SERVICES: &str = "/etc/rustdroid/services";
+    /// The first virtio disk.
+    const DATA_DEVICE: &str = "/dev/vda";
 
     if std::process::id() != 1 {
         println!("rd-init must run as PID 1");
@@ -55,6 +57,9 @@ fn main() {
             if let Some(extra) = spec.test_args.get(test) {
                 spec.args.extend(extra.clone());
             }
+            if let Some(&uid) = spec.test_uid.get(test) {
+                spec.uid = uid;
+            }
         }
     }
 
@@ -62,6 +67,34 @@ fn main() {
     errors.extend(order_errors);
     for error in &errors {
         println!("[ERROR] {error}");
+    }
+
+    // Sticky, so that a service cannot remove another's socket.
+    let group = supervisor::SERVICE_GROUP;
+    if let Err(e) = Linux.create_directory("/run/rd", 0, group, 0o1775) {
+        println!("[ERROR] Cannot create the runtime directory: {e}");
+    }
+    let data_mounted = match Linux.mount_data(DATA_DEVICE, "/data") {
+        Ok(true) => {
+            println!("[BOOT] Data partition mounted");
+            true
+        }
+        Ok(false) => {
+            println!("[BOOT] No data partition; nothing will be kept");
+            false
+        }
+        Err(e) => {
+            println!("[ERROR] Cannot mount the data partition: {e}");
+            false
+        }
+    };
+    if data_mounted {
+        for spec in specs.iter().filter(|s| s.data) {
+            let path = format!("/data/{}", spec.name);
+            if let Err(e) = Linux.create_directory(&path, spec.uid, group, 0o700) {
+                println!("[ERROR] Cannot create {path}: {e}");
+            }
+        }
     }
 
     println!("[BOOT] Starting {} system services", specs.len());
@@ -83,6 +116,9 @@ fn main() {
         };
         println!("[SHUTDOWN] Stopping services");
         supervisor.stop_all();
+        if data_mounted && let Err(e) = supervisor.platform().unmount("/data") {
+            println!("[ERROR] Cannot unmount the data partition: {e}");
+        }
         println!("[SHUTDOWN] {action:?}");
         if let Err(e) = supervisor.platform().power(action) {
             println!("[ERROR] {action:?} failed: {e}");

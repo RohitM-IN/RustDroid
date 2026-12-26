@@ -11,6 +11,14 @@ INITRAMFS=dist/rustdroid-initramfs.cpio.gz
 CMDLINE="console=ttyS0 rdinit=/usr/bin/rd-init panic=1"
 (($#)) && CMDLINE+=" -- $*"
 
+# The data partition keeps its contents between boots; delete the file to reset it.
+DATA="${RD_DATA_DISK:-dist/rustdroid-data.img}"
+if [[ ! -f $DATA ]]; then
+    truncate -s 64M "$DATA"
+    mkfs.ext4 -q -F "$DATA"
+fi
+
 exec qemu-system-x86_64 -machine q35 -cpu qemu64 -smp 2 -m 1024 \
     -kernel "$KERNEL" -initrd "$INITRAMFS" -append "$CMDLINE" \
-    -display none -serial stdio -monitor none -no-reboot
+    -drive "file=$DATA,if=virtio,format=raw" \
+    -display none -serial stdio -monitor "${RD_MONITOR:-none}" -no-reboot
