@@ -26,7 +26,7 @@ mod linux {
     use rd_interfaces::window::{Event, Placement};
     use rd_interfaces::{apps, network, storage};
     use rd_service::{Error, connect};
-    use rd_ui::keyboard::{self, Key};
+    use rd_ui::keyboard::{self, Keyboard, Typed};
     use rd_ui::theme;
     use rd_ui::{Canvas, Fonts, Rect, SCREEN, Window};
     use std::convert::Infallible;
@@ -70,6 +70,7 @@ mod linux {
         art: Art,
         motion: Motion,
         search: Search,
+        keyboard: Keyboard,
         /// Where a finger is holding an application down, and which.
         pressed: Option<(Rect, usize)>,
         /// Since when the orbit has been coming to rest.
@@ -118,17 +119,32 @@ mod linux {
             Some((area, app))
         }
 
-        fn key(&mut self, key: Key) {
-            match key {
-                Key::Delete => {
+        fn key(&mut self, typed: Typed) {
+            match typed {
+                Typed::Delete => {
                     self.search.query.pop();
                 }
-                _ if self.search.query.len() >= LONGEST_QUERY => return,
-                Key::Letter(letter) => self.search.query.push(letter),
-                Key::Space => self.search.query.push(' '),
+                // Opens what was searched for: the first found.
+                Typed::Enter => {
+                    let apps = &self.art.home().apps;
+                    let found = listed(apps, &self.search.query);
+                    if let Some(&first) = found.first()
+                        && !self.search.query.is_empty()
+                    {
+                        self.launch(first);
+                    }
+                    return;
+                }
+                Typed::Char(_) if self.search.query.chars().count() >= LONGEST_QUERY => return,
+                Typed::Char(c) => self.search.query.push(c),
             }
             self.motion.scroll = 0.0;
             println!("[LAUNCHER] search: {}", self.search.query);
+        }
+
+        /// Where the keyboard begins, when it is showing.
+        fn keyboard_top() -> u32 {
+            SCREEN.1 - rd_interfaces::window::BAR_HEIGHT - keyboard::HEIGHT
         }
 
         fn tap(&mut self, x: i32, y: i32) {
@@ -144,17 +160,13 @@ mod linux {
                     println!("[LAUNCHER] typing");
                     return;
                 }
-                let top = SCREEN.1 - rd_interfaces::window::BAR_HEIGHT - keyboard::HEIGHT;
-                if self.search.typing
-                    && let Some(key) = keyboard::key_at(top, x, y)
-                {
-                    self.key(key);
-                    return;
-                }
             }
-            let Some((_, app)) = self.under(x, y) else {
-                return;
-            };
+            if let Some((_, app)) = self.under(x, y) {
+                self.launch(app);
+            }
+        }
+
+        fn launch(&self, app: usize) {
             let id = self.art.home().apps[app].id.clone();
             println!("[LAUNCHER] opening {id}");
             // Failing to open one must not take the home screen down.
@@ -171,11 +183,29 @@ mod linux {
             }
             self.motion.reset();
             self.search = Search::default();
+            self.keyboard = Keyboard::default();
             self.pressed = None;
         }
 
         fn event(&mut self, event: Event) -> Result<(), Error> {
             match event {
+                // The keyboard has a finger on it from landing to lifting: none of it scrolls
+                // or closes the drawer.
+                Event::Button { x, y, pressed, .. }
+                    if pressed
+                        && self.search.typing
+                        && self.motion.open()
+                        && y >= Self::keyboard_top() as i32 =>
+                {
+                    let top = Self::keyboard_top();
+                    if let Some(typed) = self.keyboard.press(top, x, y, Instant::now()) {
+                        self.key(typed);
+                    }
+                }
+                Event::Button { pressed, .. } if !pressed && self.keyboard.touched() => {
+                    self.keyboard.release();
+                }
+                Event::Motion { .. } if self.keyboard.touched() => {}
                 Event::Button { x, y, pressed, .. } if pressed => {
                     let still = !self.motion.animating();
                     self.motion.press(x, y, self.now());
@@ -207,6 +237,7 @@ mod linux {
                     if self.motion.drawer > 0.0 && !self.motion.touching() {
                         self.motion.settle(false);
                         self.search = Search::default();
+                        self.keyboard = Keyboard::default();
                     }
                 }
                 Event::Visible { visible, .. } => {
@@ -241,10 +272,15 @@ mod linux {
             };
             let found = listed(apps, &self.search.query).len();
             self.motion.most = layout::most_scroll(found, layout::grid_height(keys)) as f32;
+            self.search.look = self.keyboard.look();
             self.art.search(&self.fonts, &self.search);
             let pressed = self.pressed.map(|p| p.0).filter(|a| a.width > 0);
             self.art
                 .compose(canvas, &self.motion, intro.min(1.0), pressed);
+            if self.search.typing {
+                let theme = self.art.home().theme;
+                self.keyboard.draw_touched(canvas, &self.fonts, theme);
+            }
         }
     }
 
@@ -274,6 +310,7 @@ mod linux {
             fonts,
             motion: Motion::new(),
             search: Search::default(),
+            keyboard: Keyboard::default(),
             pressed: None,
             intro: None,
             visible: true,
@@ -286,7 +323,9 @@ mod linux {
         let mut frame = Instant::now();
         let mut was_open = false;
         loop {
-            let moving = screen.motion.animating() || screen.intro.is_some();
+            // A held key types as time goes by, so is waited on like something moving.
+            let moving =
+                screen.motion.animating() || screen.intro.is_some() || screen.keyboard.repeating();
             let events = if moving {
                 std::thread::sleep(FRAME.saturating_sub(frame.elapsed()));
                 window.poll_events()?
@@ -314,8 +353,12 @@ mod linux {
             for event in events {
                 screen.event(event)?;
             }
+            if let Some(typed) = screen.keyboard.repeat(Instant::now()) {
+                screen.key(typed);
+            }
             if screen.motion.drawer <= 0.0 && !screen.motion.touching() {
                 screen.search = Search::default();
+                screen.keyboard = Keyboard::default();
             }
             let open = screen.motion.open();
             if open && !was_open {

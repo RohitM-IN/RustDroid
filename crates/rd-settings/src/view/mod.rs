@@ -18,10 +18,10 @@ use colours::Colours;
 use rd_interfaces::window::BAR_HEIGHT;
 use rd_ui::SCREEN;
 use rd_ui::theme::Theme;
-use rd_ui::{Canvas, Font, Fonts, Rect};
+use rd_ui::{Canvas, Font, Fonts, Rect, keyboard as keys};
 use std::collections::HashMap;
 
-pub use keyboard::{KEYBOARD, Key, key_at};
+pub use keyboard::{KEYBOARD, Keyboard, Typed};
 pub use layout::{Block, Placed, block_at, height, layout, visible};
 
 /// The window's height.
@@ -67,6 +67,8 @@ pub struct Frame<'a> {
     pub back: bool,
     /// What has been typed, on the search page.
     pub query: Option<&'a str>,
+    /// The keyboard of the search page.
+    pub keyboard: &'a Keyboard,
 }
 
 impl Frame<'_> {
@@ -122,7 +124,10 @@ impl Frame<'_> {
             };
             let text = fit(&fonts.regular, text, 32.0, FIELD.width - 64);
             canvas.text(&fonts.regular, &text, FIELD.x + 32, 38, 32.0, colour);
-            keyboard::draw(canvas, fonts, colours);
+            let card = (colours.card, 255);
+            let look = self.keyboard.look();
+            keys::draw(canvas, fonts, KEYBOARD, look, card, theme);
+            self.keyboard.draw_touched(canvas, fonts, theme);
         } else if self.scroll > 80 {
             // The large title has gone under the bar.
             let title = fit(&fonts.semibold, self.title, 34.0, 520);

@@ -24,14 +24,17 @@ pub struct Home {
 #[derive(Default, Clone, PartialEq)]
 pub struct Search {
     pub typing: bool,
+    /// Which keys the keyboard shows.
+    pub look: keyboard::Look,
     pub query: String,
 }
 
 /// The applications the drawer shows, by their place in `apps`: in alphabetical order, and
 /// only those the query is part of.
 pub fn listed(apps: &[App], query: &str) -> Vec<usize> {
+    let query = query.to_lowercase();
     let mut found: Vec<_> = (0..apps.len())
-        .filter(|&i| apps[i].name.to_lowercase().contains(query))
+        .filter(|&i| apps[i].name.to_lowercase().contains(&query))
         .collect();
     found.sort_by_key(|&i| apps[i].name.to_lowercase());
     found
@@ -218,7 +221,7 @@ impl Art {
         if self.searched.typing {
             let top = height - rd_interfaces::window::BAR_HEIGHT - keyboard::HEIGHT;
             let card = (theme.card, theme.card_alpha);
-            keyboard::draw(&mut panel, fonts, top, card, theme.text);
+            keyboard::draw(&mut panel, fonts, top, self.searched.look, card, theme);
         }
         self.drawer = panel;
 

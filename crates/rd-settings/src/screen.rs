@@ -4,10 +4,13 @@ use rd_interfaces::window::Placement;
 use rd_service::Error;
 use rd_settings::search::Index;
 use rd_settings::sections::{self, ROOT};
-use rd_settings::view::{BACK, Block, Drawn, Frame, HEIGHT, Key, Placed, block_at, key_at, layout};
+use rd_settings::view::{
+    BACK, Block, Drawn, Frame, HEIGHT, KEYBOARD, Keyboard, Placed, Typed, block_at, layout,
+};
 use rd_settings_kit::{Action, Outcome, Panel};
 use rd_ui::theme::Theme;
 use rd_ui::{Canvas, Fonts, SCREEN, Window};
+use std::time::Instant;
 
 /// What is showing: a page of a section, or the search page.
 enum Page {
@@ -50,6 +53,7 @@ pub struct Screen {
     placed: Vec<Placed>,
     title: String,
     query: String,
+    keyboard: Keyboard,
     /// How far down the list is.
     pub scroll: u32,
     /// The block lit up under a finger.
@@ -68,6 +72,7 @@ macro_rules! frame {
             title: &$screen.title,
             back: $screen.path.len() > 1,
             query: searching.then_some($screen.query.as_str()),
+            keyboard: &$screen.keyboard,
         }
     }};
 }
@@ -89,6 +94,7 @@ impl Screen {
             placed: Vec::new(),
             title: String::new(),
             query: String::new(),
+            keyboard: Keyboard::default(),
             scroll: 0,
             pressed: None,
         };
@@ -161,6 +167,7 @@ impl Screen {
 
     fn search(&mut self) -> Result<(), Error> {
         self.query.clear();
+        self.keyboard = Keyboard::default();
         self.push(Page::Search(Index::build(ROOT, sections::open)))
     }
 
@@ -178,25 +185,70 @@ impl Screen {
         self.path.clear();
         self.path.push((open(ROOT)?, 0));
         self.query.clear();
+        self.keyboard = Keyboard::default();
         self.scroll = 0;
         self.arrange()
     }
 
     /// Types on the search page.
-    pub fn key(&mut self, key: Key) -> Result<(), Error> {
-        match key {
-            Key::Delete => {
+    pub fn key(&mut self, typed: Typed) -> Result<(), Error> {
+        match typed {
+            Typed::Delete => {
                 self.query.pop();
             }
-            _ if self.query.len() >= LONGEST_QUERY => return Ok(()),
-            Key::Letter(letter) => self.query.push(letter),
-            Key::Space => self.query.push(' '),
+            // Chooses what was searched for: the first found.
+            Typed::Enter => {
+                let first = self.placed.iter().find_map(|placed| match &placed.block {
+                    Block::Row { row, .. } => row.action.clone(),
+                    _ => None,
+                });
+                return match first {
+                    Some(action) if !self.query.is_empty() => self.act(action),
+                    _ => Ok(()),
+                };
+            }
+            Typed::Char(_) if self.query.chars().count() >= LONGEST_QUERY => return Ok(()),
+            Typed::Char(c) => self.query.push(c),
         }
         self.scroll = 0;
         self.arrange()?;
         let results = self.placed.len();
         println!("[SETTINGS] search: {} ({results})", self.query);
         Ok(())
+    }
+
+    /// A finger landed. True if it is on the keyboard, which then has it until it lifts.
+    pub fn press_key(&mut self, x: i32, y: i32) -> Result<bool, Error> {
+        if !self.searching() || y < KEYBOARD as i32 {
+            return Ok(false);
+        }
+        if let Some(typed) = self.keyboard.press(KEYBOARD, x, y, Instant::now()) {
+            self.key(typed)?;
+        }
+        self.show()?;
+        Ok(true)
+    }
+
+    /// A finger lifted. True if it was the keyboard's.
+    pub fn release_key(&mut self) -> Result<bool, Error> {
+        if !self.keyboard.touched() {
+            return Ok(false);
+        }
+        self.keyboard.release();
+        self.show()?;
+        Ok(true)
+    }
+
+    /// Whether a key is being held, to type again.
+    pub fn repeating(&self) -> bool {
+        self.keyboard.repeating()
+    }
+
+    pub fn repeat(&mut self) -> Result<(), Error> {
+        match self.keyboard.repeat(Instant::now()) {
+            Some(typed) => self.key(typed),
+            None => Ok(()),
+        }
     }
 
     /// Does what choosing a row says.
@@ -221,11 +273,6 @@ impl Screen {
     pub fn tap(&mut self, x: i32, y: i32) -> Result<(), Error> {
         if self.path.len() > 1 && BACK.contains(x, y) {
             return self.back();
-        }
-        if self.searching()
-            && let Some(key) = key_at(x, y)
-        {
-            return self.key(key);
         }
         match self.block_under(x, y).map(|i| self.placed[i].block.clone()) {
             Some(Block::SearchBar) => self.search(),
