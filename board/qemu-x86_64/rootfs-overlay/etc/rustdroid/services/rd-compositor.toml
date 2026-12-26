@@ -1,0 +1,5 @@
+name = "rd-compositor"
+exec = "/usr/bin/rd-compositor"
+uid = 906
+devices = ["/dev/dri/card0", "/dev/input"]
+after = ["rd-logd"]

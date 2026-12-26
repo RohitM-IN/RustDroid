@@ -1,9 +1,9 @@
 # v0.4 display plan
 
-Status: approved; steps 1 to 3 done.
+Status: approved; steps 1 to 4 done.
 
-Until step 4 the display service draws the cursor, asks the input service to wait for movement, and
-shows one client buffer (`Show`).
+`rd-compositor` replaces both the display and input services. Known limits: any application may
+cover any part of the screen, windows cannot be moved, and every change redraws the whole screen.
 
 ## Goal
 

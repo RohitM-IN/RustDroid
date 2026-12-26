@@ -5,7 +5,7 @@ uid = 905
 test_uid = { shutdown = 0, persist = 0 }
 after = [
     "rd-hello-service", "rd-configd", "rd-eventd",
-    "rd-displayd", "rd-inputd", "rd-storaged", "rd-netd",
+    "rd-compositor", "rd-storaged", "rd-netd",
 ]
 
 [test_args]

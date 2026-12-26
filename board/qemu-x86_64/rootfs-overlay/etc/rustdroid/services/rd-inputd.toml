@@ -1,5 +1,0 @@
-name = "rd-inputd"
-exec = "/usr/bin/rd-inputd"
-uid = 907
-devices = ["/dev/input"]
-after = ["rd-logd"]

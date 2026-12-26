@@ -6,6 +6,8 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 const MAX_DELAY: Duration = Duration::from_secs(30);
+/// Where application user IDs start.
+const FIRST_APP: u32 = 10_000;
 /// Primary group of unprivileged services.
 pub const SERVICE_GROUP: u32 = 900;
 /// A service that ran this long is no longer considered to be crash looping.
@@ -71,7 +73,13 @@ impl<P: Platform> Supervisor<P> {
                 continue;
             }
             let spec = &service.spec;
-            let gid = if spec.uid == 0 { 0 } else { SERVICE_GROUP };
+            // Root keeps its group and applications get their own, so that only system services
+            // share one.
+            let gid = match spec.uid {
+                0 => 0,
+                uid if uid >= FIRST_APP => uid,
+                _ => SERVICE_GROUP,
+            };
             // Granted on every start: a device may appear, or be recreated, after boot.
             for device in &spec.devices {
                 if let Err(e) = self.platform.grant_device(device, spec.uid, gid) {

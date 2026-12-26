@@ -270,6 +270,27 @@ name = "rd-common"
 version = "0.3.0"
 
 [[package]]
+name = "rd-compositor"
+version = "0.3.0"
+dependencies = [
+ "rd-buffer",
+ "rd-hal",
+ "rd-hal-linux",
+ "rd-interfaces",
+ "rd-ipc-core",
+ "rd-service",
+]
+
+[[package]]
+name = "rd-demo-app"
+version = "0.3.0"
+dependencies = [
+ "rd-buffer",
+ "rd-interfaces",
+ "rd-service",
+]
+
+[[package]]
 name = "rd-hal"
 version = "0.3.0"
 dependencies = [
@@ -291,21 +312,17 @@ dependencies = [
 name = "rd-hal-services"
 version = "0.3.0"
 dependencies = [
- "nix 0.30.1",
- "rd-buffer",
  "rd-hal",
  "rd-hal-linux",
  "rd-interfaces",
  "rd-ipc-core",
  "rd-service",
- "rd-system-services",
 ]
 
 [[package]]
 name = "rd-hello-service"
 version = "0.3.0"
 dependencies = [
- "rd-buffer",
  "rd-common",
  "rd-interfaces",
  "rd-ipc-core",

@@ -57,11 +57,11 @@ in `/run/rd`, and clients look names up there.
 | `rustdroid.config` | `Get`, `Set` |
 | `rustdroid.events` | `Publish`, `Since` |
 | `rustdroid.hello` | `Greet` |
-| `rustdroid.display` | `Info`, `Fill`, `Show` |
-| `rustdroid.input` (version 2) | `Since`, `AwaitPointer` |
+| `rustdroid.window` | `Info`, `Create`, `Commit`, `Destroy`, `NextEvent` |
 | `rustdroid.storage` | `Volumes` |
 | `rustdroid.network` | `Interfaces` |
 
-Definitions are in `crates/rd-interfaces`; each is at version 1 unless marked.
+Definitions are in `crates/rd-interfaces`; each is at version 1.
 
-`AwaitPointer` holds the call for up to a second until the pointer moves.
+`NextEvent` holds the call for up to a second until there is an event. A surface belongs to the
+process that created it and goes away when that process exits.

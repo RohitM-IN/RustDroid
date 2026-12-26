@@ -37,11 +37,11 @@ QEMU x86-64
             ├── rd-logd            console log, stamped with the caller
             ├── rd-configd         key/value system configuration
             ├── rd-eventd          publish and poll events
-            ├── rd-displayd        screen information and fill
-            ├── rd-inputd          key and button events
+            ├── rd-compositor      owns screen and input; windows
             ├── rd-storaged        space on volumes
             ├── rd-netd            network interface list
             ├── rd-hello-service   example service
+            ├── rd-demo (twice)    example applications, one window each
             └── rd-probe           calls all of the above; used by the boot tests
 ```
 
@@ -59,7 +59,9 @@ QEMU x86-64
 | `rd-system-services` | Service manager, log, configuration and event daemons |
 | `rd-hal` | Hardware traits: display, input, storage, network |
 | `rd-hal-linux` | Linux implementations over sysfs and device files |
-| `rd-hal-services` | The four hardware daemons |
+| `rd-hal-services` | Storage and network daemons |
+| `rd-compositor` | Window manager and `rustdroid.window` |
+| `rd-demo-app` | Example application |
 | `rd-hello-service` | Example service and probe client |
 
 Buildroot also provides BusyBox and a C library in the initramfs. RustDroid binaries are static and
@@ -69,12 +71,13 @@ do not use them, except that `rd-probe` runs BusyBox `poweroff` in the shutdown 
 
 | Trait | Linux implementation | Limits |
 |---|---|---|
-| `DisplayHal` | DRM/KMS, two buffers with page flips | One screen at its preferred mode; software drawing; the service offers fill and one client buffer |
+| `DisplayHal` | DRM/KMS, two buffers with page flips | One screen at its preferred mode; software drawing; the whole screen is redrawn for each change |
 | `InputHal` | `/dev/input/event*` through `evdev` | Keys, buttons and absolute pointers; no multi-touch or relative mice; devices are found at start |
 | `StorageHal` | `statvfs` | Space only |
 | `NetworkHal` | `/sys/class/net` | Read only; nothing is configured |
 
-Only system services may draw on the screen or read input.
+Only the compositor reaches the screen and input devices. It gives each event to one window: the
+one pressed, or for keys the focused one.
 
 ## Services
 
@@ -108,7 +111,7 @@ A service that exits is restarted after 1 s, doubling to 30 s while it keeps fai
 |---|---|
 | IPC | Event push, per-user limits, Binder-compatible transport |
 | Hardware | Traits per device class, implementations per platform |
-| Graphics | Own compositor, `tiny-skia` and `fontdue` ([DISPLAY-PLAN.md](DISPLAY-PLAN.md)) |
+| Graphics | Drawing and text with `tiny-skia` and `fontdue` ([DISPLAY-PLAN.md](DISPLAY-PLAN.md)) |
 | Security | UID per app, namespaces, seccomp, SELinux, signed packages |
 | Packages | Native `.rdpkg` format with signed, rollback-resistant updates |
 | Android | AOSP components (ART, framework) behind a compatibility layer |

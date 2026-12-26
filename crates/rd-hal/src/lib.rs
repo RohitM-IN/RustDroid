@@ -1,31 +1,44 @@
 //! Hardware interfaces. Services depend on these traits, never on a particular driver.
 
-use rd_interfaces::display::DisplayInfo;
 use rd_interfaces::network::Interface;
 use rd_interfaces::storage::Volume;
 use std::io;
+use std::sync::Arc;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DisplayInfo {
+    pub width: u32,
+    pub height: u32,
+    /// Bytes per row, which may exceed the width.
+    pub stride: u32,
+}
+
+/// An image on screen. `pixels` are XRGB8888 rows without padding.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Image {
+pub struct Layer {
     pub x: u32,
     pub y: u32,
     pub width: u32,
     pub height: u32,
-    pub pixels: Vec<u8>,
+    pub pixels: Arc<Vec<u8>>,
+}
+
+/// Everything that is on screen.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Frame {
+    /// `0xRRGGBB`.
+    pub background: u32,
+    /// Bottom first. Parts outside the screen are cut off.
+    pub layers: Vec<Layer>,
+    /// The pointer, scaled to the full `u16` range, if it should be drawn.
+    pub pointer: Option<(u16, u16)>,
 }
 
 pub trait DisplayHal: Send + Sync {
     fn info(&self) -> io::Result<DisplayInfo>;
 
-    /// Sets the whole screen behind the pointer to one colour, given as `0xRRGGBB`.
-    fn fill(&self, rgb: u32) -> io::Result<()>;
-
-    /// Shows an image, replacing any shown before. `pixels` are XRGB8888 rows without padding.
-    /// Parts outside the screen are cut off.
-    fn show(&self, image: Image) -> io::Result<()>;
-
-    /// Shows the pointer at a position scaled to the full `u16` range.
-    fn move_pointer(&self, x: u16, y: u16) -> io::Result<()>;
+    /// Draws a frame and shows it.
+    fn present(&self, frame: &Frame) -> io::Result<()>;
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -20,7 +20,7 @@ Prefix each with `docker compose run --rm dev`.
 | `scripts/test-qemu.sh restart` | 60 s boot test: calls between services, crash recovery |
 | `scripts/test-qemu.sh shutdown` | Boot test ending in an orderly power off |
 | `scripts/test-qemu.sh persist` | Two boots: configuration survives |
-| `scripts/test-qemu.sh hardware` | Checks screen pixels and a key press through the QEMU monitor |
+| `scripts/test-qemu.sh hardware` | Clicks two windows through QMP and checks routing and screen pixels |
 | `scripts/test-qemu.sh soak` | 10 min stability test |
 
 `scripts/build.sh` uses 8 parallel jobs; override with `-e JOBS=4` on `docker compose run` if
@@ -32,7 +32,7 @@ Docker runs out of memory.
 docker compose run --rm -e RD_VNC=1 --publish 127.0.0.1:5999:5900 dev scripts/qemu.sh
 ```
 
-Then point a VNC viewer at `localhost:5999`. The cursor appears when the pointer first moves over the window. There is no password, so keep the port bound to
+Then point a VNC viewer at `localhost:5999`. Two windows appear; click one to bring it forward. There is no password, so keep the port bound to
 `127.0.0.1`.
 
 ## Build time

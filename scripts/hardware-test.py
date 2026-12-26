@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Drives QEMU through QMP: presses a key, moves and clicks the pointer, reads the screen back."""
+"""Drives QEMU through QMP: clicks two application windows and reads the screen back."""
 import json
 import pathlib
 import socket
@@ -55,7 +55,8 @@ def move(x, y):
             events=[{"type": "abs", "data": {"axis": a, "value": v}} for a, v in axes])
 
 
-wait_for("the screen to be painted", logged("[PROBE] buffer shown"))
+wait_for("both application windows",
+         lambda: all(logged(f"[APP {n}] window ready")() for n in "ab"))
 # The boot test also checks that services can call each other.
 wait_for("a round of service calls", logged("[PROBE] ok #1:"))
 connection = socket.socket(socket.AF_UNIX)
@@ -64,29 +65,8 @@ stream = connection.makefile("rw")
 stream.readline()
 command("qmp_capabilities")
 
-width, height, pixels = screenshot()
-# The background, and on it the 200x120 buffer the probe drew, at 800,500.
-expected = bytearray(colour * (width * height))
-quarters = [["ff0000", "00ff00"], ["0000ff", "ffffff"]]
-for row in range(120):
-    line = b"".join(bytes.fromhex(c) * 100 for c in quarters[row // 60])
-    at = 3 * ((500 + row) * width + 800)
-    expected[at:at + len(line)] = line
-if pixels != expected:
-    wrong = next(i for i in range(len(pixels)) if pixels[i] != expected[i]) // 3
-    fail(f"unexpected pixel at {wrong % width},{wrong // width}")
-
-command("send-key", keys=[{"type": "qcode", "data": "a"}])
-# Linux key code 30 is A.
-wait_for("the key press", logged("[PROBE] key 30 pressed"))
-
-# Half way across and a quarter of the way down, in the tablet's 0..32767 range.
-move(16384, 8192)
-x, y = 640, 200
-for down in (True, False):
-    command("input-send-event",
-            events=[{"type": "btn", "data": {"down": down, "button": "left"}}])
-wait_for("the click at the pointer's position", logged(f"[PROBE] click at {x},{y}"))
+RED, GREEN, WHITE = bytes.fromhex("aa0000"), bytes.fromhex("00aa00"), bytes([255] * 3)
+width, height, _ = screenshot()
 
 
 def pixel(pixels, column, row):
@@ -94,21 +74,52 @@ def pixel(pixels, column, row):
     return pixels[at:at + 3]
 
 
-def cursor_drawn():
-    pixels = screenshot()[2]
-    black, white = bytes(3), bytes([255] * 3)
-    if pixel(pixels, x, y) != black or pixel(pixels, x + 1, y + 3) != white:
-        return False
-    # Away from the cursor nothing has changed.
-    return all(pixel(pixels, *at) == colour
-               for at in [(x - 1, y), (x, y - 1), (x + 20, y), (100, 100)])
+def shows(expected):
+    """Waits until each listed position has its colour."""
+    def ready():
+        pixels = screenshot()[2]
+        return all(pixel(pixels, *at) == value for at, value in expected.items())
+    return ready
 
 
-wait_for("the cursor on screen", cursor_drawn)
+def click(x, y):
+    # The tablet's range is 0..32767.
+    move(round(x * 32767 / (width - 1)), round(y * 32767 / (height - 1)))
+    for down in (True, False):
+        command("input-send-event",
+                events=[{"type": "btn", "data": {"down": down, "button": "left"}}])
 
-# The cursor moves, and leaves nothing behind.
-move(8192, 16384)
-wait_for("the old cursor to go", lambda: pixel(screenshot()[2], x, y) == colour)
 
-print(f"[PASS] key, pointer movement and click received; cursor drawn on {width}x{height}")
+# Window a is at 200,150 and b at 450,300, both 400x300. They overlap around 460,310.
+wait_for("the windows and background on screen",
+         shows({(210, 160): RED, (840, 590): GREEN, (100, 100): colour}))
+
+# Clicking a raises it over b.
+click(250, 200)
+wait_for("a to get the click", logged("[APP a] pressed at 50,50"))
+wait_for("a on top, with the click marked", shows({(460, 310): RED, (247, 197): WHITE}))
+
+# Clicking b raises it again.
+click(800, 550)
+wait_for("b to get the click", logged("[APP b] pressed at 350,250"))
+wait_for("b on top", shows({(460, 310): GREEN}))
+
+# Where they overlap, only the upper window hears of it.
+click(500, 350)
+wait_for("b to get the overlap click", logged("[APP b] pressed at 50,50"))
+if logged("[APP a] pressed at 300,200")():
+    fail("the covered window received a click")
+
+# Keys follow focus. Linux key code 30 is A.
+command("send-key", keys=[{"type": "qcode", "data": "a"}])
+wait_for("b to get the key", logged("[APP b] key 30"))
+if logged("[APP a] key 30")():
+    fail("an unfocused window received a key")
+
+# Pressing the background removes focus, and draws the cursor there.
+click(100, 100)
+wait_for("b to lose focus", logged("[APP b] focused: false"))
+wait_for("the cursor", shows({(100, 100): bytes(3), (101, 103): WHITE}))
+
+print(f"[PASS] stacking, focus and input routing between two windows on {width}x{height}")
 command("quit")

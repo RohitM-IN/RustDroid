@@ -4,8 +4,7 @@ use drm::Device as BasicDevice;
 use drm::buffer::{Buffer, DrmFourcc};
 use drm::control::dumbbuffer::DumbBuffer;
 use drm::control::{Device, Event, ModeTypeFlags, PageFlipFlags, connector, crtc, framebuffer};
-use rd_hal::{DisplayHal, Image};
-use rd_interfaces::display::DisplayInfo;
+use rd_hal::{DisplayHal, DisplayInfo, Frame, Layer};
 use std::fs::{File, OpenOptions};
 use std::io;
 use std::os::fd::{AsFd, BorrowedFd};
@@ -29,10 +28,6 @@ struct Surface {
 }
 
 struct State {
-    background: u32,
-    image: Option<Image>,
-    /// Where the pointer is, once it has moved, scaled to the full `u16` range.
-    pointer: Option<(u16, u16)>,
     surfaces: [Surface; 2],
     /// Index of the surface being shown.
     front: usize,
@@ -99,75 +94,36 @@ impl Kms {
         let info = DisplayInfo {
             width: size.0,
             height: size.1,
-            bits_per_pixel: 32,
             stride: surfaces[0].buffer.pitch(),
         };
         Ok(Self {
             card,
             crtc,
             info,
-            state: Mutex::new(State {
-                background: 0,
-                image: None,
-                pointer: None,
-                surfaces,
-                front: 0,
-            }),
+            state: Mutex::new(State { surfaces, front: 0 }),
         })
-    }
-
-    /// Changes what is on screen, then draws a whole frame and shows it at the next vertical
-    /// blank. Buffers hold stale frames, so everything is drawn every time.
-    fn update(&self, change: impl FnOnce(&mut State)) -> io::Result<()> {
-        let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
-        change(&mut state);
-        let back = 1 - state.front;
-        let State {
-            background,
-            image,
-            pointer,
-            surfaces,
-            ..
-        } = &mut *state;
-        let surface = &mut surfaces[back];
-        {
-            let mut frame = self.card.map_dumb_buffer(&mut surface.buffer)?;
-            paint(&mut frame, self.info, *background);
-            if let Some(image) = image {
-                blit(&mut frame, self.info, image);
-            }
-            if let Some((x, y)) = *pointer {
-                draw_cursor(
-                    &mut frame,
-                    self.info,
-                    to_pixel(x, self.info.width),
-                    to_pixel(y, self.info.height),
-                );
-            }
-        }
-        self.card
-            .page_flip(self.crtc, surface.framebuffer, PageFlipFlags::EVENT, None)?;
-        // The old front buffer is free to draw on only once the flip has happened.
-        while !self
-            .card
-            .receive_events()?
-            .any(|e| matches!(e, Event::PageFlip(_)))
-        {}
-        state.front = back;
-        Ok(())
     }
 }
 
-/// Copies the part of the image that is on screen.
-fn blit(frame: &mut [u8], info: DisplayInfo, image: &Image) {
-    let columns = image.width.min(info.width.saturating_sub(image.x)) as usize;
-    let rows = image.height.min(info.height.saturating_sub(image.y));
+fn paint(frame: &mut [u8], info: DisplayInfo, rgb: u32) {
+    let pixel = rgb.to_le_bytes();
+    for row in frame.chunks_exact_mut(info.stride as usize) {
+        for target in row[..info.width as usize * 4].chunks_exact_mut(4) {
+            target.copy_from_slice(&pixel);
+        }
+    }
+}
+
+/// Copies the part of the layer that is on screen.
+fn blit(frame: &mut [u8], info: DisplayInfo, layer: &Layer) {
+    let columns = layer.width.min(info.width.saturating_sub(layer.x)) as usize;
+    let rows = layer.height.min(info.height.saturating_sub(layer.y));
     if columns == 0 {
         return;
     }
-    let source = image.pixels.chunks_exact(image.width as usize * 4);
-    for (row, line) in (image.y..image.y + rows).zip(source) {
-        let at = row as usize * info.stride as usize + image.x as usize * 4;
+    let source = layer.pixels.chunks_exact(layer.width as usize * 4);
+    for (row, line) in (layer.y..layer.y + rows).zip(source) {
+        let at = row as usize * info.stride as usize + layer.x as usize * 4;
         frame[at..at + columns * 4].copy_from_slice(&line[..columns * 4]);
     }
 }
@@ -213,34 +169,41 @@ fn draw_cursor(frame: &mut [u8], info: DisplayInfo, x: u32, y: u32) {
     }
 }
 
-fn paint(frame: &mut [u8], info: DisplayInfo, rgb: u32) {
-    let pixel = rgb.to_le_bytes();
-    for row in frame.chunks_exact_mut(info.stride as usize) {
-        for target in row[..info.width as usize * 4].chunks_exact_mut(4) {
-            target.copy_from_slice(&pixel);
-        }
-    }
-}
-
 impl DisplayHal for Kms {
     fn info(&self) -> io::Result<DisplayInfo> {
         Ok(self.info)
     }
 
-    fn fill(&self, rgb: u32) -> io::Result<()> {
-        self.update(|state| state.background = rgb)
-    }
-
-    fn show(&self, image: Image) -> io::Result<()> {
-        let length = u64::from(image.width) * u64::from(image.height) * 4;
-        if image.width == 0 || image.pixels.len() as u64 != length {
-            return Err(io::ErrorKind::InvalidInput.into());
+    /// Shown at the next vertical blank. Buffers hold stale frames, so all of it is drawn.
+    fn present(&self, frame: &Frame) -> io::Result<()> {
+        let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+        let back = 1 - state.front;
+        let surface = &mut state.surfaces[back];
+        {
+            let mut pixels = self.card.map_dumb_buffer(&mut surface.buffer)?;
+            paint(&mut pixels, self.info, frame.background);
+            for layer in &frame.layers {
+                let length = u64::from(layer.width) * u64::from(layer.height) * 4;
+                if layer.width > 0 && layer.pixels.len() as u64 == length {
+                    blit(&mut pixels, self.info, layer);
+                }
+            }
+            if let Some((x, y)) = frame.pointer {
+                let x = to_pixel(x, self.info.width);
+                let y = to_pixel(y, self.info.height);
+                draw_cursor(&mut pixels, self.info, x, y);
+            }
         }
-        self.update(|state| state.image = Some(image))
-    }
-
-    fn move_pointer(&self, x: u16, y: u16) -> io::Result<()> {
-        self.update(|state| state.pointer = Some((x, y)))
+        self.card
+            .page_flip(self.crtc, surface.framebuffer, PageFlipFlags::EVENT, None)?;
+        // The old front buffer is free to draw on only once the flip has happened.
+        while !self
+            .card
+            .receive_events()?
+            .any(|e| matches!(e, Event::PageFlip(_)))
+        {}
+        state.front = back;
+        Ok(())
     }
 }
 
@@ -253,7 +216,6 @@ mod tests {
         let info = DisplayInfo {
             width: 2,
             height: 2,
-            bits_per_pixel: 32,
             stride: 12,
         };
         let mut frame = [9; 24];
@@ -267,7 +229,6 @@ mod tests {
         let info = DisplayInfo {
             width: 2,
             height: 2,
-            bits_per_pixel: 32,
             stride: 8,
         };
         let mut frame = [9; 16];
@@ -279,25 +240,24 @@ mod tests {
     }
 
     #[test]
-    fn images_are_clipped() {
+    fn layers_are_clipped() {
         let info = DisplayInfo {
             width: 2,
             height: 2,
-            bits_per_pixel: 32,
             stride: 8,
         };
-        let image = |x, y| Image {
+        let layer = |x, y| Layer {
             x,
             y,
             width: 2,
             height: 2,
-            pixels: vec![1; 16],
+            pixels: vec![1; 16].into(),
         };
         let mut frame = [0; 16];
-        blit(&mut frame, info, &image(1, 1));
+        blit(&mut frame, info, &layer(1, 1));
         assert_eq!(frame[..12], [0; 12]);
         assert_eq!(frame[12..], [1; 4]);
-        blit(&mut frame, info, &image(5, 0));
+        blit(&mut frame, info, &layer(5, 0));
         assert_eq!(frame[..12], [0; 12]);
     }
 }

@@ -1,0 +1,19 @@
+[package]
+name = "rd-demo-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+rd-interfaces.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+rd-buffer.workspace = true
+rd-service.workspace = true
+
+[[bin]]
+name = "rd-demo"
+path = "src/main.rs"

@@ -128,6 +128,10 @@ mod tests {
         uids.sort();
         uids.dedup();
         assert_eq!(uids.len(), count);
-        assert!(uids.iter().all(|&uid| uid != 0 && ids::is_system(uid)));
+        assert!(uids.iter().all(|&uid| uid != 0));
+        assert!(
+            uids.iter()
+                .all(|&uid| ids::is_system(uid) || uid >= ids::FIRST_APP)
+        );
     }
 }

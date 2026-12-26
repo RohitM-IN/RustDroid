@@ -2,11 +2,9 @@
 
 #[cfg(target_os = "linux")]
 fn main() {
-    use rd_buffer::Buffer;
     use rd_interfaces::log::Level;
-    use rd_interfaces::{config, display, events, hello, input, network, storage};
+    use rd_interfaces::{config, events, hello, network, storage, window};
     use rd_service::{Error, connect, log};
-    use std::os::fd::AsFd;
     use std::{thread, time::Duration};
 
     // `--poweroff-after N` asks for shutdown after N successful rounds.
@@ -41,36 +39,8 @@ fn main() {
 
     /// Exercises each hardware service once.
     fn check_hardware() -> Result<(), Error> {
-        let mut screen = connect(display::NAME)?;
-        let info = screen.invoke::<display::Info>(&())?;
-        screen.invoke::<display::Fill>(&0x33_66_99)?;
-        println!(
-            "[PROBE] display filled: {}x{} {}bpp",
-            info.width, info.height, info.bits_per_pixel
-        );
-        // Four coloured quarters, drawn here and shown by the display service.
-        let buffer = Buffer::new(200, 120)?;
-        let mut pixels = Vec::new();
-        for row in 0..120 {
-            for column in 0..200 {
-                let colour: u32 = match (column < 100, row < 60) {
-                    (true, true) => 0xFF0000,
-                    (false, true) => 0x00FF00,
-                    (true, false) => 0x0000FF,
-                    (false, false) => 0xFFFFFF,
-                };
-                pixels.extend_from_slice(&colour.to_le_bytes());
-            }
-        }
-        buffer.write(&pixels)?;
-        let at = display::Placement {
-            x: 800,
-            y: 500,
-            width: 200,
-            height: 120,
-        };
-        screen.invoke_with_files::<display::Show>(&at, &[buffer.as_fd()])?;
-        println!("[PROBE] buffer shown");
+        let (width, height) = connect(window::NAME)?.invoke::<window::Info>(&())?;
+        println!("[PROBE] screen {width}x{height}");
         let interfaces = connect(network::NAME)?.invoke::<network::Interfaces>(&())?;
         let names: Vec<_> = interfaces.iter().map(|i| i.name.as_str()).collect();
         println!("[PROBE] network: {}", names.join(" "));
@@ -84,33 +54,7 @@ fn main() {
         Ok(())
     }
 
-    /// Prints keys and buttons pressed since `after` and returns the latest sequence number.
-    fn read_keys(mut after: u64) -> Result<u64, Error> {
-        const BTN_LEFT: u16 = 272;
-        for key in connect(input::NAME)?.invoke::<input::Since>(&after)? {
-            after = key.sequence;
-            if key.value != 1 {
-                continue;
-            }
-            match key.pointer {
-                Some((x, y)) if key.code == BTN_LEFT => {
-                    let screen = connect(display::NAME)?.invoke::<display::Info>(&())?;
-                    let pixel =
-                        |v: u16, size: u32| (u64::from(v) * u64::from(size - 1) + 32767) / 65535;
-                    println!(
-                        "[PROBE] click at {},{}",
-                        pixel(x, screen.width),
-                        pixel(y, screen.height)
-                    );
-                }
-                _ => println!("[PROBE] key {} pressed on {}", key.code, key.device),
-            }
-        }
-        Ok(after)
-    }
-
     let mut hardware_checked = false;
-    let mut last_key = 0;
     let mut successes = 0;
     let mut counted = false;
     loop {
@@ -128,10 +72,6 @@ fn main() {
                 Ok(()) => hardware_checked = true,
                 Err(error) => println!("[PROBE] hardware not ready: {error}"),
             }
-        }
-        // Failures already show up as the hardware or round checks.
-        if let Ok(latest) = read_keys(last_key) {
-            last_key = latest;
         }
         match round(successes + 1) {
             Ok(summary) => {

@@ -55,7 +55,8 @@ fi
 (($(count "uid 901)") >= 1)) || fail "services not unprivileged"
 
 SERVICES=(rd-servicemanager rd-logd rd-configd rd-eventd rd-hello-service rd-probe
-          rd-displayd rd-inputd rd-storaged rd-netd)
+          rd-compositor rd-storaged rd-netd
+          rd-demo-a rd-demo-b)
 case $MODE in
     restart)
         (($(starts rd-hello-service) >= 2)) || fail "hello service was not restarted"
@@ -81,6 +82,7 @@ case $MODE in
         done
         (($(count "[PROBE] ok") >= 200)) || fail "calls stopped succeeding"
         (($(count "[PROBE] waiting") <= 5)) || fail "calls failed repeatedly"
+        (($(count "] window ready") == 2)) || fail "application windows"
         ;;
 esac
 echo "[PASS] $MODE"

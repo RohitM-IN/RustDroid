@@ -100,68 +100,52 @@ pub mod hello {
     });
 }
 
-pub mod display {
+/// Windows. Served by the compositor, which owns the screen and the input devices.
+pub mod window {
     use super::*;
 
-    pub const NAME: &str = "rustdroid.display";
+    pub const NAME: &str = "rustdroid.window";
 
-    #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-    pub struct DisplayInfo {
-        pub width: u32,
-        pub height: u32,
-        pub bits_per_pixel: u32,
-        /// Bytes per row, which may exceed the width.
-        pub stride: u32,
-    }
-
+    /// Where a surface is on screen. Its buffers have this size.
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
     pub struct Placement {
         pub x: u32,
         pub y: u32,
-        /// Size of the buffer.
         pub width: u32,
         pub height: u32,
     }
 
-    methods!("rustdroid.display" version 1 {
-        Info = 0 (()) -> DisplayInfo;
-        Fill = 1 (u32) -> ();
-        // Copies the buffer sent with the call to a position on screen.
-        Show = 2 (Placement) -> ();
-    });
-}
-
-pub mod input {
-    use super::*;
-
-    pub const NAME: &str = "rustdroid.input";
-
-    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-    pub struct KeyEvent {
-        pub sequence: u64,
-        pub device: String,
-        /// Linux key or button code.
-        pub code: u16,
-        /// 0 released, 1 pressed, 2 repeating.
-        pub value: i32,
-        /// Where the pointer was, if there is one.
-        pub pointer: Option<(u16, u16)>,
-    }
-
-    /// The pointer position, scaled to the full `u16` range.
+    /// Input reaches only the surface it is meant for. Variant order is part of the wire format.
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-    pub struct Pointer {
-        /// Increases with every movement.
-        pub sequence: u64,
-        pub x: u16,
-        pub y: u16,
+    pub enum Event {
+        Focus {
+            surface: u32,
+            focused: bool,
+        },
+        /// The pointer or a finger, relative to the surface. A release may be outside it.
+        Button {
+            surface: u32,
+            x: i32,
+            y: i32,
+            pressed: bool,
+        },
+        /// A keyboard key. `value` is 0 released, 1 pressed, 2 repeating.
+        Key {
+            surface: u32,
+            code: u16,
+            value: i32,
+        },
     }
 
-    methods!("rustdroid.input" version 2 {
-        // Keys and buttons after a sequence number, oldest first.
-        Since = 0 (u64) -> Vec<KeyEvent>;
-        // The pointer, once it has moved past a sequence number. Waits a while for that.
-        AwaitPointer = 1 (u64) -> Option<Pointer>;
+    methods!("rustdroid.window" version 1 {
+        // Screen width and height.
+        Info = 0 (()) -> (u32, u32);
+        Create = 1 (Placement) -> u32;
+        // Shows the contents of the buffer sent with the call.
+        Commit = 2 (u32) -> ();
+        Destroy = 3 (u32) -> ();
+        // The caller's next event. Waits a while for one.
+        NextEvent = 4 (()) -> Option<Event>;
     });
 }
 
@@ -210,8 +194,7 @@ pub mod ids {
     pub const EVENTS: u32 = 903;
     pub const HELLO: u32 = 904;
     pub const PROBE: u32 = 905;
-    pub const DISPLAY: u32 = 906;
-    pub const INPUT: u32 = 907;
+    pub const COMPOSITOR: u32 = 906;
     pub const STORAGE: u32 = 908;
     pub const NETWORK: u32 = 909;
     pub const FIRST_APP: u32 = 10_000;
@@ -227,8 +210,7 @@ pub mod ids {
             super::config::NAME => Some(CONFIG),
             super::events::NAME => Some(EVENTS),
             super::hello::NAME => Some(HELLO),
-            super::display::NAME => Some(DISPLAY),
-            super::input::NAME => Some(INPUT),
+            super::window::NAME => Some(COMPOSITOR),
             super::storage::NAME => Some(STORAGE),
             super::network::NAME => Some(NETWORK),
             _ => None,

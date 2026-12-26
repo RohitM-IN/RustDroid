@@ -1,0 +1,6 @@
+# Stands in for an application until there is a launcher.
+name = "rd-demo-a"
+exec = "/usr/bin/rd-demo"
+uid = 10000
+args = ["a", "200", "150", "aa0000"]
+after = ["rd-compositor"]
