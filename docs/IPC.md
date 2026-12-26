@@ -1,6 +1,6 @@
 # IPC
 
-Defined in `crates/rd-ipc-core`. Transport-independent; the Unix socket transport is next.
+Defined in `crates/rd-ipc-core`. Transport-independent.
 
 ## Frame
 
@@ -24,3 +24,17 @@ Method arguments and return values are serde types encoded into `body`.
 - Postcard is not self-describing. Append enum variants only; never reorder them. Any change to
   the layout of an existing type needs a new protocol or interface version.
 - Read timeouts and caller identity are the transport's job.
+
+## Unix socket transport
+
+`crates/rd-ipc-local`, Linux only.
+
+- The server runs one thread per connection; a client makes one call at a time.
+- The caller is identified by kernel credentials (`SO_PEERCRED`: PID, UID, GID), recorded at
+  connect time. Authorize by UID or GID; a PID can be reused.
+- The socket file mode decides who may connect.
+- At most 64 connections by default; a stalled or idle one is closed after 30 s.
+- A client is unusable after a transport or protocol error, so a late reply is never misread.
+
+Known limits: the connection cap is shared, so one user can take every slot; a peer sending one
+byte at a time within the timeout keeps its slot.

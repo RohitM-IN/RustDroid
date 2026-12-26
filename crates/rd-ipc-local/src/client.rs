@@ -1,0 +1,91 @@
+use rd_ipc_core::{CallError, FrameError, Message, Request};
+use rd_ipc_core::{read_message, write_message};
+use std::os::unix::net::UnixStream;
+use std::path::Path;
+use std::time::Duration;
+use std::{error, fmt, io};
+
+#[derive(Debug)]
+pub enum ClientError {
+    /// The server carried out no call and said why.
+    Call(CallError),
+    Transport(FrameError),
+    /// The server closed the connection or sent something other than the awaited response.
+    Protocol,
+    /// An earlier failure left the connection unusable. Connect again.
+    Broken,
+}
+
+impl fmt::Display for ClientError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Call(error) => write!(f, "call failed: {error:?}"),
+            Self::Transport(error) => error.fmt(f),
+            Self::Protocol => f.write_str("the server broke the protocol or disconnected"),
+            Self::Broken => f.write_str("connection is no longer usable"),
+        }
+    }
+}
+
+impl error::Error for ClientError {}
+
+/// A blocking connection that makes one call at a time.
+pub struct Client {
+    stream: UnixStream,
+    next_id: u64,
+    broken: bool,
+}
+
+impl Client {
+    /// `timeout` bounds each read and write, so it limits how long a server may take to answer.
+    pub fn connect(path: impl AsRef<Path>, timeout: Duration) -> io::Result<Self> {
+        let stream = UnixStream::connect(path)?;
+        stream.set_read_timeout(Some(timeout))?;
+        stream.set_write_timeout(Some(timeout))?;
+        Ok(Self {
+            stream,
+            next_id: 0,
+            broken: false,
+        })
+    }
+
+    pub fn call(
+        &mut self,
+        interface: &str,
+        version: u16,
+        method: u16,
+        body: Vec<u8>,
+    ) -> Result<Vec<u8>, ClientError> {
+        if self.broken {
+            return Err(ClientError::Broken);
+        }
+        self.next_id += 1;
+        let id = self.next_id;
+        let request = Message::Request(Request {
+            id,
+            interface: interface.into(),
+            version,
+            method,
+            body,
+        });
+        match write_message(&mut self.stream, &request) {
+            Ok(()) => {}
+            // Rejected before anything was sent.
+            Err(error @ FrameError::TooLarge(_)) => return Err(ClientError::Transport(error)),
+            Err(error) => return Err(self.fail(ClientError::Transport(error))),
+        }
+        match read_message(&mut self.stream) {
+            Ok(Some(Message::Response(response))) if response.id == id => {
+                response.result.map_err(ClientError::Call)
+            }
+            Ok(_) => Err(self.fail(ClientError::Protocol)),
+            // A late reply must not be taken as the answer to the next call.
+            Err(error) => Err(self.fail(ClientError::Transport(error))),
+        }
+    }
+
+    fn fail(&mut self, error: ClientError) -> ClientError {
+        self.broken = true;
+        error
+    }
+}

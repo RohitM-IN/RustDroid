@@ -41,7 +41,8 @@ QEMU x86-64
 | `rd-common` | Constants shared across userspace |
 | `rd-init` | PID 1. Linux calls are confined to `src/linux.rs` |
 | `rd-hello-service` | First independent service |
-| `rd-ipc-core` | IPC message types and framing ([IPC.md](IPC.md)); not yet used by a service |
+| `rd-ipc-core` | IPC message types and framing ([IPC.md](IPC.md)) |
+| `rd-ipc-local` | Unix socket client and server; not yet used by a service |
 
 Buildroot also provides BusyBox and a C library in the initramfs. RustDroid binaries are static and
 do not use them; they remain for debugging until an image without them is worth the work.
@@ -57,7 +58,7 @@ do not use them; they remain for debugging until an image without them is worth 
 
 | Area | Direction |
 |---|---|
-| IPC | Unix socket transport and service manager next; Binder-compatible transport later |
+| IPC | Service manager next; Binder-compatible transport later |
 | Hardware | Traits per device class, implementations per platform |
 | Graphics | Smithay-based compositor prototype, Slint for first UI |
 | Security | UID per app, namespaces, seccomp, SELinux, signed packages |
