@@ -4,7 +4,7 @@ use crate::screen::Screen;
 use rd_interfaces::window::Event;
 use rd_service::Error;
 use rd_settings::scroll::Fling;
-use rd_settings::view::Key;
+use rd_settings::view::Typed;
 use std::convert::Infallible;
 use std::time::{Duration, Instant};
 
@@ -39,7 +39,12 @@ impl Touch {
     /// waiting.
     fn events(&mut self, screen: &mut Screen) -> Result<Vec<Event>, Error> {
         let Some((fling, at)) = &mut self.fling else {
-            return screen.window.next_events();
+            if !screen.repeating() {
+                return screen.window.next_events();
+            }
+            std::thread::sleep(FRAME);
+            screen.repeat()?;
+            return screen.window.poll_events();
         };
         std::thread::sleep(FRAME);
         let now = Instant::now();
@@ -56,6 +61,9 @@ impl Touch {
     fn landed(&mut self, screen: &mut Screen, x: i32, y: i32) -> Result<(), Error> {
         // Touching a moving list stops it, and chooses nothing.
         let stopped = self.fling.take().is_some();
+        if screen.press_key(x, y)? {
+            return Ok(());
+        }
         self.press = Some(Press {
             x,
             y,
@@ -92,6 +100,9 @@ impl Touch {
     }
 
     fn lifted(&mut self, screen: &mut Screen, x: i32, y: i32) -> Result<(), Error> {
+        if screen.release_key()? {
+            return Ok(());
+        }
         let Some(press) = self.press.take() else {
             return Ok(());
         };
@@ -107,16 +118,17 @@ impl Touch {
     }
 }
 
-/// The letter a key of a hardware keyboard types, by its Linux key code.
-fn typed(code: u16) -> Option<Key> {
+/// What a key of a hardware keyboard types, by its Linux key code.
+fn typed(code: u16) -> Option<Typed> {
     // The first code of each row of letters.
     let rows = [(16, "qwertyuiop"), (30, "asdfghjkl"), (44, "zxcvbnm")];
     match code {
-        14 => Some(Key::Delete),
-        57 => Some(Key::Space),
+        14 => Some(Typed::Delete),
+        28 => Some(Typed::Enter),
+        57 => Some(Typed::Char(' ')),
         _ => rows.iter().find_map(|(first, letters)| {
             let at = usize::from(code.checked_sub(*first)?);
-            letters.chars().nth(at).map(Key::Letter)
+            letters.chars().nth(at).map(Typed::Char)
         }),
     }
 }
