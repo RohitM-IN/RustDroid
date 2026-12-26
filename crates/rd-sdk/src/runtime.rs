@@ -1,3 +1,5 @@
+//! What `run` does: the window, events and redrawing.
+
 use crate::{Access, App, HEIGHT, Permission, Screen, WIDTH};
 use rd_interfaces::permissions::{NETWORK_STATE, Request, STORAGE_INFO, State, Status};
 use rd_interfaces::window::{Event, Placement};

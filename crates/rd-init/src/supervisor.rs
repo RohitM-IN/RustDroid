@@ -60,6 +60,12 @@ impl<P: Platform> Supervisor<P> {
 
     /// Records exits, then starts whatever is due.
     pub fn tick(&mut self, now: Instant) {
+        self.record_exits(now);
+        self.start_due(now);
+    }
+
+    /// Notices what has ended. A service is scheduled to start again; an application is not.
+    fn record_exits(&mut self, now: Instant) {
         for exit in self.platform.reap() {
             let before = self.apps.len();
             self.apps.retain(|id, &mut pid| {
@@ -86,7 +92,10 @@ impl<P: Platform> Supervisor<P> {
             }
             schedule(service, &format!("exited ({:?})", exit.reason), now);
         }
+    }
 
+    /// Starts every service whose time to start has come.
+    fn start_due(&mut self, now: Instant) {
         for service in &mut self.services {
             if !matches!(service.state, State::Waiting { until } if until <= now) {
                 continue;

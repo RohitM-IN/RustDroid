@@ -1,3 +1,5 @@
+//! What can go wrong reading a message or making a call.
+
 use std::{error, fmt, io};
 
 #[derive(Debug, Clone, PartialEq, Eq)]

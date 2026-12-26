@@ -9,7 +9,11 @@ qmp.connect(sys.argv[1], sys.argv[2])
 if not logged("[PACKAGES] installed com.example.tally 1")():
     qmp.fail("the sample application was not installed")
 
-# Second on the home screen, after Settings.
+# Second on the home screen, after Settings. The launcher can appear before installation has
+# finished, so wait for the icon: a spot on it in one of the launcher's icon colours.
+COLOURS = [bytes.fromhex(c) for c in ("d95b35", "2f9e6b", "2f7dd1", "c2417a")]
+wait_for("the application's icon",
+         lambda: qmp.pixel(qmp.screenshot()[2], 229, 780) in COLOURS)
 tap(279, 780, "[TALLY] opened")
 tap(360, 620, "[TALLY] count 1")
 tap(360, 620, "[TALLY] count 2")

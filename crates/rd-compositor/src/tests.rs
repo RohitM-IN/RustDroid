@@ -1,0 +1,290 @@
+//! Tests of window stacking, input routing and limits.
+
+use super::*;
+use rd_hal::InputEvent;
+use rd_interfaces::ids;
+
+const A: Owner = Owner {
+    pid: 1,
+    uid: 10_000,
+};
+const B: Owner = Owner {
+    pid: 2,
+    uid: 10_001,
+};
+
+fn window(manager: &mut Manager, owner: Owner, x: u32) -> u32 {
+    let at = Placement {
+        x,
+        y: 0,
+        width: 60,
+        height: 100,
+    };
+    let id = manager.create(owner, at).unwrap();
+    manager
+        .commit(owner, id, area(0, 0, 60, 100), vec![0; 60 * 100 * 4])
+        .unwrap();
+    id
+}
+
+fn area(x: u32, y: u32, width: u32, height: u32) -> Placement {
+    Placement {
+        x,
+        y,
+        width,
+        height,
+    }
+}
+
+fn click(manager: &mut Manager, x: u32) {
+    let x = (x * u32::from(u16::MAX) / 99) as u16;
+    manager.input(InputEvent::Pointer { x, y: 0 });
+    for value in [1, 0] {
+        manager.input(InputEvent::Key {
+            code: BUTTON,
+            value,
+        });
+    }
+}
+
+fn drain(manager: &mut Manager, owner: Owner) -> Vec<Event> {
+    manager.take_events(owner)
+}
+
+fn key(manager: &mut Manager) {
+    manager.input(InputEvent::Key { code: 30, value: 1 });
+}
+
+#[test]
+fn clicks_and_keys_reach_only_the_topmost_and_focused_surface() {
+    let mut m = Manager::new(100, 100, 0);
+    let a = window(&mut m, A, 0);
+    let b = window(&mut m, B, 40);
+
+    // In the overlap, the later surface is on top.
+    click(&mut m, 50);
+    assert!(drain(&mut m, A).is_empty());
+    assert_eq!(drain(&mut m, B).len(), 3);
+
+    // Clicking the other raises it, so the overlap is now its.
+    click(&mut m, 10);
+    click(&mut m, 50);
+    let to_a = drain(&mut m, A);
+    assert_eq!(
+        to_a[0],
+        Event::Focus {
+            surface: a,
+            focused: true
+        }
+    );
+    let press = Event::Button {
+        surface: a,
+        x: 50,
+        y: 0,
+        pressed: true,
+    };
+    assert!(to_a.contains(&press));
+    assert_eq!(
+        drain(&mut m, B),
+        [Event::Focus {
+            surface: b,
+            focused: false
+        }]
+    );
+
+    key(&mut m);
+    assert_eq!(drain(&mut m, A).len(), 1);
+    assert!(drain(&mut m, B).is_empty());
+}
+
+#[test]
+fn surfaces_belong_to_their_creator_and_die_with_it() {
+    let mut m = Manager::new(100, 100, 0);
+    let a = window(&mut m, A, 0);
+    let all = area(0, 0, 60, 100);
+    assert!(m.commit(B, a, all, vec![0; 60 * 100 * 4]).is_err());
+    assert!(m.destroy(B, a).is_err());
+    assert!(m.commit(A, a, all, vec![0; 4]).is_err());
+    assert!(m.commit(A, a, area(59, 0, 2, 1), vec![0; 8]).is_err());
+
+    click(&mut m, 10);
+    assert!(m.retain_clients(|owner| owner != A));
+    assert!(m.frame().layers.is_empty());
+    key(&mut m);
+    assert!(drain(&mut m, A).is_empty());
+}
+
+#[test]
+fn sizes_and_counts_are_limited() {
+    let mut m = Manager::new(100, 100, 0);
+    let at = |width| Placement {
+        x: 0,
+        y: 0,
+        width,
+        height: 1,
+    };
+    assert!(m.create(A, at(101)).is_err());
+    assert!(m.create(A, at(0)).is_err());
+    for _ in 0..SURFACES_PER_APP {
+        m.create(A, at(1)).unwrap();
+    }
+    assert!(m.create(A, at(1)).is_err());
+    assert!(m.create(B, at(1)).is_ok());
+}
+
+#[test]
+fn the_home_surface_stays_at_the_bottom() {
+    let mut m = Manager::new(100, 100, 0).with_home(B.uid);
+    let a = window(&mut m, A, 0);
+    // Created later, and then clicked: still beneath.
+    window(&mut m, B, 40);
+    click(&mut m, 90);
+    drain(&mut m, B);
+    click(&mut m, 50);
+    assert!(
+        drain(&mut m, B)
+            .iter()
+            .all(|e| matches!(e, Event::Focus { .. }))
+    );
+    assert!(drain(&mut m, A).contains(&Event::Focus {
+        surface: a,
+        focused: true
+    }));
+}
+
+#[test]
+fn only_changed_areas_are_damaged() {
+    let mut m = Manager::new(100, 100, 0);
+    let a = window(&mut m, A, 10);
+    m.frame();
+    assert!(m.frame().damage.is_empty());
+
+    m.commit(A, a, area(5, 6, 2, 1), vec![9; 8]).unwrap();
+    let frame = m.frame();
+    assert_eq!(frame.damage, [area(15, 6, 2, 1)]);
+    let row = (6 * 60 + 5) * 4;
+    assert_eq!(
+        frame.layers[0].pixels[row..row + 9],
+        [9, 9, 9, 9, 9, 9, 9, 9, 0]
+    );
+
+    m.destroy(A, a).unwrap();
+    assert_eq!(m.frame().damage, [area(10, 0, 60, 100)]);
+}
+
+#[test]
+fn dragging_reports_positions_and_bounds_the_backlog() {
+    let mut m = Manager::new(100, 100, 0);
+    let a = window(&mut m, A, 0);
+    let to = |x: u32| InputEvent::Pointer {
+        x: (x * u32::from(u16::MAX) / 99) as u16,
+        y: 0,
+    };
+    m.input(to(10));
+    m.input(InputEvent::Key {
+        code: BUTTON,
+        value: 1,
+    });
+    drain(&mut m, A);
+    let motion = |x| Event::Motion {
+        surface: a,
+        x,
+        y: 0,
+    };
+    m.input(to(20));
+    m.input(to(80));
+    assert_eq!(drain(&mut m, A), [motion(20), motion(80)]);
+
+    for x in 0..50 {
+        m.input(to(x));
+    }
+    let waiting = drain(&mut m, A);
+    assert_eq!(waiting.len(), BACKLOG);
+    assert_eq!(waiting.last(), Some(&motion(49)));
+}
+
+#[test]
+fn applications_cannot_take_every_surface() {
+    let mut m = Manager::new(100, 100, 0);
+    let one = area(0, 0, 1, 1);
+    let app = |n: u32| Owner {
+        pid: 1,
+        uid: ids::FIRST_APP + n,
+    };
+    for n in 0..APP_SURFACES as u32 {
+        m.create(app(n), one).unwrap();
+    }
+    assert!(m.create(app(99), one).is_err());
+    let system = Owner {
+        pid: 2,
+        uid: ids::SETTINGS,
+    };
+    assert!(m.create(system, one).is_ok());
+}
+
+#[test]
+fn only_the_foreground_application_is_seen_and_the_bar_stays_on_top() {
+    let system = |uid| Owner { pid: 9, uid };
+    let bar = system(ids::BAR);
+    let mut m = Manager::new(100, 100, 0).with_bar(ids::BAR).with_apps();
+    let low = window(&mut m, bar, 0);
+    let a = window(&mut m, A, 0);
+    window(&mut m, B, 0);
+    assert_eq!(m.frame().layers.len(), 1);
+
+    assert!(m.set_foreground(Some(A.uid)));
+    assert_eq!(m.frame().layers.len(), 2);
+    assert_eq!(
+        drain(&mut m, A),
+        [Event::Visible {
+            surface: a,
+            visible: true
+        }]
+    );
+    // The bar was created first, and still gets the click.
+    click(&mut m, 10);
+    assert!(drain(&mut m, A).is_empty());
+    assert!(
+        drain(&mut m, bar)
+            .iter()
+            .any(|e| matches!(e, Event::Button { surface, .. } if *surface == low))
+    );
+
+    assert!(m.set_foreground(None));
+    assert_eq!(m.frame().layers.len(), 1);
+}
+
+#[test]
+fn only_the_dialog_is_blended() {
+    let dialog = Owner {
+        pid: 9,
+        uid: ids::DIALOG,
+    };
+    let mut m = Manager::new(100, 100, 0).with_dialog(ids::DIALOG);
+    window(&mut m, dialog, 0);
+    window(&mut m, A, 0);
+    let blended: Vec<_> = m.frame().layers.iter().map(|l| l.blend).collect();
+    assert_eq!(blended, [false, true]);
+}
+
+#[test]
+fn the_dialog_covers_the_application_that_asked() {
+    let dialog = Owner {
+        pid: 9,
+        uid: ids::DIALOG,
+    };
+    let mut m = Manager::new(100, 100, 0)
+        .with_dialog(ids::DIALOG)
+        .with_apps();
+    let asking = window(&mut m, dialog, 0);
+    window(&mut m, A, 0);
+    m.set_foreground(Some(A.uid));
+    drain(&mut m, A);
+    click(&mut m, 10);
+    assert!(drain(&mut m, A).is_empty());
+    assert!(
+        drain(&mut m, dialog)
+            .iter()
+            .any(|e| matches!(e, Event::Button { surface, .. } if *surface == asking))
+    );
+}

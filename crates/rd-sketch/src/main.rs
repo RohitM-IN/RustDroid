@@ -35,87 +35,132 @@ mod linux {
         Theme::named(setting.ok().flatten().as_deref())
     }
 
+    /// The window and what is on it. The drawing outlives it, so that a new window shows the
+    /// same picture.
+    struct Page<'a> {
+        drawing: &'a mut Drawing,
+        fonts: Fonts,
+        canvas: Canvas,
+        ink: Ink,
+        theme: Theme,
+        /// A finger is drawing.
+        in_stroke: bool,
+    }
+
+    impl Page<'_> {
+        fn redraw(&mut self) {
+            draw(
+                &mut self.canvas,
+                &mut self.ink,
+                &self.fonts,
+                &self.theme,
+                self.drawing,
+            );
+        }
+
+        fn strokes_changed(&self) {
+            println!("[SKETCH] strokes: {}", self.drawing.strokes.len());
+        }
+
+        /// One of the buttons under the paper.
+        fn press(&mut self, action: Action) {
+            match action {
+                Action::Colour(colour) => self.drawing.colour = colour,
+                Action::Brush(brush) => self.drawing.brush = brush,
+                Action::Undo => {
+                    self.drawing.strokes.pop();
+                    self.strokes_changed();
+                }
+                Action::Clear => {
+                    self.drawing.strokes.clear();
+                    self.strokes_changed();
+                }
+            }
+            self.redraw();
+        }
+
+        /// The application came onto the screen or left it.
+        fn visibility(&mut self, visible: bool) -> bool {
+            self.in_stroke = false;
+            println!("[SKETCH] visible: {visible}");
+            // The theme may have been changed in settings meanwhile.
+            let now = theme();
+            if !visible || now == self.theme {
+                return false;
+            }
+            self.theme = now;
+            self.redraw();
+            true
+        }
+
+        /// Acts on an event, and says whether the picture changed.
+        fn handle(&mut self, event: Event) -> bool {
+            match event {
+                Event::Visible { visible, .. } => return self.visibility(visible),
+                Event::Button {
+                    x,
+                    y,
+                    pressed: true,
+                    ..
+                } if PAPER.contains(x, y) => {
+                    self.drawing.begin((x, y));
+                    self.in_stroke = true;
+                    self.ink.clear();
+                    draw_segment(&mut self.canvas, &mut self.ink, self.drawing);
+                }
+                Event::Motion { x, y, .. } if self.in_stroke => {
+                    self.drawing.extend((x, y));
+                    draw_segment(&mut self.canvas, &mut self.ink, self.drawing);
+                }
+                Event::Button { pressed: false, .. } if self.in_stroke => {
+                    self.in_stroke = false;
+                    self.strokes_changed();
+                    return false;
+                }
+                Event::Button {
+                    x,
+                    y,
+                    pressed: false,
+                    ..
+                } => {
+                    let Some(action) = action_at(x, y) else {
+                        return false;
+                    };
+                    self.press(action);
+                }
+                _ => return false,
+            }
+            true
+        }
+    }
+
     pub fn session(drawing: &mut Drawing) -> Result<Infallible, Box<dyn std::error::Error>> {
-        let fonts = Fonts::load()?;
-        let mut canvas = Canvas::new(WIDTH, HEIGHT);
-        let mut ink = Ink::new(WIDTH, HEIGHT);
-        let mut look = theme();
+        let mut page = Page {
+            drawing,
+            fonts: Fonts::load()?,
+            canvas: Canvas::new(WIDTH, HEIGHT),
+            ink: Ink::new(WIDTH, HEIGHT),
+            theme: theme(),
+            in_stroke: false,
+        };
         let mut window = Window::open(Placement {
             x: 0,
             y: 0,
             width: WIDTH,
             height: HEIGHT,
         })?;
-        draw(&mut canvas, &mut ink, &fonts, &look, drawing);
-        window.show(&canvas)?;
+        page.redraw();
+        window.show(&page.canvas)?;
         println!("[SKETCH] opened");
 
-        let mut drawing_stroke = false;
         loop {
             // All that arrived is applied before showing, so a slow frame cannot build a queue.
             let mut changed = false;
             for event in window.next_events()? {
-                match event {
-                    Event::Visible { visible, .. } => {
-                        drawing_stroke = false;
-                        println!("[SKETCH] visible: {visible}");
-                        // It may have been changed in settings meanwhile.
-                        let now = theme();
-                        if !visible || now == look {
-                            continue;
-                        }
-                        look = now;
-                        draw(&mut canvas, &mut ink, &fonts, &look, drawing);
-                    }
-                    Event::Button {
-                        x,
-                        y,
-                        pressed: true,
-                        ..
-                    } if PAPER.contains(x, y) => {
-                        drawing.begin((x, y));
-                        drawing_stroke = true;
-                        ink.clear();
-                        draw_segment(&mut canvas, &mut ink, drawing);
-                    }
-                    Event::Motion { x, y, .. } if drawing_stroke => {
-                        drawing.extend((x, y));
-                        draw_segment(&mut canvas, &mut ink, drawing);
-                    }
-                    Event::Button { pressed: false, .. } if drawing_stroke => {
-                        drawing_stroke = false;
-                        println!("[SKETCH] strokes: {}", drawing.strokes.len());
-                        continue;
-                    }
-                    Event::Button {
-                        x,
-                        y,
-                        pressed: false,
-                        ..
-                    } => {
-                        let Some(action) = action_at(x, y) else {
-                            continue;
-                        };
-                        match action {
-                            Action::Colour(colour) => drawing.colour = colour,
-                            Action::Brush(brush) => drawing.brush = brush,
-                            Action::Undo => {
-                                drawing.strokes.pop();
-                                println!("[SKETCH] strokes: {}", drawing.strokes.len());
-                            }
-                            Action::Clear => {
-                                drawing.strokes.clear();
-                                println!("[SKETCH] strokes: 0");
-                            }
-                        }
-                        draw(&mut canvas, &mut ink, &fonts, &look, drawing);
-                    }
-                    _ => continue,
-                }
-                changed = true;
+                changed |= page.handle(event);
             }
             if changed {
-                window.show(&canvas)?;
+                window.show(&page.canvas)?;
             }
         }
     }

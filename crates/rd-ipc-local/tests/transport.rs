@@ -1,3 +1,5 @@
+//! Calls over real sockets.
+
 #![cfg(target_os = "linux")]
 
 use rd_ipc_core::{CallError, MAX_PAYLOAD_LEN, Request};

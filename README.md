@@ -23,12 +23,14 @@ docker compose run --rm dev scripts/test-qemu.sh    # automated boot and restart
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md)
+- Each package in [crates/](crates/) has a README saying what it is for and what is in it
 - [Building and testing](docs/BUILDING.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Decisions](docs/DECISIONS.md)
 - [IPC protocol](docs/IPC.md)
 - [Application packages](docs/PACKAGES.md)
 - [Display plan](docs/DISPLAY-PLAN.md)
+- [Code structure plan](docs/STRUCTURE-PLAN.md)
 
 ## License
 

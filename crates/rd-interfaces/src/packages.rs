@@ -1,0 +1,25 @@
+//! The `packages` interface.
+
+use super::*;
+
+pub const NAME: &str = "rustdroid.packages";
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Installed {
+    pub id: String,
+    pub name: String,
+    pub version: u32,
+    /// The user it runs as.
+    pub uid: u32,
+    /// What it may ask the user for.
+    pub permissions: Vec<String>,
+    /// It came with the system image, and cannot be removed.
+    pub system: bool,
+}
+
+methods!("rustdroid.packages" version 2 {
+    // Installs or updates from the package file sent with the call.
+    Install = 0 (()) -> Installed;
+    Remove = 1 (String) -> ();
+    List = 2 (()) -> Vec<Installed>;
+});

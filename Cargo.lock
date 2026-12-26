@@ -445,10 +445,9 @@ dependencies = [
 ]
 
 [[package]]
-name = "rd-apps"
+name = "rd-bar"
 version = "0.5.0"
 dependencies = [
- "rd-common",
  "rd-interfaces",
  "rd-service",
  "rd-ui",
@@ -475,6 +474,15 @@ dependencies = [
  "rd-interfaces",
  "rd-ipc-core",
  "rd-service",
+]
+
+[[package]]
+name = "rd-dialog"
+version = "0.5.0"
+dependencies = [
+ "rd-interfaces",
+ "rd-service",
+ "rd-ui",
 ]
 
 [[package]]
@@ -570,6 +578,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "rd-launcher"
+version = "0.5.0"
+dependencies = [
+ "rd-interfaces",
+ "rd-service",
+ "rd-ui",
+]
+
+[[package]]
 name = "rd-package"
 version = "0.5.0"
 dependencies = [
@@ -613,6 +630,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "rd-probe"
+version = "0.5.0"
+dependencies = [
+ "rd-common",
+ "rd-interfaces",
+ "rd-ipc-core",
+ "rd-ipc-local",
+ "rd-service",
+]
+
+[[package]]
 name = "rd-sandbox"
 version = "0.5.0"
 dependencies = [
@@ -637,6 +665,71 @@ dependencies = [
  "rd-interfaces",
  "rd-ipc-core",
  "rd-ipc-local",
+]
+
+[[package]]
+name = "rd-settings"
+version = "0.5.0"
+dependencies = [
+ "rd-common",
+ "rd-interfaces",
+ "rd-service",
+ "rd-settings-apps",
+ "rd-settings-display",
+ "rd-settings-kit",
+ "rd-settings-network",
+ "rd-settings-privacy",
+ "rd-settings-storage",
+ "rd-ui",
+]
+
+[[package]]
+name = "rd-settings-apps"
+version = "0.5.0"
+dependencies = [
+ "rd-interfaces",
+ "rd-service",
+ "rd-settings-kit",
+]
+
+[[package]]
+name = "rd-settings-display"
+version = "0.5.0"
+dependencies = [
+ "rd-interfaces",
+ "rd-service",
+ "rd-settings-kit",
+]
+
+[[package]]
+name = "rd-settings-kit"
+version = "0.5.0"
+
+[[package]]
+name = "rd-settings-network"
+version = "0.5.0"
+dependencies = [
+ "rd-interfaces",
+ "rd-service",
+ "rd-settings-kit",
+]
+
+[[package]]
+name = "rd-settings-privacy"
+version = "0.5.0"
+dependencies = [
+ "rd-interfaces",
+ "rd-service",
+ "rd-settings-kit",
+]
+
+[[package]]
+name = "rd-settings-storage"
+version = "0.5.0"
+dependencies = [
+ "rd-interfaces",
+ "rd-service",
+ "rd-settings-kit",
 ]
 
 [[package]]

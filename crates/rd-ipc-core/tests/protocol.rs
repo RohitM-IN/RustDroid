@@ -1,3 +1,5 @@
+//! The wire format: what is accepted and what is refused.
+
 use rd_ipc_core::*;
 use std::io::{self, Read};
 

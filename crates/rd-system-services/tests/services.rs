@@ -1,3 +1,5 @@
+//! The system services running together.
+
 #![cfg(target_os = "linux")]
 
 use rd_interfaces::{config, events, manager};

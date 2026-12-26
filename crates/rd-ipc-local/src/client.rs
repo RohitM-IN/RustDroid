@@ -1,3 +1,5 @@
+//! Connecting to a service and calling it.
+
 use crate::files::Sender;
 use rd_ipc_core::{CallError, FrameError, Message, Method, Request};
 use rd_ipc_core::{decode_body, encode_body, read_message, write_message};

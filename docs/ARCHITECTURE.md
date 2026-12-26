@@ -52,6 +52,8 @@ QEMU x86-64
             └── rd-probe-app       tries, as an application, what applications may not
 ```
 
+Each crate has a `README.md` saying what is in it.
+
 | Crate | Role |
 |---|---|
 | `rd-common` | OS name and version |
@@ -77,8 +79,10 @@ QEMU x86-64
 | `rd-package` | Application package format and `rd-pack` ([PACKAGES.md](PACKAGES.md)) |
 | `rd-sdk` | What an application is written against |
 | `rd-ui` | Text, rectangles and windows for applications |
-| `rd-apps` | Launcher and settings |
-| `rd-hello-service` | Example service and probe client |
+| `rd-settings-*` | The sections of Settings ([STRUCTURE-PLAN.md](STRUCTURE-PLAN.md)) |
+| `rd-launcher`, `rd-bar`, `rd-dialog`, `rd-settings` | The system's screens, one crate and process each |
+| `rd-hello-service` | Example service |
+| `rd-probe` | Programs the boot tests use |
 
 Buildroot also provides BusyBox and a C library in the initramfs. RustDroid binaries are static and
 do not use them, except that `rd-probe` runs BusyBox `poweroff` in the shutdown test.
@@ -140,10 +144,10 @@ pages are Network & internet, Apps (permissions, force stop, uninstall), Privacy
 kind), Storage, Display (theme) and About phone, with search over all of them. Applications built
 into the image cannot be uninstalled.
 
-To add a setting, add a `Row` to its page in `crates/rd-apps/src/settings/mod.rs`; a new page
-also names the data it needs (`Page::needs`). Layout, drawing and search follow from that. Only
-rows on screen are drawn, each is kept once drawn, and only the open page's data is read, so long
-pages stay quick. Search reads everything once, when it is opened.
+To add a setting, add a `Row` to the page in its section's crate; a new section is a crate of its
+own. Layout, drawing and search follow from that. A page reads nothing until it is opened and is
+dropped when left, only rows on screen are drawn, and each is kept once drawn. Search reads every
+page once, when it is opened.
 Sketch ships as a package that `rd-packaged` installs at boot.
 
 ## Services

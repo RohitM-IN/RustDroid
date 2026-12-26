@@ -1,3 +1,5 @@
+//! Listening for calls, limiting connections and saying who is calling.
+
 use crate::files::Receiver;
 use nix::sys::socket::{getsockopt, sockopt::PeerCredentials};
 use rd_ipc_core::{CallError, FrameError, Message, Request, Response};

@@ -1,0 +1,81 @@
+//! Windows. Served by the compositor, which owns the screen and the input devices.
+
+use super::*;
+
+pub const NAME: &str = "rustdroid.window";
+
+/// Where a surface is on screen. Its buffers have this size.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Placement {
+    pub x: u32,
+    pub y: u32,
+    pub width: u32,
+    pub height: u32,
+}
+
+impl Placement {
+    /// The part two areas share.
+    pub fn intersect(&self, other: &Self) -> Option<Self> {
+        let x = self.x.max(other.x);
+        let y = self.y.max(other.y);
+        let right = (self.x.saturating_add(self.width)).min(other.x.saturating_add(other.width));
+        let bottom = (self.y.saturating_add(self.height)).min(other.y.saturating_add(other.height));
+        (right > x && bottom > y).then(|| Self {
+            x,
+            y,
+            width: right - x,
+            height: bottom - y,
+        })
+    }
+}
+
+/// Input reaches only the surface it is meant for. Variant order is part of the wire format.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Event {
+    Focus {
+        surface: u32,
+        focused: bool,
+    },
+    /// The pointer or a finger, relative to the surface. A release may be outside it.
+    Button {
+        surface: u32,
+        x: i32,
+        y: i32,
+        pressed: bool,
+    },
+    /// A keyboard key. `value` is 0 released, 1 pressed, 2 repeating.
+    Key {
+        surface: u32,
+        code: u16,
+        value: i32,
+    },
+    /// The pointer moving while pressed on the surface. A client that lags misses positions.
+    Motion {
+        surface: u32,
+        x: i32,
+        y: i32,
+    },
+    /// The surface came onto the screen or left it.
+    Visible {
+        surface: u32,
+        visible: bool,
+    },
+}
+
+/// The bottom of the screen belongs to the system bar, which covers whatever is there.
+pub const BAR_HEIGHT: u32 = 72;
+
+methods!("rustdroid.window" version 4 {
+    // Screen width and height.
+    Info = 0 (()) -> (u32, u32);
+    Create = 1 (Placement) -> u32;
+    // Shows an area of the surface, read from the buffer sent with the call.
+    Commit = 2 ((u32, Placement)) -> ();
+    Destroy = 3 (u32) -> ();
+    // Every waiting event, oldest first. Waits a while if there is none.
+    NextEvents = 4 (()) -> Vec<Event>;
+    // Which application's surfaces are on screen. Only the application manager may say.
+    SetForeground = 5 (Option<u32>) -> ();
+    // As `NextEvents`, without waiting. For a client that is animating.
+    Poll = 6 (()) -> Vec<Event>;
+});

@@ -200,6 +200,15 @@ impl Canvas {
     }
 }
 
+/// The screen these layouts are made for, in pixels.
+pub const SCREEN: (u32, u32) = (720, 1440);
+
+/// Text centred on `x`.
+pub fn centred(canvas: &mut Canvas, font: &Font, text: &str, x: u32, y: u32, size: f32, rgb: u32) {
+    let left = x.saturating_sub(font.width(text, size) / 2);
+    canvas.text(font, text, left, y, size, rgb);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

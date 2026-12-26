@@ -1,0 +1,151 @@
+//! Surfaces: creating them, filling them, taking them away and composing the screen.
+
+use crate::{APP_SURFACES, Manager, Owner, SURFACES, SURFACES_PER_APP, SURFACES_PER_USER, Surface};
+use rd_hal::{Frame, Layer};
+use rd_interfaces::ids;
+use rd_interfaces::window::Placement;
+use rd_ipc_core::CallError;
+use std::sync::Arc;
+
+impl Manager {
+    pub fn create(&mut self, owner: Owner, at: Placement) -> Result<u32, CallError> {
+        let (width, height) = self.screen;
+        let fits = (1..=width).contains(&at.width)
+            && (1..=height).contains(&at.height)
+            && at.x < width
+            && at.y < height;
+        if !fits {
+            return Err(CallError::InvalidArguments);
+        }
+        let held = self.surfaces.iter().filter(|s| s.owner.uid == owner.uid);
+        let app = !ids::is_system(owner.uid);
+        let limit = if app {
+            SURFACES_PER_APP
+        } else {
+            SURFACES_PER_USER
+        };
+        let apps_full = app
+            && self
+                .surfaces
+                .iter()
+                .filter(|s| !ids::is_system(s.owner.uid))
+                .count()
+                >= APP_SURFACES;
+        if held.count() >= limit || self.surfaces.len() >= SURFACES || apps_full {
+            return Err(CallError::Failed("too many surfaces".into()));
+        }
+        self.last_id += 1;
+        let surface = Surface {
+            id: self.last_id,
+            owner,
+            at,
+            pixels: None,
+        };
+        self.surfaces.push(surface);
+        self.restack();
+        self.events.entry(owner).or_default();
+        Ok(self.last_id)
+    }
+
+    /// Only the owner may touch a surface. Others are told it does not exist.
+    pub(crate) fn owned(&mut self, owner: Owner, id: u32) -> Result<&mut Surface, CallError> {
+        self.surfaces
+            .iter_mut()
+            .find(|s| s.id == id && s.owner == owner)
+            .ok_or_else(|| CallError::Failed("no such surface".into()))
+    }
+
+    /// The size a buffer committed to this surface must have.
+    pub fn size(&mut self, owner: Owner, id: u32) -> Result<(u32, u32), CallError> {
+        let at = self.owned(owner, id)?.at;
+        Ok((at.width, at.height))
+    }
+
+    /// Replaces an area of a surface. `pixels` are the rows of that area alone.
+    pub fn commit(
+        &mut self,
+        owner: Owner,
+        id: u32,
+        area: Placement,
+        pixels: Vec<u8>,
+    ) -> Result<(), CallError> {
+        let surface = self.owned(owner, id)?;
+        let at = surface.at;
+        let whole = Placement { x: 0, y: 0, ..at };
+        let length = u64::from(area.width) * u64::from(area.height) * 4;
+        if area.intersect(&whole) != Some(area) || pixels.len() as u64 != length {
+            return Err(CallError::InvalidArguments);
+        }
+        if area == whole {
+            surface.pixels = Some(Arc::new(pixels));
+        } else {
+            // The first commit must be of the whole surface.
+            let Some(current) = surface.pixels.as_mut() else {
+                return Err(CallError::InvalidArguments);
+            };
+            // Copies only if the frame being drawn still holds the old pixels.
+            let current = Arc::make_mut(current);
+            let row = area.width as usize * 4;
+            for (y, line) in (area.y..).zip(pixels.chunks_exact(row)) {
+                let start = (y as usize * at.width as usize + area.x as usize) * 4;
+                current[start..start + row].copy_from_slice(line);
+            }
+        }
+        self.damage.push(Placement {
+            x: at.x.saturating_add(area.x),
+            y: at.y.saturating_add(area.y),
+            ..area
+        });
+        Ok(())
+    }
+
+    pub fn destroy(&mut self, owner: Owner, id: u32) -> Result<(), CallError> {
+        self.owned(owner, id)?;
+        self.remove(|s| s.id == id);
+        Ok(())
+    }
+
+    pub(crate) fn remove(&mut self, gone: impl Fn(&Surface) -> bool) -> bool {
+        let before = self.surfaces.len();
+        let uncovered = self.surfaces.iter().filter(|s| gone(s)).map(|s| s.at);
+        self.damage.extend(uncovered);
+        self.surfaces.retain(|s| !gone(s));
+        let exists = |id: &u32| self.surfaces.iter().any(|s| s.id == *id);
+        self.focus = self.focus.filter(exists);
+        self.grab = self.grab.filter(exists);
+        self.surfaces.len() != before
+    }
+
+    /// Forgets clients that have exited. Returns whether the screen changed.
+    pub fn retain_clients(&mut self, alive: impl Fn(Owner) -> bool) -> bool {
+        self.events.retain(|&owner, _| alive(owner));
+        self.remove(|s| !alive(s.owner))
+    }
+
+    /// Everything on screen now, and what changed since the last call. Cheap: pixels are
+    /// shared, not copied.
+    pub fn frame(&mut self) -> Frame {
+        Frame {
+            damage: std::mem::take(&mut self.damage),
+            background: self.background,
+            layers: self
+                .surfaces
+                .iter()
+                .filter(|s| self.shown(s.owner.uid))
+                .filter_map(|s| {
+                    s.pixels.as_ref().map(|pixels| Layer {
+                        x: s.at.x,
+                        y: s.at.y,
+                        width: s.at.width,
+                        height: s.at.height,
+                        pixels: Arc::clone(pixels),
+                        // Only the system's dialog may be seen through: an application
+                        // could otherwise pass its own picture off as part of another.
+                        blend: Some(s.owner.uid) == self.dialog,
+                    })
+                })
+                .collect(),
+            pointer: self.pointer,
+        }
+    }
+}

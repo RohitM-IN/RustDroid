@@ -1,3 +1,5 @@
+//! Packages that must be accepted, and hostile ones that must not.
+
 use super::*;
 
 const GOOD: &[u8] = b"id = 'com.example.notes'\nname = 'Notes'\nversion = 1\n";

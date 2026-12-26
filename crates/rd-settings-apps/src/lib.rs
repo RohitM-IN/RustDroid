@@ -1,0 +1,216 @@
+//! Apps: what is installed, and what can be done to each.
+
+use rd_interfaces::packages::Installed;
+use rd_interfaces::permissions::{AppPermissions, NETWORK_STATE, STORAGE_INFO, State};
+use rd_settings_kit::{Entry, Error, Icon, Outcome, Panel, Row, Section, count, group};
+
+pub const ENTRY: Entry = Entry {
+    title: "Apps",
+    icon: Icon::Apps,
+    route: "apps",
+    keywords: "uninstall force stop",
+};
+
+/// Behind the first letter of an application's name.
+const COLOUR: u32 = 0x2F_7DD1;
+
+#[cfg(target_os = "linux")]
+mod system {
+    use super::*;
+    use rd_interfaces::{apps, packages, permissions};
+    use rd_service::connect;
+
+    pub fn installed() -> Result<Vec<Installed>, Error> {
+        Ok(connect(packages::NAME)?.invoke::<packages::List>(&())?)
+    }
+
+    pub fn permissions() -> Result<Vec<AppPermissions>, Error> {
+        Ok(connect(permissions::NAME)?.invoke::<permissions::List>(&())?)
+    }
+
+    pub fn stop(id: &str) -> Result<(), Error> {
+        connect(apps::NAME)?.invoke::<apps::Stop>(&id.to_owned())?;
+        println!("[SETTINGS] stopped {id}");
+        Ok(())
+    }
+
+    pub fn uninstall(id: &str) -> Result<(), Error> {
+        connect(packages::NAME)?.invoke::<packages::Remove>(&id.to_owned())?;
+        println!("[SETTINGS] uninstalled {id}");
+        Ok(())
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+mod system {
+    use super::*;
+
+    pub fn installed() -> Result<Vec<Installed>, Error> {
+        Ok(Vec::new())
+    }
+
+    pub fn permissions() -> Result<Vec<AppPermissions>, Error> {
+        Ok(Vec::new())
+    }
+
+    pub fn stop(_id: &str) -> Result<(), Error> {
+        Ok(())
+    }
+
+    pub fn uninstall(_id: &str) -> Result<(), Error> {
+        Ok(())
+    }
+}
+
+pub fn summary() -> String {
+    system::installed().map_or_else(|_| "Unknown".into(), |a| count(a.len(), "app"))
+}
+
+/// `""` is the list, and an application's ID its page.
+pub fn open(rest: &str) -> Option<Box<dyn Panel>> {
+    Some(if rest.is_empty() {
+        Box::<List>::default()
+    } else {
+        Box::new(App {
+            id: rest.into(),
+            ..App::default()
+        })
+    })
+}
+
+#[derive(Default)]
+struct List {
+    apps: Vec<Installed>,
+}
+
+impl Panel for List {
+    fn title(&self) -> String {
+        ENTRY.title.into()
+    }
+
+    fn load(&mut self) -> Result<(), Error> {
+        self.apps = system::installed()?;
+        Ok(())
+    }
+
+    fn sections(&self) -> Vec<Section> {
+        let rows = self.apps.iter().map(|a| {
+            Row::new(&a.name, format!("Version {}", a.version))
+                .icon(Icon::Letter(COLOUR))
+                .opens(format!("apps/{}", a.id))
+        });
+        group(rows.collect())
+    }
+}
+
+#[derive(Default)]
+struct App {
+    id: String,
+    installed: Option<Installed>,
+    /// Where each of its permissions stands.
+    permissions: Vec<(String, State)>,
+}
+
+/// The permission's name, as people read it.
+fn label(permission: &str) -> &'static str {
+    match permission {
+        NETWORK_STATE => "Network connections",
+        STORAGE_INFO => "Storage space",
+        _ => "Unknown",
+    }
+}
+
+fn said(state: State) -> &'static str {
+    match state {
+        State::Granted => "Allowed",
+        State::Once => "Allowed this time",
+        State::Denied => "Not allowed",
+        State::Undecided | State::Asking => "Ask every time",
+    }
+}
+
+impl Panel for App {
+    fn title(&self) -> String {
+        let name = self.installed.as_ref().map(|a| a.name.clone());
+        name.unwrap_or_else(|| "App".into())
+    }
+
+    fn load(&mut self) -> Result<(), Error> {
+        self.installed = system::installed()?.into_iter().find(|a| a.id == self.id);
+        let found = system::permissions()?.into_iter().find(|a| a.id == self.id);
+        self.permissions = found.map_or_else(Vec::new, |a| a.permissions);
+        Ok(())
+    }
+
+    /// What can be done to it, what it may do, and its version.
+    fn sections(&self) -> Vec<Section> {
+        let Some(app) = &self.installed else {
+            return group(vec![Row::new("Not installed", "")]);
+        };
+        let remove = if app.system {
+            Row::new("System app", "It cannot be uninstalled")
+        } else {
+            Row::new("Uninstall", "").does("uninstall")
+        };
+        let mut sections = group(vec![Row::new("Force stop", "").does("stop"), remove]);
+        // The choice itself is the privacy section's page.
+        let permissions: Vec<_> = self
+            .permissions
+            .iter()
+            .map(|(permission, state)| {
+                let route = format!("privacy/{permission}/{}", self.id);
+                Row::new(label(permission), said(*state)).opens(route)
+            })
+            .collect();
+        if !permissions.is_empty() {
+            sections.push(Section::new("Permissions", permissions));
+        }
+        let version = Row::new("Version", app.version.to_string());
+        sections.push(Section::new("About", vec![version]));
+        sections
+    }
+
+    fn act(&mut self, command: &str) -> Result<Outcome, Error> {
+        match command {
+            "stop" => system::stop(&self.id)?,
+            "uninstall" => {
+                system::uninstall(&self.id)?;
+                return Ok(Outcome::Leave);
+            }
+            _ => {}
+        }
+        Ok(Outcome::Stay)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rd_settings_kit::Action;
+
+    #[test]
+    fn an_application_leads_to_its_permission_choices() {
+        let app = App {
+            id: "a.a".into(),
+            installed: Some(Installed {
+                id: "a.a".into(),
+                name: "A".into(),
+                version: 1,
+                uid: 10_100,
+                permissions: vec![STORAGE_INFO.into()],
+                system: false,
+            }),
+            permissions: vec![(STORAGE_INFO.into(), State::Denied)],
+        };
+        let rows: Vec<_> = app.sections().into_iter().flat_map(|s| s.rows).collect();
+        let titles: Vec<_> = rows.iter().map(|r| r.title.as_str()).collect();
+        assert_eq!(
+            titles,
+            ["Force stop", "Uninstall", "Storage space", "Version"]
+        );
+        assert_eq!(
+            rows[2].action,
+            Some(Action::Open("privacy/storage-info/a.a".into()))
+        );
+    }
+}

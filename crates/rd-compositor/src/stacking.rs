@@ -1,0 +1,55 @@
+//! Which surfaces are shown, and what is above what.
+
+use crate::Manager;
+use rd_interfaces::ids;
+use rd_interfaces::window::Event;
+
+impl Manager {
+    pub(crate) fn shown(&self, uid: u32) -> bool {
+        let application = uid >= ids::FIRST_APP || uid == ids::SETTINGS;
+        !self.managed || !application || self.foreground == Some(uid)
+    }
+
+    /// Home at the bottom, then others, the foreground application, the dialog and the bar.
+    pub(crate) fn restack(&mut self) {
+        let (home, bar, dialog, foreground) = (self.home, self.bar, self.dialog, self.foreground);
+        self.surfaces.sort_by_key(|s| match Some(s.owner.uid) {
+            uid if uid == home => 0,
+            uid if uid == bar => 4,
+            uid if uid == dialog => 3,
+            uid if uid == foreground => 2,
+            _ => 1,
+        });
+    }
+
+    /// Returns whether the screen changed.
+    pub fn set_foreground(&mut self, uid: Option<u32>) -> bool {
+        if self.foreground == uid {
+            return false;
+        }
+        let before: Vec<_> = self
+            .surfaces
+            .iter()
+            .map(|s| (s.id, self.shown(s.owner.uid)))
+            .collect();
+        self.foreground = uid;
+        let changed: Vec<_> = before
+            .into_iter()
+            .filter_map(|(id, was)| {
+                let s = self.surfaces.iter().find(|s| s.id == id)?;
+                let visible = self.shown(s.owner.uid);
+                (visible != was).then_some((id, visible, s.at))
+            })
+            .collect();
+        for &(surface, visible, at) in &changed {
+            self.damage.push(at);
+            if !visible {
+                self.focus = self.focus.filter(|&f| f != surface);
+                self.grab = self.grab.filter(|&g| g != surface);
+            }
+            self.send(surface, Event::Visible { surface, visible });
+        }
+        self.restack();
+        !changed.is_empty()
+    }
+}
