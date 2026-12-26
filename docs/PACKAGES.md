@@ -66,14 +66,34 @@ removed.
 
 ## Writing one
 
-An application is an ordinary static program. It opens a window the size of the screen, leaves the
-bottom 72 pixels for the Home bar, and receives `Visible` events as it enters and leaves the
-foreground. `crates/rd-sketch` is an example.
+An application is an ordinary static program that depends on `crates/rd-sdk`: implement `App`
+(how to draw, what a tap does) and pass it to `rd_sdk::run`. The SDK opens the window above the
+Home bar, follows the theme, redraws only when the application's state changes and asks for
+permissions.
+
+[examples/tally](../examples/tally/) is a complete application in a workspace of its own. Copy it,
+change the `id` and `name` in `manifest.toml`, and point the `rd-sdk` dependency at this
+repository. Then, after `scripts/build.sh` has made the system image:
+
+```sh
+# Build and pack: writes dist/tally.rdpkg.
+docker compose run --rm dev scripts/app.sh examples/tally
+# The same, then boot with it installed and see the screen (see BUILDING.md).
+docker compose run --rm -e RD_VNC=1 --publish 127.0.0.1:5999:5900 dev scripts/app.sh examples/tally run
+```
+
+The container sees only this repository, so the application's directory has to be inside it.
+
+The first build makes a developer key, `dist/developer.key` (`RD_KEY` names another). Move it
+somewhere safe for anything you give to others.
+
+`run` attaches the package to that boot, as there is no screen for installing. It stays installed
+on the data partition afterwards. Running it again replaces it, even at the same version; a lower
+version or a different key is refused.
 
 The program runs as `/app/app`, with its assets in `/app/assets`, inside a sandbox
 ([ARCHITECTURE.md](ARCHITECTURE.md#sandbox)): it has no other files to read, cannot write any, and
 is ended by a system call the sandbox does not allow. It gets no environment variables.
 
-For a permission, list it in the manifest, and call `rustdroid.permissions` `Request` when the
-user does something that needs it; use `Status` to look without asking. While the answer is
-`Asking`, look again with `Status`. Expect a permission to be taken away later. `crates/rd-info` is an example.
+A permission must be listed in the manifest. Call `Device::ask` when the user does something that
+needs it, and `Device::access` to look without asking. Expect it to be taken away later.

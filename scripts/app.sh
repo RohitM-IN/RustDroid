@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Builds and packs an application, and optionally boots RustDroid with it installed.
+# Usage: app.sh DIRECTORY [run [rd-init arguments]]
+# DIRECTORY has Cargo.toml and manifest.toml, and may have assets/.
+# The package is signed with RD_KEY (default dist/developer.key, made if missing).
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+(($# >= 1)) && [[ -f $1/Cargo.toml && -f $1/manifest.toml ]] ||
+    { echo "usage: $0 DIRECTORY [run]; DIRECTORY needs Cargo.toml and manifest.toml"; exit 2; }
+APP=$1
+TARGET=x86_64-unknown-linux-musl
+KEY=${RD_KEY:-dist/developer.key}
+NAME=$(basename "$(realpath "$APP")")
+PACKAGE="dist/$NAME.rdpkg"
+STAGE=$(mktemp -d)
+trap 'rm -rf "$STAGE"' EXIT
+
+pack() { cargo run -q --release --locked -p rd-package --bin rd-pack -- "$@"; }
+
+PROGRAM=$(cargo build --release --target "$TARGET" --manifest-path "$APP/Cargo.toml" \
+    --message-format=json-render-diagnostics |
+    python3 -c 'import json, sys
+found = [m["executable"] for m in map(json.loads, sys.stdin) if m.get("executable")]
+if len(found) != 1:
+    sys.exit("the application must build exactly one program")
+print(found[0])')
+
+mkdir -p "$STAGE/package" dist
+cp "$APP/manifest.toml" "$STAGE/package/"
+cp "$PROGRAM" "$STAGE/package/app"
+[[ -d $APP/assets ]] && cp -r "$APP/assets" "$STAGE/package/"
+if [[ ! -f $KEY ]]; then
+    pack keygen "$KEY"
+    echo "New developer key $KEY: keep it; updates must be signed with it."
+fi
+pack build "$STAGE/package" "$KEY" "$PACKAGE"
+pack verify "$PACKAGE"
+echo "Built $PACKAGE"
+
+[[ ${2:-} == run ]] || exit 0
+INITRAMFS=dist/rustdroid-initramfs.cpio.gz
+[[ -s $INITRAMFS ]] || { echo "Image missing: run scripts/build.sh"; exit 1; }
+# The kernel unpacks archives that follow one another, so the package is added to the image.
+(
+    umask 022
+    mkdir -p "$STAGE/root/usr/share/rustdroid/sideload"
+    install -m 0644 "$PACKAGE" "$STAGE/root/usr/share/rustdroid/sideload/"
+    cd "$STAGE/root"
+    find usr | cpio --quiet -o -H newc -R 0:0 | gzip
+) >"$STAGE/extra.gz"
+cat "$INITRAMFS" "$STAGE/extra.gz" >"$STAGE/initramfs.gz"
+shift 2
+RD_INITRAMFS="$STAGE/initramfs.gz" scripts/qemu.sh "$@"

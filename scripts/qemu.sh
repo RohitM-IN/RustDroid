@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 KERNEL=dist/rustdroid-kernel
-INITRAMFS=dist/rustdroid-initramfs.cpio.gz
+INITRAMFS=${RD_INITRAMFS:-dist/rustdroid-initramfs.cpio.gz}
 [[ -s $KERNEL && -s $INITRAMFS ]] || { echo "Image missing: run scripts/build.sh"; exit 1; }
 
 CMDLINE="console=ttyS0 rdinit=/usr/bin/rd-init panic=1"

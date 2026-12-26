@@ -1,0 +1,17 @@
+# A sample application, built as anyone outside this repository would build theirs.
+[workspace]
+
+[package]
+name = "tally"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+
+[dependencies]
+rd-sdk = { path = "../../crates/rd-sdk" }
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

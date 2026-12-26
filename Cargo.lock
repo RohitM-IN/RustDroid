@@ -436,7 +436,7 @@ checksum = "dc33ff2d4973d518d823d61aa239014831e521c75da58e3df4840d3f47749d09"
 
 [[package]]
 name = "rd-appmanager"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "rd-interfaces",
  "rd-ipc-core",
@@ -446,7 +446,7 @@ dependencies = [
 
 [[package]]
 name = "rd-apps"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "rd-common",
  "rd-interfaces",
@@ -456,18 +456,18 @@ dependencies = [
 
 [[package]]
 name = "rd-buffer"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "rustix",
 ]
 
 [[package]]
 name = "rd-common"
-version = "0.4.0"
+version = "0.5.0"
 
 [[package]]
 name = "rd-compositor"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "rd-buffer",
  "rd-hal",
@@ -479,14 +479,14 @@ dependencies = [
 
 [[package]]
 name = "rd-hal"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "rd-interfaces",
 ]
 
 [[package]]
 name = "rd-hal-linux"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "drm",
  "evdev",
@@ -497,7 +497,7 @@ dependencies = [
 
 [[package]]
 name = "rd-hal-services"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "rd-hal",
  "rd-hal-linux",
@@ -508,7 +508,7 @@ dependencies = [
 
 [[package]]
 name = "rd-hello-service"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "rd-common",
  "rd-interfaces",
@@ -519,7 +519,7 @@ dependencies = [
 
 [[package]]
 name = "rd-info"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "rd-interfaces",
  "rd-ipc-core",
@@ -530,7 +530,7 @@ dependencies = [
 
 [[package]]
 name = "rd-init"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "rd-common",
  "rd-interfaces",
@@ -545,7 +545,7 @@ dependencies = [
 
 [[package]]
 name = "rd-interfaces"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "rd-ipc-core",
  "serde",
@@ -553,7 +553,7 @@ dependencies = [
 
 [[package]]
 name = "rd-ipc-core"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "postcard",
  "serde",
@@ -561,7 +561,7 @@ dependencies = [
 
 [[package]]
 name = "rd-ipc-local"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "nix 0.30.1",
  "rd-buffer",
@@ -571,7 +571,7 @@ dependencies = [
 
 [[package]]
 name = "rd-package"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "ed25519-dalek",
  "getrandom",
@@ -582,7 +582,7 @@ dependencies = [
 
 [[package]]
 name = "rd-packaged"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "rd-interfaces",
  "rd-ipc-core",
@@ -593,7 +593,7 @@ dependencies = [
 
 [[package]]
 name = "rd-permissiond"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "rd-interfaces",
  "rd-ipc-core",
@@ -602,11 +602,11 @@ dependencies = [
 
 [[package]]
 name = "rd-platform-api"
-version = "0.4.0"
+version = "0.5.0"
 
 [[package]]
 name = "rd-platform-linux"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "nix 0.30.1",
  "rd-platform-api",
@@ -614,7 +614,7 @@ dependencies = [
 
 [[package]]
 name = "rd-sandbox"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "libc",
  "nix 0.30.1",
@@ -622,8 +622,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "rd-sdk"
+version = "0.5.0"
+dependencies = [
+ "rd-interfaces",
+ "rd-service",
+ "rd-ui",
+]
+
+[[package]]
 name = "rd-service"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "rd-interfaces",
  "rd-ipc-core",
@@ -632,7 +641,7 @@ dependencies = [
 
 [[package]]
 name = "rd-sketch"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "rd-interfaces",
  "rd-service",
@@ -641,7 +650,7 @@ dependencies = [
 
 [[package]]
 name = "rd-system-services"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "nix 0.30.1",
  "rd-interfaces",
@@ -652,7 +661,7 @@ dependencies = [
 
 [[package]]
 name = "rd-ui"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "fontdue",
  "rd-buffer",

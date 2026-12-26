@@ -15,7 +15,7 @@ fn main() {}
 mod linux {
     use crate::store::Store;
     use rd_interfaces::ids;
-    use rd_interfaces::packages::{Install, List, NAME, Remove};
+    use rd_interfaces::packages::{Install, Installed, List, NAME, Remove};
     use rd_ipc_core::{CallError, Method, dispatch};
     use rd_package::MAX_PACKAGE;
     use std::fs::File;
@@ -31,8 +31,13 @@ mod linux {
     /// Applications shipped in the system image.
     const BUNDLED: &str = "/usr/share/rustdroid/apps";
 
-    fn install_bundled(store: &mut Store) {
-        let Ok(found) = std::fs::read_dir(BUNDLED) else {
+    /// Where `scripts/app.sh` adds a developer's package to the boot image.
+    const SIDELOAD: &str = "/usr/share/rustdroid/sideload";
+
+    type InstallFn = fn(&mut Store, &[u8]) -> Result<Option<Installed>, String>;
+
+    fn install_from(store: &mut Store, directory: &str, install: InstallFn) {
+        let Ok(found) = std::fs::read_dir(directory) else {
             return;
         };
         // In a fixed order, so that each image gives them the same user IDs.
@@ -41,7 +46,7 @@ mod linux {
         for path in paths {
             let installed = std::fs::read(&path)
                 .map_err(|e| e.to_string())
-                .and_then(|package| store.install_bundled(&package));
+                .and_then(|package| install(store, &package));
             match installed {
                 Ok(Some(app)) => println!("[PACKAGES] installed {} {}", app.id, app.version),
                 Ok(None) => {}
@@ -71,7 +76,8 @@ mod linux {
         // Without a data partition there is nowhere to install to; say so to callers.
         let store = if Path::new(APPS).is_dir() {
             let mut store = Store::open(APPS)?;
-            install_bundled(&mut store);
+            install_from(&mut store, BUNDLED, Store::install_bundled);
+            install_from(&mut store, SIDELOAD, Store::sideload);
             Some(store)
         } else {
             println!("[PACKAGES] no data partition; nothing can be installed");

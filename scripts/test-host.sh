@@ -16,4 +16,7 @@ for bin in rd-init rd-servicemanager rd-logd rd-configd rd-eventd rd-hello-servi
         exit 1
     fi
 done
+# The sample application is a workspace of its own, as applications outside this repository are.
+cargo fmt --manifest-path examples/tally/Cargo.toml -- --check
+cargo clippy --manifest-path examples/tally/Cargo.toml --locked -- -D warnings
 echo "[PASS] host checks"

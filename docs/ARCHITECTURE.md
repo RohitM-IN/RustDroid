@@ -75,6 +75,7 @@ QEMU x86-64
 | `rd-sandbox` | Shuts an application in before running it |
 | `rd-info` | Device info, an application that needs permissions |
 | `rd-package` | Application package format and `rd-pack` ([PACKAGES.md](PACKAGES.md)) |
+| `rd-sdk` | What an application is written against |
 | `rd-ui` | Text, rectangles and windows for applications |
 | `rd-apps` | Launcher and settings |
 | `rd-hello-service` | Example service and probe client |

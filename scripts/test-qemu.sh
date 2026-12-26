@@ -11,7 +11,8 @@ case $MODE in
     soak)     DURATION=600; ARGS=() ;;
     hardware) DURATION=360; ARGS=(--test hardware); EXPECTED=0 ;;
     persist)  DURATION=90;  ARGS=(--test persist); EXPECTED=0 ;;
-    *) echo "usage: $0 [restart|shutdown|persist|hardware|soak]"; exit 2 ;;
+    sdk)      DURATION=300; ARGS=(); EXPECTED=0 ;;
+    *) echo "usage: $0 [restart|shutdown|persist|hardware|sdk|soak]"; exit 2 ;;
 esac
 LOG="dist/qemu-$MODE.log"
 
@@ -25,12 +26,15 @@ starts() { count "[SUPERVISOR] Started $1 "; }
 
 echo "[TEST] $MODE: running QEMU for up to ${DURATION}s"
 STATUS=0
-if [[ $MODE == hardware ]]; then
+if [[ $MODE == hardware || $MODE == sdk ]]; then
     export RD_QMP="unix:/tmp/rd-qmp,server,nowait"
     rm -f "$LOG"
-    timeout "$DURATION" scripts/qemu.sh "${ARGS[@]}" </dev/null >"$LOG" 2>&1 &
+    BOOT=(scripts/qemu.sh)
+    # Builds the sample application first, and boots with it installed. A key for this run only.
+    [[ $MODE == sdk ]] && BOOT=(env RD_KEY="$(mktemp -u)" scripts/app.sh examples/tally run)
+    timeout "$DURATION" "${BOOT[@]}" "${ARGS[@]}" </dev/null >"$LOG" 2>&1 &
     QEMU=$!
-    scripts/hardware-test.py "$LOG" /tmp/rd-qmp || { kill "$QEMU"; fail "hardware"; }
+    "scripts/$MODE-test.py" "$LOG" /tmp/rd-qmp || { kill "$QEMU"; fail "$MODE"; }
     wait "$QEMU" || STATUS=$?
 else
     timeout "$DURATION" scripts/qemu.sh "${ARGS[@]}" </dev/null >"$LOG" 2>&1 || STATUS=$?
