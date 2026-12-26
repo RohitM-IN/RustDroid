@@ -6,3 +6,20 @@ use std::io;
 pub fn hardware_error(error: io::Error) -> CallError {
     CallError::Failed(error.to_string())
 }
+
+/// Lets the system through, and an application the user has allowed. If that cannot be
+/// established, the application is refused.
+#[cfg(target_os = "linux")]
+pub fn allow(uid: u32, permission: &str) -> Result<(), CallError> {
+    use rd_interfaces::permissions::{Check, NAME};
+
+    let allowed = rd_service::is_system(uid)
+        || rd_service::connect(NAME)
+            .and_then(|mut c| Ok(c.invoke::<Check>(&(uid, permission.to_owned()))?))
+            .unwrap_or(false);
+    if allowed {
+        Ok(())
+    } else {
+        Err(CallError::PermissionDenied)
+    }
+}

@@ -1,0 +1,138 @@
+//! What an application needs to run on RustDroid. Implement [`App`] and give it to [`run`]:
+//!
+//! ```no_run
+//! #[derive(Clone, PartialEq)]
+//! struct Hello;
+//!
+//! impl rd_sdk::App for Hello {
+//!     fn draw(&self, screen: &mut rd_sdk::Screen) {
+//!         screen.title("Hello");
+//!     }
+//! }
+//!
+//! fn main() {
+//!     rd_sdk::run(Hello)
+//! }
+//! ```
+
+pub use rd_ui::theme::Theme;
+pub use rd_ui::{Canvas, Font, Fonts, Rect};
+
+/// The part of the screen an application has; the Home bar is below it.
+pub const WIDTH: u32 = 720;
+pub const HEIGHT: u32 = 1368;
+
+/// An application: its state, how it is drawn and what a tap does to it.
+///
+/// The screen is redrawn only when the state has changed, which is why it must be comparable.
+pub trait App: Clone + PartialEq {
+    fn draw(&self, screen: &mut Screen);
+
+    /// The user tapped at `x`, `y`.
+    fn tap(&mut self, _x: i32, _y: i32, _device: &mut Device) {}
+
+    /// Called after input, and about once a second otherwise, while on screen. For what changes
+    /// by itself, such as the answer to a permission question.
+    fn update(&mut self, _device: &mut Device) {}
+}
+
+/// What an application draws on. Call methods of `canvas` for anything not offered here.
+pub struct Screen<'a> {
+    pub canvas: &'a mut Canvas,
+    pub fonts: &'a Fonts,
+    pub theme: Theme,
+}
+
+impl Screen<'_> {
+    pub fn title(&mut self, text: &str) {
+        self.canvas
+            .text(&self.fonts.semibold, text, 40, 66, 48.0, self.theme.text);
+    }
+
+    pub fn card(&mut self, area: Rect) {
+        let theme = self.theme;
+        self.canvas.round(area, 36.0, theme.card, theme.card_alpha);
+    }
+
+    /// One line in the text colour, centred across the screen.
+    pub fn centred(&mut self, text: &str, y: u32, size: f32) {
+        let x = WIDTH.saturating_sub(self.fonts.semibold.width(text, size)) / 2;
+        self.canvas
+            .text(&self.fonts.semibold, text, x, y, size, self.theme.text);
+    }
+
+    /// A button with its label in the middle. Test taps with `area.contains(x, y)`.
+    pub fn button(&mut self, area: Rect, label: &str) {
+        let theme = self.theme;
+        self.canvas
+            .round(area, area.height as f32 / 2.0, theme.accent, 255);
+        let font = &self.fonts.semibold;
+        let x = area.x + area.width.saturating_sub(font.width(label, 30.0)) / 2;
+        let y = area.y + area.height.saturating_sub(36) / 2;
+        self.canvas.text(font, label, x, y, 30.0, theme.on_accent);
+    }
+}
+
+/// What the user can allow an application. It must be listed in the manifest.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Permission {
+    NetworkState,
+    StorageInfo,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Access {
+    Granted,
+    /// Not allowed. Asking again may do nothing, if the user has refused for good.
+    Refused,
+    /// The question is on screen.
+    Asking,
+    /// Not decided; asking will put the question.
+    NotAsked,
+}
+
+#[cfg(target_os = "linux")]
+mod runtime;
+#[cfg(target_os = "linux")]
+pub use runtime::{Device, run};
+
+#[cfg(not(target_os = "linux"))]
+mod elsewhere {
+    use super::{Access, App, Permission};
+
+    /// Applications run on RustDroid. This lets them be checked on other systems.
+    pub struct Device;
+
+    impl Device {
+        pub fn access(&mut self, _permission: Permission) -> Access {
+            Access::Refused
+        }
+
+        pub fn ask(&mut self, _permission: Permission) -> Access {
+            Access::Refused
+        }
+
+        pub fn free_storage(&mut self) -> Option<u64> {
+            None
+        }
+
+        pub fn volumes(&mut self) -> Option<Vec<(String, u64)>> {
+            None
+        }
+
+        pub fn networks(&mut self) -> Option<Vec<(String, bool)>> {
+            None
+        }
+
+        pub fn online(&mut self) -> Option<bool> {
+            None
+        }
+    }
+
+    pub fn run(_app: impl App) -> ! {
+        eprintln!("This application runs on RustDroid.");
+        std::process::exit(1)
+    }
+}
+#[cfg(not(target_os = "linux"))]
+pub use elsewhere::{Device, run};

@@ -2,10 +2,13 @@
 
 use crate::config::ServiceSpec;
 use rd_platform_api::{Launch, Platform};
+use std::collections::BTreeMap;
 use std::thread;
 use std::time::{Duration, Instant};
 
 const MAX_DELAY: Duration = Duration::from_secs(30);
+/// Starts an installed application confined.
+const SANDBOX: &str = "/usr/bin/rd-sandbox";
 /// Where application user IDs start.
 const FIRST_APP: u32 = 10_000;
 /// Primary group of unprivileged services.
@@ -33,6 +36,8 @@ struct Service {
 pub struct Supervisor<P> {
     platform: P,
     services: Vec<Service>,
+    /// Running applications by ID. Unlike services, they are not restarted.
+    apps: BTreeMap<String, u32>,
 }
 
 impl<P: Platform> Supervisor<P> {
@@ -46,12 +51,32 @@ impl<P: Platform> Supervisor<P> {
                 failures: 0,
             })
             .collect();
-        Self { platform, services }
+        Self {
+            platform,
+            services,
+            apps: BTreeMap::new(),
+        }
     }
 
     /// Records exits, then starts whatever is due.
     pub fn tick(&mut self, now: Instant) {
+        self.record_exits(now);
+        self.start_due(now);
+    }
+
+    /// Notices what has ended. A service is scheduled to start again; an application is not.
+    fn record_exits(&mut self, now: Instant) {
         for exit in self.platform.reap() {
+            let before = self.apps.len();
+            self.apps.retain(|id, &mut pid| {
+                if pid == exit.pid {
+                    println!("[SUPERVISOR] {id} exited ({:?})", exit.reason);
+                }
+                pid != exit.pid
+            });
+            if self.apps.len() != before {
+                continue;
+            }
             // Anything not found here is an adopted orphan; reaping it was enough.
             let Some(service) = self
                 .services
@@ -67,7 +92,10 @@ impl<P: Platform> Supervisor<P> {
             }
             schedule(service, &format!("exited ({:?})", exit.reason), now);
         }
+    }
 
+    /// Starts every service whose time to start has come.
+    fn start_due(&mut self, now: Instant) {
         for service in &mut self.services {
             if !matches!(service.state, State::Waiting { until } if until <= now) {
                 continue;
@@ -105,8 +133,42 @@ impl<P: Platform> Supervisor<P> {
         }
     }
 
+    /// Starts an application, unless it is running already. The sandbox starts as root, confines
+    /// itself to the application's user, and then becomes the application.
+    pub fn start_app(&mut self, id: &str, uid: u32) -> std::io::Result<()> {
+        if !self.apps.contains_key(id) {
+            let launch = Launch {
+                program: SANDBOX.into(),
+                args: vec![id.into(), uid.to_string()],
+                uid: 0,
+                gid: 0,
+            };
+            let pid = self.platform.spawn(&launch)?;
+            println!("[SUPERVISOR] Started {id} (PID {pid}, uid {uid})");
+            self.apps.insert(id.into(), pid);
+        }
+        Ok(())
+    }
+
+    /// Ends an application at once. It is forgotten when its exit is collected.
+    pub fn stop_app(&mut self, id: &str) -> std::io::Result<()> {
+        match self.apps.get(id) {
+            Some(&pid) => self.platform.kill(pid),
+            None => Ok(()),
+        }
+    }
+
+    pub fn running_apps(&self) -> Vec<String> {
+        self.apps.keys().cloned().collect()
+    }
+
     /// Stops services in reverse start order, forcing any that do not exit in time.
     pub fn stop_all(&mut self) {
+        for &pid in self.apps.values() {
+            if let Err(e) = self.platform.kill(pid) {
+                println!("[ERROR] Cannot kill PID {pid}: {e}");
+            }
+        }
         let mut running: Vec<u32> = self
             .services
             .iter()
@@ -186,6 +248,9 @@ mod tests {
         }
         fn mount_data(&self, _: &str, _: &str) -> io::Result<bool> {
             Ok(false)
+        }
+        fn allow_programs(&self, _: &str) -> io::Result<()> {
+            Ok(())
         }
         fn unmount(&self, _: &str) -> io::Result<()> {
             Ok(())

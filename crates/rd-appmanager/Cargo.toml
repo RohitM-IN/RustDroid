@@ -1,0 +1,16 @@
+[package]
+name = "rd-appmanager"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+rd-interfaces.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+rd-ipc-core.workspace = true
+rd-ipc-local.workspace = true
+rd-service.workspace = true

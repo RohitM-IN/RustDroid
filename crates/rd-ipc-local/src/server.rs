@@ -1,3 +1,5 @@
+//! Listening for calls, limiting connections and saying who is calling.
+
 use crate::files::Receiver;
 use nix::sys::socket::{getsockopt, sockopt::PeerCredentials};
 use rd_ipc_core::{CallError, FrameError, Message, Request, Response};
@@ -27,8 +29,40 @@ pub struct Limits {
     pub connections: usize,
     /// Of which one user may hold this many.
     pub per_user: usize,
+    /// Limits on users who are applications, if any are.
+    pub apps: Option<AppLimits>,
     /// A connection that stalls this long, reading or writing, is closed.
     pub idle_timeout: Duration,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct AppLimits {
+    /// Users from this ID upwards are applications.
+    pub first_uid: u32,
+    /// Connections one application may hold.
+    pub per_user: usize,
+    /// Connections all applications may hold together. The rest stay free for the system.
+    pub total: usize,
+}
+
+impl Limits {
+    /// Whether a user may open one more connection, given those open now.
+    fn admit(&self, open: &HashMap<u32, usize>, uid: u32) -> bool {
+        let total: usize = open.values().sum();
+        let own = open.get(&uid).copied().unwrap_or(0);
+        let app_room = self
+            .apps
+            .filter(|apps| uid >= apps.first_uid)
+            .is_none_or(|apps| {
+                let held: usize = open
+                    .iter()
+                    .filter(|&(&user, _)| user >= apps.first_uid)
+                    .map(|(_, count)| count)
+                    .sum();
+                own < apps.per_user && held < apps.total
+            });
+        total < self.connections && own < self.per_user && app_room
+    }
 }
 
 impl Default for Limits {
@@ -36,6 +70,7 @@ impl Default for Limits {
         Self {
             connections: 64,
             per_user: 16,
+            apps: None,
             idle_timeout: Duration::from_secs(30),
         }
     }
@@ -116,11 +151,10 @@ struct Slot(Active, u32);
 impl Slot {
     fn take(active: &Active, uid: u32, limits: Limits) -> Option<Self> {
         let mut counts = active.lock().unwrap_or_else(PoisonError::into_inner);
-        let total: usize = counts.values().sum();
-        let own = counts.get(&uid).copied().unwrap_or(0);
-        if total >= limits.connections || own >= limits.per_user {
+        if !limits.admit(&counts, uid) {
             return None;
         }
+        let own = counts.get(&uid).copied().unwrap_or(0);
         counts.insert(uid, own + 1);
         Some(Self(Arc::clone(active), uid))
     }
@@ -192,4 +226,29 @@ where
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn applications_are_held_to_less_than_the_system() {
+        let limits = Limits {
+            apps: Some(AppLimits {
+                first_uid: 100,
+                per_user: 2,
+                total: 3,
+            }),
+            ..Limits::default()
+        };
+        let open = HashMap::from([(100, 2), (5, 2)]);
+        assert!(!limits.admit(&open, 100));
+        assert!(limits.admit(&open, 101));
+        assert!(limits.admit(&open, 5));
+
+        let open = HashMap::from([(100, 2), (101, 1)]);
+        assert!(!limits.admit(&open, 102));
+        assert!(limits.admit(&open, 5));
+    }
 }

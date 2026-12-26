@@ -1,0 +1,167 @@
+//! Where pointer and keys go, and the events clients collect.
+
+use crate::{BACKLOG, BUTTON, FIRST_BUTTON, Manager, Owner, QUEUE, Surface};
+use rd_hal::{InputEvent, POINTER_SIZE};
+use rd_interfaces::window::{Event, Placement};
+
+impl Manager {
+    pub(crate) fn send(&mut self, id: u32, event: Event) {
+        let Some(surface) = self.surfaces.iter().find(|s| s.id == id) else {
+            return;
+        };
+        let queue = self.events.entry(surface.owner).or_default();
+        if queue.len() == QUEUE {
+            queue.pop_front();
+        }
+        queue.push_back(event);
+    }
+
+    /// Takes every waiting event.
+    pub fn take_events(&mut self, owner: Owner) -> Vec<Event> {
+        let queue = self.events.get_mut(&owner);
+        queue.map_or_else(Vec::new, |q| q.drain(..).collect())
+    }
+
+    pub fn has_event(&self, owner: Owner) -> bool {
+        self.events.get(&owner).is_some_and(|q| !q.is_empty())
+    }
+
+    /// The pointer position in pixels.
+    pub(crate) fn cursor(&self) -> Option<(u32, u32)> {
+        let pixel = |position: u16, size: u32| {
+            let max = u64::from(u16::MAX);
+            ((u64::from(position) * u64::from(size - 1) + max / 2) / max) as u32
+        };
+        self.pointer
+            .map(|(x, y)| (pixel(x, self.screen.0), pixel(y, self.screen.1)))
+    }
+
+    /// The topmost visible surface under a pixel.
+    pub(crate) fn surface_at(&self, x: u32, y: u32) -> Option<u32> {
+        self.surfaces
+            .iter()
+            .rev()
+            .find(|s| {
+                s.pixels.is_some()
+                    && self.shown(s.owner.uid)
+                    && x >= s.at.x
+                    && y >= s.at.y
+                    && x - s.at.x < s.at.width
+                    && y - s.at.y < s.at.height
+            })
+            .map(|s| s.id)
+    }
+
+    /// Pressing on a surface raises and focuses it; pressing elsewhere removes focus.
+    pub(crate) fn focus_on(&mut self, id: Option<u32>) {
+        let raisable = |s: &Surface| Some(s.id) == id && Some(s.owner.uid) != self.home;
+        if let Some(index) = self.surfaces.iter().position(raisable)
+            && index + 1 != self.surfaces.len()
+        {
+            let surface = self.surfaces.remove(index);
+            self.damage.push(surface.at);
+            self.surfaces.push(surface);
+            self.restack();
+        }
+        if self.focus == id {
+            return;
+        }
+        for (surface, focused) in [(self.focus, false), (id, true)] {
+            if let Some(surface) = surface {
+                self.send(surface, Event::Focus { surface, focused });
+            }
+        }
+        self.focus = id;
+    }
+
+    pub(crate) fn button(&mut self, pressed: bool) {
+        let Some((x, y)) = self.cursor() else { return };
+        let target = if pressed {
+            let under = self.surface_at(x, y);
+            self.focus_on(under);
+            self.grab = under;
+            under
+        } else {
+            self.grab.take()
+        };
+        let Some(id) = target else { return };
+        let Some(at) = self.surfaces.iter().find(|s| s.id == id).map(|s| s.at) else {
+            return;
+        };
+        // A release may happen outside the surface.
+        let event = Event::Button {
+            surface: id,
+            x: i64::from(x) as i32 - at.x as i32,
+            y: i64::from(y) as i32 - at.y as i32,
+            pressed,
+        };
+        self.send(id, event);
+    }
+
+    pub(crate) fn damage_pointer(&mut self) {
+        if let Some((x, y)) = self.cursor() {
+            self.damage.push(Placement {
+                x,
+                y,
+                width: POINTER_SIZE.0,
+                height: POINTER_SIZE.1,
+            });
+        }
+    }
+
+    /// Tells the pressed surface where the pointer is now.
+    pub(crate) fn drag(&mut self) {
+        let Some(((x, y), id)) = self.cursor().zip(self.grab) else {
+            return;
+        };
+        let Some(surface) = self.surfaces.iter().find(|s| s.id == id) else {
+            return;
+        };
+        let event = Event::Motion {
+            surface: id,
+            x: x as i32 - surface.at.x as i32,
+            y: y as i32 - surface.at.y as i32,
+        };
+        let queue = self.events.entry(surface.owner).or_default();
+        // Every position matters to a drawing, but not once the client lags far behind.
+        if queue.len() >= BACKLOG
+            && matches!(queue.back(), Some(Event::Motion { surface, .. }) if *surface == id)
+        {
+            queue.pop_back();
+        }
+        self.send(id, event);
+    }
+
+    /// Routes input. Returns whether the screen changed.
+    pub fn input(&mut self, event: InputEvent) -> bool {
+        match event {
+            InputEvent::Pointer { x, y } => {
+                self.damage_pointer();
+                self.pointer = Some((x, y));
+                self.damage_pointer();
+                self.drag();
+                true
+            }
+            InputEvent::Key {
+                code: BUTTON,
+                value,
+            } if value != 2 => {
+                self.button(value == 1);
+                true
+            }
+            InputEvent::Key { code, value } => {
+                if let Some(surface) = self.focus.filter(|_| code < FIRST_BUTTON) {
+                    self.send(
+                        surface,
+                        Event::Key {
+                            surface,
+                            code,
+                            value,
+                        },
+                    );
+                }
+                false
+            }
+        }
+    }
+}

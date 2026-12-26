@@ -33,6 +33,7 @@ Method arguments and return values are serde types encoded into `body`.
 - The caller is identified by kernel credentials (`SO_PEERCRED`: PID, UID, GID), recorded at
   connect time. Authorize by UID or GID; a PID can be reused.
 - The socket file mode decides who may connect.
+- Services give an application at most 8 connections, and all applications together 32.
 - At most 64 connections by default, 16 per user; a stalled or idle one is closed after 30 s.
 - A client is unusable after a transport or protocol error, so a late reply is never misread.
 - A request may carry up to 4 open files (`SCM_RIGHTS`), attached to its frame. More closes the
@@ -55,13 +56,17 @@ in `/run/rd`, and clients look names up there.
 | `rustdroid.manager` | `Register`, `Lookup`, `List` |
 | `rustdroid.log` | `Write` |
 | `rustdroid.config` | `Get`, `Set` |
-| `rustdroid.events` | `Publish`, `Since`, `Wait` |
+| `rustdroid.events` | `Publish`, `Since` |
 | `rustdroid.hello` | `Greet` |
-| `rustdroid.window` | `Info`, `Create`, `Commit` (a changed area), `Destroy`, `NextEvents` |
+| `rustdroid.window` | `Info`, `Create`, `Commit` (a changed area), `Destroy`, `NextEvents`, `SetForeground`, `Poll` (without waiting) |
 | `rustdroid.storage` | `Volumes` |
 | `rustdroid.network` | `Interfaces` |
+| `rustdroid.apps` | `Open`, `Home`, `List`, `Current`, `Stop` |
+| `rustdroid.permissions` | `Request`, `Status`, `Check`, `Set` (Settings), `Wait`, `Decide` (dialog), `List` |
+| `rustdroid.init` (socket `init.sock`) | `Start`, `Stop`, `Running` |
+| `rustdroid.packages` | `Install` (with the package file), `Remove`, `List` |
 
-Definitions are in `crates/rd-interfaces`; each is at version 1.
+Definitions are in `crates/rd-interfaces`; `window` is at version 4, `events` and `apps` at 3, `permissions` and `packages` at 2, the rest at 1.
 
 `NextEvent` holds the call for up to a second until there is an event. A surface belongs to the
 process that created it and goes away when that process exits.

@@ -4,7 +4,7 @@
 fn main() -> std::io::Result<()> {
     use rd_interfaces::manager::{List, Lookup, Register, SOCKET};
     use rd_ipc_core::{CallError, Method, dispatch};
-    use rd_system_services::{Registry, may_register};
+    use rd_system_services::{Registry, may_register, require_system};
     use std::os::unix::net::UnixStream;
     use std::sync::Mutex;
     use std::time::Duration;
@@ -39,7 +39,10 @@ fn main() -> std::io::Result<()> {
                 registry.register(entry, &alive)
             }),
             Lookup::ID => dispatch::<Lookup>(request, |name| Ok(registry.lookup(&name, &alive))),
-            _ => dispatch::<List>(request, |()| Ok(registry.list(&alive))),
+            _ => dispatch::<List>(request, |()| {
+                require_system(peer.uid, own_uid)?;
+                Ok(registry.list(&alive))
+            }),
         }
     })
 }

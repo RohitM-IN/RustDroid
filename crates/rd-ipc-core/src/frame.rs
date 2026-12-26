@@ -1,3 +1,5 @@
+//! A message on the wire: its length, then its bytes.
+
 use crate::{FrameError, Message, decode_body, encode_body};
 use std::io::{self, Read, Write};
 

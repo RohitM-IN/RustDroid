@@ -1,0 +1,4 @@
+# Sketch is shipped as a package, installed like any other application.
+id = "com.rustdroid.sketch"
+name = "Sketch"
+version = 1

@@ -13,5 +13,4 @@ rd-interfaces.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 rd-buffer.workspace = true
-rd-ipc-core.workspace = true
 rd-service.workspace = true

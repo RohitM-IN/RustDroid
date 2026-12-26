@@ -1,3 +1,5 @@
+//! Typed methods, so that a call's arguments and reply are checked by the compiler.
+
 use crate::{CallError, Request, decode_body, encode_body};
 use serde::Serialize;
 use serde::de::DeserializeOwned;

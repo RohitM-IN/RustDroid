@@ -1,0 +1,125 @@
+//! Which applications are running and which one is on screen. No I/O, so it can be tested.
+
+use rd_interfaces::apps::SETTINGS;
+use rd_interfaces::ids;
+use std::collections::BTreeMap;
+use std::time::{Duration, Instant};
+
+/// An application left this long in the background is stopped.
+pub const BACKGROUND_LIMIT: Duration = Duration::from_secs(5 * 60);
+
+struct App {
+    uid: u32,
+    /// When it left the screen, if it has.
+    left: Option<Instant>,
+}
+
+/// Settings is part of the system: always running, so only ever shown or hidden.
+#[derive(Default)]
+pub struct Apps {
+    running: BTreeMap<String, App>,
+    foreground: Option<String>,
+}
+
+impl Apps {
+    /// The user whose windows belong on screen, if any application's do.
+    pub fn foreground_uid(&self) -> Option<u32> {
+        match self.foreground.as_deref()? {
+            SETTINGS => Some(ids::SETTINGS),
+            id => self.running.get(id).map(|a| a.uid),
+        }
+    }
+
+    /// The application on screen.
+    pub fn foreground(&self) -> Option<&str> {
+        self.foreground.as_deref()
+    }
+
+    /// Puts an application, which is running as `uid`, on screen.
+    pub fn open(&mut self, id: &str, uid: u32, now: Instant) {
+        self.home(now);
+        if id != SETTINGS {
+            self.running.insert(id.into(), App { uid, left: None });
+        }
+        self.foreground = Some(id.into());
+    }
+
+    /// Sends whatever is on screen to the background.
+    pub fn home(&mut self, now: Instant) {
+        if let Some(id) = self.foreground.take()
+            && let Some(app) = self.running.get_mut(&id)
+        {
+            app.left = Some(now);
+        }
+    }
+
+    /// Takes in what is really running and installed, and returns what should be stopped.
+    pub fn reconcile(
+        &mut self,
+        running: &[String],
+        installed: &[String],
+        now: Instant,
+    ) -> Vec<String> {
+        // Those that exited by themselves.
+        self.running.retain(|id, _| running.contains(id));
+        let expired = |app: &App| {
+            app.left
+                .is_some_and(|left| now.duration_since(left) >= BACKGROUND_LIMIT)
+        };
+        let stop: Vec<String> = running
+            .iter()
+            .filter(|&id| !installed.contains(id) || self.running.get(id).is_none_or(expired))
+            .cloned()
+            .collect();
+        self.running.retain(|id, _| !stop.contains(id));
+        if let Some(id) = &self.foreground
+            && id != SETTINGS
+            && !self.running.contains_key(id)
+        {
+            self.foreground = None;
+        }
+        stop
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ids_of(list: &[&str]) -> Vec<String> {
+        list.iter().map(|&s| s.to_owned()).collect()
+    }
+
+    #[test]
+    fn one_application_is_on_screen_and_the_others_wait() {
+        let now = Instant::now();
+        let mut apps = Apps::default();
+        apps.open("a.a", 10_100, now);
+        assert_eq!(apps.foreground_uid(), Some(10_100));
+        apps.open(SETTINGS, ids::SETTINGS, now);
+        assert_eq!(apps.foreground_uid(), Some(ids::SETTINGS));
+        apps.home(now);
+        assert_eq!(apps.foreground_uid(), None);
+
+        let both = ids_of(&["a.a"]);
+        assert!(apps.reconcile(&both, &both, now).is_empty());
+        let later = now + BACKGROUND_LIMIT;
+        assert_eq!(apps.reconcile(&both, &both, later), both);
+    }
+
+    #[test]
+    fn exited_and_removed_applications_are_forgotten() {
+        let now = Instant::now();
+        let mut apps = Apps::default();
+        apps.open("a.a", 10_100, now);
+        assert!(apps.reconcile(&[], &ids_of(&["a.a"]), now).is_empty());
+        assert_eq!(apps.foreground_uid(), None);
+
+        apps.open("a.a", 10_100, now);
+        let running = ids_of(&["a.a"]);
+        assert_eq!(apps.reconcile(&running, &[], now), running);
+        assert_eq!(apps.foreground_uid(), None);
+        // Left over from before the manager restarted: nobody knows it, so it goes.
+        assert_eq!(apps.reconcile(&running, &running, now), running);
+    }
+}

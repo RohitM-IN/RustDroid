@@ -1,3 +1,5 @@
+//! The requests and replies that are exchanged.
+
 use crate::DecodeError;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};

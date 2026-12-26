@@ -19,8 +19,10 @@ Prefix each with `docker compose run --rm dev`.
 | `scripts/qemu.sh` | Boots on the serial console (exit: Ctrl+A, X) |
 | `scripts/test-qemu.sh restart` | 60 s boot test: calls between services, crash recovery |
 | `scripts/test-qemu.sh shutdown` | Boot test ending in an orderly power off |
-| `scripts/test-qemu.sh persist` | Two boots: configuration survives |
-| `scripts/test-qemu.sh hardware` | Uses the launcher, settings and the sketch app through QMP; saves screenshots to `dist/screens/` |
+| `scripts/test-qemu.sh persist` | Two boots: configuration and an installed package survive |
+| `scripts/test-qemu.sh hardware` | Uses the launcher, settings, applications, permission dialog and sandbox through QMP; saves screenshots to `dist/screens/` |
+| `scripts/test-qemu.sh sdk` | Builds [examples/tally](../examples/tally/), boots with it installed and uses it |
+| `scripts/app.sh DIR [run]` | Builds and packs an application, and boots with it ([PACKAGES.md](PACKAGES.md#writing-one)) |
 | `scripts/test-qemu.sh soak` | 10 min stability test |
 
 `scripts/build.sh` uses 8 parallel jobs; override with `-e JOBS=4` on `docker compose run` if
@@ -41,7 +43,7 @@ it, QEMU emulates the processor and the system is about ten times slower.
 docker compose run --rm -e RD_VNC=1 --publish 127.0.0.1:5999:5900 dev scripts/qemu.sh
 ```
 
-Then point a VNC viewer at `localhost:5999`. The home screen offers Settings and Sketch. There is no password, so keep the port bound to
+Then point a VNC viewer at `localhost:5999`. The home screen offers Settings and Sketch, with a Home bar along the bottom. There is no password, so keep the port bound to
 `127.0.0.1`.
 
 ## Build time

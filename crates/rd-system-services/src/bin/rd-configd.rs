@@ -2,8 +2,9 @@
 
 #[cfg(target_os = "linux")]
 fn main() -> std::io::Result<()> {
-    use rd_interfaces::config::{Get, NAME, Set};
+    use rd_interfaces::config::{Get, NAME, Set, THEME};
     use rd_ipc_core::{CallError, Method, dispatch};
+    use rd_service::is_system;
     use rd_system_services::{Config, require_system};
     use std::sync::Mutex;
 
@@ -34,7 +35,7 @@ fn main() -> std::io::Result<()> {
     let state = Mutex::new((config, changes));
     let own_uid = nix::unistd::getuid().as_raw();
 
-    rd_service::publish(NAME, move |peer, request| {
+    rd_service::publish_to_apps(NAME, move |peer, request, _| {
         let mut state = state
             .lock()
             .map_err(|_| CallError::Failed("poisoned".into()))?;
@@ -50,7 +51,12 @@ fn main() -> std::io::Result<()> {
                 }
                 Ok(())
             }),
-            _ => dispatch::<Get>(request, |key| Ok(state.0.get(&key))),
+            _ => dispatch::<Get>(request, |key| {
+                if !is_system(peer.uid) && key != THEME {
+                    return Err(CallError::PermissionDenied);
+                }
+                Ok(state.0.get(&key))
+            }),
         }
     })
 }

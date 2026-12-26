@@ -3,14 +3,24 @@
 mod paint;
 pub use paint::Ink;
 pub mod theme;
+
+/// Runs a program's time on screen for ever. A session ends when the compositor or another
+/// service it needs goes away; the next one opens a new window. `tag` names the program in logs.
+pub fn keep_running<E: std::fmt::Display>(
+    tag: &str,
+    mut session: impl FnMut() -> Result<std::convert::Infallible, E>,
+) -> ! {
+    loop {
+        let Err(error) = session();
+        println!("[{tag}] waiting: {error}");
+        std::thread::sleep(std::time::Duration::from_secs(1));
+    }
+}
 #[cfg(target_os = "linux")]
 mod window;
 
 #[cfg(target_os = "linux")]
-pub use window::{OpenWatch, Window, request_open, wait_open, watch_open};
-
-/// Events topic on which the launcher asks an application to show itself.
-pub const OPEN_TOPIC: &str = "ui.open";
+pub use window::Window;
 
 pub const REGULAR: &str = "/usr/share/rustdroid/font-regular.otf";
 pub const SEMIBOLD: &str = "/usr/share/rustdroid/font-semibold.otf";
@@ -144,6 +154,20 @@ impl Canvas {
         }
     }
 
+    /// Copies another canvas so that its top left corner is at `x`, `y`, keeping to the rows
+    /// from `top` up to `bottom`. `y` may be above the canvas.
+    pub fn blit(&mut self, from: &Canvas, x: u32, y: i32, top: u32, bottom: u32) {
+        let width = from.width.min(self.width.saturating_sub(x)) as usize * 4;
+        let first = i64::from(top).max(i64::from(y));
+        let last = i64::from(bottom.min(self.height)).min(i64::from(y) + i64::from(from.height));
+        for row in first..last {
+            let source = (row - i64::from(y)) as usize * from.width as usize * 4;
+            let target = (row as usize * self.width as usize + x as usize) * 4;
+            self.pixels[target..target + width]
+                .copy_from_slice(&from.pixels[source..source + width]);
+        }
+    }
+
     /// The colour of a pixel on the canvas.
     pub fn colour_at(&self, x: u32, y: u32) -> u32 {
         let at = (y as usize * self.width as usize + x as usize) * 4;
@@ -152,9 +176,15 @@ impl Canvas {
     }
 
     pub fn fill(&mut self, rect: Rect, rgb: u32) {
+        let right = rect.x.saturating_add(rect.width).min(self.width) as usize;
+        let [b, g, r, _] = rgb.to_le_bytes();
         for y in rect.y..rect.y.saturating_add(rect.height).min(self.height) {
-            for x in rect.x..rect.x.saturating_add(rect.width).min(self.width) {
-                self.paint(x.into(), y.into(), rgb, 255);
+            let row = y as usize * self.width as usize;
+            let (start, end) = (row + rect.x as usize, row + right);
+            if start < end {
+                for pixel in self.pixels[start * 4..end * 4].chunks_exact_mut(4) {
+                    pixel[..3].copy_from_slice(&[b, g, r]);
+                }
             }
         }
     }
@@ -181,6 +211,15 @@ impl Canvas {
             pen += glyph.advance_width;
         }
     }
+}
+
+/// The screen these layouts are made for, in pixels.
+pub const SCREEN: (u32, u32) = (720, 1440);
+
+/// Text centred on `x`.
+pub fn centred(canvas: &mut Canvas, font: &Font, text: &str, x: u32, y: u32, size: f32, rgb: u32) {
+    let left = x.saturating_sub(font.width(text, size) / 2);
+    canvas.text(font, text, left, y, size, rgb);
 }
 
 #[cfg(test)]

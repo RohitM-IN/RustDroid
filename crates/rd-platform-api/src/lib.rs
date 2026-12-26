@@ -46,6 +46,9 @@ pub trait Platform {
     /// Mounts the data partition. `Ok(false)` if the machine has none.
     fn mount_data(&self, device: &str, target: &str) -> io::Result<bool>;
 
+    /// Lets programs run from a directory of a partition that otherwise allows none.
+    fn allow_programs(&self, directory: &str) -> io::Result<()>;
+
     fn unmount(&self, target: &str) -> io::Result<()>;
 
     /// Collects every child that has exited, including adopted orphans, without blocking.

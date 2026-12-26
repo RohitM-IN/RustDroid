@@ -1,0 +1,44 @@
+//! User IDs of the system services. Applications will start at [`ids::FIRST_APP`].
+
+/// Primary group of every system service; it may create sockets in the runtime directory.
+pub const SERVICE_GROUP: u32 = 900;
+pub const MANAGER: u32 = 900;
+pub const LOG: u32 = 901;
+pub const CONFIG: u32 = 902;
+pub const EVENTS: u32 = 903;
+pub const HELLO: u32 = 904;
+pub const PROBE: u32 = 905;
+pub const COMPOSITOR: u32 = 906;
+pub const STORAGE: u32 = 908;
+pub const NETWORK: u32 = 909;
+pub const LAUNCHER: u32 = 910;
+pub const SETTINGS: u32 = 911;
+pub const PACKAGES: u32 = 912;
+pub const APPS: u32 = 913;
+pub const BAR: u32 = 914;
+pub const PERMISSIONS: u32 = 915;
+pub const DIALOG: u32 = 916;
+pub const FIRST_APP: u32 = 10_000;
+/// Installed applications start here; those below are shipped with the system.
+pub const FIRST_INSTALLED: u32 = 10_100;
+
+pub fn is_system(uid: u32) -> bool {
+    uid == 0 || (MANAGER..1000).contains(&uid)
+}
+
+/// The only user, besides root, that may register a service name.
+pub fn owner(name: &str) -> Option<u32> {
+    match name {
+        super::log::NAME => Some(LOG),
+        super::config::NAME => Some(CONFIG),
+        super::events::NAME => Some(EVENTS),
+        super::hello::NAME => Some(HELLO),
+        super::window::NAME => Some(COMPOSITOR),
+        super::storage::NAME => Some(STORAGE),
+        super::network::NAME => Some(NETWORK),
+        super::packages::NAME => Some(PACKAGES),
+        super::apps::NAME => Some(APPS),
+        super::permissions::NAME => Some(PERMISSIONS),
+        _ => None,
+    }
+}

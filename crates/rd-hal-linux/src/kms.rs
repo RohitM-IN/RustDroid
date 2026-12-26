@@ -154,7 +154,25 @@ fn blit(frame: &mut [u8], info: DisplayInfo, area: Placement, layer: &Layer) {
         let from =
             ((y - layer.y) as usize * layer.width as usize + (shared.x - layer.x) as usize) * 4;
         let to = y as usize * info.stride as usize + shared.x as usize * 4;
-        frame[to..to + length].copy_from_slice(&layer.pixels[from..from + length]);
+        let (under, over) = (
+            &mut frame[to..to + length],
+            &layer.pixels[from..from + length],
+        );
+        if layer.blend {
+            mix(under, over);
+        } else {
+            under.copy_from_slice(over);
+        }
+    }
+}
+
+/// Lays translucent pixels over opaque ones.
+fn mix(under: &mut [u8], over: &[u8]) {
+    for (target, pixel) in under.chunks_exact_mut(4).zip(over.chunks_exact(4)) {
+        let alpha = u32::from(pixel[3]);
+        for (t, &p) in target.iter_mut().zip(&pixel[..3]) {
+            *t = ((u32::from(p) * alpha + u32::from(*t) * (255 - alpha) + 127) / 255) as u8;
+        }
     }
 }
 
@@ -287,6 +305,7 @@ mod tests {
             width: 2,
             height: 2,
             pixels: vec![1; 16].into(),
+            blend: false,
         };
         let mut frame = [0; 16];
         blit(&mut frame, info, screen(info), &layer(1, 1));
@@ -306,5 +325,12 @@ mod tests {
         blit(&mut frame, info, corner, &layer(0, 0));
         assert_eq!(frame[4..8], [1; 4]);
         assert_eq!(frame.iter().filter(|&&b| b != 0).count(), 4);
+    }
+
+    #[test]
+    fn translucent_layers_show_what_is_beneath() {
+        let mut under = [200, 200, 200, 0].repeat(3);
+        mix(&mut under, &[0, 0, 0, 0, 0, 0, 0, 255, 0, 0, 0, 128]);
+        assert_eq!(under, [200, 200, 200, 0, 0, 0, 0, 0, 100, 100, 100, 0]);
     }
 }

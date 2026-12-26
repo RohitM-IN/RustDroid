@@ -6,13 +6,43 @@ TARGET_DIR="${1:?Missing Buildroot target directory}"
 BIN_DIR="${CARGO_TARGET_DIR:?}/x86_64-unknown-linux-musl/release"
 OVERLAY=/src/board/qemu-x86_64/rootfs-overlay
 
-for bin in rd-init rd-servicemanager rd-logd rd-configd rd-eventd rd-hello-service rd-probe rd-compositor rd-sketch rd-launcher rd-settings rd-storaged rd-netd; do
+source /src/scripts/programs.sh
+for bin in "${SYSTEM_PROGRAMS[@]}"; do
     install -D -m 0755 "$BIN_DIR/$bin" "$TARGET_DIR/usr/bin/$bin"
 done
 
 # Replace, so that removed service files do not linger in the image.
 rm -rf "$TARGET_DIR/etc/rustdroid"
 cp -r "$OVERLAY/etc/rustdroid" "$TARGET_DIR/etc/rustdroid"
+
+# Applications that come with the system, as packages. Their key is made for this image.
+BUNDLED="$TARGET_DIR/usr/share/rustdroid/apps"
+rm -rf "$BUNDLED" "$TARGET_DIR/usr/bin/rd-sketch" "$TARGET_DIR/usr/bin/rd-demo"
+mkdir -p "$BUNDLED"
+SYSTEM=$(mktemp -d)
+"$BIN_DIR/rd-pack" keygen "$SYSTEM.key" >/dev/null
+for app in "${BUNDLED_APPS[@]}"; do
+    IFS=: read -r program name <<<"$app"
+    cp "/src/crates/$program/manifest.toml" "$SYSTEM/manifest.toml"
+    cp "$BIN_DIR/$program" "$SYSTEM/app"
+    "$BIN_DIR/rd-pack" build "$SYSTEM" "$SYSTEM.key" "$BUNDLED/$name.rdpkg"
+done
+rm -rf "$SYSTEM" "$SYSTEM.key"
+
+# Packages for the boot test to install: two versions, and one signed by somebody else.
+TEST=$(mktemp -d)
+PACKAGES="$TARGET_DIR/usr/share/rustdroid/test-packages"
+rm -rf "$PACKAGES"
+mkdir -p "$PACKAGES" "$TEST/app"
+cp "$BIN_DIR/rd-probe-app" "$TEST/app/app"
+"$BIN_DIR/rd-pack" keygen "$TEST/key" >/dev/null
+"$BIN_DIR/rd-pack" keygen "$TEST/other" >/dev/null
+for package in v1:1:key v2:2:key stranger:3:other; do
+    IFS=: read -r name version key <<<"$package"
+    printf 'id = "org.example.test"\nname = "Test"\nversion = %s\n' "$version" >"$TEST/app/manifest.toml"
+    "$BIN_DIR/rd-pack" build "$TEST/app" "$TEST/$key" "$PACKAGES/$name.rdpkg"
+done
+rm -rf "$TEST"
 
 # The font, and the licence that must travel with it.
 rm -f "$TARGET_DIR"/usr/share/rustdroid/font*

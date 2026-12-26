@@ -9,9 +9,10 @@ case $MODE in
     restart)  DURATION=60;  ARGS=(--test restart) ;;
     shutdown) DURATION=90;  ARGS=(--test shutdown); EXPECTED=0 ;;
     soak)     DURATION=600; ARGS=() ;;
-    hardware) DURATION=90;  ARGS=(); EXPECTED=0 ;;
+    hardware) DURATION=360; ARGS=(--test hardware); EXPECTED=0 ;;
     persist)  DURATION=90;  ARGS=(--test persist); EXPECTED=0 ;;
-    *) echo "usage: $0 [restart|shutdown|persist|hardware|soak]"; exit 2 ;;
+    sdk)      DURATION=300; ARGS=(); EXPECTED=0 ;;
+    *) echo "usage: $0 [restart|shutdown|persist|hardware|sdk|soak]"; exit 2 ;;
 esac
 LOG="dist/qemu-$MODE.log"
 
@@ -25,12 +26,15 @@ starts() { count "[SUPERVISOR] Started $1 "; }
 
 echo "[TEST] $MODE: running QEMU for up to ${DURATION}s"
 STATUS=0
-if [[ $MODE == hardware ]]; then
+if [[ $MODE == hardware || $MODE == sdk ]]; then
     export RD_QMP="unix:/tmp/rd-qmp,server,nowait"
     rm -f "$LOG"
-    timeout "$DURATION" scripts/qemu.sh </dev/null >"$LOG" 2>&1 &
+    BOOT=(scripts/qemu.sh)
+    # Builds the sample application first, and boots with it installed. A key for this run only.
+    [[ $MODE == sdk ]] && BOOT=(env RD_KEY="$(mktemp -u)" scripts/app.sh examples/tally run)
+    timeout "$DURATION" "${BOOT[@]}" "${ARGS[@]}" </dev/null >"$LOG" 2>&1 &
     QEMU=$!
-    scripts/hardware-test.py "$LOG" /tmp/rd-qmp || { kill "$QEMU"; fail "hardware"; }
+    "scripts/$MODE-test.py" "$LOG" /tmp/rd-qmp || { kill "$QEMU"; fail "$MODE"; }
     wait "$QEMU" || STATUS=$?
 else
     timeout "$DURATION" scripts/qemu.sh "${ARGS[@]}" </dev/null >"$LOG" 2>&1 || STATUS=$?
@@ -39,6 +43,7 @@ fi
 if [[ $MODE == persist ]]; then
     ((STATUS == 0)) || fail "first boot ended with status $STATUS"
     (($(count "[PROBE] boot.count = 1") == 1)) || fail "first boot did not count"
+    (($(count "[PROBE] packages: installed version 1 as uid 10102") == 1)) || fail "package not installed"
     STATUS=0
     timeout "$DURATION" scripts/qemu.sh "${ARGS[@]}" </dev/null >"$LOG" 2>&1 || STATUS=$?
 fi
@@ -51,12 +56,12 @@ fi
 (($(count "[PROBE] ok #1:") >= 1)) || fail "services could not call each other"
 (($(count "hello, probe; os=RustDroid; events=1") >= 1)) || fail "unexpected replies"
 (($(count "[LOG] Info") >= 1)) || fail "nothing reached the log service"
+(($(count "[APP-PROBE] allowed [], surfaces 2, connections 8") >= 1)) || fail "an application was not held back"
 (($(count "[BOOT] Data partition mounted") == 1)) || fail "data partition not mounted"
 (($(count "uid 901)") >= 1)) || fail "services not unprivileged"
 
-SERVICES=(rd-servicemanager rd-logd rd-configd rd-eventd rd-hello-service rd-probe
-          rd-compositor rd-storaged rd-netd
-          rd-sketch rd-launcher rd-settings)
+# Every service of the image; each has a file named after it.
+mapfile -t SERVICES < <(cd board/qemu-x86_64/rootfs-overlay/etc/rustdroid/services && ls *.toml | sed 's/\.toml$//')
 case $MODE in
     restart)
         (($(starts rd-hello-service) >= 2)) || fail "hello service was not restarted"
@@ -75,6 +80,9 @@ case $MODE in
         ;;
     persist)
         (($(count "[PROBE] boot.count = 2") == 1)) || fail "configuration was not kept"
+        (($(count "[PROBE] packages: kept version 1 as uid 10102") == 1)) || fail "package was not kept"
+        (($(count "[PROBE] packages: updated to 2, downgrade refused true, stranger refused true, 0 left") == 1)) ||
+            fail "package update or removal"
         ;;
     soak)
         for service in "${SERVICES[@]}"; do

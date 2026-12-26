@@ -26,7 +26,7 @@ Linux kernel and hardware
 
 A layer depends only on layers below it. Framework crates reach services through IPC.
 
-## What exists today (v0.4)
+## What exists today
 
 ```text
 QEMU x86-64
@@ -40,12 +40,19 @@ QEMU x86-64
             ├── rd-compositor      owns screen and input; windows
             ├── rd-storaged        space on volumes
             ├── rd-netd            network interface list
+            ├── rd-packaged        installs, updates and removes packages
+            ├── rd-appmanager      opens applications and keeps one on screen
+            ├── rd-bar             the Home bar, above everything
+            ├── rd-permissiond     what each application may see
+            ├── rd-dialog          asks the user, above the application
             ├── rd-hello-service   example service
             ├── rd-launcher        home screen
             ├── rd-settings        system information and theme
-            ├── rd-sketch          full screen drawing application, opened from the launcher
-            └── rd-probe           calls all of the above; used by the boot tests
+            ├── rd-probe           calls all of the above; used by the boot tests
+            └── rd-probe-app       tries, as an application, what applications may not
 ```
+
+Each crate has a `README.md` saying what is in it.
 
 | Crate | Role |
 |---|---|
@@ -63,10 +70,19 @@ QEMU x86-64
 | `rd-hal-linux` | Linux implementations over sysfs and device files |
 | `rd-hal-services` | Storage and network daemons |
 | `rd-compositor` | Window manager and `rustdroid.window` |
-| `rd-sketch` | Drawing application |
+| `rd-sketch` | Drawing application, shipped as a package |
+| `rd-packaged` | Package service |
+| `rd-appmanager` | Application manager |
+| `rd-permissiond` | Permission service |
+| `rd-sandbox` | Shuts an application in before running it |
+| `rd-info` | Device info, an application that needs permissions |
+| `rd-package` | Application package format and `rd-pack` ([PACKAGES.md](PACKAGES.md)) |
+| `rd-sdk` | What an application is written against |
 | `rd-ui` | Text, rectangles and windows for applications |
-| `rd-apps` | Launcher and settings |
-| `rd-hello-service` | Example service and probe client |
+| `rd-settings-*` | The sections of Settings ([STRUCTURE-PLAN.md](STRUCTURE-PLAN.md)) |
+| `rd-launcher`, `rd-bar`, `rd-dialog`, `rd-settings` | The system's screens, one crate and process each |
+| `rd-hello-service` | Example service |
+| `rd-probe` | Programs the boot tests use |
 
 Buildroot also provides BusyBox and a C library in the initramfs. RustDroid binaries are static and
 do not use them, except that `rd-probe` runs BusyBox `poweroff` in the shutdown test.
@@ -83,10 +99,56 @@ do not use them, except that `rd-probe` runs BusyBox `poweroff` in the shutdown 
 Only the compositor reaches the screen and input devices. It gives each event to one window: the
 one pressed, or for keys the focused one.
 
-## Opening applications
+## Applications
 
-The launcher publishes the application's name on the `ui.open` event topic. The application, already
-running, then creates its window. Init starts every process; there is no application manager yet.
+The launcher asks `rd-appmanager` to open an application. The manager has init start it, if it is
+not running, and tells the compositor whose windows are in the foreground; all other application
+windows are hidden. The Home bar, which nothing can cover, sends the foreground one to the
+background, and it is stopped after five minutes there.
+
+Init starts applications for the manager over a socket only the manager and root can open. It is
+given an ID and nothing else: the program and user come from what is installed. Applications are
+not restarted when they exit. `/data/apps` is the one part of the data partition that may hold
+programs, and only the package service can write to it.
+
+An application may see the network list or storage figures only if its manifest declares the
+permission and the user allows it. It asks `rd-permissiond`, which has `rd-dialog` put the question
+while the application is on screen; the network and storage services check the answer on every
+call.
+
+The question is a card over the dimmed application, which can be neither seen clearly nor touched
+until it is answered. The compositor blends this one window with what is beneath; applications'
+windows are always opaque.
+
+The dialog offers Allow always, Allow one time and Don't allow. One time lasts until the
+application has been off screen for a minute, or the device restarts. After one refusal the
+application may ask again; after two, only Settings can change it. Lasting decisions are kept by
+user ID on the data partition.
+
+## Sandbox
+
+Init runs every installed application through `rd-sandbox`, which as root builds a new file tree,
+then drops to the application's user and starts the program:
+
+- The tree holds only `/dev/null`, `/usr/share/rustdroid` (fonts), `/run/rd` (service sockets) and
+  `/app` (the installed application), all read-only. There is no `/proc`, `/sys` or `/data`.
+- Mount, network, IPC and host name namespaces of its own, so no network interfaces to reach.
+- Limits of 64 open files, 64 processes and 512 MiB of address space; no core dumps.
+- A seccomp allowlist, with `no_new_privs`. Only Unix sockets can be made. Any other system call
+  ends the process.
+
+Applications have no private storage yet.
+
+Settings is part of the system: it always runs, and is shown and hidden like an application. Its
+pages are Network & internet, Apps (permissions, force stop, uninstall), Privacy (permissions by
+kind), Storage, Display (theme) and About phone, with search over all of them. Applications built
+into the image cannot be uninstalled.
+
+To add a setting, add a `Row` to the page in its section's crate; a new section is a crate of its
+own. Layout, drawing and search follow from that. A page reads nothing until it is opened and is
+dropped when left, only rows on screen are drawn, and each is kept once drawn. Search reads every
+page once, when it is opened.
+Sketch ships as a package that `rd-packaged` installs at boot.
 
 ## Services
 
@@ -100,6 +162,7 @@ after = ["rd-servicemanager"]    # optional: start order only, not readiness
 uid = 901                        # required; 0 is root
 devices = []                     # optional: device nodes handed to this user
 data = false                     # optional: private directory /data/<name>
+shared_data = "apps"             # optional: /data/apps, owned by this user, readable by all
 ```
 
 A service that exits is restarted after 1 s, doubling to 30 s while it keeps failing. On
@@ -107,9 +170,11 @@ A service that exits is restarted after 1 s, doubling to 30 s while it keeps fai
 
 ## Known limits
 
-- Isolation is by user ID only: no namespaces, seccomp or SELinux yet. System services trust
-  each other with configuration and events.
-- Anything may read configuration and events; only root or the daemon's user may change them.
+- Only installed applications are sandboxed. System services are separated by user ID alone and
+  trust each other with configuration and events. There is no SELinux.
+- The sandbox has no process namespace or control groups: CPU and total memory are not limited.
+- Services refuse applications unless they admit them: applications may look services up, use
+  windows, read the theme setting, and use what the user has permitted.
 - The root filesystem is in memory; only `/data` (a virtio disk) survives a reboot.
 - Events are polled, and only the latest 256 are kept.
 - Init supervises processes, not health: a hung service is not detected.
@@ -121,6 +186,6 @@ A service that exits is restarted after 1 s, doubling to 30 s while it keeps fai
 | IPC | Event push, per-user limits, Binder-compatible transport |
 | Hardware | Traits per device class, implementations per platform |
 | Graphics | Drawing and text with `tiny-skia` and `fontdue` ([DISPLAY-PLAN.md](DISPLAY-PLAN.md)) |
-| Security | UID per app, namespaces, seccomp, SELinux, signed packages |
-| Packages | Native `.rdpkg` format with signed, rollback-resistant updates |
+| Security | SELinux, control groups, process namespaces |
+| Packages | A screen to install them |
 | Android | AOSP components (ART, framework) behind a compatibility layer |

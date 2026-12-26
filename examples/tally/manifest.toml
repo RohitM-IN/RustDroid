@@ -1,0 +1,4 @@
+id = "com.example.tally"
+name = "Tally"
+version = 1
+permissions = ["storage-info"]

@@ -1,0 +1,22 @@
+[package]
+name = "rd-settings"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+rd-common.workspace = true
+rd-interfaces.workspace = true
+rd-settings-kit.workspace = true
+rd-settings-network.workspace = true
+rd-settings-apps.workspace = true
+rd-settings-privacy.workspace = true
+rd-settings-storage.workspace = true
+rd-settings-display.workspace = true
+rd-ui.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+rd-service.workspace = true

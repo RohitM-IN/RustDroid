@@ -9,11 +9,15 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 cargo build --workspace --release --locked --target "$TARGET"
 
-for bin in rd-init rd-servicemanager rd-logd rd-configd rd-eventd rd-hello-service rd-probe rd-compositor rd-sketch rd-launcher rd-settings rd-storaged rd-netd; do
+source scripts/programs.sh
+for bin in "${SYSTEM_PROGRAMS[@]}" "${BUNDLED_APPS[@]%%:*}"; do
     path="$CARGO_TARGET_DIR/$TARGET/release/$bin"
     if readelf -l "$path" | grep -q INTERP; then
         echo "[FAIL] $bin is dynamically linked"
         exit 1
     fi
 done
+# The sample application is a workspace of its own, as applications outside this repository are.
+cargo fmt --manifest-path examples/tally/Cargo.toml -- --check
+cargo clippy --manifest-path examples/tally/Cargo.toml --locked -- -D warnings
 echo "[PASS] host checks"

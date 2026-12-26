@@ -1,5 +1,0 @@
-# The sketch application; it waits to be opened from the launcher.
-name = "rd-sketch"
-exec = "/usr/bin/rd-sketch"
-uid = 10000
-after = ["rd-compositor", "rd-eventd"]

@@ -1,0 +1,6 @@
+# Runs as an application, to show on every boot test that applications are held back.
+name = "rd-probe-app"
+exec = "/usr/bin/rd-probe-app"
+uid = 10001
+args = ["--service"]
+after = ["rd-compositor", "rd-appmanager", "rd-permissiond", "rd-configd", "rd-eventd", "rd-hello-service", "rd-logd", "rd-netd", "rd-storaged"]

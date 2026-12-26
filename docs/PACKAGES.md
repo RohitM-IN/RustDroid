@@ -1,0 +1,99 @@
+# Application packages
+
+A package (`.rdpkg`) is a tar archive followed by its developer's signature. It is built, signed
+and checked by `crates/rd-package`, and installed by `rd-packaged`. The launcher lists what is
+installed.
+
+## Making one
+
+Put these in a directory:
+
+| Path | Contents |
+|---|---|
+| `manifest.toml` | Who the application is (below) |
+| `app` | The program: a static Linux executable |
+| `assets/` | Optional data files |
+
+```toml
+id = "com.example.notes"    # two or more lowercase parts; never changes
+name = "Notes"              # shown in the launcher, at most 30 characters
+version = 1                 # an update must be higher
+permissions = []            # "network-state", "storage-info"
+```
+
+Then, from the repository:
+
+```sh
+cargo run -p rd-package -- keygen developer.key
+cargo run -p rd-package -- build my-app developer.key notes.rdpkg
+cargo run -p rd-package -- verify notes.rdpkg
+```
+
+Keep `developer.key` secret and backed up, and out of version control. Updates must be signed with
+the same key; a lost key cannot be replaced.
+
+## Format
+
+| Bytes | Field |
+|---|---|
+| n | tar (ustar) archive |
+| 8 | `RDPKG001` |
+| 32 | Developer's Ed25519 public key |
+| 64 | Signature of `rustdroid package 1\0` followed by the archive |
+
+## What is refused
+
+The signature is checked before the archive is read. Developers sign with their own keys, so a
+valid signature identifies the developer and does not make the contents trustworthy:
+
+- Anything but ordinary files: links, devices, directories, long-name and sparse extensions.
+- Paths other than `manifest.toml`, `app` and `assets/...`; `..`, hidden names, over 100 bytes.
+- A path listed twice, or a file that is also another's directory.
+- More than 256 files, or a package over 32 MiB.
+- A missing or invalid manifest, or a program that is not an ELF executable.
+
+## Installing
+
+`rd-packaged` serves `rustdroid.packages`. Only Settings (or root) may install and remove. Settings
+can uninstall; there is no screen for installing. Applications built into the image cannot be
+removed.
+
+- Each application is kept in `/data/apps/<id>/`, readable by all and writable only by the service.
+- It gets a user ID from 10100, kept across updates and never given to another application.
+- An update needs the same developer key and a higher version.
+- Every change is prepared aside and renamed into place in one step. Unfinished work is deleted at
+  the next start.
+
+## Writing one
+
+An application is an ordinary static program that depends on `crates/rd-sdk`: implement `App`
+(how to draw, what a tap does) and pass it to `rd_sdk::run`. The SDK opens the window above the
+Home bar, follows the theme, redraws only when the application's state changes and asks for
+permissions.
+
+[examples/tally](../examples/tally/) is a complete application in a workspace of its own. Copy it,
+change the `id` and `name` in `manifest.toml`, and point the `rd-sdk` dependency at this
+repository. Then, after `scripts/build.sh` has made the system image:
+
+```sh
+# Build and pack: writes dist/tally.rdpkg.
+docker compose run --rm dev scripts/app.sh examples/tally
+# The same, then boot with it installed and see the screen (see BUILDING.md).
+docker compose run --rm -e RD_VNC=1 --publish 127.0.0.1:5999:5900 dev scripts/app.sh examples/tally run
+```
+
+The container sees only this repository, so the application's directory has to be inside it.
+
+The first build makes a developer key, `dist/developer.key` (`RD_KEY` names another). Move it
+somewhere safe for anything you give to others.
+
+`run` attaches the package to that boot, as there is no screen for installing. It stays installed
+on the data partition afterwards. Running it again replaces it, even at the same version; a lower
+version or a different key is refused.
+
+The program runs as `/app/app`, with its assets in `/app/assets`, inside a sandbox
+([ARCHITECTURE.md](ARCHITECTURE.md#sandbox)): it has no other files to read, cannot write any, and
+is ended by a system call the sandbox does not allow. It gets no environment variables.
+
+A permission must be listed in the manifest. Call `Device::ask` when the user does something that
+needs it, and `Device::access` to look without asking. Expect it to be taken away later.
