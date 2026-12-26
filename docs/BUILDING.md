@@ -26,6 +26,15 @@ Prefix each with `docker compose run --rm dev`.
 `scripts/build.sh` uses 8 parallel jobs; override with `-e JOBS=4` on `docker compose run` if
 Docker runs out of memory.
 
+## Seeing the screen
+
+```sh
+docker compose run --rm -e RD_VNC=1 --publish 127.0.0.1:5999:5900 dev scripts/qemu.sh
+```
+
+Then point a VNC viewer at `localhost:5999`. There is no password, so keep the port bound to
+`127.0.0.1`.
+
 ## Build time
 
 Buildroot uses a prebuilt Bootlin cross-toolchain and `ccache`, so it compiles only the kernel,

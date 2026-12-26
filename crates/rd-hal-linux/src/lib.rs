@@ -2,13 +2,16 @@
 //! The sysfs and `/dev` roots are parameters, so that tests can supply their own.
 #![cfg(target_os = "linux")]
 
+mod kms;
+
+pub use kms::Kms;
+
 use nix::sys::statvfs::statvfs;
-use rd_hal::{DisplayHal, InputHal, Key, KeySource, NetworkHal, StorageHal};
-use rd_interfaces::display::DisplayInfo;
+use rd_hal::{InputHal, Key, KeySource, NetworkHal, StorageHal};
 use rd_interfaces::network::Interface;
 use rd_interfaces::storage::Volume;
-use std::fs::{self, File, OpenOptions};
-use std::io::{self, Read, Write};
+use std::fs::{self, File};
+use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 
 fn attribute(path: PathBuf) -> io::Result<String> {
@@ -17,57 +20,6 @@ fn attribute(path: PathBuf) -> io::Result<String> {
 
 fn invalid(what: &str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, what)
-}
-
-/// The legacy framebuffer device, which needs no `ioctl` to draw on.
-pub struct Framebuffer {
-    pub device: PathBuf,
-    pub sysfs: PathBuf,
-}
-
-impl Default for Framebuffer {
-    fn default() -> Self {
-        Self {
-            device: "/dev/fb0".into(),
-            sysfs: "/sys/class/graphics/fb0".into(),
-        }
-    }
-}
-
-impl DisplayHal for Framebuffer {
-    fn info(&self) -> io::Result<DisplayInfo> {
-        let number = |text: &str| text.parse::<u32>().map_err(|_| invalid("framebuffer size"));
-        let size = attribute(self.sysfs.join("virtual_size"))?;
-        let (width, height) = size
-            .split_once(',')
-            .ok_or_else(|| invalid("virtual_size"))?;
-        let info = DisplayInfo {
-            width: number(width)?,
-            height: number(height)?,
-            bits_per_pixel: number(&attribute(self.sysfs.join("bits_per_pixel"))?)?,
-            stride: number(&attribute(self.sysfs.join("stride"))?)?,
-        };
-        // Bounds the buffer `fill` allocates.
-        if info.width > 8192 || info.height > 8192 || info.stride > 8192 * 4 {
-            return Err(invalid("implausible framebuffer size"));
-        }
-        Ok(info)
-    }
-
-    fn fill(&self, rgb: u32) -> io::Result<()> {
-        let info = self.info()?;
-        if info.bits_per_pixel != 32 || info.stride < info.width * 4 {
-            return Err(io::Error::new(
-                io::ErrorKind::Unsupported,
-                "not a 32 bpp screen",
-            ));
-        }
-        // XRGB8888, little-endian.
-        let mut row = rgb.to_le_bytes().repeat(info.width as usize);
-        row.resize(info.stride as usize, 0);
-        let mut screen = OpenOptions::new().write(true).open(&self.device)?;
-        screen.write_all(&row.repeat(info.height as usize))
-    }
 }
 
 /// `struct input_event` on 64-bit Linux: a 16 byte timestamp, type, code and value.
@@ -204,26 +156,6 @@ mod tests {
             fs::write(path, contents).unwrap();
         }
         root
-    }
-
-    #[test]
-    fn framebuffer_is_filled_row_by_row() {
-        let root = directory(
-            "fb",
-            &[
-                ("virtual_size", "2,2\n"),
-                ("bits_per_pixel", "32\n"),
-                ("stride", "12\n"),
-                ("fb", ""),
-            ],
-        );
-        let screen = Framebuffer {
-            device: root.join("fb"),
-            sysfs: root,
-        };
-        screen.fill(0x0011_2233).unwrap();
-        let row = [0x33, 0x22, 0x11, 0, 0x33, 0x22, 0x11, 0, 0, 0, 0, 0];
-        assert_eq!(fs::read(&screen.device).unwrap(), row.repeat(2));
     }
 
     #[test]

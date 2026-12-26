@@ -20,5 +20,8 @@
 | 16 | `signal-hook` for init's signals | Safe API; keeps `unsafe` forbidden |
 | 17 | One user per service; init hands each its device nodes | Least privilege without supplementary groups |
 | 18 | Framebuffer and sysfs before DRM/KMS and netlink | No `ioctl`, so no `unsafe`; enough to define the interfaces |
+| 19 | DRM/KMS through the `drm` crate, replacing the framebuffer | Current, MIT, safe API. Fork and `[patch]` it if we need changes |
+| 20 | Own compositor instead of Smithay | Smithay needs C libraries, which static musl userspace avoids |
+| 21 | `tiny-skia` and `fontdue` instead of Slint | Slint's royalty-free licence excludes embedded systems |
 
 Open: target ARM64 device, and native application format (the manifest format is not fixed).

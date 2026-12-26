@@ -1,5 +1,5 @@
 name = "rd-displayd"
 exec = "/usr/bin/rd-displayd"
 uid = 906
-devices = ["/dev/fb0"]
+devices = ["/dev/dri/card0"]
 after = ["rd-logd"]

@@ -68,7 +68,7 @@ do not use them, except that `rd-probe` runs BusyBox `poweroff` in the shutdown 
 
 | Trait | Linux implementation | Limits |
 |---|---|---|
-| `DisplayHal` | `/dev/fb0` (legacy framebuffer) | 32 bpp; fill only, no buffers or vsync. The compositor will need DRM/KMS |
+| `DisplayHal` | DRM/KMS, two buffers with page flips | One screen at its preferred mode; software drawing; the service offers fill only |
 | `InputHal` | `/dev/input/event*` | Keys and buttons only; no pointer or touch; devices are found at start |
 | `StorageHal` | `statvfs` | Space only |
 | `NetworkHal` | `/sys/class/net` | Read only; nothing is configured |
@@ -107,7 +107,7 @@ A service that exits is restarted after 1 s, doubling to 30 s while it keeps fai
 |---|---|
 | IPC | Event push, per-user limits, Binder-compatible transport |
 | Hardware | Traits per device class, implementations per platform |
-| Graphics | Smithay-based compositor prototype, Slint for first UI |
+| Graphics | Own compositor, `tiny-skia` and `fontdue` ([DISPLAY-PLAN.md](DISPLAY-PLAN.md)) |
 | Security | UID per app, namespaces, seccomp, SELinux, signed packages |
 | Packages | Native `.rdpkg` format with signed, rollback-resistant updates |
 | Android | AOSP components (ART, framework) behind a compatibility layer |
