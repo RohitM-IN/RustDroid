@@ -4,3 +4,11 @@ BR2_TARGET_ROOTFS_CPIO_GZIP=y
 # BR2_TARGET_ROOTFS_EXT2 is not set
 BR2_ROOTFS_POST_BUILD_SCRIPT="/src/scripts/post-build.sh"
 BR2_ROOTFS_POST_IMAGE_SCRIPT=""
+
+# A prebuilt cross-toolchain instead of compiling GCC and the C library.
+BR2_TOOLCHAIN_EXTERNAL=y
+BR2_TOOLCHAIN_EXTERNAL_BOOTLIN=y
+BR2_TOOLCHAIN_EXTERNAL_BOOTLIN_X86_64_GLIBC_STABLE=y
+# Reuses compiled objects across rebuilds.
+BR2_CCACHE=y
+BR2_CCACHE_DIR="/work/ccache"

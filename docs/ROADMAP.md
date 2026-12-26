@@ -35,5 +35,5 @@ interfaces.
 - [x] Init: service files, start order, crash-loop backoff, orderly shutdown
 - [x] QEMU restart and shutdown tests pass
 - [x] Ten-minute stability test passes
-- [ ] Clean rebuild succeeds
+- [x] Clean rebuild succeeds
 - [ ] CI passes on GitHub

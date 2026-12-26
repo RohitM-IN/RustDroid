@@ -24,6 +24,12 @@ Prefix each with `docker compose run --rm dev`.
 `scripts/build.sh` uses 8 parallel jobs; override with `-e JOBS=4` on `docker compose run` if
 Docker runs out of memory.
 
+## Build time
+
+Buildroot uses a prebuilt Bootlin cross-toolchain and `ccache`, so it compiles only the kernel,
+BusyBox and a few host tools. Changing the Buildroot configuration restarts its tree, with `ccache`
+keeping most compiled objects.
+
 ## Output
 
 - `dist/rustdroid-kernel`
