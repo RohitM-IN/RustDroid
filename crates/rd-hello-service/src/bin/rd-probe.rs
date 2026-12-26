@@ -3,8 +3,10 @@
 #[cfg(target_os = "linux")]
 fn main() {
     use rd_interfaces::log::Level;
-    use rd_interfaces::{config, events, hello, network, storage, window};
+    use rd_interfaces::{config, events, hello, network, packages, storage, window};
     use rd_service::{Error, connect, log};
+    use std::fs::File;
+    use std::os::fd::AsFd;
     use std::{thread, time::Duration};
 
     // `--poweroff-after N` asks for shutdown after N successful rounds.
@@ -13,6 +15,8 @@ fn main() {
         .windows(2)
         .find(|pair| pair[0] == "--poweroff-after")
         .and_then(|pair| pair[1].parse().ok());
+    // `--check-packages` installs, updates and removes packages; it needs root.
+    let mut packages_due = args.iter().any(|a| a == "--check-packages");
 
     fn round(number: u64) -> Result<String, Error> {
         let greeting = connect(hello::NAME)?.invoke::<hello::Greet>(&"probe".into())?;
@@ -35,6 +39,41 @@ fn main() {
         let count = previous.and_then(|v| v.parse::<u64>().ok()).unwrap_or(0) + 1;
         client.invoke::<config::Set>(&("boot.count".into(), count.to_string()))?;
         Ok(count)
+    }
+
+    /// Installs on the first boot. On the second, finds it still there, updates it, tries what
+    /// must be refused and removes it.
+    fn check_packages() -> Result<(), Error> {
+        let file = |name: &str| File::open(format!("/usr/share/rustdroid/test-packages/{name}"));
+        let mut client = connect(packages::NAME)?;
+        let install = |name: &str| -> Result<packages::Installed, Error> {
+            let package = file(name)?;
+            let fd = [package.as_fd()];
+            Ok(connect(packages::NAME)?.invoke_with_files::<packages::Install>(&(), &fd)?)
+        };
+        let found = client.invoke::<packages::List>(&())?;
+        let Some(old) = found.first() else {
+            let new = install("v1.rdpkg")?;
+            println!(
+                "[PROBE] packages: installed version {} as uid {}",
+                new.version, new.uid
+            );
+            return Ok(());
+        };
+        println!(
+            "[PROBE] packages: kept version {} as uid {}",
+            old.version, old.uid
+        );
+        let new = install("v2.rdpkg")?;
+        let downgrade = install("v1.rdpkg").is_err();
+        let stranger = install("stranger.rdpkg").is_err();
+        client.invoke::<packages::Remove>(&new.id)?;
+        let left = client.invoke::<packages::List>(&())?.len();
+        println!(
+            "[PROBE] packages: updated to {}, downgrade refused {downgrade}, stranger refused {stranger}, {left} left",
+            new.version
+        );
+        Ok(())
     }
 
     /// Exercises each hardware service once.
@@ -71,6 +110,12 @@ fn main() {
             match check_hardware() {
                 Ok(()) => hardware_checked = true,
                 Err(error) => println!("[PROBE] hardware not ready: {error}"),
+            }
+        }
+        if packages_due && successes > 0 {
+            match check_packages() {
+                Ok(()) => packages_due = false,
+                Err(error) => println!("[PROBE] packages failed: {error}"),
             }
         }
         match round(successes + 1) {

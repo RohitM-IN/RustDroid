@@ -11,6 +11,7 @@ license = "Apache-2.0"
 rd-buffer = { path = "crates/rd-buffer" }
 rd-apps = { path = "crates/rd-apps" }
 rd-ui = { path = "crates/rd-ui" }
+rd-package = { path = "crates/rd-package" }
 rd-common = { path = "crates/rd-common" }
 rd-platform-api = { path = "crates/rd-platform-api" }
 rd-platform-linux = { path = "crates/rd-platform-linux" }

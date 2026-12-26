@@ -214,6 +214,30 @@ pub mod network {
     });
 }
 
+pub mod packages {
+    use super::*;
+
+    pub const NAME: &str = "rustdroid.packages";
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct Installed {
+        pub id: String,
+        pub name: String,
+        pub version: u32,
+        /// The user it runs as.
+        pub uid: u32,
+        /// What it may ask the user for.
+        pub permissions: Vec<String>,
+    }
+
+    methods!("rustdroid.packages" version 1 {
+        // Installs or updates from the package file sent with the call.
+        Install = 0 (()) -> Installed;
+        Remove = 1 (String) -> ();
+        List = 2 (()) -> Vec<Installed>;
+    });
+}
+
 /// User IDs of the system services. Applications will start at [`ids::FIRST_APP`].
 pub mod ids {
     /// Primary group of every system service; it may create sockets in the runtime directory.
@@ -229,7 +253,10 @@ pub mod ids {
     pub const NETWORK: u32 = 909;
     pub const LAUNCHER: u32 = 910;
     pub const SETTINGS: u32 = 911;
+    pub const PACKAGES: u32 = 912;
     pub const FIRST_APP: u32 = 10_000;
+    /// Installed applications start here; those below are shipped with the system.
+    pub const FIRST_INSTALLED: u32 = 10_100;
 
     pub fn is_system(uid: u32) -> bool {
         uid == 0 || (MANAGER..1000).contains(&uid)
@@ -245,6 +272,7 @@ pub mod ids {
             super::window::NAME => Some(COMPOSITOR),
             super::storage::NAME => Some(STORAGE),
             super::network::NAME => Some(NETWORK),
+            super::packages::NAME => Some(PACKAGES),
             _ => None,
         }
     }

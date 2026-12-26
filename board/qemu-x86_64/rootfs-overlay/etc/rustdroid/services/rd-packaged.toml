@@ -1,0 +1,5 @@
+name = "rd-packaged"
+exec = "/usr/bin/rd-packaged"
+uid = 912
+shared_data = "apps"
+after = ["rd-servicemanager"]

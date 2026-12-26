@@ -1,7 +1,8 @@
 # Application packages
 
 A package (`.rdpkg`) is a tar archive followed by its developer's signature. It is built, signed
-and checked by `crates/rd-package`; nothing installs one yet.
+and checked by `crates/rd-package`, and installed by `rd-packaged`. Installed applications cannot
+be started yet.
 
 ## Making one
 
@@ -50,3 +51,14 @@ valid signature identifies the developer and does not make the contents trustwor
 - A path listed twice, or a file that is also another's directory.
 - More than 256 files, or a package over 32 MiB.
 - A missing or invalid manifest, or a program that is not an ELF executable.
+
+## Installing
+
+`rd-packaged` serves `rustdroid.packages`. Only Settings (or root) may install and remove; there
+is no screen for it yet.
+
+- Each application is kept in `/data/apps/<id>/`, readable by all and writable only by the service.
+- It gets a user ID from 10100, kept across updates and never given to another application.
+- An update needs the same developer key and a higher version.
+- Every change is prepared aside and renamed into place in one step. Unfinished work is deleted at
+  the next start.

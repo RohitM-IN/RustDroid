@@ -15,6 +15,16 @@ pub enum Permission {
     StorageInfo,
 }
 
+impl Permission {
+    /// As written in a manifest.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::NetworkState => "network-state",
+            Self::StorageInfo => "storage-info",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Manifest {
@@ -29,7 +39,7 @@ pub struct Manifest {
 }
 
 /// Two or more parts joined by dots, each a lowercase letter and then letters, digits or `_`.
-fn valid_id(id: &str) -> bool {
+pub fn valid_id(id: &str) -> bool {
     let part = |p: &str| {
         p.starts_with(|c: char| c.is_ascii_lowercase())
             && p.bytes()

@@ -19,7 +19,7 @@ Prefix each with `docker compose run --rm dev`.
 | `scripts/qemu.sh` | Boots on the serial console (exit: Ctrl+A, X) |
 | `scripts/test-qemu.sh restart` | 60 s boot test: calls between services, crash recovery |
 | `scripts/test-qemu.sh shutdown` | Boot test ending in an orderly power off |
-| `scripts/test-qemu.sh persist` | Two boots: configuration survives |
+| `scripts/test-qemu.sh persist` | Two boots: configuration and an installed package survive |
 | `scripts/test-qemu.sh hardware` | Uses the launcher, settings and the sketch app through QMP; saves screenshots to `dist/screens/` |
 | `scripts/test-qemu.sh soak` | 10 min stability test |
 

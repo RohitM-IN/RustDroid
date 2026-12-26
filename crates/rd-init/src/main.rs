@@ -89,9 +89,16 @@ fn main() {
         }
     };
     if data_mounted {
-        for spec in specs.iter().filter(|s| s.data) {
-            let path = format!("/data/{}", spec.name);
-            if let Err(e) = Linux.create_directory(&path, spec.uid, group, 0o700) {
+        let own = specs
+            .iter()
+            .filter(|s| s.data)
+            .map(|s| (s.name.as_str(), s.uid, 0o700));
+        let shared = specs
+            .iter()
+            .filter_map(|s| s.shared_data.as_deref().map(|name| (name, s.uid, 0o755)));
+        for (name, uid, mode) in own.chain(shared) {
+            let path = format!("/data/{name}");
+            if let Err(e) = Linux.create_directory(&path, uid, group, mode) {
                 println!("[ERROR] Cannot create {path}: {e}");
             }
         }

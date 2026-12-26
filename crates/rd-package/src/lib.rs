@@ -14,7 +14,7 @@ mod manifest;
 
 pub use ed25519_dalek::SigningKey;
 use ed25519_dalek::{Signature, Signer, VerifyingKey};
-pub use manifest::{Manifest, Permission};
+pub use manifest::{Manifest, Permission, valid_id};
 use std::collections::BTreeMap;
 use std::fmt;
 use std::io::Read;
@@ -57,6 +57,8 @@ impl std::error::Error for Error {}
 #[derive(Debug)]
 pub struct Package<'a> {
     pub manifest: Manifest,
+    /// The manifest as written.
+    pub manifest_bytes: &'a [u8],
     /// Who signed it. An update must be signed by the same key.
     pub developer: [u8; 32],
     /// Every file but the manifest, by path. Paths are safe to join to a directory.
@@ -120,7 +122,10 @@ fn entries(archive: &[u8]) -> Result<BTreeMap<String, &[u8]>, Error> {
     Ok(files)
 }
 
-fn contents(archive: &[u8]) -> Result<(Manifest, BTreeMap<String, &[u8]>), Error> {
+/// The manifest, parsed and as written, and the other files.
+type Contents<'a> = (Manifest, &'a [u8], BTreeMap<String, &'a [u8]>);
+
+fn contents(archive: &[u8]) -> Result<Contents<'_>, Error> {
     let mut files = entries(archive)?;
     let manifest = files
         .remove(MANIFEST)
@@ -131,7 +136,7 @@ fn contents(archive: &[u8]) -> Result<(Manifest, BTreeMap<String, &[u8]>), Error
     if !program.starts_with(b"\x7fELF") {
         return Err(Error::Archive("app is not an executable".into()));
     }
-    Ok((Manifest::parse(manifest)?, files))
+    Ok((Manifest::parse(manifest)?, manifest, files))
 }
 
 /// Checks the signature and then the contents.
@@ -150,9 +155,10 @@ pub fn verify(package: &[u8]) -> Result<Package<'_>, Error> {
     VerifyingKey::from_bytes(developer)
         .and_then(|key| key.verify_strict(&signed(archive), &signature))
         .map_err(|_| Error::BadSignature)?;
-    let (manifest, files) = contents(archive)?;
+    let (manifest, manifest_bytes, files) = contents(archive)?;
     Ok(Package {
         manifest,
+        manifest_bytes,
         developer: *developer,
         files,
     })

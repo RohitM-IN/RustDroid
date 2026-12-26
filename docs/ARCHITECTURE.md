@@ -40,6 +40,7 @@ QEMU x86-64
             ├── rd-compositor      owns screen and input; windows
             ├── rd-storaged        space on volumes
             ├── rd-netd            network interface list
+            ├── rd-packaged        installs, updates and removes packages
             ├── rd-hello-service   example service
             ├── rd-launcher        home screen
             ├── rd-settings        system information and theme
@@ -65,6 +66,7 @@ QEMU x86-64
 | `rd-hal-services` | Storage and network daemons |
 | `rd-compositor` | Window manager and `rustdroid.window` |
 | `rd-sketch` | Drawing application |
+| `rd-packaged` | Package service |
 | `rd-package` | Application package format and `rd-pack` ([PACKAGES.md](PACKAGES.md)) |
 | `rd-ui` | Text, rectangles and windows for applications |
 | `rd-apps` | Launcher and settings |
@@ -102,6 +104,7 @@ after = ["rd-servicemanager"]    # optional: start order only, not readiness
 uid = 901                        # required; 0 is root
 devices = []                     # optional: device nodes handed to this user
 data = false                     # optional: private directory /data/<name>
+shared_data = "apps"             # optional: /data/apps, owned by this user, readable by all
 ```
 
 A service that exits is restarted after 1 s, doubling to 30 s while it keeps failing. On
@@ -126,5 +129,5 @@ A service that exits is restarted after 1 s, doubling to 30 s while it keeps fai
 | Hardware | Traits per device class, implementations per platform |
 | Graphics | Drawing and text with `tiny-skia` and `fontdue` ([DISPLAY-PLAN.md](DISPLAY-PLAN.md)) |
 | Security | UID per app, namespaces, seccomp, SELinux, signed packages |
-| Packages | Installing `.rdpkg` files, with rollback-resistant updates |
+| Packages | Starting installed applications (v0.5 step 4) |
 | Android | AOSP components (ART, framework) behind a compatibility layer |

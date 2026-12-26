@@ -18,6 +18,9 @@ pub struct ServiceSpec {
     /// Whether to give it a private directory, `/data/<name>`.
     #[serde(default)]
     pub data: bool,
+    /// Makes `/data/<this>`, which the service owns and everyone may read.
+    #[serde(default)]
+    pub shared_data: Option<String>,
     /// Another user for the named boot test.
     #[serde(default)]
     pub test_uid: BTreeMap<String, u32>,

@@ -61,6 +61,7 @@ in `/run/rd`, and clients look names up there.
 | `rustdroid.window` | `Info`, `Create`, `Commit` (a changed area), `Destroy`, `NextEvents` |
 | `rustdroid.storage` | `Volumes` |
 | `rustdroid.network` | `Interfaces` |
+| `rustdroid.packages` | `Install` (with the package file), `Remove`, `List` |
 
 Definitions are in `crates/rd-interfaces`; each is at version 1.
 

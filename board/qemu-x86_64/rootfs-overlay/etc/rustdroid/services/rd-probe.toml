@@ -1,13 +1,13 @@
 name = "rd-probe"
 exec = "/usr/bin/rd-probe"
 uid = 905
-# BusyBox poweroff signals PID 1, which only root may do.
+# BusyBox poweroff signals PID 1, and installing packages is restricted: both need root.
 test_uid = { shutdown = 0, persist = 0 }
 after = [
-    "rd-hello-service", "rd-configd", "rd-eventd",
+    "rd-packaged", "rd-hello-service", "rd-configd", "rd-eventd",
     "rd-compositor", "rd-storaged", "rd-netd",
 ]
 
 [test_args]
 shutdown = ["--poweroff-after", "3"]
-persist = ["--poweroff-after", "3"]
+persist = ["--poweroff-after", "3", "--check-packages"]
