@@ -10,11 +10,10 @@ if not logged("[PACKAGES] installed com.example.tally 1")():
     qmp.fail("the sample application was not installed")
 
 # Second on the home screen, after Settings. The launcher can appear before installation has
-# finished, so wait for the icon: a spot on it in one of the launcher's icon colours.
-COLOURS = [bytes.fromhex(c) for c in ("d95b35", "2f9e6b", "2f7dd1", "c2417a")]
+# finished, so wait for the icon: a spot on it in its icon's colour.
 wait_for("the application's icon",
-         lambda: qmp.pixel(qmp.screenshot()[2], 229, 780) in COLOURS)
-tap(279, 780, "[TALLY] opened")
+         lambda: qmp.pixel(qmp.screenshot()[2], 232, 1258) == bytes.fromhex("d95b35"))
+tap(278, 1258, "[TALLY] opened")
 tap(360, 620, "[TALLY] count 1")
 tap(360, 620, "[TALLY] count 2")
 tap(360, 1144, "[DIALOG] asking com.example.tally storage-info")
@@ -23,7 +22,7 @@ tap(360, 938, "[TALLY] room")
 save("tally")
 tap(*HANDLE, "[APPS] home")
 # What it counted is still there when it comes back.
-tap(279, 780, "[APPS] ")
+tap(278, 1258, "[APPS] ")
 tap(360, 620, "[TALLY] count 3")
 if count("[TALLY] opened") != 1:
     qmp.fail("the application did not stay running")

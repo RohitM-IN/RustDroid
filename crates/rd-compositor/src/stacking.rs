@@ -42,6 +42,7 @@ impl Manager {
             .iter()
             .map(|s| (s.id, self.shown(s.owner.uid)))
             .collect();
+        let was_covered = self.foreground.is_some();
         self.foreground = uid;
         let changed: Vec<_> = before
             .into_iter()
@@ -60,6 +61,20 @@ impl Manager {
             self.send(surface, Event::Visible { surface, visible });
         }
         self.restack();
+        // The home screen is told when applications cover it and when they leave.
+        let covered = self.foreground.is_some();
+        if covered != was_covered {
+            let home: Vec<_> = self
+                .surfaces
+                .iter()
+                .filter(|s| Some(s.owner.uid) == self.home)
+                .map(|s| s.id)
+                .collect();
+            for surface in home {
+                let visible = !covered;
+                self.send(surface, Event::Visible { surface, visible });
+            }
+        }
         !changed.is_empty()
     }
 }

@@ -143,6 +143,26 @@ impl Canvas {
         });
     }
 
+    /// The outline of a circle. `alpha` out of 255 lets what is beneath show through.
+    pub fn ring(&mut self, centre: (u32, u32), radius: f32, half_width: f32, rgb: u32, alpha: u8) {
+        let reach = (radius + half_width).ceil() as u32 + 1;
+        let area = Rect::new(
+            centre.0.saturating_sub(reach),
+            centre.1.saturating_sub(reach),
+            reach * 2,
+            reach * 2,
+        );
+        self.each(area, |canvas, x, y| {
+            let dx = x as f32 + 0.5 - centre.0 as f32;
+            let dy = y as f32 + 0.5 - centre.1 as f32;
+            let across = 0.5 + half_width - (dx.hypot(dy) - radius).abs();
+            if across > 0.0 {
+                let coverage = across.min(1.0) * f32::from(alpha) / 255.0;
+                canvas.paint(x.into(), y.into(), rgb, level(coverage));
+            }
+        });
+    }
+
     /// An arc of a ring, brightest at `head` and fading out over `length` behind it. Both are
     /// in turns, clockwise from the right.
     pub fn comet(

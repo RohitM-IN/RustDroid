@@ -12,8 +12,8 @@ log, width, height = qmp.log, qmp.width, qmp.height
 pixel = qmp.pixel
 
 # Flat spots on the two application icons, clear of their drawings.
-ICONS = {(67, 780): bytes.fromhex("6d5bd0"), (229, 780): bytes.fromhex("c2417a"),
-         (391, 780): bytes.fromhex("2f9e6b"), (553, 780): bytes.fromhex("2f7dd1")}
+ICONS = {(68, 1258): bytes.fromhex("6d5bd0"), (232, 1258): bytes.fromhex("c2417a"),
+         (396, 1258): bytes.fromhex("2f9e6b"), (560, 1258): bytes.fromhex("2f7dd1")}
 # A corner of the wallpaper away from both glows.
 CORNER = (700, 1350)
 # The colour of the system bar's handle in the light theme.
@@ -31,9 +31,19 @@ if (width, height) != (720, 1440):
     fail(f"unexpected screen size {width}x{height}")
 wait_for("the home screen", shows(ICONS))
 wait_for("the dark theme", brightness(0, 150))
-if inked(60, 160, 600, 160, pixel(screenshot()[2], 60, 160)) < 2000:
+if inked(200, 250, 320, 130, pixel(screenshot()[2], 200, 250)) < 2000:
     fail("there is no clock")
 save("launcher")
+
+# The drawer: pulled up, searched and put away again.
+drag([(360, 900), (360, 300)])
+wait_for("the drawer", logged("[LAUNCHER] drawer opened"))
+save("drawer")
+tap(360, 180, "[LAUNCHER] typing")
+tap(150, 1124, "[LAUNCHER] search: s")
+save("drawer-search")
+drag([(360, 110), (360, 900)])
+wait_for("the home screen again", shows(ICONS))
 
 def at(y, expected):
     """Taps the row of Settings at that height."""
@@ -44,7 +54,7 @@ def back(expected):
     tap(64, 56, expected)
 
 
-tap(117, 780, "[SETTINGS] opened")
+tap(114, 1258, "[SETTINGS] opened")
 # The network row's icon.
 wait_for("the settings list", shows({(56, 416): bytes.fromhex("2f7dd1")}))
 save("settings")
@@ -89,7 +99,7 @@ wait_for("a light home screen", brightness(600, 765))
 save("launcher-light")
 
 # The installed application: open, leave with Home, and come back.
-click(441, 780)
+click(442, 1258)
 wait_for("the sketch app to open", logged("[SKETCH] opened"))
 wait_for("an empty page", shows({(360, 500): PAPER}))
 wait_for("the bar above the application", shows({HANDLE: LIGHT_HANDLE}))
@@ -109,7 +119,7 @@ save("sketch")
 home()
 wait_for("sketch to leave the screen", logged("[SKETCH] visible: false"))
 wait_for("the home screen again", shows(ICONS))
-click(441, 780)
+click(442, 1258)
 wait_for("sketch to return", logged("[SKETCH] visible: true"))
 wait_for("the drawing still there", shows({(360, 640): RED, (200, 420): INK}))
 if log.read_text(errors="replace").count("Started com.rustdroid.sketch") != 1:
@@ -146,14 +156,14 @@ def ask(button_y, choice, what, expected):
 
 
 NETWORK, STORAGE = 464, 864
-tap(279, 780, "[INFO] opened")
+tap(278, 1258, "[INFO] opened")
 ask(NETWORK, DENY, "network-state", "[INFO] network: denied")
 # Refused once: asking again puts the question again.
 ask(NETWORK, ONCE, "network-state", "[INFO] network: granted")
 tap(*HANDLE, "[APPS] home")
 # Longer than "one time" lasts away from the screen.
 time.sleep(65)
-tap(279, 780, "[INFO] network: not allowed now")
+tap(278, 1258, "[INFO] network: not allowed now")
 ask(NETWORK, ALWAYS, "network-state", "[INFO] network: granted")
 ask(STORAGE, DENY, "storage-info", "[INFO] storage: denied")
 ask(STORAGE, DENY, "storage-info", "[INFO] storage: denied")
@@ -166,7 +176,7 @@ save("info")
 tap(*HANDLE, "[APPS] home")
 
 # Settings: allow storage from the application's page, take the network back in Privacy.
-tap(117, 780, "[SETTINGS] opened")
+tap(114, 1258, "[SETTINGS] opened")
 at(552, "[SETTINGS] page: Apps")
 save("settings-apps")
 at(296, "[SETTINGS] page: Device info")
@@ -183,13 +193,13 @@ at(296, "[SETTINGS] page: Network connections")
 at(296, "[SETTINGS] page: Network connections")
 at(528, "[SETTINGS] network-state = Deny")
 tap(*HANDLE, "[SETTINGS] closed")
-tap(279, 780, "[INFO] network: denied")
+tap(278, 1258, "[INFO] network: denied")
 if count("[INFO] storage: granted") < 1:
     fail("the permission given in settings did not take effect")
 tap(*HANDLE, "[APPS] home")
 
 # An installed application sees almost nothing, and is ended by a call it may not make.
-click(603, 780)
+click(606, 1258)
 wait_for("the sandbox report",
          logged('[APP-PROBE] sandbox shows ["/app/app"]'))
 wait_for("the sandbox to end it", logged("org.example.test exited (Signal(31))"))
@@ -198,13 +208,13 @@ if logged("[APP-PROBE] still running")():
 wait_for("the rest of the system carrying on", shows(ICONS))
 
 # Uninstall it.
-tap(117, 780, "[SETTINGS] opened")
+tap(114, 1258, "[SETTINGS] opened")
 at(552, "[SETTINGS] page: Apps")
 at(528, "[SETTINGS] page: Test")
 save("settings-uninstall")
 at(412, "[SETTINGS] uninstalled org.example.test")
 tap(*HANDLE, "[SETTINGS] closed")
-wait_for("its icon to go", lambda: pixel(screenshot()[2], 553, 780) != ICONS[(553, 780)])
+wait_for("its icon to go", lambda: pixel(screenshot()[2], 560, 1258) != ICONS[(560, 1258)])
 
 print(f"[PASS] launcher, settings, permissions and sandbox on {width}x{height}")
 command("quit")

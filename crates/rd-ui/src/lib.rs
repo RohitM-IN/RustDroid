@@ -1,8 +1,12 @@
 //! Drawing for system applications: shapes, text, colours and hit testing.
 
 pub mod icons;
+pub mod keyboard;
 mod paint;
+pub mod scroll;
+mod sprite;
 pub use paint::Ink;
+pub use sprite::Sprite;
 pub mod theme;
 
 /// Runs a program's time on screen for ever. A session ends when the compositor or another
