@@ -14,9 +14,11 @@ fn main() {}
 #[cfg(target_os = "linux")]
 mod linux {
     use crate::apps::Apps;
-    use rd_interfaces::apps::{App, Current, Home, List, NAME, Open, SETTINGS, Stop};
+    use rd_interfaces::apps::{
+        App, Current, Home, List, NAME, Open, SETTINGS, Stop, THEMES, system_uid,
+    };
     use rd_interfaces::window::SetForeground;
-    use rd_interfaces::{ids, init, packages, window};
+    use rd_interfaces::{init, packages, window};
     use rd_ipc_core::{CallError, Method, dispatch};
     use rd_ipc_local::Client;
     use rd_service::{Error, connect, runtime_dir};
@@ -39,8 +41,8 @@ mod linux {
     }
 
     fn open(apps: &mut Apps, id: &str) -> Result<(), Error> {
-        let uid = if id == SETTINGS {
-            ids::SETTINGS
+        let uid = if let Some(uid) = system_uid(id) {
+            uid
         } else {
             // Starts it, or finds it running. Init refuses what is not installed.
             init_process()?.invoke::<init::Start>(&id.to_owned())?
@@ -101,12 +103,21 @@ mod linux {
                     let settings = App {
                         id: SETTINGS.into(),
                         name: "Settings".into(),
+                        icon: "settings".into(),
                     };
                     let others = installed().map_err(failed)?.into_iter().map(|a| App {
                         id: a.id,
                         name: a.name,
+                        icon: a.icon,
                     });
-                    Ok(std::iter::once(settings).chain(others).collect())
+                    let themes = App {
+                        id: THEMES.into(),
+                        name: "Themes".into(),
+                        icon: "themes".into(),
+                    };
+                    // Last, so that installed applications come before it in the dock.
+                    let all = std::iter::once(settings).chain(others);
+                    Ok(all.chain([themes]).collect())
                 }),
             }
         })

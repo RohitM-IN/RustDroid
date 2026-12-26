@@ -74,9 +74,13 @@ mod linux {
         fn visibility(&mut self, visible: bool) -> bool {
             self.in_stroke = false;
             println!("[SKETCH] visible: {visible}");
-            // The theme may have been changed in settings meanwhile.
+            visible && self.restyle()
+        }
+
+        /// Takes up the system's theme. Says whether it had changed.
+        fn restyle(&mut self) -> bool {
             let now = chosen_theme();
-            if !visible || now == self.theme {
+            if now == self.theme {
                 return false;
             }
             self.theme = now;
@@ -88,6 +92,7 @@ mod linux {
         fn handle(&mut self, event: Event) -> bool {
             match event {
                 Event::Visible { visible, .. } => return self.visibility(visible),
+                Event::Restyle { .. } => return self.restyle(),
                 Event::Button {
                     x,
                     y,

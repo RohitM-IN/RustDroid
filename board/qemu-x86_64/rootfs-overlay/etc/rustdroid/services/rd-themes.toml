@@ -1,0 +1,4 @@
+name = "rd-themes"
+exec = "/usr/bin/rd-themes"
+uid = 917
+after = ["rd-appmanager", "rd-configd"]

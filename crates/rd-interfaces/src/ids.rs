@@ -18,6 +18,9 @@ pub const APPS: u32 = 913;
 pub const BAR: u32 = 914;
 pub const PERMISSIONS: u32 = 915;
 pub const DIALOG: u32 = 916;
+pub const THEMES: u32 = 917;
+/// Applications that are part of the system: always running, and only shown or hidden.
+pub const SYSTEM_APPS: [u32; 2] = [SETTINGS, THEMES];
 pub const FIRST_APP: u32 = 10_000;
 /// Installed applications start here; those below are shipped with the system.
 pub const FIRST_INSTALLED: u32 = 10_100;

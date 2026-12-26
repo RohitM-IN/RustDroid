@@ -12,17 +12,15 @@ pub const ENTRY: Entry = Entry {
 /// Whether the dark theme is chosen, which it is unless the light one was.
 #[cfg(target_os = "linux")]
 pub fn dark() -> Result<bool, Error> {
-    use rd_interfaces::config::{Get, NAME, THEME};
-    let chosen = rd_service::connect(NAME)?.invoke::<Get>(&THEME.into())?;
-    Ok(chosen.as_deref() != Some("light"))
+    Ok(!rd_ui::theme::current()?.is_light())
 }
 
 #[cfg(target_os = "linux")]
 fn choose(dark: bool) -> Result<(), Error> {
-    use rd_interfaces::config::{NAME, Set, THEME};
-    let value = if dark { "dark" } else { "light" };
-    rd_service::connect(NAME)?.invoke::<Set>(&(THEME.into(), value.into()))?;
-    println!("[SETTINGS] theme = {value}");
+    use rd_ui::theme::{self, Theme};
+    let chosen: Theme = theme::current()?.with_light(!dark);
+    theme::choose(chosen)?;
+    println!("[SETTINGS] theme = {}", if dark { "dark" } else { "light" });
     Ok(())
 }
 

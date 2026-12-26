@@ -51,7 +51,11 @@ fn fit(font: &Font, text: &str, size: f32, width: u32) -> String {
 
 /// The blocks already drawn.
 #[derive(Default)]
-pub struct Drawn(HashMap<(Block, bool, bool), Canvas>);
+pub struct Drawn {
+    /// What they were drawn under.
+    theme: Option<Theme>,
+    blocks: HashMap<(Block, bool), Canvas>,
+}
 
 /// What is on screen besides the list.
 pub struct Frame<'a> {
@@ -86,19 +90,18 @@ impl Frame<'_> {
         canvas.fill(Rect::new(0, 0, SCREEN.0, HEIGHT), colours.page);
 
         let shown = visible(self.placed, self.scroll, self.scroll + bottom - BAR);
-        if drawn.0.len() + shown.len() > KEPT {
-            drawn.0.clear();
+        if drawn.theme != Some(theme) || drawn.blocks.len() + shown.len() > KEPT {
+            drawn.theme = Some(theme);
+            drawn.blocks.clear();
         }
         let first = self
             .placed
             .partition_point(|p| p.y + p.height <= self.scroll);
         for (index, placed) in (first..).zip(shown) {
             let pressed = self.pressed == Some(index);
-            // The theme is light or dark, which `bottom` tells apart.
-            let dark = theme == rd_ui::theme::DARK;
             let picture = drawn
-                .0
-                .entry((placed.block.clone(), dark, pressed))
+                .blocks
+                .entry((placed.block.clone(), pressed))
                 .or_insert_with(|| {
                     draw_block(fonts, colours, &placed.block, placed.height, pressed)
                 });

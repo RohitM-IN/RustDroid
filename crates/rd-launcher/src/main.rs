@@ -5,8 +5,9 @@
 
 mod clock;
 mod layout;
-#[cfg(target_os = "linux")]
-mod look;
+mod motion;
+mod ribbon;
+mod styles;
 
 #[cfg(target_os = "linux")]
 fn main() {
@@ -19,171 +20,231 @@ fn main() {}
 #[cfg(target_os = "linux")]
 mod linux {
     use crate::clock::clock;
-    use crate::layout as launcher;
-    use crate::look::{Backdrop, card};
+    use crate::layout;
+    use crate::motion::Motion;
+    use crate::ribbon::{Art, Home, Search, listed};
     use rd_interfaces::window::{Event, Placement};
     use rd_interfaces::{apps, network, storage};
     use rd_service::{Error, connect};
-    use rd_ui::theme::{self, Theme};
-    use rd_ui::{Canvas, Fonts, Rect, SCREEN, Window, centred};
+    use rd_ui::keyboard::{self, Key};
+    use rd_ui::theme;
+    use rd_ui::{Canvas, Fonts, Rect, SCREEN, Window};
     use std::convert::Infallible;
     use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-    /// What the screen shows. It is redrawn only when this changes.
-    #[derive(Clone, PartialEq)]
-    struct Home {
-        theme: Theme,
-        time: String,
-        date: String,
-        online: Option<bool>,
-        free_mib: Option<u64>,
-        apps: Vec<apps::App>,
-        pressed: Option<usize>,
+    /// The time between pictures of something moving.
+    const FRAME: Duration = Duration::from_millis(16);
+    /// How long the orbit takes to come to rest on returning home.
+    const INTRO: f32 = 0.6;
+    const LONGEST_QUERY: usize = 24;
+
+    fn read() -> Result<Home, Error> {
+        let now = SystemTime::now().duration_since(UNIX_EPOCH);
+        let (time, date) = clock(now.map_or(0, |elapsed| elapsed.as_secs()));
+        // The summaries are optional: the home screen works without their services.
+        let online = connect(network::NAME)
+            .and_then(|mut c| Ok(c.invoke::<network::Interfaces>(&())?))
+            .ok()
+            .map(|found| found.iter().any(|i| i.up && i.name != "lo"));
+        let free_mib = connect(storage::NAME)
+            .and_then(|mut c| Ok(c.invoke::<storage::Volumes>(&())?))
+            .ok()
+            .and_then(|volumes| volumes.into_iter().find(|v| v.mount_point == "/data"))
+            .map(|v| v.available_bytes >> 20);
+        // Empty while the application manager is starting; read again when idle.
+        let apps = connect(apps::NAME)
+            .and_then(|mut c| Ok(c.invoke::<apps::List>(&())?))
+            .unwrap_or_default();
+        Ok(Home {
+            theme: theme::current()?,
+            time,
+            date,
+            online,
+            free_mib,
+            apps,
+        })
     }
 
-    impl Home {
-        fn read(pressed: Option<usize>) -> Result<Self, Error> {
-            let now = SystemTime::now().duration_since(UNIX_EPOCH);
-            let (time, date) = clock(now.map_or(0, |elapsed| elapsed.as_secs()));
-            // The summaries are optional: the home screen works without their services.
-            let online = connect(network::NAME)
-                .and_then(|mut c| Ok(c.invoke::<network::Interfaces>(&())?))
-                .ok()
-                .map(|found| found.iter().any(|i| i.up && i.name != "lo"));
-            let free_mib = connect(storage::NAME)
-                .and_then(|mut c| Ok(c.invoke::<storage::Volumes>(&())?))
-                .ok()
-                .and_then(|volumes| volumes.into_iter().find(|v| v.mount_point == "/data"))
-                .map(|v| v.available_bytes >> 20);
-            // Empty while the application manager is starting; read again when idle.
-            let mut apps = connect(apps::NAME)
-                .and_then(|mut c| Ok(c.invoke::<apps::List>(&())?))
-                .unwrap_or_default();
-            apps.truncate(launcher::MOST);
-            Ok(Self {
-                apps,
-                theme: theme::current()?,
-                time,
-                date,
-                online,
-                free_mib,
-                pressed,
-            })
+    struct Screen {
+        fonts: Fonts,
+        art: Art,
+        motion: Motion,
+        search: Search,
+        /// Where a finger is holding an application down, and which.
+        pressed: Option<(Rect, usize)>,
+        /// Since when the orbit has been coming to rest.
+        intro: Option<Instant>,
+        /// No application covers it.
+        visible: bool,
+        clock: Instant,
+    }
+
+    impl Screen {
+        fn now(&self) -> f32 {
+            self.clock.elapsed().as_secs_f32()
         }
-    }
 
-    fn summary(
-        canvas: &mut Canvas,
-        fonts: &Fonts,
-        theme: &Theme,
-        x: u32,
-        title: &str,
-        value: &str,
-    ) {
-        let area = Rect::new(x, 500, 312, 164);
-        card(canvas, theme, area);
-        canvas.circle(x + 42, area.y + 48, 8, theme.accent);
-        canvas.text(
-            &fonts.regular,
-            title,
-            x + 62,
-            area.y + 32,
-            26.0,
-            theme.muted,
-        );
-        canvas.text(
-            &fonts.semibold,
-            value,
-            x + 34,
-            area.y + 88,
-            38.0,
-            theme.text,
-        );
-    }
-
-    fn icon(canvas: &mut Canvas, fonts: &Fonts, app: &apps::App, area: Rect) {
-        const WHITE: u32 = 0xFF_FFFF;
-        const COLOURS: [u32; 4] = [0xD9_5B35, 0x2F_9E6B, 0x2F_7DD1, 0xC2_417A];
-        let settings = app.id == apps::SETTINGS;
-        let colour = if settings {
-            0x6D_5BD0
-        } else {
-            let sum: usize = app.id.bytes().map(usize::from).sum();
-            COLOURS[sum % COLOURS.len()]
-        };
-        canvas.shadow(area, 38.0, 20, 70);
-        canvas.round(area, 38.0, colour, 255);
-        let (x, y) = (area.x + area.width / 2, area.y + area.height / 2);
-        if settings {
-            // Three sliders.
-            for (row, knob) in [(y - 26, x + 14), (y, x - 18), (y + 26, x + 4)] {
-                canvas.round(Rect::new(x - 34, row - 4, 68, 8), 4.0, WHITE, 150);
-                canvas.circle(knob, row, 11, WHITE);
+        /// Which application is at a place, and the area that lights up for it.
+        fn under(&self, x: i32, y: i32) -> Option<(Rect, usize)> {
+            let apps = &self.art.home().apps;
+            if self.motion.open() {
+                let top = (layout::DRAWER_TOP + layout::GRID_TOP) as i32;
+                let keys = if self.search.typing {
+                    keyboard::HEIGHT
+                } else {
+                    0
+                };
+                if y < top || y >= top + layout::grid_height(keys) as i32 {
+                    return None;
+                }
+                let down = y - top + self.motion.scroll as i32;
+                return listed(apps, &self.search.query)
+                    .into_iter()
+                    .enumerate()
+                    .find(|&(at, _)| layout::tile(at, 0).contains(x, down))
+                    .map(|(_, app)| (Rect::new(0, 0, 0, 0), app));
             }
-        } else {
-            let initial: String = app
-                .name
-                .chars()
-                .take(1)
-                .flat_map(char::to_uppercase)
-                .collect();
-            centred(canvas, &fonts.semibold, &initial, x, y - 36, 60.0, WHITE);
+            if self.motion.drawer > 0.0 {
+                return None;
+            }
+            let app = layout::home_at(x, y, self.motion.page, apps.len())?;
+            let area = if app < layout::DOCK {
+                let icon = layout::dock(app);
+                Rect::new(icon.x - 10, icon.y - 10, icon.width + 20, icon.height + 20)
+            } else {
+                let start = layout::on_page(self.motion.page, apps.len()).start;
+                layout::tile(app - start, layout::page_top(self.motion.page))
+            };
+            Some((area, app))
         }
-    }
 
-    fn draw(canvas: &mut Canvas, backdrop: &mut Backdrop, fonts: &Fonts, home: &Home) {
-        let theme = &home.theme;
-        let middle = SCREEN.0 / 2;
-        backdrop.paint(canvas, theme);
-        centred(
-            canvas,
-            &fonts.semibold,
-            &home.time,
-            middle,
-            150,
-            180.0,
-            theme.text,
-        );
-        centred(
-            canvas,
-            &fonts.regular,
-            &home.date,
-            middle,
-            372,
-            34.0,
-            theme.muted,
-        );
-
-        let network = match home.online {
-            Some(true) => "Connected",
-            Some(false) => "Offline",
-            None => "Unknown",
-        };
-        summary(canvas, fonts, theme, 36, "Network", network);
-        let free = home
-            .free_mib
-            .map_or("Unknown".into(), |m| format!("{m} MB"));
-        summary(canvas, fonts, theme, 372, "Free space", &free);
-
-        card(canvas, theme, launcher::panel(home.apps.len()));
-        for (index, app) in home.apps.iter().enumerate() {
-            let area = launcher::tile(index);
-            let mut at = launcher::icon(area);
-            if home.pressed == Some(index) {
-                at = Rect::new(at.x + 6, at.y + 6, at.width - 12, at.height - 12);
+        fn key(&mut self, key: Key) {
+            match key {
+                Key::Delete => {
+                    self.search.query.pop();
+                }
+                _ if self.search.query.len() >= LONGEST_QUERY => return,
+                Key::Letter(letter) => self.search.query.push(letter),
+                Key::Space => self.search.query.push(' '),
             }
-            icon(canvas, fonts, app, at);
-            let x = area.x + area.width / 2;
-            let name: String = app.name.chars().take(11).collect();
-            centred(
-                canvas,
-                &fonts.regular,
-                &name,
-                x,
-                area.y + 138,
-                26.0,
-                theme.text,
-            );
+            self.motion.scroll = 0.0;
+            println!("[LAUNCHER] search: {}", self.search.query);
+        }
+
+        fn tap(&mut self, x: i32, y: i32) {
+            if self.motion.open() {
+                // Positions from here are measured from the top of the drawer.
+                let down = y - layout::DRAWER_TOP as i32;
+                if down < layout::FIELD.y as i32 {
+                    self.motion.settle(false);
+                    return;
+                }
+                if layout::FIELD.contains(x, down) {
+                    self.search.typing = true;
+                    println!("[LAUNCHER] typing");
+                    return;
+                }
+                let top = SCREEN.1 - rd_interfaces::window::BAR_HEIGHT - keyboard::HEIGHT;
+                if self.search.typing
+                    && let Some(key) = keyboard::key_at(top, x, y)
+                {
+                    self.key(key);
+                    return;
+                }
+            }
+            let Some((_, app)) = self.under(x, y) else {
+                return;
+            };
+            let id = self.art.home().apps[app].id.clone();
+            println!("[LAUNCHER] opening {id}");
+            // Failing to open one must not take the home screen down.
+            let opened = connect(apps::NAME).and_then(|mut c| Ok(c.invoke::<apps::Open>(&id)?));
+            if let Err(error) = opened {
+                println!("[LAUNCHER] cannot open {id}: {error}");
+            }
+        }
+
+        /// Puts the drawer away and forgets what was typed.
+        fn put_away(&mut self) {
+            if self.motion.drawer > 0.0 {
+                println!("[LAUNCHER] drawer closed");
+            }
+            self.motion.reset();
+            self.search = Search::default();
+            self.pressed = None;
+        }
+
+        fn event(&mut self, event: Event) -> Result<(), Error> {
+            match event {
+                Event::Button { x, y, pressed, .. } if pressed => {
+                    let still = !self.motion.animating();
+                    self.motion.press(x, y, self.now());
+                    self.pressed = self.under(x, y).filter(|_| still);
+                }
+                Event::Button { x, y, .. } => {
+                    let was_open = self.motion.open();
+                    let page = self.motion.page;
+                    if self.motion.release(x, y, self.now()) {
+                        self.tap(x, y);
+                    }
+                    self.pressed = None;
+                    if was_open && self.motion.drawer < 1.0 {
+                        println!("[LAUNCHER] drawer closing");
+                    }
+                    if page != self.motion.page {
+                        println!("[LAUNCHER] page {}", self.motion.page);
+                    }
+                }
+                Event::Motion { x, y, .. } => {
+                    self.motion.motion(x, y, self.now());
+                    // Once it is a drag, nothing is being pressed.
+                    if self.under(x, y).map(|u| u.1) != self.pressed.map(|p| p.1) {
+                        self.pressed = None;
+                    }
+                }
+                // The Home bar was pressed while already here.
+                Event::Focus { focused: false, .. } => {
+                    if self.motion.drawer > 0.0 && !self.motion.touching() {
+                        self.motion.settle(false);
+                        self.search = Search::default();
+                    }
+                }
+                Event::Visible { visible, .. } => {
+                    self.visible = visible;
+                    if visible {
+                        self.art.update(&self.fonts, read()?);
+                        self.intro = Some(Instant::now());
+                    } else {
+                        self.put_away();
+                    }
+                }
+                Event::Restyle { .. } => self.art.update(&self.fonts, read()?),
+                Event::Focus { .. } | Event::Key { .. } => {}
+            }
+            Ok(())
+        }
+
+        fn draw(&mut self, canvas: &mut Canvas) {
+            let intro = self
+                .intro
+                .map_or(1.0, |since| since.elapsed().as_secs_f32() / INTRO);
+            if intro >= 1.0 {
+                self.intro = None;
+            }
+            let apps = &self.art.home().apps;
+            self.motion.pages = layout::pages(apps.len());
+            self.motion.page = self.motion.page.min(self.motion.pages - 1);
+            let keys = if self.search.typing {
+                keyboard::HEIGHT
+            } else {
+                0
+            };
+            let found = listed(apps, &self.search.query).len();
+            self.motion.most = layout::most_scroll(found, layout::grid_height(keys)) as f32;
+            self.art.search(&self.fonts, &self.search);
+            let pressed = self.pressed.map(|p| p.0).filter(|a| a.width > 0);
+            self.art
+                .compose(canvas, &self.motion, intro.min(1.0), pressed);
         }
     }
 
@@ -197,53 +258,72 @@ mod linux {
             height,
         })?;
         let mut canvas = Canvas::new(width, height);
-        let mut backdrop = Backdrop::default();
         // The boot logo is up until the first picture, so that one should be complete. It needs
         // the applications; a summary that stays away is shown as unknown after a while.
         let started = Instant::now();
-        let mut home = loop {
-            let home = Home::read(None)?;
+        let home = loop {
+            let home = read()?;
             let summaries = home.online.is_some() && home.free_mib.is_some();
             if !home.apps.is_empty() && (summaries || started.elapsed() > Duration::from_secs(5)) {
                 break home;
             }
             std::thread::sleep(Duration::from_millis(50));
         };
-        draw(&mut canvas, &mut backdrop, &fonts, &home);
+        let mut screen = Screen {
+            art: Art::new(&fonts, home),
+            fonts,
+            motion: Motion::new(),
+            search: Search::default(),
+            pressed: None,
+            intro: None,
+            visible: true,
+            clock: Instant::now(),
+        };
+        screen.draw(&mut canvas);
         window.show(&canvas)?;
         println!("[LAUNCHER] shown");
 
+        let mut frame = Instant::now();
+        let mut was_open = false;
         loop {
-            let events = window.next_events()?;
-            let mut next = home.clone();
-            // Idle: pick up a new minute or a changed setting.
-            if events.is_empty() {
-                next = Home::read(home.pressed)?;
+            let moving = screen.motion.animating() || screen.intro.is_some();
+            let events = if moving {
+                std::thread::sleep(FRAME.saturating_sub(frame.elapsed()));
+                window.poll_events()?
+            } else {
+                window.next_events()?
+            };
+            let seconds = if moving {
+                frame.elapsed().as_secs_f32()
+            } else {
+                0.0
+            };
+            frame = Instant::now();
+            screen.motion.step(seconds);
+            // Idle: pick up a new minute or a changed setting. Not while covered.
+            let idle = events.is_empty() && !moving && screen.visible;
+            if idle {
+                let home = read()?;
+                if home == *screen.art.home() {
+                    continue;
+                }
+                screen.art.update(&screen.fonts, home);
+            } else if events.is_empty() && !moving {
+                continue;
             }
             for event in events {
-                let Event::Button { x, y, pressed, .. } = event else {
-                    continue;
-                };
-                let under = launcher::tile_at(x, y, next.apps.len());
-                if !pressed
-                    && under == next.pressed
-                    && let Some(app) = under.map(|i| &next.apps[i])
-                {
-                    println!("[LAUNCHER] opening {}", app.id);
-                    // Failing to open one must not take the home screen down.
-                    let opened =
-                        connect(apps::NAME).and_then(|mut c| Ok(c.invoke::<apps::Open>(&app.id)?));
-                    if let Err(error) = opened {
-                        println!("[LAUNCHER] cannot open {}: {error}", app.id);
-                    }
-                }
-                next.pressed = under.filter(|_| pressed);
+                screen.event(event)?;
             }
-            if next != home {
-                home = next;
-                draw(&mut canvas, &mut backdrop, &fonts, &home);
-                window.show(&canvas)?;
+            if screen.motion.drawer <= 0.0 && !screen.motion.touching() {
+                screen.search = Search::default();
             }
+            let open = screen.motion.open();
+            if open && !was_open {
+                println!("[LAUNCHER] drawer opened");
+            }
+            was_open = open;
+            screen.draw(&mut canvas);
+            window.show(&canvas)?;
         }
     }
 }

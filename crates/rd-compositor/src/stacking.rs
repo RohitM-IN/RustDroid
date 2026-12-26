@@ -6,7 +6,7 @@ use rd_interfaces::window::Event;
 
 impl Manager {
     pub(crate) fn shown(&self, uid: u32) -> bool {
-        let application = uid >= ids::FIRST_APP || uid == ids::SETTINGS;
+        let application = uid >= ids::FIRST_APP || ids::SYSTEM_APPS.contains(&uid);
         !self.managed || !application || self.foreground == Some(uid)
     }
 
@@ -32,6 +32,14 @@ impl Manager {
         (drawn(self.home), drawn(self.bar))
     }
 
+    /// Tells every window that the theme changed.
+    pub fn restyle(&mut self) {
+        let all: Vec<_> = self.surfaces.iter().map(|s| s.id).collect();
+        for surface in all {
+            self.send(surface, Event::Restyle { surface });
+        }
+    }
+
     /// Returns whether the screen changed.
     pub fn set_foreground(&mut self, uid: Option<u32>) -> bool {
         if self.foreground == uid {
@@ -42,6 +50,7 @@ impl Manager {
             .iter()
             .map(|s| (s.id, self.shown(s.owner.uid)))
             .collect();
+        let was_covered = self.foreground.is_some();
         self.foreground = uid;
         let changed: Vec<_> = before
             .into_iter()
@@ -60,6 +69,20 @@ impl Manager {
             self.send(surface, Event::Visible { surface, visible });
         }
         self.restack();
+        // The home screen is told when applications cover it and when they leave.
+        let covered = self.foreground.is_some();
+        if covered != was_covered {
+            let home: Vec<_> = self
+                .surfaces
+                .iter()
+                .filter(|s| Some(s.owner.uid) == self.home)
+                .map(|s| s.id)
+                .collect();
+            for surface in home {
+                let visible = !covered;
+                self.send(surface, Event::Visible { surface, visible });
+            }
+        }
         !changed.is_empty()
     }
 }

@@ -43,7 +43,7 @@ pub struct Screen {
     pub window: Window,
     canvas: Canvas,
     drawn: Drawn,
-    dark: bool,
+    theme: Theme,
     /// The pages gone through to get here, each with how far it was scrolled. The last is
     /// showing; the first is always the home page.
     path: Vec<(Page, u32)>,
@@ -84,7 +84,7 @@ impl Screen {
             })?,
             canvas: Canvas::new(SCREEN.0, HEIGHT),
             drawn: Drawn::default(),
-            dark: true,
+            theme: rd_ui::theme::DARK,
             path: Vec::new(),
             placed: Vec::new(),
             title: String::new(),
@@ -116,7 +116,7 @@ impl Screen {
 
     /// Lays the page out again, after it or what it shows has changed.
     fn arrange(&mut self) -> Result<(), Error> {
-        self.dark = rd_settings_display::dark().map_err(failed)?;
+        self.theme = rd_ui::theme::current()?;
         let home = self.path.len() == 1;
         let Some((page, _)) = self.path.last() else {
             return Ok(());
@@ -133,7 +133,7 @@ impl Screen {
 
     /// Draws what has changed: blocks drawn before are only copied.
     pub fn show(&mut self) -> Result<(), Error> {
-        let theme = Theme::named(Some(if self.dark { "dark" } else { "light" }));
+        let theme = self.theme;
         let frame = frame!(self);
         frame.draw(&mut self.canvas, &self.fonts, theme, &mut self.drawn);
         self.window.show(&self.canvas)

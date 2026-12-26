@@ -18,8 +18,14 @@ Put these in a directory:
 id = "com.example.notes"    # two or more lowercase parts; never changes
 name = "Notes"              # shown in the launcher, at most 30 characters
 version = 1                 # an update must be higher
+icon = "notes"              # optional; a symbol of the system's icon pack
 permissions = []            # "network-state", "storage-info"
 ```
+
+The icon pack has `settings`, `info`, `sketch`, `tally`, `browser`, `camera`, `phone`,
+`messages`, `music`, `calendar`, `files`, `photos`, `clock`, `calculator`, `notes`, `maps`,
+`weather`, `tasks`, `terminal`, `packages`, `recorder`, `monitor`, `network` and `vault`. Without
+`icon`, or with a name the pack does not have, the application is shown by its initial.
 
 Then, from the repository:
 

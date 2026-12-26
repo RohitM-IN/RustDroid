@@ -1,7 +1,6 @@
 //! Which applications are running and which one is on screen. No I/O, so it can be tested.
 
-use rd_interfaces::apps::SETTINGS;
-use rd_interfaces::ids;
+use rd_interfaces::apps::system_uid;
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
@@ -14,7 +13,7 @@ struct App {
     left: Option<Instant>,
 }
 
-/// Settings is part of the system: always running, so only ever shown or hidden.
+/// The system's own applications are always running, so only ever shown or hidden.
 #[derive(Default)]
 pub struct Apps {
     running: BTreeMap<String, App>,
@@ -24,10 +23,8 @@ pub struct Apps {
 impl Apps {
     /// The user whose windows belong on screen, if any application's do.
     pub fn foreground_uid(&self) -> Option<u32> {
-        match self.foreground.as_deref()? {
-            SETTINGS => Some(ids::SETTINGS),
-            id => self.running.get(id).map(|a| a.uid),
-        }
+        let id = self.foreground.as_deref()?;
+        system_uid(id).or_else(|| self.running.get(id).map(|a| a.uid))
     }
 
     /// The application on screen.
@@ -38,7 +35,7 @@ impl Apps {
     /// Puts an application, which is running as `uid`, on screen.
     pub fn open(&mut self, id: &str, uid: u32, now: Instant) {
         self.home(now);
-        if id != SETTINGS {
+        if system_uid(id).is_none() {
             self.running.insert(id.into(), App { uid, left: None });
         }
         self.foreground = Some(id.into());
@@ -73,7 +70,7 @@ impl Apps {
             .collect();
         self.running.retain(|id, _| !stop.contains(id));
         if let Some(id) = &self.foreground
-            && id != SETTINGS
+            && system_uid(id).is_none()
             && !self.running.contains_key(id)
         {
             self.foreground = None;
@@ -85,6 +82,8 @@ impl Apps {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rd_interfaces::apps::SETTINGS;
+    use rd_interfaces::ids;
 
     fn ids_of(list: &[&str]) -> Vec<String> {
         list.iter().map(|&s| s.to_owned()).collect()

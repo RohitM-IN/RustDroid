@@ -5,7 +5,7 @@
 use rd_hal::{Frame, Layer};
 use rd_interfaces::window::Placement;
 use rd_ui::theme::DARK;
-use rd_ui::{Canvas, Fonts, Ink, Rect, centred};
+use rd_ui::{Canvas, Fonts, Rect, centred};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -80,28 +80,6 @@ pub struct Splash {
     advanced: Instant,
 }
 
-/// The monogram: an R of round strokes.
-fn monogram(canvas: &mut Canvas) {
-    let (x, y) = (CENTRE.0 as i32, CENTRE.1 as i32);
-    let mut ink = Ink::new(SIZE.0, SIZE.1);
-    let mut stroke = |points: &[(i32, i32)], colour| {
-        ink.clear();
-        for pair in points.windows(2) {
-            let at = |(dx, dy): (i32, i32)| (x + dx, y + dy);
-            canvas.line(&mut ink, at(pair[0]), at(pair[1]), 11, colour);
-        }
-    };
-    stroke(&[(-36, -60), (-36, 60)], WHITE);
-    let mut bowl = vec![(-36, -60)];
-    bowl.extend((0u8..=12).map(|step| {
-        let (sin, cos) = (std::f32::consts::PI * f32::from(step) / 12.0).sin_cos();
-        (10 + (34.0 * sin) as i32, -26 - (34.0 * cos) as i32)
-    }));
-    bowl.push((-36, 8));
-    stroke(&bowl, WHITE);
-    stroke(&[(2, 8), (42, 60)], DARK.accent);
-}
-
 /// Fast at first, settling at the end.
 fn ease_out(t: f32) -> f32 {
     1.0 - (1.0 - t).powi(3)
@@ -111,7 +89,7 @@ impl Splash {
     pub fn new(screen: (u32, u32)) -> Self {
         let mut still = Canvas::new(SIZE.0, SIZE.1);
         still.glow((CENTRE.0 as i32, CENTRE.1 as i32), 190, DARK.cool, 70);
-        monogram(&mut still);
+        still.monogram(CENTRE, WHITE, DARK.accent);
         // The logo does without its words rather than keep the screen from starting.
         let fonts = Fonts::load()
             .inspect_err(|e| println!("[COMPOSITOR] No font for the boot logo: {e}"))
