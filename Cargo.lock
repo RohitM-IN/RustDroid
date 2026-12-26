@@ -613,6 +613,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "rd-sandbox"
+version = "0.4.0"
+dependencies = [
+ "libc",
+ "nix 0.30.1",
+ "seccompiler",
+]
+
+[[package]]
 name = "rd-service"
 version = "0.4.0"
 dependencies = [
@@ -671,6 +680,15 @@ dependencies = [
  "libc",
  "linux-raw-sys 0.12.1",
  "windows-sys",
+]
+
+[[package]]
+name = "seccompiler"
+version = "0.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a4ae55de56877481d112a559bbc12667635fdaf5e005712fd4e2b2fa50ffc884"
+dependencies = [
+ "libc",
 ]
 
 [[package]]

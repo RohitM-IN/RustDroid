@@ -115,27 +115,13 @@ pub mod launcher {
 pub mod dialog {
     use super::Rect;
 
-    pub const CARD: Rect = Rect::new(36, 760, 648, 480);
-    pub const ALLOW: Rect = Rect::new(68, 1010, 584, 88);
-    pub const DENY: Rect = Rect::new(68, 1114, 584, 88);
+    pub const CARD: Rect = Rect::new(36, 690, 648, 560);
+    pub const ALWAYS: Rect = Rect::new(68, 894, 584, 88);
+    pub const ONCE: Rect = Rect::new(68, 998, 584, 88);
+    pub const DENY: Rect = Rect::new(68, 1102, 584, 88);
 }
 
-pub mod settings {
-    use super::Rect;
-
-    pub const PERMISSIONS: Rect = Rect::new(36, 1076, 648, 60);
-    pub const BACK: Rect = Rect::new(36, 48, 88, 88);
-    /// How many permission rows fit on their page.
-    pub const ROWS: usize = 8;
-
-    /// Where the permission row at `index` is.
-    pub const fn row(index: usize) -> Rect {
-        Rect::new(36, 280 + index as u32 * 120, 648, 104)
-    }
-
-    pub const DARK: Rect = Rect::new(60, 1222, 300, 80);
-    pub const LIGHT: Rect = Rect::new(360, 1222, 300, 80);
-}
+pub mod settings;
 
 #[cfg(test)]
 mod tests {

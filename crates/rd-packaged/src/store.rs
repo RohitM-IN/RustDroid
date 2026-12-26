@@ -12,7 +12,7 @@ use rd_interfaces::ids;
 use rd_interfaces::packages::Installed;
 use rd_package::{MANIFEST, Manifest, PROGRAM, Package, valid_id};
 use rustix::fs::{CWD, RenameFlags, renameat_with};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File, OpenOptions, Permissions};
 use std::io::{self, Write};
 use std::os::unix::fs::PermissionsExt;
@@ -33,7 +33,7 @@ struct App {
 }
 
 impl App {
-    fn describe(&self) -> Installed {
+    fn describe(&self, system: bool) -> Installed {
         Installed {
             id: self.manifest.id.clone(),
             name: self.manifest.name.clone(),
@@ -45,6 +45,7 @@ impl App {
                 .iter()
                 .map(|p| p.name().to_owned())
                 .collect(),
+            system,
         }
     }
 }
@@ -53,6 +54,8 @@ pub struct Store {
     root: PathBuf,
     apps: BTreeMap<String, App>,
     next_uid: u32,
+    /// Those that came with the system image.
+    system: BTreeSet<String>,
 }
 
 fn hex(bytes: &[u8]) -> String {
@@ -161,11 +164,15 @@ impl Store {
             root,
             apps,
             next_uid,
+            system: BTreeSet::new(),
         })
     }
 
     pub fn list(&self) -> Vec<Installed> {
-        self.apps.values().map(App::describe).collect()
+        self.apps
+            .iter()
+            .map(|(id, app)| app.describe(self.system.contains(id)))
+            .collect()
     }
 
     /// Records that a user ID is taken before anything is given to it.
@@ -200,9 +207,13 @@ impl Store {
             && same(MANIFEST, package.manifest_bytes)
             && package.files.iter().all(|(path, c)| same(path, c))
         {
+            self.system.insert(package.manifest.id);
             return Ok(None);
         }
-        self.place(bytes, true).map(Some)
+        let mut installed = self.place(bytes, true)?;
+        self.system.insert(installed.id.clone());
+        installed.system = true;
+        Ok(Some(installed))
     }
 
     fn place(&mut self, bytes: &[u8], trusted: bool) -> Result<Installed, String> {
@@ -260,7 +271,7 @@ impl Store {
             developer: package.developer,
             uid,
         };
-        let installed = app.describe();
+        let installed = app.describe(self.system.contains(&id));
         self.apps.insert(id, app);
         Ok(installed)
     }
@@ -269,6 +280,9 @@ impl Store {
         // Checked first: the ID becomes part of a path.
         if !valid_id(id) || !self.root.join(id).is_dir() {
             return Err("not installed".into());
+        }
+        if self.system.contains(id) {
+            return Err("part of the system".into());
         }
         let trash = self.root.join(format!(".trash-{id}"));
         let failed = |e: io::Error| format!("cannot remove: {e}");
@@ -362,6 +376,8 @@ mod tests {
         let bundled = store.install_bundled(&package(1, 2)).unwrap().unwrap();
         assert_eq!((bundled.version, bundled.uid), (1, first.uid));
         assert_eq!(store.install_bundled(&package(1, 2)).unwrap(), None);
+        assert!(store.list()[0].system);
+        assert!(store.remove("com.example.a").is_err());
     }
 
     #[test]

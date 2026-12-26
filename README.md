@@ -3,9 +3,10 @@
 An independent mobile operating system with a Rust userspace on the Linux kernel.
 It is not an AOSP fork, an Android derivative or a launcher.
 
-**Status:** v0.4. It boots in QEMU to a home screen with a settings app, drawn by its own compositor,
-on a Rust userspace with per-service users and typed IPC. There is no application platform yet
-(install, lifecycle, permissions), and it runs only in the emulator.
+**Status:** v0.5 in progress. It boots in QEMU to a home screen with a settings app, drawn by its own compositor,
+on a Rust userspace with per-service users and typed IPC. Signed application packages can be installed, run in a sandbox and
+ask for permissions. There is no SDK for writing them outside this repository yet, and it runs only
+in the emulator.
 
 ## Quick start
 

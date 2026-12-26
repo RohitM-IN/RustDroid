@@ -7,3 +7,8 @@ CONFIG_DRM_BOCHS=y
 CONFIG_INPUT_EVDEV=y
 # The QEMU tablet, an absolute pointer.
 CONFIG_VIRTIO_INPUT=y
+# The application sandbox: its own view of files and network, and a system call filter.
+CONFIG_NAMESPACES=y
+CONFIG_NET_NS=y
+CONFIG_SECCOMP=y
+CONFIG_SECCOMP_FILTER=y

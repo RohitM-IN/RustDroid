@@ -54,8 +54,9 @@ valid signature identifies the developer and does not make the contents trustwor
 
 ## Installing
 
-`rd-packaged` serves `rustdroid.packages`. Only Settings (or root) may install and remove; there
-is no screen for it yet.
+`rd-packaged` serves `rustdroid.packages`. Only Settings (or root) may install and remove. Settings
+can uninstall; there is no screen for installing. Applications built into the image cannot be
+removed.
 
 - Each application is kept in `/data/apps/<id>/`, readable by all and writable only by the service.
 - It gets a user ID from 10100, kept across updates and never given to another application.
@@ -69,6 +70,10 @@ An application is an ordinary static program. It opens a window the size of the 
 bottom 72 pixels for the Home bar, and receives `Visible` events as it enters and leaves the
 foreground. `crates/rd-sketch` is an example.
 
+The program runs as `/app/app`, with its assets in `/app/assets`, inside a sandbox
+([ARCHITECTURE.md](ARCHITECTURE.md#sandbox)): it has no other files to read, cannot write any, and
+is ended by a system call the sandbox does not allow. It gets no environment variables.
+
 For a permission, list it in the manifest, and call `rustdroid.permissions` `Request` when the
-user first needs it. Call again until the answer is not `Undecided`, and expect it to be taken
-away later. `crates/rd-info` is an example.
+user does something that needs it; use `Status` to look without asking. While the answer is
+`Asking`, look again with `Status`. Expect a permission to be taken away later. `crates/rd-info` is an example.

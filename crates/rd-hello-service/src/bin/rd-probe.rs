@@ -15,6 +15,8 @@ fn main() {
         .windows(2)
         .find(|pair| pair[0] == "--poweroff-after")
         .and_then(|pair| pair[1].parse().ok());
+    // `--install-test` puts an application on the device for the screen test to open and remove.
+    let mut install_due = args.iter().any(|a| a == "--install-test");
     // `--check-packages` installs, updates and removes packages; it needs root.
     let mut packages_due = args.iter().any(|a| a == "--check-packages");
 
@@ -41,6 +43,14 @@ fn main() {
         Ok(count)
     }
 
+    fn install_test() -> Result<(), Error> {
+        let package = File::open("/usr/share/rustdroid/test-packages/v1.rdpkg")?;
+        let fd = [package.as_fd()];
+        connect(packages::NAME)?.invoke_with_files::<packages::Install>(&(), &fd)?;
+        println!("[PROBE] installed the test app");
+        Ok(())
+    }
+
     /// Installs on the first boot. On the second, finds it still there, updates it, tries what
     /// must be refused and removes it.
     fn check_packages() -> Result<(), Error> {
@@ -52,7 +62,7 @@ fn main() {
             Ok(connect(packages::NAME)?.invoke_with_files::<packages::Install>(&(), &fd)?)
         };
         let found = client.invoke::<packages::List>(&())?;
-        let test = |a: &&packages::Installed| a.id == "com.example.test";
+        let test = |a: &&packages::Installed| a.id == "org.example.test";
         let Some(old) = found.iter().find(test) else {
             let new = install("v1.rdpkg")?;
             println!(
@@ -112,6 +122,12 @@ fn main() {
             match check_hardware() {
                 Ok(()) => hardware_checked = true,
                 Err(error) => println!("[PROBE] hardware not ready: {error}"),
+            }
+        }
+        if install_due && successes > 0 {
+            match install_test() {
+                Ok(()) => install_due = false,
+                Err(error) => println!("[PROBE] cannot install the test app: {error}"),
             }
         }
         if packages_due && successes > 0 {

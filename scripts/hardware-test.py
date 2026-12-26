@@ -77,6 +77,8 @@ def pixel(pixels, column, row):
 
 def save(name):
     """Keeps a PNG of the screen in dist/screens, for people to look at."""
+    # The line that reports a change is logged before the screen shows it.
+    time.sleep(1)
     pixels = screenshot()[2]
     rows = b"".join(b"\0" + pixels[3 * width * r:3 * width * (r + 1)] for r in range(height))
     chunk = lambda kind, data: (struct.pack(">I", len(data)) + kind + data
@@ -113,7 +115,7 @@ def click(x, y):
 
 # Flat spots on the two application icons, clear of their drawings.
 ICONS = {(67, 780): bytes.fromhex("6d5bd0"), (229, 780): bytes.fromhex("c2417a"),
-         (391, 780): bytes.fromhex("2f9e6b")}
+         (391, 780): bytes.fromhex("2f9e6b"), (553, 780): bytes.fromhex("d95b35")}
 # A corner of the wallpaper away from both glows.
 CORNER = (700, 1350)
 # The middle of the system bar's handle, and its colour in each theme.
@@ -161,20 +163,38 @@ def home():
 
 PAPER, INK, RED = (bytes.fromhex(c) for c in ("fbf8f4", "1c1826", "e5484d"))
 
-click(117, 780)
-wait_for("settings to open", logged("[SETTINGS] opened"))
-wait_for("the settings screen", shows({(100, 1262): bytes.fromhex("ff8a5c")}))
-if inked(40, 170, 320, 70, pixel(screenshot()[2], 40, 170)) < 1000:
-    fail("settings has no title")
-save("settings")
+def count(text):
+    return log.read_text(errors="replace").count(text)
 
-click(510, 1262)
-wait_for("the theme to change", logged("[SETTINGS] theme = light"))
+
+def tap(x, y, expected):
+    """Clicks and waits for the line that shows it had its effect."""
+    before = count(expected)
+    time.sleep(0.7)
+    click(x, y)
+    wait_for(expected, lambda: count(expected) > before)
+
+
+def row(index, expected):
+    tap(360, 336 + 120 * index, expected)
+
+
+def back(expected):
+    tap(80, 92, expected)
+
+
+tap(117, 780, "[SETTINGS] opened")
+# The network row's icon.
+wait_for("the settings list", shows({(66, 336): bytes.fromhex("2f7dd1")}))
+save("settings")
+row(4, "[SETTINGS] page: Display")
+row(0, "[SETTINGS] theme = light")
 wait_for("the light theme", brightness(600, 765))
 wait_for("the bar to follow the theme", shows({HANDLE: LIGHT_HANDLE}))
+save("settings-display")
+back("[SETTINGS] page: Settings")
 save("settings-light")
-home()
-wait_for("settings to close", logged("[SETTINGS] closed"))
+tap(*HANDLE, "[SETTINGS] closed")
 wait_for("the home screen in the new theme", shows(ICONS))
 wait_for("a light home screen", brightness(600, 765))
 save("launcher-light")
@@ -213,23 +233,8 @@ wait_for("clear", shows({(200, 420): PAPER}))
 home()
 wait_for("the home screen at the end", shows(ICONS))
 
-# Permissions: refused when asked, allowed in settings, then taken back.
-def open_info(expected):
-    before = log.read_text(errors="replace").count(expected)
-    click(279, 780)
-    return lambda: log.read_text(errors="replace").count(expected) > before
-
-
-def toggle(expected):
-    click(117, 780)
-    time.sleep(2)
-    click(360, 1106)
-    wait_for("the permissions page", logged("[SETTINGS] permissions"))
-    time.sleep(1)
-    click(360, 332)
-    wait_for("the change", logged(expected))
-    home()
-    wait_for("home from settings", shows(ICONS))
+# Permissions, as on Android: refuse, allow one time, allow always, refuse for good.
+ALWAYS, ONCE, DENY = 938, 1042, 1146
 
 
 def answer(y, what):
@@ -239,28 +244,77 @@ def answer(y, what):
     click(360, y)
 
 
-click(279, 780)
-wait_for("device info to open", logged("[INFO] opened"))
-time.sleep(1)
-click(360, 464)
-answer(1158, "network-state")
-wait_for("the refusal", logged("[INFO] network: denied"))
-click(360, 864)
-answer(1054, "storage-info")
-wait_for("the storage figures", logged("[INFO] storage: granted"))
+def ask(button_y, choice, what, expected):
+    before = count(f"[DIALOG] asking com.rustdroid.info {what}")
+    after = count(expected)
+    time.sleep(0.7)
+    click(360, button_y)
+    wait_for("the question", lambda: count(f"[DIALOG] asking com.rustdroid.info {what}") > before)
+    time.sleep(1)
+    save(f"dialog-{what}")
+    click(360, choice)
+    wait_for(expected, lambda: count(expected) > after)
+
+
+NETWORK, STORAGE = 464, 864
+tap(279, 780, "[INFO] opened")
+ask(NETWORK, DENY, "network-state", "[INFO] network: denied")
+# Refused once: asking again puts the question again.
+ask(NETWORK, ONCE, "network-state", "[INFO] network: granted")
+tap(*HANDLE, "[APPS] home")
+# Longer than "one time" lasts away from the screen.
+time.sleep(65)
+tap(279, 780, "[INFO] network: not allowed now")
+ask(NETWORK, ALWAYS, "network-state", "[INFO] network: granted")
+ask(STORAGE, DENY, "storage-info", "[INFO] storage: denied")
+ask(STORAGE, DENY, "storage-info", "[INFO] storage: denied")
+# Refused twice: no more questions.
+questions = count("[DIALOG] asking")
+tap(360, STORAGE, "[INFO] storage: blocked")
+if count("[DIALOG] asking") != questions:
+    fail("asked again after two refusals")
 save("info")
-home()
-wait_for("home from device info", shows(ICONS))
+tap(*HANDLE, "[APPS] home")
 
-toggle("[SETTINGS] com.rustdroid.info network-state = true")
-wait_for("the permission to take effect", open_info("[INFO] network: granted"))
-home()
-wait_for("home again", shows(ICONS))
-toggle("[SETTINGS] com.rustdroid.info network-state = false")
-wait_for("the permission to be taken back", open_info("[INFO] network: denied"))
-save("info-revoked")
-home()
-wait_for("home at last", shows(ICONS))
+# Settings: allow storage from the application's page, take the network back in Privacy.
+tap(117, 780, "[SETTINGS] opened")
+row(1, "[SETTINGS] page: Apps")
+save("settings-apps")
+row(0, "[SETTINGS] page: Device info")
+save("settings-app")
+row(2, "[SETTINGS] page: Storage space")
+row(0, "[SETTINGS] storage-info = Allow")
+save("settings-choice")
+back("[SETTINGS] page: Device info")
+back("[SETTINGS] page: Apps")
+back("[SETTINGS] page: Settings")
+row(2, "[SETTINGS] page: Permission manager")
+row(0, "[SETTINGS] page: Network connections")
+row(0, "[SETTINGS] page: Network connections")
+row(2, "[SETTINGS] network-state = Deny")
+tap(*HANDLE, "[SETTINGS] closed")
+tap(279, 780, "[INFO] network: denied")
+if count("[INFO] storage: granted") < 1:
+    fail("the permission given in settings did not take effect")
+tap(*HANDLE, "[APPS] home")
 
-print(f"[PASS] launcher, settings, applications and permissions on {width}x{height}")
+# An installed application sees almost nothing, and is ended by a call it may not make.
+click(603, 780)
+wait_for("the sandbox report",
+         logged('[APP-PROBE] sandbox shows ["/app/app"]'))
+wait_for("the sandbox to end it", logged("org.example.test exited (Signal(31))"))
+if logged("[APP-PROBE] still running")():
+    fail("a forbidden call returned")
+wait_for("the rest of the system carrying on", shows(ICONS))
+
+# Uninstall it.
+tap(117, 780, "[SETTINGS] opened")
+row(1, "[SETTINGS] page: Apps")
+row(2, "[SETTINGS] page: Test")
+save("settings-uninstall")
+row(2, "[SETTINGS] uninstalled org.example.test")
+tap(*HANDLE, "[SETTINGS] closed")
+wait_for("its icon to go", lambda: pixel(screenshot()[2], 553, 780) != ICONS[(553, 780)])
+
+print(f"[PASS] launcher, settings, permissions and sandbox on {width}x{height}")
 command("quit")

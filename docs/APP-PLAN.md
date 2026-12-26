@@ -1,6 +1,6 @@
 # v0.5 application platform plan
 
-Status: decisions accepted; steps 1 to 5 done; steps 6 and 7 not started. Done first: the visual design, a portrait 720x1440
+Status: decisions accepted; steps 1 to 6 done; step 7 not started. Done first: the visual design, a portrait 720x1440
 screen, redrawing of changed areas only, drag events, and the Sketch app in place of the demo windows.
 
 ## Goal
@@ -58,7 +58,7 @@ Each ends with tests and can be committed on its own.
 | 3 | Package service: install, update, remove, list | Survives a reboot; interrupted install leaves nothing behind |
 | 4 | Start and stop through init; app manager; launcher lists installed apps; system bar with Home | Install, open, leave and reopen an app |
 | 5 | Permission service, dialog and settings page | Denied, then allowed, then revoked |
-| 6 | Seccomp filter for apps | A forbidden system call ends the app, and nothing else |
+| 6 | Sandbox for apps: seccomp filter, own file tree and namespaces, limits | A forbidden system call ends the app, and nothing else |
 | 7 | Sample app built outside the workspace against a small SDK crate | It installs and runs |
 
 Demo apps and the `ui.open` event go away in step 4.

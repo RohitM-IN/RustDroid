@@ -72,6 +72,7 @@ QEMU x86-64
 | `rd-packaged` | Package service |
 | `rd-appmanager` | Application manager |
 | `rd-permissiond` | Permission service |
+| `rd-sandbox` | Shuts an application in before running it |
 | `rd-info` | Device info, an application that needs permissions |
 | `rd-package` | Application package format and `rd-pack` ([PACKAGES.md](PACKAGES.md)) |
 | `rd-ui` | Text, rectangles and windows for applications |
@@ -108,9 +109,31 @@ programs, and only the package service can write to it.
 An application may see the network list or storage figures only if its manifest declares the
 permission and the user allows it. It asks `rd-permissiond`, which has `rd-dialog` put the question
 while the application is on screen; the network and storage services check the answer on every
-call. Decisions are kept by user ID on the data partition and can be changed in Settings.
+call.
 
-Settings is part of the system: it always runs, and is shown and hidden like an application.
+The dialog offers Allow always, Allow one time and Don't allow. One time lasts until the
+application has been off screen for a minute, or the device restarts. After one refusal the
+application may ask again; after two, only Settings can change it. Lasting decisions are kept by
+user ID on the data partition.
+
+## Sandbox
+
+Init runs every installed application through `rd-sandbox`, which as root builds a new file tree,
+then drops to the application's user and starts the program:
+
+- The tree holds only `/dev/null`, `/usr/share/rustdroid` (fonts), `/run/rd` (service sockets) and
+  `/app` (the installed application), all read-only. There is no `/proc`, `/sys` or `/data`.
+- Mount, network, IPC and host name namespaces of its own, so no network interfaces to reach.
+- Limits of 64 open files, 64 processes and 512 MiB of address space; no core dumps.
+- A seccomp allowlist, with `no_new_privs`. Only Unix sockets can be made. Any other system call
+  ends the process.
+
+Applications have no private storage yet.
+
+Settings is part of the system: it always runs, and is shown and hidden like an application. Its
+pages are Network & internet, Apps (permissions, force stop, uninstall), Privacy (permissions by
+kind), Storage, Display (theme) and About phone. Applications built into the image cannot be
+uninstalled.
 Sketch ships as a package that `rd-packaged` installs at boot.
 
 ## Services
@@ -133,11 +156,11 @@ A service that exits is restarted after 1 s, doubling to 30 s while it keeps fai
 
 ## Known limits
 
-- Isolation is by user ID only: no namespaces, seccomp or SELinux yet. System services trust
-  each other with configuration and events.
+- Only installed applications are sandboxed. System services are separated by user ID alone and
+  trust each other with configuration and events. There is no SELinux.
+- The sandbox has no process namespace or control groups: CPU and total memory are not limited.
 - Services refuse applications unless they admit them: applications may look services up, use
-  windows, read the theme setting, and use what the user has permitted. This does not hide what Linux shows every process, such
-  as `/sys/class/net`, free space or `/etc/rustdroid`.
+  windows, read the theme setting, and use what the user has permitted.
 - The root filesystem is in memory; only `/data` (a virtio disk) survives a reboot.
 - Events are polled, and only the latest 256 are kept.
 - Init supervises processes, not health: a hung service is not detected.
@@ -149,6 +172,6 @@ A service that exits is restarted after 1 s, doubling to 30 s while it keeps fai
 | IPC | Event push, per-user limits, Binder-compatible transport |
 | Hardware | Traits per device class, implementations per platform |
 | Graphics | Drawing and text with `tiny-skia` and `fontdue` ([DISPLAY-PLAN.md](DISPLAY-PLAN.md)) |
-| Security | UID per app, namespaces, seccomp, SELinux, signed packages |
-| Packages | A screen to install and remove them |
+| Security | SELinux, control groups, process namespaces |
+| Packages | A screen to install them |
 | Android | AOSP components (ART, framework) behind a compatibility layer |

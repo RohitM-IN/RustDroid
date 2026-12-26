@@ -236,9 +236,11 @@ pub mod packages {
         pub uid: u32,
         /// What it may ask the user for.
         pub permissions: Vec<String>,
+        /// It came with the system image, and cannot be removed.
+        pub system: bool,
     }
 
-    methods!("rustdroid.packages" version 1 {
+    methods!("rustdroid.packages" version 2 {
         // Installs or updates from the package file sent with the call.
         Install = 0 (()) -> Installed;
         Remove = 1 (String) -> ();
@@ -260,12 +262,14 @@ pub mod apps {
         pub name: String,
     }
 
-    methods!("rustdroid.apps" version 2 {
+    methods!("rustdroid.apps" version 3 {
         Open = 0 (String) -> ();
         Home = 1 (()) -> ();
         List = 2 (()) -> Vec<App>;
         // The application on screen.
         Current = 3 (()) -> Option<String>;
+        // Force stop.
+        Stop = 4 (String) -> ();
     });
 }
 
@@ -281,9 +285,29 @@ pub mod permissions {
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
     pub enum State {
         Granted,
+        /// Allowed until a while after the application leaves the screen.
+        Once,
         Denied,
-        /// The user has not said. If asked just now, the answer will follow.
+        /// The user has not said.
         Undecided,
+        /// The question is on screen; the answer will follow.
+        Asking,
+    }
+
+    /// What the dialog offers.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+    pub enum Answer {
+        Always,
+        Once,
+        Deny,
+    }
+
+    /// What Settings offers.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+    pub enum Choice {
+        Allow,
+        Ask,
+        Deny,
     }
 
     /// A question for the user.
@@ -303,15 +327,19 @@ pub mod permissions {
         pub permissions: Vec<(String, State)>,
     }
 
-    methods!("rustdroid.permissions" version 1 {
-        // The caller's own, putting the question to the user if it has not been answered.
+    methods!("rustdroid.permissions" version 2 {
+        // The caller's own, asking the user unless they have refused for good.
         Request = 0 (String) -> State;
         // Whether a user holds a permission. For services.
         Check = 1 ((u32, String)) -> bool;
         // The open question, once it differs from the one given. Waits a while for that.
         Wait = 2 (Option<Ask>) -> Option<Ask>;
-        Decide = 3 ((u32, String, bool)) -> ();
+        // The dialog's answer to the open question.
+        Decide = 3 ((u32, String, Answer)) -> ();
         List = 4 (()) -> Vec<AppPermissions>;
+        // The caller's own, without asking anyone.
+        Status = 5 (String) -> State;
+        Set = 6 ((u32, String, Choice)) -> ();
     });
 }
 

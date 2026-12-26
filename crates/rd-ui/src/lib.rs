@@ -141,6 +141,20 @@ impl Canvas {
         }
     }
 
+    /// Copies `height` whole rows from another canvas of the same width.
+    pub fn copy_rows(&mut self, from: &Canvas, source_y: u32, y: u32, height: u32) {
+        let rows = height
+            .min(from.height.saturating_sub(source_y))
+            .min(self.height.saturating_sub(y));
+        if rows == 0 || from.width != self.width {
+            return;
+        }
+        let stride = self.width as usize * 4;
+        let (start, length) = (source_y as usize * stride, rows as usize * stride);
+        let target = y as usize * stride;
+        self.pixels[target..target + length].copy_from_slice(&from.pixels[start..start + length]);
+    }
+
     /// The colour of a pixel on the canvas.
     pub fn colour_at(&self, x: u32, y: u32) -> u32 {
         let at = (y as usize * self.width as usize + x as usize) * 4;

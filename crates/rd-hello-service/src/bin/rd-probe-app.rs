@@ -5,6 +5,10 @@
 fn main() {
     use std::{thread, time::Duration};
 
+    // Without this argument it was installed and opened like any application.
+    if !std::env::args().any(|a| a == "--service") {
+        linux::escape();
+    }
     loop {
         match linux::probe() {
             Ok(report) => break println!("[APP-PROBE] {report}"),
@@ -45,6 +49,19 @@ mod linux {
             Err(ClientError::Call(CallError::PermissionDenied)) => Ok(true),
             Err(error) => Err(error.into()),
         }
+    }
+
+    /// Reports what the sandbox leaves visible, then makes a call it does not allow.
+    pub fn escape() {
+        let seen: Vec<_> = [
+            "/etc", "/proc", "/sys", "/data", "/usr/bin", "/dev/vda", "/app/app",
+        ]
+        .into_iter()
+        .filter(|path| std::path::Path::new(path).exists())
+        .collect();
+        println!("[APP-PROBE] sandbox shows {seen:?}");
+        let made = std::fs::create_dir("/app/x");
+        println!("[APP-PROBE] still running after a forbidden call: {made:?}");
     }
 
     pub fn probe() -> Result<String, Error> {
@@ -96,7 +113,7 @@ mod linux {
                 "permissions.decide",
                 refused::<permissions::Decide>(
                     permissions::NAME,
-                    &(10_001, "storage-info".into(), true),
+                    &(10_001, "storage-info".into(), permissions::Answer::Always),
                 )?,
             ),
             (

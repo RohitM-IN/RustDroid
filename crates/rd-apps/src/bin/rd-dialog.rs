@@ -16,7 +16,7 @@ fn main() {}
 #[cfg(target_os = "linux")]
 mod linux {
     use rd_apps::{SCREEN, centred, dialog};
-    use rd_interfaces::permissions::{Ask, Decide, NETWORK_STATE, Wait};
+    use rd_interfaces::permissions::{Answer, Ask, Decide, NETWORK_STATE, Wait};
     use rd_interfaces::window::{BAR_HEIGHT, Event, Placement};
     use rd_interfaces::{config, permissions};
     use rd_service::{Error, connect};
@@ -47,21 +47,28 @@ mod linux {
             &fonts.semibold,
             &line,
             middle,
-            808,
+            740,
             36.0,
             theme.text,
         );
-        centred(canvas, &fonts.semibold, what, middle, 860, 36.0, theme.text);
-        for (area, label, fill, colour) in [
-            (dialog::ALLOW, "Allow", theme.accent, theme.on_accent),
-            (dialog::DENY, "Don't allow", theme.muted, theme.text),
-        ] {
-            let alpha = if fill == theme.accent { 255 } else { 60 };
+        centred(canvas, &fonts.semibold, what, middle, 792, 36.0, theme.text);
+        for (area, label, _) in ANSWERS {
+            let (fill, alpha, colour) = if area == dialog::ALWAYS {
+                (theme.accent, 255, theme.on_accent)
+            } else {
+                (theme.muted, 60, theme.text)
+            };
             canvas.round(area, 44.0, fill, alpha);
             let x = area.x + area.width / 2;
             centred(canvas, &fonts.semibold, label, x, area.y + 26, 30.0, colour);
         }
     }
+
+    const ANSWERS: [(Rect, &str, Answer); 3] = [
+        (dialog::ALWAYS, "Allow always", Answer::Always),
+        (dialog::ONCE, "Allow one time", Answer::Once),
+        (dialog::DENY, "Don't allow", Answer::Deny),
+    ];
 
     /// Shows one question until it is answered or withdrawn.
     fn put(fonts: &Fonts, ask: &Ask) -> Result<(), Box<dyn std::error::Error>> {
@@ -78,7 +85,7 @@ mod linux {
         window.show(&canvas)?;
         println!("[DIALOG] asking {} {}", ask.id, ask.permission);
         let shown = Instant::now();
-        let mut pressed: Option<Rect> = None;
+        let mut pressed: Option<(Rect, Answer)> = None;
 
         loop {
             for event in window.next_events()? {
@@ -91,14 +98,14 @@ mod linux {
                 else {
                     continue;
                 };
-                let under = [dialog::ALLOW, dialog::DENY]
-                    .into_iter()
-                    .find(|a| a.contains(x, y));
+                let under = ANSWERS
+                    .iter()
+                    .find(|(area, ..)| area.contains(x, y))
+                    .map(|&(area, _, answer)| (area, answer));
                 if down {
                     pressed = under.filter(|_| shown.elapsed() >= SETTLE);
-                } else if under.is_some() && under == pressed {
-                    let allowed = under == Some(dialog::ALLOW);
-                    let answer = (ask.uid, ask.permission.clone(), allowed);
+                } else if let Some((_, answer)) = under.filter(|_| under == pressed) {
+                    let answer = (ask.uid, ask.permission.clone(), answer);
                     connect(permissions::NAME)?.invoke::<Decide>(&answer)?;
                     window.close()?;
                     return Ok(());

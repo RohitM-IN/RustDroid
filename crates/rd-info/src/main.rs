@@ -17,7 +17,7 @@ fn main() {}
 
 #[cfg(target_os = "linux")]
 mod linux {
-    use rd_interfaces::permissions::{NETWORK_STATE, Request, STORAGE_INFO, State};
+    use rd_interfaces::permissions::{NETWORK_STATE, Request, STORAGE_INFO, State, Status};
     use rd_interfaces::window::{BAR_HEIGHT, Event, Placement};
     use rd_interfaces::{config, network, permissions, storage};
     use rd_service::{Error, connect};
@@ -41,7 +41,8 @@ mod linux {
     enum Shown {
         NotAsked,
         Asking,
-        Refused,
+        /// And whether asking again would do nothing.
+        Refused(bool),
         Figures(Vec<String>),
     }
 
@@ -64,13 +65,21 @@ mod linux {
         })
     }
 
-    /// Asks for the permission, which may put a question to the user, and reads what it allows.
-    fn read(permission: &str) -> Result<Shown, Error> {
-        let state = connect(permissions::NAME)?.invoke::<Request>(&permission.to_owned())?;
+    /// Reads what the permission allows. With `ask`, the user is first asked if need be.
+    fn read(permission: &str, ask: bool) -> Result<Shown, Error> {
+        let mut service = connect(permissions::NAME)?;
+        let name = permission.to_owned();
+        let state = if ask {
+            service.invoke::<Request>(&name)?
+        } else {
+            service.invoke::<Status>(&name)?
+        };
         Ok(match state {
-            State::Granted => Shown::Figures(figures(permission)?),
-            State::Denied => Shown::Refused,
-            State::Undecided => Shown::Asking,
+            State::Granted | State::Once => Shown::Figures(figures(permission)?),
+            // Asked, and answered without a question: the user will not be asked again.
+            State::Denied => Shown::Refused(ask),
+            State::Asking => Shown::Asking,
+            State::Undecided => Shown::NotAsked,
         })
     }
 
@@ -94,9 +103,13 @@ mod linux {
             let lines = match shown {
                 Shown::NotAsked => vec!["Not shown yet".to_owned()],
                 Shown::Asking => vec!["Waiting for your answer".to_owned()],
-                Shown::Refused => vec![
+                Shown::Refused(blocked) => vec![
                     "Not allowed".to_owned(),
-                    "You can change this in Settings.".to_owned(),
+                    if *blocked {
+                        "You can change this in Settings.".to_owned()
+                    } else {
+                        "Tap below to be asked again.".to_owned()
+                    },
                 ],
                 Shown::Figures(lines) => lines.clone(),
             };
@@ -136,7 +149,8 @@ mod linux {
 
         loop {
             let before = (look, shown.clone());
-            let mut refresh = [false; 2];
+            // For each card: whether to look again, and whether the user may be asked.
+            let mut refresh = [None; 2];
             for event in window.next_events()? {
                 match event {
                     Event::Visible { visible: now, .. } => {
@@ -144,7 +158,7 @@ mod linux {
                         // Permissions and theme may have changed while away.
                         if now {
                             look = theme();
-                            refresh = *wanted;
+                            refresh = wanted.map(|w| w.then_some(false));
                         }
                     }
                     Event::Button {
@@ -156,7 +170,7 @@ mod linux {
                         for (i, (_, _, top)) in CARDS.iter().enumerate() {
                             if button(*top).contains(x, y) {
                                 wanted[i] = true;
-                                refresh[i] = true;
+                                refresh[i] = Some(true);
                             }
                         }
                     }
@@ -165,15 +179,22 @@ mod linux {
             }
             for (i, (permission, title, _)) in CARDS.iter().enumerate() {
                 // While a question is open, look for the answer.
-                if refresh[i] || (visible && shown[i] == Shown::Asking) {
-                    shown[i] = read(permission)?;
+                let waiting = visible && shown[i] == Shown::Asking;
+                let Some(ask) = refresh[i].or(waiting.then_some(false)) else {
+                    continue;
+                };
+                let now = read(permission, ask)?;
+                if now != shown[i] || ask {
                     let title = title.to_lowercase();
-                    match shown[i] {
+                    match now {
                         Shown::Figures(_) => println!("[INFO] {title}: granted"),
-                        Shown::Refused => println!("[INFO] {title}: denied"),
-                        _ => {}
+                        Shown::Refused(true) => println!("[INFO] {title}: blocked"),
+                        Shown::Refused(false) => println!("[INFO] {title}: denied"),
+                        Shown::NotAsked => println!("[INFO] {title}: not allowed now"),
+                        Shown::Asking => {}
                     }
                 }
+                shown[i] = now;
             }
             if before != (look, shown.clone()) {
                 draw(&mut canvas, &fonts, &look, &shown);

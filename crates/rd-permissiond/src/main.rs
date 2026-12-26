@@ -15,7 +15,7 @@ fn main() {}
 mod linux {
     use crate::grants::Grants;
     use rd_interfaces::permissions::{
-        AppPermissions, Ask, Check, Decide, List, NAME, Request, State, Wait,
+        AppPermissions, Ask, Check, Decide, List, NAME, Request, Set, State, Status, Wait,
     };
     use rd_interfaces::{apps, ids, packages};
     use rd_ipc_core::{CallError, Method, dispatch};
@@ -23,7 +23,7 @@ mod linux {
     use std::io::{self, Write};
     use std::path::Path;
     use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
-    use std::time::Duration;
+    use std::time::{Duration, Instant};
 
     const FILE: &str = "/data/rd-permissiond/grants";
 
@@ -86,16 +86,22 @@ mod linux {
             Err(e) => println!("[PERMISSIONS] cannot read {FILE}: {e}"),
         }
 
-        // A question goes away when its application leaves the screen.
+        // A question goes away when its application leaves the screen, and what was given for
+        // one use ends a while after.
         let watching = Arc::clone(&shared);
         std::thread::spawn(move || {
             loop {
                 std::thread::sleep(Duration::from_millis(200));
-                let Some(id) = watching.lock().pending().map(|a| a.id.clone()) else {
+                let Ok(current) = foreground() else {
                     continue;
                 };
-                if foreground().is_ok_and(|current| current.as_ref() != Some(&id)) {
-                    watching.lock().withdraw();
+                let mut grants = watching.lock();
+                grants.expire(current.as_deref(), Instant::now());
+                if grants
+                    .pending()
+                    .is_some_and(|a| current.as_ref() != Some(&a.id))
+                {
+                    grants.withdraw();
                     watching.changed.notify_all();
                 }
             }
@@ -104,26 +110,41 @@ mod linux {
         rd_service::publish_to_apps(NAME, move |peer, request, _| match request.method {
             Request::ID => dispatch::<Request>(request, |permission| {
                 let app = declared(peer.uid, &permission)?;
-                let state = shared.lock().state(app.uid, &permission);
                 // Only the application on screen may put a question to the user.
-                if state == State::Undecided
-                    && foreground().is_ok_and(|current| current.as_ref() == Some(&app.id))
-                    && shared.lock().ask(Ask {
-                        uid: app.uid,
-                        id: app.id,
-                        name: app.name,
-                        permission,
-                    })
-                {
+                let on_screen = foreground().is_ok_and(|current| current.as_ref() == Some(&app.id));
+                let mut grants = shared.lock();
+                if !on_screen {
+                    return Ok(grants.state(app.uid, &permission));
+                }
+                let state = grants.ask(Ask {
+                    uid: app.uid,
+                    id: app.id,
+                    name: app.name,
+                    permission,
+                });
+                if state == State::Asking {
                     shared.changed.notify_all();
                 }
                 Ok(state)
+            }),
+            Status::ID => dispatch::<Status>(request, |permission| {
+                let app = declared(peer.uid, &permission)?;
+                Ok(shared.lock().state(app.uid, &permission))
             }),
             Check::ID => dispatch::<Check>(request, |(uid, permission)| {
                 if !is_system(peer.uid) {
                     return Err(CallError::PermissionDenied);
                 }
-                Ok(shared.lock().state(uid, &permission) == State::Granted)
+                Ok(shared.lock().granted(uid, &permission))
+            }),
+            Set::ID => dispatch::<Set>(request, |(uid, permission, choice)| {
+                only(peer.uid, &[ids::SETTINGS])?;
+                declared(uid, &permission)?;
+                let mut grants = shared.lock();
+                grants.set(uid, &permission, choice);
+                save(&grants).map_err(|e| CallError::Failed(format!("not saved: {e}")))?;
+                println!("[PERMISSIONS] {uid} {permission}: {choice:?}");
+                Ok(())
             }),
             Wait::ID => dispatch::<Wait>(request, |seen| {
                 only(peer.uid, &[ids::DIALOG])?;
@@ -136,22 +157,15 @@ mod linux {
                     .unwrap_or_else(PoisonError::into_inner);
                 Ok(grants.pending().cloned())
             }),
-            Decide::ID => dispatch::<Decide>(request, |(uid, permission, allowed)| {
-                only(peer.uid, &[ids::DIALOG, ids::SETTINGS])?;
-                declared(uid, &permission)?;
+            Decide::ID => dispatch::<Decide>(request, |(uid, permission, answer)| {
+                only(peer.uid, &[ids::DIALOG])?;
                 let mut grants = shared.lock();
-                // The dialog answers the open question and nothing else.
-                if peer.uid == ids::DIALOG
-                    && !grants
-                        .pending()
-                        .is_some_and(|a| a.uid == uid && a.permission == permission)
-                {
+                if !grants.answer(uid, &permission, answer) {
                     return Err(CallError::PermissionDenied);
                 }
-                grants.decide(uid, &permission, allowed);
                 shared.changed.notify_all();
                 save(&grants).map_err(|e| CallError::Failed(format!("not saved: {e}")))?;
-                println!("[PERMISSIONS] {uid} {permission}: {allowed}");
+                println!("[PERMISSIONS] {uid} {permission}: {answer:?}");
                 Ok(())
             }),
             _ => dispatch::<List>(request, |()| {

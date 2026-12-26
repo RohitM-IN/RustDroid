@@ -9,7 +9,7 @@ case $MODE in
     restart)  DURATION=60;  ARGS=(--test restart) ;;
     shutdown) DURATION=90;  ARGS=(--test shutdown); EXPECTED=0 ;;
     soak)     DURATION=600; ARGS=() ;;
-    hardware) DURATION=150; ARGS=(); EXPECTED=0 ;;
+    hardware) DURATION=360; ARGS=(--test hardware); EXPECTED=0 ;;
     persist)  DURATION=90;  ARGS=(--test persist); EXPECTED=0 ;;
     *) echo "usage: $0 [restart|shutdown|persist|hardware|soak]"; exit 2 ;;
 esac
@@ -28,7 +28,7 @@ STATUS=0
 if [[ $MODE == hardware ]]; then
     export RD_QMP="unix:/tmp/rd-qmp,server,nowait"
     rm -f "$LOG"
-    timeout "$DURATION" scripts/qemu.sh </dev/null >"$LOG" 2>&1 &
+    timeout "$DURATION" scripts/qemu.sh "${ARGS[@]}" </dev/null >"$LOG" 2>&1 &
     QEMU=$!
     scripts/hardware-test.py "$LOG" /tmp/rd-qmp || { kill "$QEMU"; fail "hardware"; }
     wait "$QEMU" || STATUS=$?

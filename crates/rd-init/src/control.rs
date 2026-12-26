@@ -48,15 +48,15 @@ fn plain(id: &str) -> bool {
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"._".contains(&b))
 }
 
-/// The user and program of an installed application.
-fn installed(id: &str) -> Option<(u32, String)> {
+/// The user of an installed application.
+fn installed(id: &str) -> Option<u32> {
     if !plain(id) {
         return None;
     }
     let record = fs::read_to_string(format!("{APPS}/{id}/record")).ok()?;
     let uid: u32 = record.split_once(' ')?.0.parse().ok()?;
     // Never a system user, whatever the record says.
-    (uid >= ids::FIRST_INSTALLED).then(|| (uid, format!("{APPS}/{id}/app")))
+    (uid >= ids::FIRST_INSTALLED).then_some(uid)
 }
 
 pub fn handle(supervisor: &mut Supervisor<impl Platform>, call: Call) {
@@ -64,9 +64,8 @@ pub fn handle(supervisor: &mut Supervisor<impl Platform>, call: Call) {
     let request = &call.request;
     let result = match request.method {
         Start::ID => dispatch::<Start>(request, |id| {
-            let (uid, program) =
-                installed(&id).ok_or_else(|| CallError::Failed("not installed".into()))?;
-            supervisor.start_app(&id, uid, program).map_err(failed)?;
+            let uid = installed(&id).ok_or_else(|| CallError::Failed("not installed".into()))?;
+            supervisor.start_app(&id, uid).map_err(failed)?;
             Ok(uid)
         }),
         Stop::ID => dispatch::<Stop>(request, |id| supervisor.stop_app(&id).map_err(failed)),

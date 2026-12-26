@@ -7,6 +7,8 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 const MAX_DELAY: Duration = Duration::from_secs(30);
+/// Starts an installed application confined.
+const SANDBOX: &str = "/usr/bin/rd-sandbox";
 /// Where application user IDs start.
 const FIRST_APP: u32 = 10_000;
 /// Primary group of unprivileged services.
@@ -122,14 +124,15 @@ impl<P: Platform> Supervisor<P> {
         }
     }
 
-    /// Starts an application as its own user, unless it is running already.
-    pub fn start_app(&mut self, id: &str, uid: u32, program: String) -> std::io::Result<()> {
+    /// Starts an application, unless it is running already. The sandbox starts as root, confines
+    /// itself to the application's user, and then becomes the application.
+    pub fn start_app(&mut self, id: &str, uid: u32) -> std::io::Result<()> {
         if !self.apps.contains_key(id) {
             let launch = Launch {
-                program,
-                args: Vec::new(),
-                uid,
-                gid: uid,
+                program: SANDBOX.into(),
+                args: vec![id.into(), uid.to_string()],
+                uid: 0,
+                gid: 0,
             };
             let pid = self.platform.spawn(&launch)?;
             println!("[SUPERVISOR] Started {id} (PID {pid}, uid {uid})");
