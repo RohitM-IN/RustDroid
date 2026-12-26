@@ -55,5 +55,9 @@ in `/run/rd`, and clients look names up there.
 | `rustdroid.config` | `Get`, `Set` |
 | `rustdroid.events` | `Publish`, `Since` |
 | `rustdroid.hello` | `Greet` |
+| `rustdroid.display` | `Info`, `Fill` |
+| `rustdroid.input` | `Since` |
+| `rustdroid.storage` | `Volumes` |
+| `rustdroid.network` | `Interfaces` |
 
 Definitions are in `crates/rd-interfaces`; each is at version 1.

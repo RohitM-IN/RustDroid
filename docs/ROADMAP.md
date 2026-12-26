@@ -38,3 +38,18 @@ interfaces.
 - [x] Ten-minute stability test passes
 - [x] Clean rebuild succeeds
 - [ ] CI passes on GitHub
+
+## v0.2.1 checklist
+
+- [x] A user ID per service; shipped configuration runs none as root
+- [x] Per-user connection limit
+- [x] Data partition: configuration survives a reboot
+
+## v0.3 checklist
+
+- [x] Display, input, storage and network interfaces
+- [x] Linux implementations and a service for each
+- [x] QEMU tests: screen pixels and key press verified
+- [x] Ten-minute stability test passes
+- [x] Clean rebuild succeeds
+- [ ] CI passes on GitHub

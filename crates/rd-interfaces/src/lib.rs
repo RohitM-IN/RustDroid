@@ -100,6 +100,82 @@ pub mod hello {
     });
 }
 
+pub mod display {
+    use super::*;
+
+    pub const NAME: &str = "rustdroid.display";
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct DisplayInfo {
+        pub width: u32,
+        pub height: u32,
+        pub bits_per_pixel: u32,
+        /// Bytes per row, which may exceed the width.
+        pub stride: u32,
+    }
+
+    methods!("rustdroid.display" version 1 {
+        Info = 0 (()) -> DisplayInfo;
+        Fill = 1 (u32) -> ();
+    });
+}
+
+pub mod input {
+    use super::*;
+
+    pub const NAME: &str = "rustdroid.input";
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct KeyEvent {
+        pub sequence: u64,
+        pub device: String,
+        /// Linux key code.
+        pub code: u16,
+        /// 0 released, 1 pressed, 2 repeating.
+        pub value: i32,
+    }
+
+    methods!("rustdroid.input" version 1 {
+        // Events after a sequence number, oldest first.
+        Since = 0 (u64) -> Vec<KeyEvent>;
+    });
+}
+
+pub mod storage {
+    use super::*;
+
+    pub const NAME: &str = "rustdroid.storage";
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct Volume {
+        pub mount_point: String,
+        pub total_bytes: u64,
+        pub available_bytes: u64,
+    }
+
+    methods!("rustdroid.storage" version 1 {
+        Volumes = 0 (()) -> Vec<Volume>;
+    });
+}
+
+pub mod network {
+    use super::*;
+
+    pub const NAME: &str = "rustdroid.network";
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct Interface {
+        pub name: String,
+        pub mac: String,
+        pub mtu: u32,
+        pub up: bool,
+    }
+
+    methods!("rustdroid.network" version 1 {
+        Interfaces = 0 (()) -> Vec<Interface>;
+    });
+}
+
 /// User IDs of the system services. Applications will start at [`ids::FIRST_APP`].
 pub mod ids {
     /// Primary group of every system service; it may create sockets in the runtime directory.
@@ -127,6 +203,10 @@ pub mod ids {
             super::config::NAME => Some(CONFIG),
             super::events::NAME => Some(EVENTS),
             super::hello::NAME => Some(HELLO),
+            super::display::NAME => Some(DISPLAY),
+            super::input::NAME => Some(INPUT),
+            super::storage::NAME => Some(STORAGE),
+            super::network::NAME => Some(NETWORK),
             _ => None,
         }
     }

@@ -15,4 +15,4 @@ jobs:
       # The container user is uid 1000.
       - run: sudo chown -R 1000:1000 .
       - run: docker compose build
-      - run: docker compose run --rm -T dev bash -c "scripts/test-host.sh && scripts/build.sh && scripts/test-qemu.sh restart && scripts/test-qemu.sh shutdown && scripts/test-qemu.sh persist"
+      - run: docker compose run --rm -T dev bash -c "scripts/test-host.sh && scripts/build.sh && scripts/test-qemu.sh restart && scripts/test-qemu.sh shutdown && scripts/test-qemu.sh persist && scripts/test-qemu.sh hardware"

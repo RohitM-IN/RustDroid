@@ -6,7 +6,7 @@ TARGET_DIR="${1:?Missing Buildroot target directory}"
 BIN_DIR="${CARGO_TARGET_DIR:?}/x86_64-unknown-linux-musl/release"
 OVERLAY=/src/board/qemu-x86_64/rootfs-overlay
 
-for bin in rd-init rd-servicemanager rd-logd rd-configd rd-eventd rd-hello-service rd-probe; do
+for bin in rd-init rd-servicemanager rd-logd rd-configd rd-eventd rd-hello-service rd-probe rd-displayd rd-inputd rd-storaged rd-netd; do
     install -D -m 0755 "$BIN_DIR/$bin" "$TARGET_DIR/usr/bin/$bin"
 done
 

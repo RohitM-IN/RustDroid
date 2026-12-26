@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.3.0"
 edition = "2024"
 license = "Apache-2.0"
 
@@ -11,6 +11,9 @@ license = "Apache-2.0"
 rd-common = { path = "crates/rd-common" }
 rd-platform-api = { path = "crates/rd-platform-api" }
 rd-platform-linux = { path = "crates/rd-platform-linux" }
+rd-hal = { path = "crates/rd-hal" }
+rd-hal-linux = { path = "crates/rd-hal-linux" }
+rd-hal-services = { path = "crates/rd-hal-services" }
 rd-interfaces = { path = "crates/rd-interfaces" }
 rd-ipc-local = { path = "crates/rd-ipc-local" }
 rd-service = { path = "crates/rd-service" }

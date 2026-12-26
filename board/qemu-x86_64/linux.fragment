@@ -1,0 +1,10 @@
+# Added to Buildroot's qemu x86_64 kernel configuration.
+# Display: QEMU's standard VGA, exposed as /dev/fb0. The framebuffer console is what sets the
+# screen mode at boot; kernel messages still go to the serial console.
+CONFIG_DRM=y
+CONFIG_DRM_BOCHS=y
+CONFIG_DRM_FBDEV_EMULATION=y
+CONFIG_FB=y
+CONFIG_FRAMEBUFFER_CONSOLE=y
+# Input: /dev/input/event*
+CONFIG_INPUT_EVDEV=y

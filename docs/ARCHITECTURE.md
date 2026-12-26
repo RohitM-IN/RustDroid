@@ -26,7 +26,7 @@ Linux kernel and hardware
 
 A layer depends only on layers below it. Framework crates reach services through IPC.
 
-## What exists today (v0.2)
+## What exists today (v0.3)
 
 ```text
 QEMU x86-64
@@ -37,6 +37,10 @@ QEMU x86-64
             ├── rd-logd            console log, stamped with the caller
             ├── rd-configd         key/value system configuration
             ├── rd-eventd          publish and poll events
+            ├── rd-displayd        screen information and fill
+            ├── rd-inputd          key and button events
+            ├── rd-storaged        space on volumes
+            ├── rd-netd            network interface list
             ├── rd-hello-service   example service
             └── rd-probe           calls all of the above; used by the boot tests
 ```
@@ -52,10 +56,24 @@ QEMU x86-64
 | `rd-interfaces` | Interface definitions shared by clients and servers |
 | `rd-service` | What a service uses to publish itself and find others |
 | `rd-system-services` | Service manager, log, configuration and event daemons |
+| `rd-hal` | Hardware traits: display, input, storage, network |
+| `rd-hal-linux` | Linux implementations over sysfs and device files |
+| `rd-hal-services` | The four hardware daemons |
 | `rd-hello-service` | Example service and probe client |
 
 Buildroot also provides BusyBox and a C library in the initramfs. RustDroid binaries are static and
 do not use them, except that `rd-probe` runs BusyBox `poweroff` in the shutdown test.
+
+## Hardware
+
+| Trait | Linux implementation | Limits |
+|---|---|---|
+| `DisplayHal` | `/dev/fb0` (legacy framebuffer) | 32 bpp; fill only, no buffers or vsync. The compositor will need DRM/KMS |
+| `InputHal` | `/dev/input/event*` | Keys and buttons only; no pointer or touch; devices are found at start |
+| `StorageHal` | `statvfs` | Space only |
+| `NetworkHal` | `/sys/class/net` | Read only; nothing is configured |
+
+Only system services may draw on the screen or read input.
 
 ## Services
 

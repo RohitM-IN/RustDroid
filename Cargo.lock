@@ -139,11 +139,40 @@ dependencies = [
 
 [[package]]
 name = "rd-common"
-version = "0.1.0"
+version = "0.3.0"
+
+[[package]]
+name = "rd-hal"
+version = "0.3.0"
+dependencies = [
+ "rd-interfaces",
+]
+
+[[package]]
+name = "rd-hal-linux"
+version = "0.3.0"
+dependencies = [
+ "nix",
+ "rd-hal",
+ "rd-interfaces",
+]
+
+[[package]]
+name = "rd-hal-services"
+version = "0.3.0"
+dependencies = [
+ "nix",
+ "rd-hal",
+ "rd-hal-linux",
+ "rd-interfaces",
+ "rd-ipc-core",
+ "rd-service",
+ "rd-system-services",
+]
 
 [[package]]
 name = "rd-hello-service"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
  "rd-common",
  "rd-interfaces",
@@ -153,7 +182,7 @@ dependencies = [
 
 [[package]]
 name = "rd-init"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
  "rd-common",
  "rd-interfaces",
@@ -166,7 +195,7 @@ dependencies = [
 
 [[package]]
 name = "rd-interfaces"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
  "rd-ipc-core",
  "serde",
@@ -174,7 +203,7 @@ dependencies = [
 
 [[package]]
 name = "rd-ipc-core"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
  "postcard",
  "serde",
@@ -182,7 +211,7 @@ dependencies = [
 
 [[package]]
 name = "rd-ipc-local"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
  "nix",
  "rd-ipc-core",
@@ -190,11 +219,11 @@ dependencies = [
 
 [[package]]
 name = "rd-platform-api"
-version = "0.1.0"
+version = "0.3.0"
 
 [[package]]
 name = "rd-platform-linux"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
  "nix",
  "rd-platform-api",
@@ -202,7 +231,7 @@ dependencies = [
 
 [[package]]
 name = "rd-service"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
  "rd-interfaces",
  "rd-ipc-core",
@@ -211,7 +240,7 @@ dependencies = [
 
 [[package]]
 name = "rd-system-services"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
  "nix",
  "rd-interfaces",

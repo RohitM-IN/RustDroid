@@ -1,0 +1,4 @@
+name = "rd-storaged"
+exec = "/usr/bin/rd-storaged"
+uid = 908
+after = ["rd-logd"]

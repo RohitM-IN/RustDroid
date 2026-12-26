@@ -11,7 +11,7 @@ cargo build --workspace --release --locked --target "$TARGET"
 
 echo "[2/3] Configuring Buildroot"
 # Buildroot cannot apply a toolchain or package change to an existing tree.
-STAMP=$(cat board/qemu-x86_64/rustdroid.fragment /opt/buildroot/configs/qemu_x86_64_defconfig | sha256sum)
+STAMP=$(cat board/qemu-x86_64/rustdroid.fragment board/qemu-x86_64/linux.fragment /opt/buildroot/configs/qemu_x86_64_defconfig | sha256sum)
 if [[ -d $OUT/build && "$(cat "$OUT/config.stamp" 2>/dev/null)" != "$STAMP" ]]; then
     echo "Buildroot configuration changed: starting its tree again"
     find "$OUT" -mindepth 1 -delete
@@ -27,6 +27,10 @@ done
 echo "[3/3] Building Linux and root filesystem"
 make -C "$OUT" -j"${JOBS:-8}"
 
+# The kernel also drops options whose dependencies are unmet.
+while read -r option; do
+    grep -qx -- "$option" "$OUT"/build/linux-[0-9]*/.config || { echo "Kernel config lost: $option"; exit 1; }
+done < <(grep '^CONFIG_' board/qemu-x86_64/linux.fragment)
 echo "$STAMP" >"$OUT/config.stamp"
 mkdir -p dist
 cp "$OUT/images/bzImage" dist/rustdroid-kernel

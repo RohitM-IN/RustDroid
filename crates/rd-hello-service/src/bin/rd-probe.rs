@@ -3,7 +3,7 @@
 #[cfg(target_os = "linux")]
 fn main() {
     use rd_interfaces::log::Level;
-    use rd_interfaces::{config, events, hello};
+    use rd_interfaces::{config, display, events, hello, input, network, storage};
     use rd_service::{Error, connect, log};
     use std::{thread, time::Duration};
 
@@ -37,6 +37,41 @@ fn main() {
         Ok(count)
     }
 
+    /// Exercises each hardware service once.
+    fn check_hardware() -> Result<(), Error> {
+        let mut screen = connect(display::NAME)?;
+        let info = screen.invoke::<display::Info>(&())?;
+        screen.invoke::<display::Fill>(&0x33_66_99)?;
+        println!(
+            "[PROBE] display filled: {}x{} {}bpp",
+            info.width, info.height, info.bits_per_pixel
+        );
+        let interfaces = connect(network::NAME)?.invoke::<network::Interfaces>(&())?;
+        let names: Vec<_> = interfaces.iter().map(|i| i.name.as_str()).collect();
+        println!("[PROBE] network: {}", names.join(" "));
+        for volume in connect(storage::NAME)?.invoke::<storage::Volumes>(&())? {
+            println!(
+                "[PROBE] storage {}: {} MiB free",
+                volume.mount_point,
+                volume.available_bytes >> 20
+            );
+        }
+        Ok(())
+    }
+
+    /// Prints keys pressed since `after` and returns the latest sequence number.
+    fn read_keys(mut after: u64) -> Result<u64, Error> {
+        for key in connect(input::NAME)?.invoke::<input::Since>(&after)? {
+            after = key.sequence;
+            if key.value == 1 {
+                println!("[PROBE] key {} pressed on {}", key.code, key.device);
+            }
+        }
+        Ok(after)
+    }
+
+    let mut hardware_checked = false;
+    let mut last_key = 0;
     let mut successes = 0;
     let mut counted = false;
     loop {
@@ -48,6 +83,16 @@ fn main() {
                 }
                 Err(error) => println!("[PROBE] cannot count this boot: {error}"),
             }
+        }
+        if !hardware_checked {
+            match check_hardware() {
+                Ok(()) => hardware_checked = true,
+                Err(error) => println!("[PROBE] hardware not ready: {error}"),
+            }
+        }
+        // Failures already show up as the hardware or round checks.
+        if let Ok(latest) = read_keys(last_key) {
+            last_key = latest;
         }
         match round(successes + 1) {
             Ok(summary) => {

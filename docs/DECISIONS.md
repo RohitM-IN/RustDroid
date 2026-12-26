@@ -18,5 +18,7 @@
 | 14 | Events are polled, not pushed | Fits request/response IPC; revisit when a subscriber needs low latency |
 | 15 | Service manager checks liveness on lookup | No long-lived connections or death notifications needed yet |
 | 16 | `signal-hook` for init's signals | Safe API; keeps `unsafe` forbidden |
+| 17 | One user per service; init hands each its device nodes | Least privilege without supplementary groups |
+| 18 | Framebuffer and sysfs before DRM/KMS and netlink | No `ioctl`, so no `unsafe`; enough to define the interfaces |
 
 Open: target ARM64 device, and native application format (the manifest format is not fixed).

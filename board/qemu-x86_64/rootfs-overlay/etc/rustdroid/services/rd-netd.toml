@@ -1,0 +1,4 @@
+name = "rd-netd"
+exec = "/usr/bin/rd-netd"
+uid = 909
+after = ["rd-logd"]
