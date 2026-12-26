@@ -183,6 +183,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "rd-common"
+version = "0.5.0"
+
+[[package]]
 name = "rd-interfaces"
 version = "0.5.0"
 dependencies = [
@@ -211,9 +215,11 @@ dependencies = [
 name = "rd-sdk"
 version = "0.5.0"
 dependencies = [
+ "rd-common",
  "rd-interfaces",
  "rd-service",
  "rd-ui",
+ "rustix",
 ]
 
 [[package]]

@@ -1,0 +1,12 @@
+[package]
+name = "rd-clock"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+rd-sdk.workspace = true
+rd-ui.workspace = true

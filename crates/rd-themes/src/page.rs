@@ -53,6 +53,37 @@ pub fn choices(now: Theme) -> Vec<(Rect, Theme)> {
     presets.chain(modes).chain(packs).chain(styles).collect()
 }
 
+/// The buttons under a preview.
+pub const CANCEL: Rect = Rect::new(24, 1244, 328, 96);
+pub const APPLY: Rect = Rect::new(368, 1244, 328, 96);
+
+/// The home screen a look would give, small, with the choice to take it. `home` is that screen
+/// at full size, drawn in the look offered.
+pub fn draw_preview(canvas: &mut Canvas, fonts: &Fonts, look: Theme, home: &Canvas) {
+    canvas.gradient(look.top, look.bottom);
+    centred(
+        canvas,
+        &fonts.semibold,
+        "Preview",
+        SCREEN.0 / 2,
+        56,
+        42.0,
+        look.text,
+    );
+    let small = home.shrunk(540, 1080);
+    let left = (SCREEN.0 - 540) / 2;
+    canvas.shadow(Rect::new(left, 140, 540, 1080), 8.0, 24, 120);
+    canvas.blit(&small, left, 140, 0, HEIGHT);
+    for (area, label, fill, alpha, ink) in [
+        (CANCEL, "Cancel", look.card, look.card_alpha, look.text),
+        (APPLY, "Apply", look.accent, 255, look.on_accent),
+    ] {
+        canvas.round(area, 48.0, fill, alpha);
+        let x = area.x + area.width / 2;
+        centred(canvas, &fonts.semibold, label, x, area.y + 30, 32.0, ink);
+    }
+}
+
 /// A rounded panel, ringed with the accent if chosen.
 fn panel(canvas: &mut Canvas, now: Theme, area: Rect, fill: u32, chosen: bool) {
     let (ring, width) = if chosen {

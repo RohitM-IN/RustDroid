@@ -1,13 +1,21 @@
 //! What `run` does: the window, events and redrawing.
 
-use crate::{Access, App, HEIGHT, Permission, Screen, WIDTH};
+use crate::{Access, App, HEIGHT, KEYBOARD, Permission, Screen, Storage, System, WIDTH};
+use rd_common::{OS_NAME, OS_VERSION};
 use rd_interfaces::permissions::{NETWORK_STATE, Request, STORAGE_INFO, State, Status};
 use rd_interfaces::window::{Event, Placement};
 use rd_interfaces::{network, permissions, storage};
 use rd_service::{Error, connect};
+use rd_ui::keyboard::{self, Keyboard};
 use rd_ui::theme::{self, Theme};
-use rd_ui::{Canvas, Fonts, Window};
+use rd_ui::{Canvas, Fonts, Rect, Window};
 use std::convert::Infallible;
+use std::time::{Duration, Instant};
+
+/// A finger that moves further than this drags, and does not tap.
+const SLOP: i32 = 16;
+/// Between pictures while something moves or a key is held.
+const FRAME: Duration = Duration::from_millis(16);
 
 /// What the system can tell an application.
 pub struct Device;
@@ -45,6 +53,26 @@ impl Device {
     /// while the result is `Asking`, look with [`Device::access`].
     pub fn ask(&mut self, permission: Permission) -> Access {
         Self::read(permission, true)
+    }
+
+    pub fn system(&mut self) -> System {
+        let info = rustix::system::sysinfo();
+        let name = rustix::system::uname();
+        let unit = u64::from(info.mem_unit);
+        System {
+            os: format!("{OS_NAME} {OS_VERSION}"),
+            kernel: name.release().to_string_lossy().into_owned(),
+            arch: std::env::consts::ARCH.into(),
+            processors: std::thread::available_parallelism().map_or(1, |n| n.get()),
+            memory_total: info.totalram as u64 * unit,
+            memory_free: info.freeram as u64 * unit,
+            uptime: Duration::from_secs(info.uptime as u64),
+        }
+    }
+
+    /// What this application keeps between runs.
+    pub fn storage(&self) -> Storage {
+        Storage::at("/data")
     }
 
     /// Every volume and the bytes free on it. `None` without [`Permission::StorageInfo`].
@@ -99,6 +127,10 @@ fn session(app: &mut impl App, fonts: &Fonts) -> Result<Infallible, Error> {
     let mut look = chosen_theme();
     let mut visible = true;
     let mut redraw = true;
+    let mut keys = Keyboard::default();
+    // Where the finger landed, where it was last, and whether it has become a drag.
+    let mut finger: Option<(i32, i32, i32, bool)> = None;
+    let mut updated = Instant::now();
     loop {
         if redraw {
             canvas.gradient(look.top, look.bottom);
@@ -107,39 +139,101 @@ fn session(app: &mut impl App, fonts: &Fonts) -> Result<Infallible, Error> {
                 fonts,
                 theme: look,
             });
+            if app.keyboard() {
+                canvas.fill(Rect::new(0, KEYBOARD, WIDTH, keyboard::HEIGHT), look.bottom);
+                let card = (look.card, look.card_alpha);
+                keyboard::draw(&mut canvas, fonts, KEYBOARD, keys.look(), card, look);
+                keys.draw_touched(&mut canvas, fonts, look);
+            }
             window.show(&canvas)?;
         }
         let before = (app.clone(), look);
-        for event in window.next_events()? {
+        let mut touched = false;
+        let moving = visible && (app.every().is_some() || keys.repeating());
+        let events = if moving {
+            std::thread::sleep(FRAME);
+            window.poll_events()?
+        } else {
+            window.next_events()?
+        };
+        let idle = events.is_empty();
+        for event in events {
             match event {
                 Event::Visible { visible: now, .. } => {
                     visible = now;
                     // It may have been changed while away.
                     if now {
                         look = chosen_theme();
+                        touched = true;
                     }
                 }
                 Event::Restyle { .. } => look = chosen_theme(),
+                Event::Back { .. } => app.back(),
+                Event::Button {
+                    x,
+                    y,
+                    pressed: true,
+                    ..
+                } => {
+                    if app.keyboard() && y >= KEYBOARD as i32 {
+                        if let Some(typed) = keys.press(KEYBOARD, x, y, Instant::now()) {
+                            app.typed(typed, &mut device);
+                        }
+                        touched = true;
+                    } else {
+                        finger = Some((x, y, y, false));
+                    }
+                }
+                Event::Motion { x, y, .. } => {
+                    if let Some((from_x, from_y, last, dragging)) = &mut finger {
+                        *dragging |= (y - *from_y).abs() > SLOP || (x - *from_x).abs() > SLOP * 4;
+                        if *dragging {
+                            app.drag(y - *last);
+                            *last = y;
+                        }
+                    }
+                }
                 Event::Button {
                     x,
                     y,
                     pressed: false,
                     ..
-                } => app.tap(x, y, &mut device),
+                } => {
+                    if keys.touched() {
+                        keys.release();
+                        touched = true;
+                    } else if let Some((.., false)) = finger.take() {
+                        app.tap(x, y, &mut device);
+                    }
+                }
                 _ => {}
             }
         }
-        if visible {
-            app.update(&mut device);
+        if let Some(typed) = keys.repeat(Instant::now()) {
+            app.typed(typed, &mut device);
         }
-        redraw = before != (app.clone(), look);
+        let due = app.every().is_none_or(|every| updated.elapsed() >= every);
+        if visible && (!idle || due) {
+            app.update(&mut device);
+            updated = Instant::now();
+        }
+        if !app.keyboard() {
+            keys = Keyboard::default();
+        }
+        // A key lighting up or going out is a change of picture too.
+        redraw = touched || before != (app.clone(), look);
     }
 }
 
 /// Shows the application until the system ends it.
 pub fn run(mut app: impl App) -> ! {
+    let mut started = false;
     rd_ui::keep_running("APP", || -> Result<Infallible, Error> {
         let fonts = Fonts::load()?;
+        if !started {
+            app.start(&mut Device);
+            started = true;
+        }
         session(&mut app, &fonts)
     })
 }

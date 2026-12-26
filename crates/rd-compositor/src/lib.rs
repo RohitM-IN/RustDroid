@@ -17,6 +17,9 @@ const APP_SURFACES: usize = 12;
 const QUEUE: usize = 64;
 /// With this many waiting, a client has fallen behind and intermediate positions are dropped.
 const BACKLOG: usize = 16;
+/// How close to a side a swipe back starts, and how far in it must go.
+const EDGE: u32 = 24;
+const BACK_AFTER: u32 = 80;
 
 mod input;
 mod stacking;
@@ -49,6 +52,10 @@ pub struct Manager {
     /// The surface that was pressed keeps the pointer until release.
     grab: Option<u32>,
     pointer: Option<(u16, u16)>,
+    /// Whether swiping in from a side goes back.
+    back_gesture: bool,
+    /// Where a finger landed at a side, while its press is kept back.
+    edge: Option<(u32, u32)>,
     events: HashMap<Owner, VecDeque<Event>>,
     /// Surfaces of this user stay above all others.
     bar: Option<u32>,
@@ -72,6 +79,8 @@ impl Manager {
             focus: None,
             grab: None,
             pointer: None,
+            back_gesture: false,
+            edge: None,
             events: HashMap::new(),
             bar: None,
             dialog: None,
@@ -89,6 +98,12 @@ impl Manager {
     /// Keeps the surfaces of the launcher's user at the bottom.
     pub fn with_home(mut self, uid: u32) -> Self {
         self.home = Some(uid);
+        self
+    }
+
+    /// Makes swiping in from a side go back.
+    pub fn with_back_gesture(mut self) -> Self {
+        self.back_gesture = true;
         self
     }
 

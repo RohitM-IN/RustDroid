@@ -15,12 +15,20 @@
 //! }
 //! ```
 
+pub use rd_ui::keyboard::Typed;
 pub use rd_ui::theme::Theme;
 pub use rd_ui::{Canvas, Font, Fonts, Rect};
 
 /// The part of the screen an application has; the Home bar is below it.
 pub const WIDTH: u32 = 720;
 pub const HEIGHT: u32 = 1368;
+/// Where the keyboard begins, when it is showing.
+pub const KEYBOARD: u32 = HEIGHT - rd_ui::keyboard::HEIGHT;
+
+mod storage;
+pub use storage::Storage;
+
+use std::time::Duration;
 
 /// An application: its state, how it is drawn and what a tap does to it.
 ///
@@ -30,6 +38,28 @@ pub trait App: Clone + PartialEq {
 
     /// The user tapped at `x`, `y`.
     fn tap(&mut self, _x: i32, _y: i32, _device: &mut Device) {}
+
+    /// The user swiped in from a side: leave whatever was last opened, if anything.
+    fn back(&mut self) {}
+
+    /// Called once, before the first picture: the place to read what was saved.
+    fn start(&mut self, _device: &mut Device) {}
+
+    /// A finger dragged `dy` pixels down the screen (up if negative). Such a touch is not a tap.
+    fn drag(&mut self, _dy: i32) {}
+
+    /// Whether the keyboard is showing. It covers the screen from [`KEYBOARD`] down, and what is
+    /// typed on it is given to [`App::typed`].
+    fn keyboard(&self) -> bool {
+        false
+    }
+
+    fn typed(&mut self, _typed: Typed, _device: &mut Device) {}
+
+    /// For what moves by itself, such as a stopwatch: how often to call [`App::update`].
+    fn every(&self) -> Option<Duration> {
+        None
+    }
 
     /// Called after input, and about once a second otherwise, while on screen. For what changes
     /// by itself, such as the answer to a permission question.
@@ -61,6 +91,33 @@ impl Screen<'_> {
             .text(&self.fonts.semibold, text, x, y, size, self.theme.text);
     }
 
+    /// A box holding one line of text, showing `hint` while empty. A cursor follows the text
+    /// of the one being typed in.
+    pub fn field(&mut self, area: Rect, text: &str, hint: &str, typing: bool) {
+        self.card(area);
+        let font = &self.fonts.regular;
+        let y = area.y + area.height.saturating_sub(38) / 2;
+        let room = area.width.saturating_sub(64);
+        // The end of a long line, where the typing is.
+        let mut shown = text;
+        while font.width(shown, 32.0) > room {
+            let mut rest = shown.chars();
+            rest.next();
+            shown = rest.as_str();
+        }
+        if text.is_empty() {
+            self.canvas
+                .text(font, hint, area.x + 32, y, 32.0, self.theme.muted);
+        } else {
+            self.canvas
+                .text(font, shown, area.x + 32, y, 32.0, self.theme.text);
+        }
+        if typing {
+            let x = area.x + 32 + font.width(shown, 32.0) + 2;
+            self.canvas.fill(Rect::new(x, y, 3, 40), self.theme.accent);
+        }
+    }
+
     /// A button with its label in the middle. Test taps with `area.contains(x, y)`.
     pub fn button(&mut self, area: Rect, label: &str) {
         let theme = self.theme;
@@ -71,6 +128,21 @@ impl Screen<'_> {
         let y = area.y + area.height.saturating_sub(36) / 2;
         self.canvas.text(font, label, x, y, 30.0, theme.on_accent);
     }
+}
+
+/// What any application may know about the device.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct System {
+    /// The system's name and version.
+    pub os: String,
+    pub kernel: String,
+    /// The kind of processor, and how many of them.
+    pub arch: String,
+    pub processors: usize,
+    pub memory_total: u64,
+    pub memory_free: u64,
+    /// Time since the device started.
+    pub uptime: Duration,
 }
 
 /// What the user can allow an application. It must be listed in the manifest.
@@ -126,6 +198,14 @@ mod elsewhere {
 
         pub fn online(&mut self) -> Option<bool> {
             None
+        }
+
+        pub fn system(&mut self) -> crate::System {
+            crate::System::default()
+        }
+
+        pub fn storage(&self) -> crate::Storage {
+            crate::Storage::at("data")
         }
     }
 

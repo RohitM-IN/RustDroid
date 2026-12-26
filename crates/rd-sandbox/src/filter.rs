@@ -18,6 +18,12 @@ const ALLOWED: &[libc::c_long] = &[
     libc::SYS_pwrite64,
     libc::SYS_close,
     libc::SYS_openat,
+    // Keeping its own data. Only that directory can be written to.
+    libc::SYS_mkdirat,
+    libc::SYS_renameat,
+    libc::SYS_renameat2,
+    libc::SYS_unlinkat,
+    libc::SYS_fsync,
     libc::SYS_lseek,
     libc::SYS_fstat,
     libc::SYS_statx,
@@ -60,6 +66,9 @@ const ALLOWED: &[libc::c_long] = &[
     libc::SYS_gettimeofday,
     libc::SYS_restart_syscall,
     libc::SYS_getrandom,
+    // How long the device has been on, its memory and its kernel's name.
+    libc::SYS_sysinfo,
+    libc::SYS_uname,
     libc::SYS_prlimit64,
     libc::SYS_getpid,
     libc::SYS_gettid,
@@ -89,6 +98,9 @@ const ALLOWED: &[libc::c_long] = &[
 #[cfg(target_arch = "x86_64")]
 const OLD: &[libc::c_long] = &[
     libc::SYS_open,
+    libc::SYS_mkdir,
+    libc::SYS_rename,
+    libc::SYS_unlink,
     libc::SYS_stat,
     libc::SYS_lstat,
     libc::SYS_access,

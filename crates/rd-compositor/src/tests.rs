@@ -300,3 +300,40 @@ fn home_and_bar_are_reported_once_they_have_drawn() {
     window(&mut m, B, 0);
     assert_eq!(m.drawn(), (true, true));
 }
+
+#[test]
+fn a_swipe_in_from_a_side_goes_back_and_a_tap_there_is_still_a_tap() {
+    let mut m = Manager::new(200, 100, 0).with_back_gesture();
+    let id = m.create(A, area(0, 0, 200, 100)).unwrap();
+    m.commit(A, id, area(0, 0, 200, 100), vec![0; 200 * 100 * 4])
+        .unwrap();
+    let at = |m: &mut Manager, x: u32| {
+        let x = (x * u32::from(u16::MAX) / 199) as u16;
+        m.input(InputEvent::Pointer { x, y: 0 });
+    };
+    let button = |m: &mut Manager, value| {
+        m.input(InputEvent::Key {
+            code: BUTTON,
+            value,
+        });
+    };
+    let presses = |events: &[Event]| {
+        let pressed = |e: &&Event| matches!(e, Event::Button { .. });
+        events.iter().filter(pressed).count()
+    };
+
+    at(&mut m, 2);
+    button(&mut m, 1);
+    at(&mut m, 120);
+    button(&mut m, 0);
+    let swiped = drain(&mut m, A);
+    assert!(swiped.contains(&Event::Back { surface: id }));
+    assert_eq!(presses(&swiped), 0);
+
+    at(&mut m, 197);
+    button(&mut m, 1);
+    button(&mut m, 0);
+    let tapped = drain(&mut m, A);
+    assert_eq!(presses(&tapped), 2);
+    assert!(!tapped.contains(&Event::Back { surface: id }));
+}

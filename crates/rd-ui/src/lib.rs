@@ -8,6 +8,7 @@ mod sprite;
 pub use paint::Ink;
 pub use sprite::Sprite;
 pub mod theme;
+pub mod time;
 
 /// Runs a program's time on screen for ever. A session ends when the compositor or another
 /// service it needs goes away; the next one opens a new window. `tag` names the program in logs.
@@ -168,6 +169,30 @@ impl Canvas {
         for (target, colour) in self.pixels[at..at + 3].iter_mut().zip(rgb.to_le_bytes()) {
             *target = blend(*target, colour, coverage);
         }
+    }
+
+    /// The picture at another size, each pixel the mean of four from where it came.
+    pub fn shrunk(&self, width: u32, height: u32) -> Canvas {
+        let mut small = Canvas::new(width, height);
+        let from = |at: u32, size: u32, full: u32| {
+            [1, 3].map(|quarter| ((at * 4 + quarter) * full / (size * 4)) as usize)
+        };
+        for y in 0..height {
+            let rows = from(y, height, self.height);
+            for x in 0..width {
+                let columns = from(x, width, self.width);
+                let target = (y * width + x) as usize * 4;
+                for channel in 0..4 {
+                    let sum: u32 = rows
+                        .iter()
+                        .flat_map(|row| columns.map(|column| row * self.width as usize + column))
+                        .map(|at| u32::from(self.pixels[at * 4 + channel]))
+                        .sum();
+                    small.pixels[target + channel] = (sum / 4) as u8;
+                }
+            }
+        }
+        small
     }
 
     /// Copies another canvas so that its top left corner is at `x`, `y`, keeping to the rows

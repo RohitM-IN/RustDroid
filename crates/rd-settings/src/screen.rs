@@ -1,6 +1,7 @@
 //! The window and the page on it: moving between pages, drawing, and doing what a row says.
 
 use rd_interfaces::window::Placement;
+use rd_interfaces::{apps, config};
 use rd_service::Error;
 use rd_settings::search::Index;
 use rd_settings::sections::{self, ROOT};
@@ -177,6 +178,29 @@ impl Screen {
         self.scroll = self.path.last().map_or(0, |(_, scroll)| *scroll);
         self.refresh()?;
         println!("[SETTINGS] page: {}", self.title);
+        Ok(())
+    }
+
+    /// Goes to the page something else asked for, if anything did, when shown.
+    pub fn follow(&mut self) -> Result<(), Error> {
+        let mut config = rd_service::connect(config::NAME)?;
+        let key = config::SETTINGS_ROUTE.to_owned();
+        let asked = config.invoke::<config::Get>(&key)?;
+        let Some(route) = asked.filter(|route| !route.is_empty()) else {
+            return Ok(());
+        };
+        config.invoke::<config::Set>(&(key, String::new()))?;
+        self.reset()?;
+        let page = open(&route)?;
+        self.push(page)
+    }
+
+    /// The page before this one, or home from the first.
+    pub fn go_back(&mut self) -> Result<(), Error> {
+        if self.path.len() > 1 {
+            return self.back();
+        }
+        rd_service::connect(apps::NAME)?.invoke::<apps::Home>(&())?;
         Ok(())
     }
 

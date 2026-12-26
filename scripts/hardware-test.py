@@ -61,31 +61,38 @@ button(False)
 drag([(360, 110), (360, 900)])
 wait_for("the home screen again", shows(ICONS))
 
+def theme(x, y, value):
+    """Looks at the preview of a choice, and applies it."""
+    tap(x, y, f"[THEMES] preview = {value}")
+    save("themes-preview")
+    tap(532, 1292, f"[THEMES] appearance = {value}")
+
+
 # Themes: a ready-made one changes colours and icons everywhere, the bar included.
 tap(117, 764, "[THEMES] opened")
-tap(531, 413, "[THEMES] appearance = light:mono:split")
+theme(531, 413, "light:mono:split")
 wait_for("the bar follow the theme", shows({HANDLE: LIGHT_HANDLE}))
 save("themes")
 tap(*HANDLE, "[THEMES] closed")
 save("launcher-mono")
 tap(117, 764, "[THEMES] opened")
-tap(189, 250, "[THEMES] appearance = dark:orbit:ribbon")
+theme(189, 250, "dark:orbit:ribbon")
 # Every other home style, then back to the first.
 STYLES = {"horizon": (360, 1096), "monogram": (588, 1096), "split": (132, 1268), "dial": (360, 1268)}
 for style, at in STYLES.items():
-    tap(*at, f"[THEMES] appearance = dark:orbit:{style}")
+    theme(*at, f"dark:orbit:{style}")
     tap(*HANDLE, "[THEMES] closed")
     wait_for(f"the {style} home screen", shows(ICONS))
     time.sleep(1)
     save(f"home-{style}")
     tap(117, 764, "[THEMES] opened")
-tap(531, 890, "[THEMES] appearance = dark:comet:dial")
+theme(531, 890, "dark:comet:dial")
 save("themes-comet")
 tap(*HANDLE, "[THEMES] closed")
 time.sleep(1)
 save("home-comet")
 tap(117, 764, "[THEMES] opened")
-tap(189, 250, "[THEMES] appearance = dark:orbit:ribbon")
+theme(189, 250, "dark:orbit:ribbon")
 tap(*HANDLE, "[THEMES] closed")
 wait_for("the home screen in the first theme", shows(ICONS))
 
@@ -154,7 +161,7 @@ wait_for("the ink along the drag", shows({(200, 420): INK, (520, 420): INK, (360
 
 # The second colour and the widest brush.
 click(192, 1206)
-click(580, 1308)
+click(442, 1308)
 drag([(160, 800), (360, 640), (560, 800)])
 wait_for("a second stroke", logged("[SKETCH] strokes: 2"))
 wait_for("red ink", shows({(360, 640): RED, (200, 420): INK}))
@@ -171,8 +178,23 @@ if log.read_text(errors="replace").count("Started com.rustdroid.sketch") != 1:
 
 click(476, 92)
 wait_for("undo", shows({(360, 640): PAPER, (200, 420): INK}))
+tap(324, 92, "[SKETCH] strokes: 2")
+wait_for("redo", shows({(360, 640): RED}))
+tap(136, 92, "[SKETCH] gallery: 1")
+save("sketch-gallery")
+tap(576, 92, "[SKETCH] strokes: 0")
+drag([(120, 500), (600, 500)])
+wait_for("a stroke on another drawing", logged("[SKETCH] strokes: 1"))
+tap(136, 92, "[SKETCH] gallery: 2")
+# The older drawing, on the right.
+tap(528, 400, "[SKETCH] strokes: 2")
+wait_for("the older drawing back", shows({(360, 640): RED}))
+# The eraser rubs out what is under it.
+click(580, 1308)
+drag([(120, 420), (600, 420)])
+wait_for("the line rubbed out", shows({(200, 420): PAPER}))
 click(628, 92)
-wait_for("clear", shows({(200, 420): PAPER}))
+wait_for("clear", shows({(360, 640): PAPER}))
 home()
 wait_for("the home screen at the end", shows(ICONS))
 
@@ -223,7 +245,7 @@ tap(*HANDLE, "[APPS] home")
 tap(114, 1258, "[SETTINGS] opened")
 at(552, "[SETTINGS] page: Apps")
 save("settings-apps")
-at(296, "[SETTINGS] page: Device info")
+at(528, "[SETTINGS] page: Device info")
 save("settings-app")
 at(720, "[SETTINGS] page: Storage space")
 at(296, "[SETTINGS] storage-info = Allow")
@@ -245,7 +267,7 @@ tap(*HANDLE, "[APPS] home")
 # An installed application sees almost nothing, and is ended by a call it may not make.
 click(606, 1258)
 wait_for("the sandbox report",
-         logged('[APP-PROBE] sandbox shows ["/app/app"]'))
+         logged('[APP-PROBE] sandbox shows ["/data", "/app/app"]'))
 wait_for("the sandbox to end it", logged("org.example.test exited (Signal(31))"))
 if logged("[APP-PROBE] still running")():
     fail("a forbidden call returned")
@@ -254,11 +276,93 @@ wait_for("the rest of the system carrying on", shows(ICONS))
 # Uninstall it.
 tap(114, 1258, "[SETTINGS] opened")
 at(552, "[SETTINGS] page: Apps")
-at(528, "[SETTINGS] page: Test")
+at(876, "[SETTINGS] page: Test")
 save("settings-uninstall")
 at(412, "[SETTINGS] uninstalled org.example.test")
 tap(*HANDLE, "[SETTINGS] closed")
 wait_for("its icon to go", lambda: pixel(screenshot()[2], 560, 1258) != ICONS[(560, 1258)])
+
+# The calculator, clock and notes, listed after Themes.
+def launch(x, app):
+    tap(x, 764, f"[APPS] opened com.rustdroid.{app}")
+    time.sleep(1.5)
+
+
+launch(117, "calculator")
+for at_key, sum_now in (((114, 1082), "1"), ((606, 1082), "1+"), ((278, 1082), "1+2"), ((606, 1250), "3")):
+    tap(*at_key, f"[CALCULATOR] {sum_now}")
+save("calculator")
+tap(*HANDLE, "[APPS] home")
+
+launch(279, "clock")
+save("clock")
+tap(359, 96, "[CLOCK] Stopwatch")
+click(510, 696)
+time.sleep(2)
+save("clock-stopwatch")
+tap(577, 96, "[CLOCK] Timer")
+click(160, 848)
+time.sleep(0.5)
+click(510, 696)
+wait_for("the timer to finish", logged("[CLOCK] time is up"))
+save("clock-timer")
+tap(*HANDLE, "[APPS] home")
+
+launch(441, "notes")
+tap(590, 96, "[NOTES] new")
+for key in ((428, 1120), (533, 1028)):
+    tap(*key, "[NOTES] typed")
+save("notes-writing")
+tap(116, 96, "[NOTES] closed: 1")
+save("notes")
+tap(*HANDLE, "[APPS] home")
+# The note is still there for a new process.
+tap(114, 1258, "[SETTINGS] opened")
+at(552, "[SETTINGS] page: Apps")
+at(644, "[SETTINGS] page: Notes")
+at(296, "[APPS] stopped com.rustdroid.notes")
+tap(*HANDLE, "[SETTINGS] closed")
+tap(441, 764, "[NOTES] loaded: 1")
+tap(*HANDLE, "[APPS] home")
+
+# Holding an application opens its menu: into the dock, and to its page in Settings.
+def hold(x, y, app):
+    before = count(f"[LAUNCHER] menu for com.rustdroid.{app}")
+    time.sleep(0.7)
+    position(x, y)
+    button(True)
+    wait_for("the menu", lambda: count(f"[LAUNCHER] menu for com.rustdroid.{app}") > before)
+    button(False)
+
+
+hold(117, 764, "calculator")
+save("launcher-menu")
+tap(360, 812, "[LAUNCHER] dock changed")
+save("launcher-dock")
+hold(279, 764, "clock")
+tap(360, 708, "[SETTINGS] page: Clock")
+save("settings-app-size")
+tap(*HANDLE, "[SETTINGS] closed")
+
+# Date and time, found by searching and chosen with the enter key.
+tap(114, 1258, "[SETTINGS] opened")
+at(288, "[SETTINGS] page: Search")
+for so_far, key in (("z", (154, 1216)), ("zo", (603, 1028)), ("zon", (498, 1216)), ("zone", (183, 1028))):
+    tap(*key, f"[SETTINGS] search: {so_far} (")
+tap(652, 1312, "[SETTINGS] page: Date & time")
+save("settings-time")
+tap(360, 836, "[SETTINGS] zone = UTC")
+save("settings-time-new-york")
+tap(*HANDLE, "[SETTINGS] closed")
+
+# Swiping in from a side goes back: a page, then home.
+tap(114, 1258, "[SETTINGS] opened")
+at(288, "[SETTINGS] page: Search")
+before = count("[SETTINGS] page: Settings")
+drag([(4, 700), (300, 700)])
+wait_for("the page before", lambda: count("[SETTINGS] page: Settings") > before)
+drag([(715, 700), (400, 700)])
+wait_for("home", logged("[SETTINGS] closed"))
 
 print(f"[PASS] launcher, settings, permissions and sandbox on {width}x{height}")
 command("quit")

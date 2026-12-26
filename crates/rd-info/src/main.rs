@@ -1,7 +1,7 @@
 //! Device info: an application that needs both permissions. It asks when the user first wants
 //! the figures, and copes with being told no, or with that changing later.
 
-use rd_sdk::{Access, App, Device, Permission, Rect, Screen};
+use rd_sdk::{Access, App, Device, Permission, Rect, Screen, System};
 
 /// What each card is about, and where it begins.
 const CARDS: [(Permission, &str, u32); 2] = [
@@ -31,6 +31,24 @@ struct Info {
     cards: [Shown; 2],
     /// The cards whose figures the user has asked to see.
     wanted: [bool; 2],
+    /// What needs no permission.
+    device: Vec<String>,
+}
+
+fn about(system: &System) -> Vec<String> {
+    let minutes = system.uptime.as_secs() / 60;
+    let memory = format!(
+        "Memory: {} MB free of {} MB",
+        system.memory_free >> 20,
+        system.memory_total >> 20
+    );
+    vec![
+        system.os.clone(),
+        format!("Linux {}", system.kernel),
+        format!("Processor: {} × {}", system.processors, system.arch),
+        memory,
+        format!("On for {} h {} min", minutes / 60, minutes % 60),
+    ]
 }
 
 fn figures(permission: Permission, device: &mut Device) -> Vec<String> {
@@ -114,6 +132,21 @@ impl App for Info {
             }
             screen.button(button(top), &format!("Show {}", title.to_lowercase()));
         }
+        screen.card(Rect::new(36, 980, 648, 340));
+        let theme = screen.theme;
+        let fonts = screen.fonts;
+        screen
+            .canvas
+            .text(&fonts.semibold, "This device", 68, 1012, 32.0, theme.accent);
+        for (at, line) in (1072..).step_by(44).zip(&self.device) {
+            screen
+                .canvas
+                .text(&fonts.regular, line, 68, at, 28.0, theme.text);
+        }
+    }
+
+    fn start(&mut self, device: &mut Device) {
+        self.device = about(&device.system());
     }
 
     fn tap(&mut self, x: i32, y: i32, device: &mut Device) {
@@ -128,6 +161,7 @@ impl App for Info {
 
     /// Permissions can be answered, expire or be changed in Settings at any time.
     fn update(&mut self, device: &mut Device) {
+        self.device = about(&device.system());
         for (card, (permission, _, _)) in CARDS.into_iter().enumerate() {
             if self.wanted[card] {
                 let access = device.access(permission);

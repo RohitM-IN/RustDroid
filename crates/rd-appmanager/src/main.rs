@@ -15,7 +15,7 @@ fn main() {}
 mod linux {
     use crate::apps::Apps;
     use rd_interfaces::apps::{
-        App, Current, Home, List, NAME, Open, SETTINGS, Stop, THEMES, system_uid,
+        App, Current, Home, List, NAME, Open, SETTINGS, Size, Stop, THEMES, system_uid,
     };
     use rd_interfaces::window::SetForeground;
     use rd_interfaces::{init, packages, window};
@@ -25,6 +25,13 @@ mod linux {
     use std::io;
     use std::sync::{Arc, Mutex, PoisonError};
     use std::time::{Duration, Instant};
+
+    /// Applications of the system image listed after the others.
+    const LATER: [&str; 3] = [
+        "com.rustdroid.calculator",
+        "com.rustdroid.clock",
+        "com.rustdroid.notes",
+    ];
 
     fn init_process() -> Result<Client, Error> {
         let socket = runtime_dir().join(init::SOCKET);
@@ -92,6 +99,11 @@ mod linux {
                 Current::ID => {
                     dispatch::<Current>(request, |()| Ok(apps.foreground().map(str::to_owned)))
                 }
+                Size::ID => dispatch::<Size>(request, |id| {
+                    init_process()
+                        .and_then(|mut i| Ok(i.invoke::<init::Size>(&id)?))
+                        .map_err(failed)
+                }),
                 Stop::ID => dispatch::<Stop>(request, |id| {
                     init_process()
                         .and_then(|mut i| Ok(i.invoke::<init::Stop>(&id)?))
@@ -104,20 +116,27 @@ mod linux {
                         id: SETTINGS.into(),
                         name: "Settings".into(),
                         icon: "settings".into(),
+                        removable: false,
                     };
-                    let others = installed().map_err(failed)?.into_iter().map(|a| App {
-                        id: a.id,
-                        name: a.name,
-                        icon: a.icon,
-                    });
                     let themes = App {
                         id: THEMES.into(),
                         name: "Themes".into(),
                         icon: "themes".into(),
+                        removable: false,
                     };
-                    // Last, so that installed applications come before it in the dock.
+                    let (later, others): (Vec<_>, Vec<_>) = installed()
+                        .map_err(failed)?
+                        .into_iter()
+                        .map(|a| App {
+                            id: a.id,
+                            name: a.name,
+                            icon: a.icon,
+                            removable: !a.system,
+                        })
+                        .partition(|a| LATER.contains(&a.id.as_str()));
+                    // The dock takes the first few. Those in `LATER` stay out of it.
                     let all = std::iter::once(settings).chain(others);
-                    Ok(all.chain([themes]).collect())
+                    Ok(all.chain([themes]).chain(later).collect())
                 }),
             }
         })

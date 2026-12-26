@@ -117,7 +117,7 @@ fn label(look: Look, key: Key) -> String {
         Key::Char(c) => c.to_string(),
         Key::Space => "space".into(),
         Key::Delete => "delete".into(),
-        Key::Enter => "go".into(),
+        Key::Enter => "enter".into(),
         Key::Shift => match (look.symbols, look.shift) {
             (false, Shift::Locked) => "caps",
             (false, _) => "shift",

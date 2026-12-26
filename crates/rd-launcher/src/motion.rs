@@ -67,6 +67,12 @@ pub struct Motion {
     fling: Option<Fling>,
 }
 
+impl Default for Motion {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Motion {
     pub fn new() -> Self {
         Self {

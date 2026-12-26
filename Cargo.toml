@@ -10,6 +10,7 @@ license = "Apache-2.0"
 [workspace.dependencies]
 rd-buffer = { path = "crates/rd-buffer" }
 rd-ui = { path = "crates/rd-ui" }
+rd-launcher = { path = "crates/rd-launcher" }
 rd-sdk = { path = "crates/rd-sdk" }
 rd-settings-apps = { path = "crates/rd-settings-apps" }
 rd-settings-display = { path = "crates/rd-settings-display" }
@@ -17,6 +18,7 @@ rd-settings-kit = { path = "crates/rd-settings-kit" }
 rd-settings-network = { path = "crates/rd-settings-network" }
 rd-settings-privacy = { path = "crates/rd-settings-privacy" }
 rd-settings-storage = { path = "crates/rd-settings-storage" }
+rd-settings-time = { path = "crates/rd-settings-time" }
 rd-package = { path = "crates/rd-package" }
 rd-common = { path = "crates/rd-common" }
 rd-platform-api = { path = "crates/rd-platform-api" }

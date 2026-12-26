@@ -333,6 +333,7 @@ mod tests {
 
     fn app(name: &str) -> App {
         App {
+            removable: false,
             id: name.into(),
             name: name.into(),
             icon: String::new(),

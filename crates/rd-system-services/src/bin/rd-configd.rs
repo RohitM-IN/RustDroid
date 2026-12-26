@@ -2,7 +2,7 @@
 
 #[cfg(target_os = "linux")]
 fn main() -> std::io::Result<()> {
-    use rd_interfaces::config::{Get, NAME, Set, THEME};
+    use rd_interfaces::config::{Get, NAME, Set, THEME, TIME_OFFSET};
     use rd_ipc_core::{CallError, Method, dispatch};
     use rd_service::is_system;
     use rd_system_services::{Config, require_system};
@@ -52,7 +52,7 @@ fn main() -> std::io::Result<()> {
                 Ok(())
             }),
             _ => dispatch::<Get>(request, |key| {
-                if !is_system(peer.uid) && key != THEME {
+                if !is_system(peer.uid) && key != THEME && key != TIME_OFFSET {
                     return Err(CallError::PermissionDenied);
                 }
                 Ok(state.0.get(&key))

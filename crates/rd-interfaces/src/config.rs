@@ -4,8 +4,14 @@ use super::*;
 
 pub const NAME: &str = "rustdroid.config";
 
-/// `dark` or `light`. The one setting applications may read, so that they can match.
+/// `dark` or `light`. Applications may read it, so that they can match.
 pub const THEME: &str = "ui.theme";
+/// Minutes the local time is ahead of UTC. Applications may read it too.
+pub const TIME_OFFSET: &str = "time.offset";
+/// The IDs of the applications put in the dock, in order, separated by commas.
+pub const DOCK: &str = "home.dock";
+/// The page Settings goes to when it is next shown; empty for none.
+pub const SETTINGS_ROUTE: &str = "settings.route";
 
 methods!("rustdroid.config" version 1 {
     Get = 0 (String) -> Option<String>;

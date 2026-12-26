@@ -60,7 +60,7 @@ mod linux {
         .filter(|path| std::path::Path::new(path).exists())
         .collect();
         println!("[APP-PROBE] sandbox shows {seen:?}");
-        let made = std::fs::create_dir("/app/x");
+        let made = std::os::unix::fs::symlink("/app/app", "/data/x");
         println!("[APP-PROBE] still running after a forbidden call: {made:?}");
     }
 

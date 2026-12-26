@@ -212,6 +212,7 @@ mod linux {
                     .with_home(ids::LAUNCHER)
                     .with_bar(ids::BAR)
                     .with_dialog(ids::DIALOG)
+                    .with_back_gesture()
                     .with_apps(),
                 dirty: true,
                 covered: true,

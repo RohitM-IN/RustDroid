@@ -27,6 +27,7 @@ pub enum Icon {
     Privacy,
     Storage,
     Display,
+    Time,
     About,
     /// An application's, as the launcher shows it.
     App(AppIcon),

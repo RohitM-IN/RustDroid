@@ -10,6 +10,7 @@ use rd_settings_kit::{Entry, Panel, Section};
 use rd_settings_network as network;
 use rd_settings_privacy as privacy;
 use rd_settings_storage as storage;
+use rd_settings_time as time;
 
 struct Known {
     entry: Entry,
@@ -27,12 +28,13 @@ macro_rules! known {
     };
 }
 
-const SECTIONS: [Known; 6] = [
+const SECTIONS: [Known; 7] = [
     known!(network),
     known!(apps),
     known!(privacy),
     known!(storage),
     known!(display),
+    known!(time),
     known!(about),
 ];
 
@@ -41,7 +43,7 @@ const HOME: [&[&str]; 4] = [
     &["network"],
     &["apps", "privacy"],
     &["storage", "display"],
-    &["about"],
+    &["time", "about"],
 ];
 
 /// The home page's route.
