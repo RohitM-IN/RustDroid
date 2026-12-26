@@ -133,8 +133,13 @@ Applications have no private storage yet.
 
 Settings is part of the system: it always runs, and is shown and hidden like an application. Its
 pages are Network & internet, Apps (permissions, force stop, uninstall), Privacy (permissions by
-kind), Storage, Display (theme) and About phone. Applications built into the image cannot be
-uninstalled.
+kind), Storage, Display (theme) and About phone, with search over all of them. Applications built
+into the image cannot be uninstalled.
+
+To add a setting, add a `Row` to its page in `crates/rd-apps/src/settings/mod.rs`; a new page
+also names the data it needs (`Page::needs`). Layout, drawing and search follow from that. Only
+rows on screen are drawn, each is kept once drawn, and only the open page's data is read, so long
+pages stay quick. Search reads everything once, when it is opened.
 Sketch ships as a package that `rd-packaged` installs at boot.
 
 ## Services

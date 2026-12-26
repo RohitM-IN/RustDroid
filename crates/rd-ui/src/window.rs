@@ -3,7 +3,7 @@
 use crate::{Canvas, changes};
 use rd_buffer::Buffer;
 use rd_interfaces::window;
-use rd_interfaces::window::{Commit, Create, Destroy, Event, NAME, NextEvents, Placement};
+use rd_interfaces::window::{Commit, Create, Destroy, Event, NAME, NextEvents, Placement, Poll};
 use rd_service::{Error, connect};
 use std::os::fd::AsFd;
 
@@ -81,6 +81,11 @@ impl Window {
     /// Everything that happened since the last call. Waits up to about a second for something.
     pub fn next_events(&mut self) -> Result<Vec<Event>, Error> {
         Ok(self.events.invoke::<NextEvents>(&())?)
+    }
+
+    /// What happened since the last call, without waiting.
+    pub fn poll_events(&mut self) -> Result<Vec<Event>, Error> {
+        Ok(self.events.invoke::<Poll>(&())?)
     }
 
     pub fn close(self) -> Result<(), Error> {

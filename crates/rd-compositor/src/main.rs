@@ -15,7 +15,9 @@ mod linux {
     use rd_hal::{DisplayHal, InputHal};
     use rd_hal_linux::{Evdev, Kms};
     use rd_interfaces::ids;
-    use rd_interfaces::window::{Commit, Create, Destroy, Info, NAME, NextEvents, SetForeground};
+    use rd_interfaces::window::{
+        Commit, Create, Destroy, Info, NAME, NextEvents, Poll, SetForeground,
+    };
     use rd_ipc_core::{CallError, Method, dispatch};
     use std::io;
     use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
@@ -157,6 +159,9 @@ mod linux {
                         .unwrap_or_else(PoisonError::into_inner);
                     Ok(state.manager.take_events(owner))
                 }),
+                Poll::ID => {
+                    dispatch::<Poll>(request, |()| Ok(shared.lock().manager.take_events(owner)))
+                }
                 SetForeground::ID => dispatch::<SetForeground>(request, |uid| {
                     if ![0, ids::APPS].contains(&owner.uid) {
                         return Err(CallError::PermissionDenied);

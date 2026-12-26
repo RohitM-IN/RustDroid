@@ -184,6 +184,8 @@ pub mod window {
         NextEvents = 4 (()) -> Vec<Event>;
         // Which application's surfaces are on screen. Only the application manager may say.
         SetForeground = 5 (Option<u32>) -> ();
+        // As `NextEvents`, without waiting. For a client that is animating.
+        Poll = 6 (()) -> Vec<Event>;
     });
 }
 

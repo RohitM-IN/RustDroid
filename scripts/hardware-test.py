@@ -4,7 +4,7 @@ import sys
 import time
 
 import qmp
-from qmp import (HANDLE, click, command, count, drag, fail, home, inked,
+from qmp import (HANDLE, button, position, click, command, count, drag, fail, home, inked,
                  logged, save, screenshot, shows, tap, wait_for)
 
 qmp.connect(sys.argv[1], sys.argv[2])
@@ -35,20 +35,49 @@ if inked(60, 160, 600, 160, pixel(screenshot()[2], 60, 160)) < 2000:
     fail("there is no clock")
 save("launcher")
 
-def row(index, expected):
-    tap(360, 336 + 120 * index, expected)
+def at(y, expected):
+    """Taps the row of Settings at that height."""
+    tap(360, y, expected)
 
 
 def back(expected):
-    tap(80, 92, expected)
+    tap(64, 56, expected)
 
 
 tap(117, 780, "[SETTINGS] opened")
 # The network row's icon.
-wait_for("the settings list", shows({(66, 336): bytes.fromhex("2f7dd1")}))
+wait_for("the settings list", shows({(56, 416): bytes.fromhex("2f7dd1")}))
 save("settings")
-row(4, "[SETTINGS] page: Display")
-row(0, "[SETTINGS] theme = light")
+
+# Search finds a setting on a page below, and going back returns to the results.
+at(288, "[SETTINGS] page: Search")
+for letter, key in (("d", (220, 1124)), ("a", (80, 1124)), ("r", (255, 1028)), ("k", (570, 1124))):
+    tap(*key, "[SETTINGS] search: " + "dark"[:"dark".index(letter) + 1])
+save("settings-search")
+at(168, "[SETTINGS] page: Display")
+back("[SETTINGS] page: Search")
+
+# A longer list of results, flicked: it goes on moving after the finger has gone.
+for results in range(3):
+    tap(630, 1216, "[SETTINGS] search: ")
+tap(630, 1216, "[SETTINGS] search:  (")
+tap(80, 1124, "[SETTINGS] search: a (")
+time.sleep(0.7)
+rests = count("[SETTINGS] at rest")
+position(360, 800)
+button(True)
+for y in (700, 600, 500):
+    time.sleep(0.02)
+    position(360, y)
+button(False)
+wait_for("the list to come to rest", lambda: count("[SETTINGS] at rest") > rests)
+save("settings-scrolled")
+
+back("[SETTINGS] page: Settings")
+
+at(920, "[SETTINGS] page: Display")
+save("settings-display-dark")
+at(352, "[SETTINGS] theme = light")
 wait_for("the light theme", brightness(600, 765))
 wait_for("the bar to follow the theme", shows({HANDLE: LIGHT_HANDLE}))
 save("settings-display")
@@ -138,20 +167,21 @@ tap(*HANDLE, "[APPS] home")
 
 # Settings: allow storage from the application's page, take the network back in Privacy.
 tap(117, 780, "[SETTINGS] opened")
-row(1, "[SETTINGS] page: Apps")
+at(552, "[SETTINGS] page: Apps")
 save("settings-apps")
-row(0, "[SETTINGS] page: Device info")
+at(296, "[SETTINGS] page: Device info")
 save("settings-app")
-row(2, "[SETTINGS] page: Storage space")
-row(0, "[SETTINGS] storage-info = Allow")
+at(720, "[SETTINGS] page: Storage space")
+at(296, "[SETTINGS] storage-info = Allow")
 save("settings-choice")
 back("[SETTINGS] page: Device info")
 back("[SETTINGS] page: Apps")
 back("[SETTINGS] page: Settings")
-row(2, "[SETTINGS] page: Permission manager")
-row(0, "[SETTINGS] page: Network connections")
-row(0, "[SETTINGS] page: Network connections")
-row(2, "[SETTINGS] network-state = Deny")
+at(668, "[SETTINGS] page: Permission manager")
+save("settings-privacy")
+at(296, "[SETTINGS] page: Network connections")
+at(296, "[SETTINGS] page: Network connections")
+at(528, "[SETTINGS] network-state = Deny")
 tap(*HANDLE, "[SETTINGS] closed")
 tap(279, 780, "[INFO] network: denied")
 if count("[INFO] storage: granted") < 1:
@@ -169,10 +199,10 @@ wait_for("the rest of the system carrying on", shows(ICONS))
 
 # Uninstall it.
 tap(117, 780, "[SETTINGS] opened")
-row(1, "[SETTINGS] page: Apps")
-row(2, "[SETTINGS] page: Test")
+at(552, "[SETTINGS] page: Apps")
+at(528, "[SETTINGS] page: Test")
 save("settings-uninstall")
-row(2, "[SETTINGS] uninstalled org.example.test")
+at(412, "[SETTINGS] uninstalled org.example.test")
 tap(*HANDLE, "[SETTINGS] closed")
 wait_for("its icon to go", lambda: pixel(screenshot()[2], 553, 780) != ICONS[(553, 780)])
 

@@ -58,7 +58,7 @@ in `/run/rd`, and clients look names up there.
 | `rustdroid.config` | `Get`, `Set` |
 | `rustdroid.events` | `Publish`, `Since` |
 | `rustdroid.hello` | `Greet` |
-| `rustdroid.window` | `Info`, `Create`, `Commit` (a changed area), `Destroy`, `NextEvents`, `SetForeground` |
+| `rustdroid.window` | `Info`, `Create`, `Commit` (a changed area), `Destroy`, `NextEvents`, `SetForeground`, `Poll` (without waiting) |
 | `rustdroid.storage` | `Volumes` |
 | `rustdroid.network` | `Interfaces` |
 | `rustdroid.apps` | `Open`, `Home`, `List`, `Current`, `Stop` |

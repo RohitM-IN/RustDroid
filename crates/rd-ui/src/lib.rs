@@ -141,18 +141,18 @@ impl Canvas {
         }
     }
 
-    /// Copies `height` whole rows from another canvas of the same width.
-    pub fn copy_rows(&mut self, from: &Canvas, source_y: u32, y: u32, height: u32) {
-        let rows = height
-            .min(from.height.saturating_sub(source_y))
-            .min(self.height.saturating_sub(y));
-        if rows == 0 || from.width != self.width {
-            return;
+    /// Copies another canvas so that its top left corner is at `x`, `y`, keeping to the rows
+    /// from `top` up to `bottom`. `y` may be above the canvas.
+    pub fn blit(&mut self, from: &Canvas, x: u32, y: i32, top: u32, bottom: u32) {
+        let width = from.width.min(self.width.saturating_sub(x)) as usize * 4;
+        let first = i64::from(top).max(i64::from(y));
+        let last = i64::from(bottom.min(self.height)).min(i64::from(y) + i64::from(from.height));
+        for row in first..last {
+            let source = (row - i64::from(y)) as usize * from.width as usize * 4;
+            let target = (row as usize * self.width as usize + x as usize) * 4;
+            self.pixels[target..target + width]
+                .copy_from_slice(&from.pixels[source..source + width]);
         }
-        let stride = self.width as usize * 4;
-        let (start, length) = (source_y as usize * stride, rows as usize * stride);
-        let target = y as usize * stride;
-        self.pixels[target..target + length].copy_from_slice(&from.pixels[start..start + length]);
     }
 
     /// The colour of a pixel on the canvas.
@@ -163,9 +163,15 @@ impl Canvas {
     }
 
     pub fn fill(&mut self, rect: Rect, rgb: u32) {
+        let right = rect.x.saturating_add(rect.width).min(self.width) as usize;
+        let [b, g, r, _] = rgb.to_le_bytes();
         for y in rect.y..rect.y.saturating_add(rect.height).min(self.height) {
-            for x in rect.x..rect.x.saturating_add(rect.width).min(self.width) {
-                self.paint(x.into(), y.into(), rgb, 255);
+            let row = y as usize * self.width as usize;
+            let (start, end) = (row + rect.x as usize, row + right);
+            if start < end {
+                for pixel in self.pixels[start * 4..end * 4].chunks_exact_mut(4) {
+                    pixel[..3].copy_from_slice(&[b, g, r]);
+                }
             }
         }
     }
