@@ -83,10 +83,12 @@ pub mod events {
         pub payload: Vec<u8>,
     }
 
-    methods!("rustdroid.events" version 1 {
+    methods!("rustdroid.events" version 2 {
         Publish = 0 ((String, Vec<u8>)) -> u64;
         // Events on a topic after a sequence number, oldest first, a few at a time.
         Since = 1 ((String, u64)) -> Vec<Event>;
+        // Like `Since`, but waits a while if there is nothing yet.
+        Wait = 2 ((String, u64)) -> Vec<Event>;
     });
 }
 
@@ -161,15 +163,15 @@ pub mod window {
         },
     }
 
-    methods!("rustdroid.window" version 2 {
+    methods!("rustdroid.window" version 3 {
         // Screen width and height.
         Info = 0 (()) -> (u32, u32);
         Create = 1 (Placement) -> u32;
         // Shows an area of the surface, read from the buffer sent with the call.
         Commit = 2 ((u32, Placement)) -> ();
         Destroy = 3 (u32) -> ();
-        // The caller's next event. Waits a while for one.
-        NextEvent = 4 (()) -> Option<Event>;
+        // Every waiting event, oldest first. Waits a while if there is none.
+        NextEvents = 4 (()) -> Vec<Event>;
     });
 }
 

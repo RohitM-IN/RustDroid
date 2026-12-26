@@ -3,9 +3,11 @@
 #[cfg(target_os = "linux")]
 fn main() {
     let mut requests = rd_ui::watch_open("settings");
+    // Loaded once: opening must not wait for it.
+    let mut screen = None;
     loop {
         rd_ui::wait_open(&mut requests);
-        if let Err(error) = linux::session() {
+        if let Err(error) = linux::session(&mut screen) {
             println!("[SETTINGS] failed: {error}");
         }
         // Requests made while it was already open are stale.
@@ -154,53 +156,72 @@ mod linux {
         Ok(())
     }
 
+    /// What is kept between openings.
+    pub struct Screen {
+        fonts: Fonts,
+        canvas: Canvas,
+        backdrop: Backdrop,
+    }
+
     /// Runs until the Back button.
-    pub fn session() -> Result<(), Error> {
-        let fonts = Fonts::load()?;
+    pub fn session(kept: &mut Option<Screen>) -> Result<(), Box<dyn std::error::Error>> {
         let (width, height) = SCREEN;
+        let Screen {
+            fonts,
+            canvas,
+            backdrop,
+        } = match kept {
+            Some(screen) => screen,
+            none => none.insert(Screen {
+                fonts: Fonts::load()?,
+                canvas: Canvas::new(width, height),
+                backdrop: Backdrop::default(),
+            }),
+        };
         let mut window = Window::open(Placement {
             x: 0,
             y: 0,
             width,
             height,
         })?;
-        let mut canvas = Canvas::new(width, height);
-        let mut backdrop = Backdrop::default();
         let mut theme = match get("ui.theme")?.as_deref() {
             Some("light") => "light",
             _ => "dark",
         };
-        draw(&mut canvas, &mut backdrop, &fonts, theme, false)?;
-        window.show(&canvas)?;
+        draw(canvas, backdrop, fonts, theme, false)?;
+        window.show(canvas)?;
         println!("[SETTINGS] opened");
 
         loop {
-            let Some(Event::Button { x, y, pressed, .. }) = window.next_event()? else {
-                continue;
-            };
-            if settings::BACK.contains(x, y) {
-                if pressed {
-                    draw(&mut canvas, &mut backdrop, &fonts, theme, true)?;
-                    window.show(&canvas)?;
+            for event in window.next_events()? {
+                let Event::Button { x, y, pressed, .. } = event else {
                     continue;
+                };
+                if settings::BACK.contains(x, y) {
+                    if pressed {
+                        draw(canvas, backdrop, fonts, theme, true)?;
+                        window.show(canvas)?;
+                        continue;
+                    }
+                    window.close()?;
+                    println!("[SETTINGS] closed");
+                    return Ok(());
                 }
-                window.close()?;
-                println!("[SETTINGS] closed");
-                return Ok(());
-            }
-            let chosen = if settings::DARK.contains(x, y) {
-                "dark"
-            } else if settings::LIGHT.contains(x, y) {
-                "light"
-            } else {
-                continue;
-            };
-            if !pressed && chosen != theme {
-                theme = chosen;
-                connect(config::NAME)?.invoke::<config::Set>(&("ui.theme".into(), theme.into()))?;
-                draw(&mut canvas, &mut backdrop, &fonts, theme, false)?;
-                window.show(&canvas)?;
-                println!("[SETTINGS] theme = {theme}");
+                let chosen = if settings::DARK.contains(x, y) {
+                    "dark"
+                } else if settings::LIGHT.contains(x, y) {
+                    "light"
+                } else {
+                    continue;
+                };
+                if !pressed && chosen != theme {
+                    theme = chosen;
+                    connect(config::NAME)?
+                        .invoke::<config::Set>(&("ui.theme".into(), theme.into()))?;
+                    draw(canvas, backdrop, fonts, theme, false)?;
+                    window.show(canvas)?;
+                    println!("[SETTINGS] theme = {theme}");
+                }
             }
         }
     }

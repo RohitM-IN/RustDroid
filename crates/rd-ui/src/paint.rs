@@ -71,9 +71,20 @@ impl Canvas {
 
     /// A rounded rectangle. `alpha` out of 255 lets what is beneath show through.
     pub fn round(&mut self, rect: Rect, radius: f32, rgb: u32, alpha: u8) {
+        // Pixels this far from two opposite sides are wholly inside, which needs no arithmetic.
+        let inset = radius.ceil() as u32 + 1;
+        let within =
+            |v: u32, start: u32, length: u32, by: u32| v >= start + by && v + by < start + length;
         self.each(rect, |canvas, x, y| {
-            let edge = distance(rect, radius, x as f32 + 0.5, y as f32 + 0.5);
-            let coverage = u32::from(level(0.5 - edge)) * u32::from(alpha) / 255;
+            let inside = (within(x, rect.x, rect.width, inset)
+                && within(y, rect.y, rect.height, 1))
+                || (within(y, rect.y, rect.height, inset) && within(x, rect.x, rect.width, 1));
+            let shape = if inside {
+                255
+            } else {
+                level(0.5 - distance(rect, radius, x as f32 + 0.5, y as f32 + 0.5))
+            };
+            let coverage = u32::from(shape) * u32::from(alpha) / 255;
             canvas.paint(x.into(), y.into(), rgb, coverage as u8);
         });
     }

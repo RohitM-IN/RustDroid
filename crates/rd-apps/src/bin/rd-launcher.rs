@@ -188,25 +188,26 @@ mod linux {
         println!("[LAUNCHER] shown");
 
         loop {
-            let next = match window.next_event()? {
-                Some(Event::Button { x, y, pressed, .. }) => {
-                    let under = launcher::tile_at(x, y);
-                    if !pressed
-                        && under == home.pressed
-                        && let Some(name) = under
-                    {
-                        println!("[LAUNCHER] opening {name}");
-                        request_open(name)?;
-                    }
-                    Home {
-                        pressed: under.filter(|_| pressed),
-                        ..home.clone()
-                    }
+            let events = window.next_events()?;
+            let mut next = home.clone();
+            // Idle: pick up a new minute or a changed setting.
+            if events.is_empty() {
+                next = Home::read(home.pressed)?;
+            }
+            for event in events {
+                let Event::Button { x, y, pressed, .. } = event else {
+                    continue;
+                };
+                let under = launcher::tile_at(x, y);
+                if !pressed
+                    && under == next.pressed
+                    && let Some(name) = under
+                {
+                    println!("[LAUNCHER] opening {name}");
+                    request_open(name)?;
                 }
-                Some(_) => continue,
-                // Idle: pick up a new minute or a changed setting.
-                None => Home::read(home.pressed)?,
-            };
+                next.pressed = under.filter(|_| pressed);
+            }
             if next != home {
                 home = next;
                 draw(&mut canvas, &mut backdrop, &fonts, &home);

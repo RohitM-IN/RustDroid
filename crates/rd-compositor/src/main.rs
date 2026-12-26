@@ -15,7 +15,7 @@ mod linux {
     use rd_hal::{DisplayHal, InputHal};
     use rd_hal_linux::{Evdev, Kms};
     use rd_interfaces::ids;
-    use rd_interfaces::window::{Commit, Create, Destroy, Info, NAME, NextEvent};
+    use rd_interfaces::window::{Commit, Create, Destroy, Info, NAME, NextEvents};
     use rd_ipc_core::{CallError, Method, dispatch};
     use std::io;
     use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
@@ -143,7 +143,7 @@ mod linux {
                     shared.changed.notify_all();
                     Ok(())
                 }),
-                NextEvent::ID => dispatch::<NextEvent>(request, |()| {
+                NextEvents::ID => dispatch::<NextEvents>(request, |()| {
                     // Shorter than the client's timeout.
                     let (mut state, _) = shared
                         .changed
@@ -151,7 +151,7 @@ mod linux {
                             !s.manager.has_event(owner)
                         })
                         .unwrap_or_else(PoisonError::into_inner);
-                    Ok(state.manager.next_event(owner))
+                    Ok(state.manager.take_events(owner))
                 }),
                 _ => dispatch::<Info>(request, |()| Ok(shared.lock().manager.screen())),
             }

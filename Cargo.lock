@@ -464,6 +464,7 @@ dependencies = [
  "fontdue",
  "rd-buffer",
  "rd-interfaces",
+ "rd-ipc-core",
  "rd-service",
 ]
 

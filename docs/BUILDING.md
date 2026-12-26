@@ -26,6 +26,15 @@ Prefix each with `docker compose run --rm dev`.
 `scripts/build.sh` uses 8 parallel jobs; override with `-e JOBS=4` on `docker compose run` if
 Docker runs out of memory.
 
+## Speed
+
+QEMU uses hardware virtualisation (`/dev/kvm`), which Docker Desktop on Windows provides. Without
+it, QEMU emulates the processor and the system is about ten times slower.
+
+- On a host without `/dev/kvm` (macOS, or virtualisation off), set `RD_KVM=/dev/null`.
+- If QEMU warns that `/dev/kvm` is not usable, set `RD_KVM_GID` to the group that owns it:
+  `stat -c %g /dev/kvm`.
+
 ## Seeing the screen
 
 ```sh

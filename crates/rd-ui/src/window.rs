@@ -2,16 +2,17 @@
 
 use crate::{Canvas, OPEN_TOPIC, changes};
 use rd_buffer::Buffer;
-use rd_interfaces::events::{Publish, Since};
-use rd_interfaces::window::{Commit, Create, Destroy, Event, NAME, NextEvent, Placement};
+use rd_interfaces::events::{Publish, Since, Wait};
+use rd_interfaces::window::{Commit, Create, Destroy, Event, NAME, NextEvents, Placement};
 use rd_interfaces::{events, window};
+use rd_ipc_core::Method;
 use rd_service::{Error, connect};
 use std::os::fd::AsFd;
 use std::thread;
 use std::time::Duration;
 
-/// A surface and its buffer. Calls other than waiting for events use a new connection, because
-/// the compositor closes idle ones.
+/// A surface and its buffer. One connection waits for events and another shows pictures, so
+/// that neither is held up by the other.
 pub struct Window {
     surface: u32,
     buffer: Buffer,
@@ -19,6 +20,7 @@ pub struct Window {
     /// What the compositor has, to send only what differs.
     shown: Vec<u8>,
     events: rd_service::Client,
+    commits: rd_service::Client,
 }
 
 impl Window {
@@ -31,6 +33,7 @@ impl Window {
             size: (at.width, at.height),
             shown: Vec::new(),
             events,
+            commits: connect(window::NAME)?,
         })
     }
 
@@ -47,8 +50,7 @@ impl Window {
                 width: area.width,
                 height: area.height,
             };
-            connect(NAME)?
-                .invoke_with_files::<Commit>(&(self.surface, placed), &[self.buffer.as_fd()])?;
+            self.commit(placed)?;
         }
         if self.shown.len() != pixels.len() {
             self.shown = pixels.to_vec();
@@ -65,9 +67,24 @@ impl Window {
         Ok(())
     }
 
-    /// Waits up to about a second.
-    pub fn next_event(&mut self) -> Result<Option<Event>, Error> {
-        Ok(self.events.invoke::<NextEvent>(&())?)
+    fn commit(&mut self, area: Placement) -> Result<(), Error> {
+        let args = (self.surface, area);
+        let files = [self.buffer.as_fd()];
+        if self
+            .commits
+            .invoke_with_files::<Commit>(&args, &files)
+            .is_err()
+        {
+            // The compositor closes idle connections.
+            self.commits = connect(NAME)?;
+            self.commits.invoke_with_files::<Commit>(&args, &files)?;
+        }
+        Ok(())
+    }
+
+    /// Everything that happened since the last call. Waits up to about a second for something.
+    pub fn next_events(&mut self) -> Result<Vec<Event>, Error> {
+        Ok(self.events.invoke::<NextEvents>(&())?)
     }
 
     pub fn close(self) -> Result<(), Error> {
@@ -86,20 +103,35 @@ pub fn request_open(name: &str) -> Result<(), Error> {
 pub struct OpenWatch {
     name: String,
     seen: u64,
+    bus: Option<rd_service::Client>,
 }
 
 impl OpenWatch {
+    fn ask<M>(&mut self) -> Result<bool, Error>
+    where
+        M: Method<Args = (String, u64), Reply = Vec<events::Event>>,
+    {
+        let bus = match &mut self.bus {
+            Some(bus) => bus,
+            none => none.insert(connect(events::NAME)?),
+        };
+        let page = bus.invoke::<M>(&(OPEN_TOPIC.into(), self.seen));
+        let page = page.inspect_err(|_| self.bus = None)?;
+        if let Some(last) = page.last() {
+            self.seen = last.sequence;
+        }
+        Ok(page.iter().any(|e| e.payload == self.name.as_bytes()))
+    }
+
     /// Whether the application has been asked to open since the last call.
     pub fn requested(&mut self) -> Result<bool, Error> {
         let mut requested = false;
-        let mut bus = connect(events::NAME)?;
         loop {
-            let page = bus.invoke::<Since>(&(OPEN_TOPIC.into(), self.seen))?;
-            let Some(last) = page.last() else {
+            let before = self.seen;
+            requested |= self.ask::<Since>()?;
+            if self.seen == before {
                 return Ok(requested);
-            };
-            self.seen = last.sequence;
-            requested |= page.iter().any(|e| e.payload == self.name.as_bytes());
+            }
         }
     }
 }
@@ -109,6 +141,7 @@ pub fn watch_open(name: &str) -> OpenWatch {
     let mut watch = OpenWatch {
         name: name.into(),
         seen: 0,
+        bus: None,
     };
     while watch.requested().is_err() {
         thread::sleep(Duration::from_millis(200));
@@ -116,13 +149,17 @@ pub fn watch_open(name: &str) -> OpenWatch {
     watch
 }
 
-/// Blocks until the application is asked to open.
+/// Blocks until the application is asked to open. Returns as soon as it is.
 pub fn wait_open(watch: &mut OpenWatch) {
-    while !watch.requested().unwrap_or_else(|_| {
-        // The event service may have restarted, and with it the numbering.
-        watch.seen = 0;
-        false
-    }) {
-        thread::sleep(Duration::from_millis(200));
+    loop {
+        match watch.ask::<Wait>() {
+            Ok(true) => return,
+            Ok(false) => {}
+            Err(_) => {
+                // The event service may have restarted, and with it the numbering.
+                watch.seen = 0;
+                thread::sleep(Duration::from_millis(200));
+            }
+        }
     }
 }

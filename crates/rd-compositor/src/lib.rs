@@ -195,8 +195,10 @@ impl Manager {
         queue.push_back(event);
     }
 
-    pub fn next_event(&mut self, owner: Owner) -> Option<Event> {
-        self.events.get_mut(&owner)?.pop_front()
+    /// Takes every waiting event.
+    pub fn take_events(&mut self, owner: Owner) -> Vec<Event> {
+        let queue = self.events.get_mut(&owner);
+        queue.map_or_else(Vec::new, |q| q.drain(..).collect())
     }
 
     pub fn has_event(&self, owner: Owner) -> bool {
@@ -412,7 +414,7 @@ mod tests {
     }
 
     fn drain(manager: &mut Manager, owner: Owner) -> Vec<Event> {
-        std::iter::from_fn(|| manager.next_event(owner)).collect()
+        manager.take_events(owner)
     }
 
     fn key(manager: &mut Manager) {

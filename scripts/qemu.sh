@@ -26,7 +26,12 @@ SCREEN=(-display none)
 # `RD_QMP` opens a control socket, used by the hardware test.
 [[ -n ${RD_QMP:-} ]] && SCREEN+=(-qmp "$RD_QMP")
 
-exec qemu-system-x86_64 -machine q35 -cpu qemu64 -smp 2 -m 1024 \
+# Hardware virtualisation where the host offers it: emulating the processor is ten times slower.
+if [[ ! -w /dev/kvm ]]; then
+    echo "[WARN] /dev/kvm is not usable: emulating, which is slow. See docs/BUILDING.md."
+fi
+
+exec qemu-system-x86_64 -machine q35 -accel kvm -accel tcg -cpu max -smp 2 -m 1024 \
     -kernel "$KERNEL" -initrd "$INITRAMFS" -append "$CMDLINE" \
     -drive "file=$DATA,if=virtio,format=raw" \
     -device virtio-tablet-pci \
