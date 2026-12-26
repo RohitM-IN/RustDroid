@@ -10,11 +10,7 @@ mod look;
 
 #[cfg(target_os = "linux")]
 fn main() {
-    loop {
-        let Err(error) = linux::session();
-        println!("[LAUNCHER] waiting: {error}");
-        std::thread::sleep(std::time::Duration::from_secs(1));
-    }
+    rd_ui::keep_running("LAUNCHER", linux::session)
 }
 
 #[cfg(not(target_os = "linux"))]
@@ -26,9 +22,9 @@ mod linux {
     use crate::layout as launcher;
     use crate::look::{Backdrop, card};
     use rd_interfaces::window::{Event, Placement};
-    use rd_interfaces::{apps, config, network, storage};
+    use rd_interfaces::{apps, network, storage};
     use rd_service::{Error, connect};
-    use rd_ui::theme::Theme;
+    use rd_ui::theme::{self, Theme};
     use rd_ui::{Canvas, Fonts, Rect, SCREEN, Window, centred};
     use std::convert::Infallible;
     use std::time::{SystemTime, UNIX_EPOCH};
@@ -47,7 +43,6 @@ mod linux {
 
     impl Home {
         fn read(pressed: Option<usize>) -> Result<Self, Error> {
-            let setting = connect(config::NAME)?.invoke::<config::Get>(&"ui.theme".into())?;
             let now = SystemTime::now().duration_since(UNIX_EPOCH);
             let (time, date) = clock(now.map_or(0, |elapsed| elapsed.as_secs()));
             // The summaries are optional: the home screen works without their services.
@@ -67,7 +62,7 @@ mod linux {
             apps.truncate(launcher::MOST);
             Ok(Self {
                 apps,
-                theme: Theme::named(setting.as_deref()),
+                theme: theme::current()?,
                 time,
                 date,
                 online,

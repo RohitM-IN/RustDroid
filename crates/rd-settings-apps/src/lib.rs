@@ -1,8 +1,11 @@
 //! Apps: what is installed, and what can be done to each.
 
 use rd_interfaces::packages::Installed;
-use rd_interfaces::permissions::{AppPermissions, NETWORK_STATE, STORAGE_INFO, State};
-use rd_settings_kit::{Entry, Error, Icon, Outcome, Panel, Row, Section, count, group};
+use rd_interfaces::permissions::{AppPermissions, State};
+use rd_settings_kit::{
+    Entry, Error, Icon, Outcome, Panel, Row, Section, count, group, permission_name,
+    permission_state,
+};
 
 pub const ENTRY: Entry = Entry {
     title: "Apps",
@@ -111,24 +114,6 @@ struct App {
     permissions: Vec<(String, State)>,
 }
 
-/// The permission's name, as people read it.
-fn label(permission: &str) -> &'static str {
-    match permission {
-        NETWORK_STATE => "Network connections",
-        STORAGE_INFO => "Storage space",
-        _ => "Unknown",
-    }
-}
-
-fn said(state: State) -> &'static str {
-    match state {
-        State::Granted => "Allowed",
-        State::Once => "Allowed this time",
-        State::Denied => "Not allowed",
-        State::Undecided | State::Asking => "Ask every time",
-    }
-}
-
 impl Panel for App {
     fn title(&self) -> String {
         let name = self.installed.as_ref().map(|a| a.name.clone());
@@ -159,7 +144,7 @@ impl Panel for App {
             .iter()
             .map(|(permission, state)| {
                 let route = format!("privacy/{permission}/{}", self.id);
-                Row::new(label(permission), said(*state)).opens(route)
+                Row::new(permission_name(permission), permission_state(*state)).opens(route)
             })
             .collect();
         if !permissions.is_empty() {
@@ -186,6 +171,7 @@ impl Panel for App {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rd_interfaces::permissions::STORAGE_INFO;
     use rd_settings_kit::Action;
 
     #[test]

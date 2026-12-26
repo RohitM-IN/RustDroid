@@ -116,6 +116,14 @@ mod elsewhere {
             None
         }
 
+        pub fn volumes(&mut self) -> Option<Vec<(String, u64)>> {
+            None
+        }
+
+        pub fn networks(&mut self) -> Option<Vec<(String, bool)>> {
+            None
+        }
+
         pub fn online(&mut self) -> Option<bool> {
             None
         }

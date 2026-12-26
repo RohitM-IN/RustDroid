@@ -529,11 +529,7 @@ dependencies = [
 name = "rd-info"
 version = "0.5.0"
 dependencies = [
- "rd-interfaces",
- "rd-ipc-core",
- "rd-ipc-local",
- "rd-service",
- "rd-ui",
+ "rd-sdk",
 ]
 
 [[package]]
@@ -704,6 +700,9 @@ dependencies = [
 [[package]]
 name = "rd-settings-kit"
 version = "0.5.0"
+dependencies = [
+ "rd-interfaces",
+]
 
 [[package]]
 name = "rd-settings-network"

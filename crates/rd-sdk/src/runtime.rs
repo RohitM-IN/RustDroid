@@ -3,9 +3,9 @@
 use crate::{Access, App, HEIGHT, Permission, Screen, WIDTH};
 use rd_interfaces::permissions::{NETWORK_STATE, Request, STORAGE_INFO, State, Status};
 use rd_interfaces::window::{Event, Placement};
-use rd_interfaces::{config, network, permissions, storage};
+use rd_interfaces::{network, permissions, storage};
 use rd_service::{Error, connect};
-use rd_ui::theme::Theme;
+use rd_ui::theme::{self, Theme};
 use rd_ui::{Canvas, Fonts, Window};
 use std::convert::Infallible;
 
@@ -47,28 +47,44 @@ impl Device {
         Self::read(permission, true)
     }
 
-    /// Bytes free for data. `None` without [`Permission::StorageInfo`].
-    pub fn free_storage(&mut self) -> Option<u64> {
+    /// Every volume and the bytes free on it. `None` without [`Permission::StorageInfo`].
+    pub fn volumes(&mut self) -> Option<Vec<(String, u64)>> {
         let found = connect(storage::NAME)
             .and_then(|mut c| Ok(c.invoke::<storage::Volumes>(&())?))
             .ok()?;
-        let data = found.into_iter().find(|v| v.mount_point == "/data")?;
-        Some(data.available_bytes)
+        Some(
+            found
+                .into_iter()
+                .map(|v| (v.mount_point, v.available_bytes))
+                .collect(),
+        )
+    }
+
+    /// Bytes free for data. `None` without [`Permission::StorageInfo`].
+    pub fn free_storage(&mut self) -> Option<u64> {
+        let data = self.volumes()?.into_iter().find(|(at, _)| at == "/data")?;
+        Some(data.1)
+    }
+
+    /// Every network interface and whether it is up, leaving out the machine talking to
+    /// itself. `None` without [`Permission::NetworkState`].
+    pub fn networks(&mut self) -> Option<Vec<(String, bool)>> {
+        let found = connect(network::NAME)
+            .and_then(|mut c| Ok(c.invoke::<network::Interfaces>(&())?))
+            .ok()?;
+        let others = found.into_iter().filter(|i| i.name != "lo");
+        Some(others.map(|i| (i.name, i.up)).collect())
     }
 
     /// Whether a network is up. `None` without [`Permission::NetworkState`].
     pub fn online(&mut self) -> Option<bool> {
-        let found = connect(network::NAME)
-            .and_then(|mut c| Ok(c.invoke::<network::Interfaces>(&())?))
-            .ok()?;
-        Some(found.iter().any(|i| i.up && i.name != "lo"))
+        Some(self.networks()?.iter().any(|(_, up)| *up))
     }
 }
 
-fn theme() -> Theme {
-    let setting =
-        connect(config::NAME).and_then(|mut c| Ok(c.invoke::<config::Get>(&config::THEME.into())?));
-    Theme::named(setting.ok().flatten().as_deref())
+/// The system's theme, or the default if it cannot be asked.
+fn chosen_theme() -> Theme {
+    theme::current().unwrap_or(theme::DARK)
 }
 
 fn session(app: &mut impl App, fonts: &Fonts) -> Result<Infallible, Error> {
@@ -80,7 +96,7 @@ fn session(app: &mut impl App, fonts: &Fonts) -> Result<Infallible, Error> {
         height: HEIGHT,
     })?;
     let mut device = Device;
-    let mut look = theme();
+    let mut look = chosen_theme();
     let mut visible = true;
     let mut redraw = true;
     loop {
@@ -100,7 +116,7 @@ fn session(app: &mut impl App, fonts: &Fonts) -> Result<Infallible, Error> {
                     visible = now;
                     // It may have been changed while away.
                     if now {
-                        look = theme();
+                        look = chosen_theme();
                     }
                 }
                 Event::Button {
@@ -121,16 +137,8 @@ fn session(app: &mut impl App, fonts: &Fonts) -> Result<Infallible, Error> {
 
 /// Shows the application until the system ends it.
 pub fn run(mut app: impl App) -> ! {
-    loop {
-        // Fails while the compositor is away; a new session creates a new window.
-        let failed = match Fonts::load() {
-            Ok(fonts) => {
-                let Err(error) = session(&mut app, &fonts);
-                error.to_string()
-            }
-            Err(error) => error.to_string(),
-        };
-        println!("[APP] waiting: {failed}");
-        std::thread::sleep(std::time::Duration::from_secs(1));
-    }
+    rd_ui::keep_running("APP", || -> Result<Infallible, Error> {
+        let fonts = Fonts::load()?;
+        session(&mut app, &fonts)
+    })
 }

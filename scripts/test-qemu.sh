@@ -60,9 +60,8 @@ fi
 (($(count "[BOOT] Data partition mounted") == 1)) || fail "data partition not mounted"
 (($(count "uid 901)") >= 1)) || fail "services not unprivileged"
 
-SERVICES=(rd-servicemanager rd-logd rd-configd rd-eventd rd-hello-service rd-probe rd-probe-app rd-packaged rd-appmanager rd-bar rd-permissiond rd-dialog
-          rd-compositor rd-storaged rd-netd
-          rd-launcher rd-settings)
+# Every service of the image; each has a file named after it.
+mapfile -t SERVICES < <(cd board/qemu-x86_64/rootfs-overlay/etc/rustdroid/services && ls *.toml | sed 's/\.toml$//')
 case $MODE in
     restart)
         (($(starts rd-hello-service) >= 2)) || fail "hello service was not restarted"

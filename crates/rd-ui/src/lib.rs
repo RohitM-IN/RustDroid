@@ -3,6 +3,19 @@
 mod paint;
 pub use paint::Ink;
 pub mod theme;
+
+/// Runs a program's time on screen for ever. A session ends when the compositor or another
+/// service it needs goes away; the next one opens a new window. `tag` names the program in logs.
+pub fn keep_running<E: std::fmt::Display>(
+    tag: &str,
+    mut session: impl FnMut() -> Result<std::convert::Infallible, E>,
+) -> ! {
+    loop {
+        let Err(error) = session();
+        println!("[{tag}] waiting: {error}");
+        std::thread::sleep(std::time::Duration::from_secs(1));
+    }
+}
 #[cfg(target_os = "linux")]
 mod window;
 

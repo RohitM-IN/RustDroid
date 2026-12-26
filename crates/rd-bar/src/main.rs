@@ -3,11 +3,7 @@
 
 #[cfg(target_os = "linux")]
 fn main() {
-    loop {
-        let Err(error) = linux::session();
-        println!("[BAR] waiting: {error}");
-        std::thread::sleep(std::time::Duration::from_secs(1));
-    }
+    rd_ui::keep_running("BAR", linux::session)
 }
 
 #[cfg(not(target_os = "linux"))]
@@ -15,17 +11,12 @@ fn main() {}
 
 #[cfg(target_os = "linux")]
 mod linux {
+    use rd_interfaces::apps;
     use rd_interfaces::window::{BAR_HEIGHT, Event, Placement};
-    use rd_interfaces::{apps, config};
     use rd_service::{Error, connect};
-    use rd_ui::theme::Theme;
+    use rd_ui::theme::{self, Theme};
     use rd_ui::{Canvas, Rect, SCREEN, Window};
     use std::convert::Infallible;
-
-    fn theme() -> Result<Theme, Error> {
-        let setting = connect(config::NAME)?.invoke::<config::Get>(&"ui.theme".into())?;
-        Ok(Theme::named(setting.as_deref()))
-    }
 
     fn draw(canvas: &mut Canvas, theme: &Theme, pressed: bool) {
         let (width, height) = canvas.size();
@@ -43,7 +34,7 @@ mod linux {
             height: BAR_HEIGHT,
         })?;
         let mut canvas = Canvas::new(SCREEN.0, BAR_HEIGHT);
-        let (mut shown, mut pressed) = (theme()?, false);
+        let (mut shown, mut pressed) = (theme::current()?, false);
         draw(&mut canvas, &shown, pressed);
         window.show(&canvas)?;
         println!("[BAR] shown");
@@ -52,7 +43,7 @@ mod linux {
             let events = window.next_events()?;
             let mut next = (shown, pressed);
             if events.is_empty() {
-                next.0 = theme()?;
+                next.0 = theme::current()?;
             }
             for event in events {
                 let Event::Button { pressed: down, .. } = event else {

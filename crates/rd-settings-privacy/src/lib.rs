@@ -3,7 +3,10 @@
 //! Routes: `privacy`, `privacy/<permission>`, `privacy/<permission>/<application>`.
 
 use rd_interfaces::permissions::{AppPermissions, Choice, NETWORK_STATE, STORAGE_INFO, State};
-use rd_settings_kit::{Control, Entry, Error, Icon, Outcome, Panel, Row, Section, count, group};
+use rd_settings_kit::{
+    Control, Entry, Error, Icon, Outcome, Panel, Row, Section, count, group, permission_name,
+    permission_state,
+};
 
 pub const ENTRY: Entry = Entry {
     title: "Privacy",
@@ -65,24 +68,6 @@ pub fn open(rest: &str) -> Option<Box<dyn Panel>> {
     })
 }
 
-/// The permission's name, as people read it.
-fn label(permission: &str) -> &'static str {
-    match permission {
-        NETWORK_STATE => "Network connections",
-        STORAGE_INFO => "Storage space",
-        _ => "Unknown",
-    }
-}
-
-fn said(state: State) -> &'static str {
-    match state {
-        State::Granted => "Allowed",
-        State::Once => "Allowed this time",
-        State::Denied => "Not allowed",
-        State::Undecided | State::Asking => "Ask every time",
-    }
-}
-
 fn state_of(app: &AppPermissions, permission: &str) -> Option<State> {
     let found = app.permissions.iter().find(|(p, _)| p == permission);
     found.map(|(_, state)| *state)
@@ -116,7 +101,7 @@ impl Panel for Kinds {
                 .collect();
             let allowed = states.iter().filter(|s| **s == State::Granted).count();
             let subtitle = format!("{allowed} of {} allowed", count(states.len(), "app"));
-            Row::new(label(permission), subtitle)
+            Row::new(permission_name(permission), subtitle)
                 .icon(icon)
                 .found_by("permission")
                 .opens(format!("privacy/{permission}"))
@@ -133,7 +118,7 @@ struct Askers {
 
 impl Panel for Askers {
     fn title(&self) -> String {
-        label(&self.permission).into()
+        permission_name(&self.permission).into()
     }
 
     fn load(&mut self) -> Result<(), Error> {
@@ -148,7 +133,7 @@ impl Panel for Askers {
             .filter_map(|a| {
                 let state = state_of(a, &self.permission)?;
                 let route = format!("privacy/{}/{}", self.permission, a.id);
-                let row = Row::new(&a.name, said(state)).icon(Icon::Letter(COLOUR));
+                let row = Row::new(&a.name, permission_state(state)).icon(Icon::Letter(COLOUR));
                 Some(row.opens(route))
             })
             .collect();
@@ -175,7 +160,7 @@ const CHOICES: [(&str, &str, Choice); 3] = [
 
 impl Panel for Choose {
     fn title(&self) -> String {
-        label(&self.permission).into()
+        permission_name(&self.permission).into()
     }
 
     fn load(&mut self) -> Result<(), Error> {

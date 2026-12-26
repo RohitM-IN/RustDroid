@@ -9,7 +9,8 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 cargo build --workspace --release --locked --target "$TARGET"
 
-for bin in rd-init rd-servicemanager rd-logd rd-configd rd-eventd rd-hello-service rd-probe rd-probe-app rd-packaged rd-compositor rd-sketch rd-appmanager rd-bar rd-permissiond rd-dialog rd-sandbox rd-info rd-launcher rd-settings rd-storaged rd-netd; do
+source scripts/programs.sh
+for bin in "${SYSTEM_PROGRAMS[@]}" "${BUNDLED_APPS[@]%%:*}"; do
     path="$CARGO_TARGET_DIR/$TARGET/release/$bin"
     if readelf -l "$path" | grep -q INTERP; then
         echo "[FAIL] $bin is dynamically linked"

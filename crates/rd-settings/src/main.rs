@@ -14,12 +14,7 @@ mod screen;
 
 #[cfg(target_os = "linux")]
 fn main() {
-    loop {
-        // Fails while the compositor or a service is away; a new session creates a new window.
-        let Err(error) = input::session();
-        println!("[SETTINGS] waiting: {error}");
-        std::thread::sleep(std::time::Duration::from_secs(1));
-    }
+    rd_ui::keep_running("SETTINGS", input::session)
 }
 
 #[cfg(not(target_os = "linux"))]

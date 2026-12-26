@@ -6,11 +6,7 @@ mod layout;
 
 #[cfg(target_os = "linux")]
 fn main() {
-    loop {
-        let Err(error) = linux::session();
-        println!("[DIALOG] waiting: {error}");
-        std::thread::sleep(std::time::Duration::from_secs(1));
-    }
+    rd_ui::keep_running("DIALOG", linux::session)
 }
 
 #[cfg(not(target_os = "linux"))]
@@ -19,11 +15,11 @@ fn main() {}
 #[cfg(target_os = "linux")]
 mod linux {
     use crate::layout as dialog;
+    use rd_interfaces::permissions;
     use rd_interfaces::permissions::{Answer, Ask, Decide, NETWORK_STATE, Wait};
     use rd_interfaces::window::{BAR_HEIGHT, Event, Placement};
-    use rd_interfaces::{config, permissions};
     use rd_service::{Error, connect};
-    use rd_ui::theme::Theme;
+    use rd_ui::theme::{self, Theme};
     use rd_ui::{Canvas, Fonts, Rect, SCREEN, Window, centred};
     use std::convert::Infallible;
     use std::time::{Duration, Instant};
@@ -79,10 +75,9 @@ mod linux {
 
     /// Shows one question until it is answered or withdrawn.
     fn put(fonts: &Fonts, ask: &Ask) -> Result<(), Box<dyn std::error::Error>> {
-        let setting = connect(config::NAME)?.invoke::<config::Get>(&config::THEME.into())?;
         let height = SCREEN.1 - BAR_HEIGHT;
         let mut canvas = Canvas::new(SCREEN.0, height);
-        draw(&mut canvas, fonts, &Theme::named(setting.as_deref()), ask);
+        draw(&mut canvas, fonts, &theme::current()?, ask);
         let mut window = Window::open(Placement {
             x: 0,
             y: 0,

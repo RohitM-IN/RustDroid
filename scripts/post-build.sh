@@ -6,7 +6,8 @@ TARGET_DIR="${1:?Missing Buildroot target directory}"
 BIN_DIR="${CARGO_TARGET_DIR:?}/x86_64-unknown-linux-musl/release"
 OVERLAY=/src/board/qemu-x86_64/rootfs-overlay
 
-for bin in rd-init rd-servicemanager rd-logd rd-configd rd-eventd rd-hello-service rd-probe rd-probe-app rd-packaged rd-compositor rd-appmanager rd-bar rd-permissiond rd-dialog rd-sandbox rd-launcher rd-settings rd-storaged rd-netd; do
+source /src/scripts/programs.sh
+for bin in "${SYSTEM_PROGRAMS[@]}"; do
     install -D -m 0755 "$BIN_DIR/$bin" "$TARGET_DIR/usr/bin/$bin"
 done
 
@@ -19,13 +20,13 @@ BUNDLED="$TARGET_DIR/usr/share/rustdroid/apps"
 rm -rf "$BUNDLED" "$TARGET_DIR/usr/bin/rd-sketch" "$TARGET_DIR/usr/bin/rd-demo"
 mkdir -p "$BUNDLED"
 SYSTEM=$(mktemp -d)
-cp /src/crates/rd-sketch/manifest.toml "$SYSTEM/manifest.toml"
-cp "$BIN_DIR/rd-sketch" "$SYSTEM/app"
 "$BIN_DIR/rd-pack" keygen "$SYSTEM.key" >/dev/null
-"$BIN_DIR/rd-pack" build "$SYSTEM" "$SYSTEM.key" "$BUNDLED/sketch.rdpkg"
-cp /src/crates/rd-info/manifest.toml "$SYSTEM/manifest.toml"
-cp "$BIN_DIR/rd-info" "$SYSTEM/app"
-"$BIN_DIR/rd-pack" build "$SYSTEM" "$SYSTEM.key" "$BUNDLED/info.rdpkg"
+for app in "${BUNDLED_APPS[@]}"; do
+    IFS=: read -r program name <<<"$app"
+    cp "/src/crates/$program/manifest.toml" "$SYSTEM/manifest.toml"
+    cp "$BIN_DIR/$program" "$SYSTEM/app"
+    "$BIN_DIR/rd-pack" build "$SYSTEM" "$SYSTEM.key" "$BUNDLED/$name.rdpkg"
+done
 rm -rf "$SYSTEM" "$SYSTEM.key"
 
 # Packages for the boot test to install: two versions, and one signed by somebody else.

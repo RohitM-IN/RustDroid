@@ -8,3 +8,6 @@ Drawing for programs with a window: text, shapes, the theme and the window itsel
 | `src/paint.rs` | Smooth shapes, shadows, gradients and strokes |
 | `src/theme.rs` | The dark and light colours |
 | `src/window.rs` | A window on the compositor, which sends only changed areas |
+
+Also here, for every program with a window: `keep_running`, which reconnects after the compositor
+restarts, and `theme::current`, the theme the user chose.

@@ -54,3 +54,11 @@ impl Theme {
         }
     }
 }
+
+/// The theme the user has chosen, as the system has it now.
+#[cfg(target_os = "linux")]
+pub fn current() -> Result<Theme, rd_service::Error> {
+    use rd_interfaces::config::{Get, NAME, THEME};
+    let chosen = rd_service::connect(NAME)?.invoke::<Get>(&THEME.into())?;
+    Ok(Theme::named(chosen.as_deref()))
+}

@@ -4,12 +4,7 @@
 #[cfg(target_os = "linux")]
 fn main() {
     let mut drawing = sketch::Drawing::default();
-    loop {
-        // Fails while the compositor is away; a new session creates a new window.
-        let Err(error) = linux::session(&mut drawing);
-        println!("[SKETCH] waiting: {error}");
-        std::thread::sleep(std::time::Duration::from_secs(1));
-    }
+    rd_ui::keep_running("SKETCH", || linux::session(&mut drawing))
 }
 
 #[cfg(not(target_os = "linux"))]
@@ -21,18 +16,14 @@ mod sketch;
 #[cfg(target_os = "linux")]
 mod linux {
     use crate::sketch::{Action, Drawing, HEIGHT, PAPER, WIDTH, action_at, draw, draw_segment};
-    use rd_interfaces::config;
     use rd_interfaces::window::{Event, Placement};
-    use rd_service::connect;
-    use rd_ui::theme::Theme;
+    use rd_ui::theme::{self, Theme};
     use rd_ui::{Canvas, Fonts, Ink, Window};
     use std::convert::Infallible;
 
     /// The system's theme, or the default if it cannot be asked.
-    fn theme() -> Theme {
-        let setting = connect(config::NAME)
-            .and_then(|mut c| Ok(c.invoke::<config::Get>(&config::THEME.into())?));
-        Theme::named(setting.ok().flatten().as_deref())
+    fn chosen_theme() -> Theme {
+        theme::current().unwrap_or(theme::DARK)
     }
 
     /// The window and what is on it. The drawing outlives it, so that a new window shows the
@@ -84,7 +75,7 @@ mod linux {
             self.in_stroke = false;
             println!("[SKETCH] visible: {visible}");
             // The theme may have been changed in settings meanwhile.
-            let now = theme();
+            let now = chosen_theme();
             if !visible || now == self.theme {
                 return false;
             }
@@ -140,7 +131,7 @@ mod linux {
             fonts: Fonts::load()?,
             canvas: Canvas::new(WIDTH, HEIGHT),
             ink: Ink::new(WIDTH, HEIGHT),
-            theme: theme(),
+            theme: chosen_theme(),
             in_stroke: false,
         };
         let mut window = Window::open(Placement {
