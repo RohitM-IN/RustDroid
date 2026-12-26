@@ -8,6 +8,8 @@ pub const NAME: &str = "rustdroid.packages";
 pub struct Installed {
     pub id: String,
     pub name: String,
+    /// The symbol of the icon pack it asked for; empty for none.
+    pub icon: String,
     pub version: u32,
     /// The user it runs as.
     pub uid: u32,
@@ -17,7 +19,7 @@ pub struct Installed {
     pub system: bool,
 }
 
-methods!("rustdroid.packages" version 2 {
+methods!("rustdroid.packages" version 3 {
     // Installs or updates from the package file sent with the call.
     Install = 0 (()) -> Installed;
     Remove = 1 (String) -> ();

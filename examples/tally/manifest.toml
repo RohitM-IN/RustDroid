@@ -1,4 +1,5 @@
 id = "com.example.tally"
 name = "Tally"
+icon = "tally"
 version = 1
 permissions = ["storage-info"]

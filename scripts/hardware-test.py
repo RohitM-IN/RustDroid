@@ -13,7 +13,7 @@ pixel = qmp.pixel
 
 # Flat spots on the two application icons, clear of their drawings.
 ICONS = {(67, 780): bytes.fromhex("6d5bd0"), (229, 780): bytes.fromhex("c2417a"),
-         (391, 780): bytes.fromhex("2f9e6b"), (553, 780): bytes.fromhex("d95b35")}
+         (391, 780): bytes.fromhex("2f9e6b"), (553, 780): bytes.fromhex("2f7dd1")}
 # A corner of the wallpaper away from both glows.
 CORNER = (700, 1350)
 # The colour of the system bar's handle in the light theme.

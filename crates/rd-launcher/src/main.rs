@@ -24,6 +24,7 @@ mod linux {
     use rd_interfaces::window::{Event, Placement};
     use rd_interfaces::{apps, network, storage};
     use rd_service::{Error, connect};
+    use rd_ui::icons::AppIcon;
     use rd_ui::theme::{self, Theme};
     use rd_ui::{Canvas, Fonts, Rect, SCREEN, Window, centred};
     use std::convert::Infallible;
@@ -101,36 +102,6 @@ mod linux {
         );
     }
 
-    fn icon(canvas: &mut Canvas, fonts: &Fonts, app: &apps::App, area: Rect) {
-        const WHITE: u32 = 0xFF_FFFF;
-        const COLOURS: [u32; 4] = [0xD9_5B35, 0x2F_9E6B, 0x2F_7DD1, 0xC2_417A];
-        let settings = app.id == apps::SETTINGS;
-        let colour = if settings {
-            0x6D_5BD0
-        } else {
-            let sum: usize = app.id.bytes().map(usize::from).sum();
-            COLOURS[sum % COLOURS.len()]
-        };
-        canvas.shadow(area, 38.0, 20, 70);
-        canvas.round(area, 38.0, colour, 255);
-        let (x, y) = (area.x + area.width / 2, area.y + area.height / 2);
-        if settings {
-            // Three sliders.
-            for (row, knob) in [(y - 26, x + 14), (y, x - 18), (y + 26, x + 4)] {
-                canvas.round(Rect::new(x - 34, row - 4, 68, 8), 4.0, WHITE, 150);
-                canvas.circle(knob, row, 11, WHITE);
-            }
-        } else {
-            let initial: String = app
-                .name
-                .chars()
-                .take(1)
-                .flat_map(char::to_uppercase)
-                .collect();
-            centred(canvas, &fonts.semibold, &initial, x, y - 36, 60.0, WHITE);
-        }
-    }
-
     fn draw(canvas: &mut Canvas, backdrop: &mut Backdrop, fonts: &Fonts, home: &Home) {
         let theme = &home.theme;
         let middle = SCREEN.0 / 2;
@@ -172,7 +143,8 @@ mod linux {
             if home.pressed == Some(index) {
                 at = Rect::new(at.x + 6, at.y + 6, at.width - 12, at.height - 12);
             }
-            icon(canvas, fonts, app, at);
+            canvas.shadow(at, 38.0, 20, 70);
+            canvas.app_icon(fonts, AppIcon::of(&app.id, &app.icon), &app.name, at);
             let x = area.x + area.width / 2;
             let name: String = app.name.chars().take(11).collect();
             centred(

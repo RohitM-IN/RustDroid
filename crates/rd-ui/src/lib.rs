@@ -1,5 +1,6 @@
 //! Drawing for system applications: shapes, text, colours and hit testing.
 
+pub mod icons;
 mod paint;
 pub use paint::Ink;
 pub mod theme;

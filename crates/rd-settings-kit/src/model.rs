@@ -1,5 +1,7 @@
 //! What a page is made of: groups of rows, and what choosing a row does.
 
+use rd_ui::icons::AppIcon;
+
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Action {
     /// Show the page at this route.
@@ -26,8 +28,8 @@ pub enum Icon {
     Storage,
     Display,
     About,
-    /// The title's first letter, on this colour.
-    Letter(u32),
+    /// An application's, as the launcher shows it.
+    App(AppIcon),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]

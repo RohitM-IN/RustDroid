@@ -6,6 +6,7 @@ use rd_settings_kit::{
     Entry, Error, Icon, Outcome, Panel, Row, Section, count, group, permission_name,
     permission_state,
 };
+use rd_ui::icons::AppIcon;
 
 pub const ENTRY: Entry = Entry {
     title: "Apps",
@@ -13,9 +14,6 @@ pub const ENTRY: Entry = Entry {
     route: "apps",
     keywords: "uninstall force stop",
 };
-
-/// Behind the first letter of an application's name.
-const COLOUR: u32 = 0x2F_7DD1;
 
 #[cfg(target_os = "linux")]
 mod system {
@@ -99,7 +97,7 @@ impl Panel for List {
     fn sections(&self) -> Vec<Section> {
         let rows = self.apps.iter().map(|a| {
             Row::new(&a.name, format!("Version {}", a.version))
-                .icon(Icon::Letter(COLOUR))
+                .icon(Icon::App(AppIcon::of(&a.id, &a.icon)))
                 .opens(format!("apps/{}", a.id))
         });
         group(rows.collect())
@@ -181,6 +179,7 @@ mod tests {
             installed: Some(Installed {
                 id: "a.a".into(),
                 name: "A".into(),
+                icon: String::new(),
                 version: 1,
                 uid: 10_100,
                 permissions: vec![STORAGE_INFO.into()],

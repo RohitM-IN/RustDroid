@@ -5,6 +5,7 @@ use serde::Deserialize;
 
 const MAX_ID: usize = 64;
 const MAX_NAME: usize = 30;
+const MAX_ICON: usize = 20;
 pub(crate) const MAX_MANIFEST: usize = 4 * 1024;
 
 /// Something an application may be allowed to do once the user agrees.
@@ -34,6 +35,10 @@ pub struct Manifest {
     pub name: String,
     /// An update must carry a higher one.
     pub version: u32,
+    /// A symbol of the system's icon pack, such as `music`. A name the pack does not have is
+    /// shown as the initial, so that a package made for a later system still installs.
+    #[serde(default)]
+    pub icon: String,
     #[serde(default)]
     pub permissions: Vec<Permission>,
 }
@@ -74,6 +79,10 @@ impl Manifest {
         }
         if !valid_name(&manifest.name) {
             return Err(bad("invalid name"));
+        }
+        let plain = |b: u8| b.is_ascii_lowercase() || b == b'-';
+        if manifest.icon.len() > MAX_ICON || !manifest.icon.bytes().all(plain) {
+            return Err(bad("invalid icon"));
         }
         if manifest.version == 0 {
             return Err(bad("version starts at 1"));
@@ -116,6 +125,7 @@ mod tests {
         }
         for rest in [
             "version = 0",
+            "version = 1\nicon = '../x'",
             "version = 1\nextra = 1",
             "version = 1\npermissions = ['input']",
             "version = 1\npermissions = ['network-state', 'network-state']",

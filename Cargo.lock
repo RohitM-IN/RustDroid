@@ -687,6 +687,7 @@ dependencies = [
  "rd-interfaces",
  "rd-service",
  "rd-settings-kit",
+ "rd-ui",
 ]
 
 [[package]]
@@ -703,6 +704,7 @@ name = "rd-settings-kit"
 version = "0.5.0"
 dependencies = [
  "rd-interfaces",
+ "rd-ui",
 ]
 
 [[package]]
@@ -721,6 +723,7 @@ dependencies = [
  "rd-interfaces",
  "rd-service",
  "rd-settings-kit",
+ "rd-ui",
 ]
 
 [[package]]

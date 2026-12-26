@@ -184,6 +184,7 @@ mod linux {
                     .collect(),
                 uid: a.uid,
                 name: a.name,
+                icon: a.icon,
                 id: a.id,
             })
             .collect())

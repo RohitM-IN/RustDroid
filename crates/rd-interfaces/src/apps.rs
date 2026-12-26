@@ -11,9 +11,11 @@ pub const SETTINGS: &str = "settings";
 pub struct App {
     pub id: String,
     pub name: String,
+    /// As in its manifest; empty for none.
+    pub icon: String,
 }
 
-methods!("rustdroid.apps" version 3 {
+methods!("rustdroid.apps" version 4 {
     Open = 0 (String) -> ();
     Home = 1 (()) -> ();
     List = 2 (()) -> Vec<App>;

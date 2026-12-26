@@ -101,10 +101,12 @@ mod linux {
                     let settings = App {
                         id: SETTINGS.into(),
                         name: "Settings".into(),
+                        icon: "settings".into(),
                     };
                     let others = installed().map_err(failed)?.into_iter().map(|a| App {
                         id: a.id,
                         name: a.name,
+                        icon: a.icon,
                     });
                     Ok(std::iter::once(settings).chain(others).collect())
                 }),

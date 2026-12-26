@@ -37,6 +37,7 @@ impl App {
         Installed {
             id: self.manifest.id.clone(),
             name: self.manifest.name.clone(),
+            icon: self.manifest.icon.clone(),
             version: self.manifest.version,
             uid: self.uid,
             permissions: self

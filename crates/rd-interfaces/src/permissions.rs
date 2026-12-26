@@ -50,10 +50,12 @@ pub struct AppPermissions {
     pub uid: u32,
     pub id: String,
     pub name: String,
+    /// As in its manifest; empty for none.
+    pub icon: String,
     pub permissions: Vec<(String, State)>,
 }
 
-methods!("rustdroid.permissions" version 2 {
+methods!("rustdroid.permissions" version 3 {
     // The caller's own, asking the user unless they have refused for good.
     Request = 0 (String) -> State;
     // Whether a user holds a permission. For services.

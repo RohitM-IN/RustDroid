@@ -7,6 +7,7 @@ use rd_settings_kit::{
     Control, Entry, Error, Icon, Outcome, Panel, Row, Section, count, group, permission_name,
     permission_state,
 };
+use rd_ui::icons::AppIcon;
 
 pub const ENTRY: Entry = Entry {
     title: "Privacy",
@@ -14,9 +15,6 @@ pub const ENTRY: Entry = Entry {
     route: "privacy",
     keywords: "permissions security",
 };
-
-/// Behind the first letter of an application's name.
-const COLOUR: u32 = 0x2F_7DD1;
 
 #[cfg(target_os = "linux")]
 mod system {
@@ -133,7 +131,8 @@ impl Panel for Askers {
             .filter_map(|a| {
                 let state = state_of(a, &self.permission)?;
                 let route = format!("privacy/{}/{}", self.permission, a.id);
-                let row = Row::new(&a.name, permission_state(state)).icon(Icon::Letter(COLOUR));
+                let row = Row::new(&a.name, permission_state(state))
+                    .icon(Icon::App(AppIcon::of(&a.id, &a.icon)));
                 Some(row.opens(route))
             })
             .collect();
@@ -213,6 +212,7 @@ mod tests {
                 uid: 10_100,
                 id: "a.a".into(),
                 name: "A".into(),
+                icon: String::new(),
                 permissions: vec![(STORAGE_INFO.into(), State::Denied)],
             }],
         };
