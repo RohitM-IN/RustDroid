@@ -375,6 +375,7 @@ dependencies = [
  "rd-common",
  "rd-interfaces",
  "rd-ipc-core",
+ "rd-ipc-local",
  "rd-service",
 ]
 

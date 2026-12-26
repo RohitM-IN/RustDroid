@@ -44,7 +44,8 @@ QEMU x86-64
             ├── rd-launcher        home screen
             ├── rd-settings        system information and theme
             ├── rd-sketch          full screen drawing application, opened from the launcher
-            └── rd-probe           calls all of the above; used by the boot tests
+            ├── rd-probe           calls all of the above; used by the boot tests
+            └── rd-probe-app       tries, as an application, what applications may not
 ```
 
 | Crate | Role |
@@ -109,7 +110,9 @@ A service that exits is restarted after 1 s, doubling to 30 s while it keeps fai
 
 - Isolation is by user ID only: no namespaces, seccomp or SELinux yet. System services trust
   each other with configuration and events.
-- Anything may read configuration and events; only root or the daemon's user may change them.
+- Services refuse applications unless they admit them: applications may look services up, use
+  windows, and read the `ui.open` topic. This does not hide what Linux shows every process, such
+  as `/sys/class/net`, free space or `/etc/rustdroid`.
 - The root filesystem is in memory; only `/data` (a virtio disk) survives a reboot.
 - Events are polled, and only the latest 256 are kept.
 - Init supervises processes, not health: a hung service is not detected.

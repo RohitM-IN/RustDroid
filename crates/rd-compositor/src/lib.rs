@@ -1,6 +1,7 @@
 //! Window management: surfaces, stacking, focus and input routing. No I/O, so it can be tested.
 
 use rd_hal::{Frame, InputEvent, Layer, POINTER_SIZE};
+use rd_interfaces::ids;
 use rd_interfaces::window::{Event, Placement};
 use rd_ipc_core::CallError;
 use std::collections::{HashMap, VecDeque};
@@ -12,6 +13,9 @@ const BUTTON: u16 = 272;
 const FIRST_BUTTON: u16 = 256;
 const SURFACES_PER_USER: usize = 4;
 const SURFACES: usize = 16;
+/// Applications get fewer each, and together leave room for the system.
+const SURFACES_PER_APP: usize = 2;
+const APP_SURFACES: usize = 12;
 /// A client that does not collect events loses the oldest.
 const QUEUE: usize = 64;
 /// With this many waiting, a client has fallen behind and intermediate positions are dropped.
@@ -90,7 +94,20 @@ impl Manager {
             return Err(CallError::InvalidArguments);
         }
         let held = self.surfaces.iter().filter(|s| s.owner.uid == owner.uid);
-        if held.count() >= SURFACES_PER_USER || self.surfaces.len() >= SURFACES {
+        let app = !ids::is_system(owner.uid);
+        let limit = if app {
+            SURFACES_PER_APP
+        } else {
+            SURFACES_PER_USER
+        };
+        let apps_full = app
+            && self
+                .surfaces
+                .iter()
+                .filter(|s| !ids::is_system(s.owner.uid))
+                .count()
+                >= APP_SURFACES;
+        if held.count() >= limit || self.surfaces.len() >= SURFACES || apps_full {
             return Err(CallError::Failed("too many surfaces".into()));
         }
         self.last_id += 1;
@@ -491,7 +508,7 @@ mod tests {
         };
         assert!(m.create(A, at(101)).is_err());
         assert!(m.create(A, at(0)).is_err());
-        for _ in 0..SURFACES_PER_USER {
+        for _ in 0..SURFACES_PER_APP {
             m.create(A, at(1)).unwrap();
         }
         assert!(m.create(A, at(1)).is_err());
@@ -567,5 +584,24 @@ mod tests {
         let waiting = drain(&mut m, A);
         assert_eq!(waiting.len(), BACKLOG);
         assert_eq!(waiting.last(), Some(&motion(49)));
+    }
+
+    #[test]
+    fn applications_cannot_take_every_surface() {
+        let mut m = Manager::new(100, 100, 0);
+        let one = area(0, 0, 1, 1);
+        let app = |n: u32| Owner {
+            pid: 1,
+            uid: ids::FIRST_APP + n,
+        };
+        for n in 0..APP_SURFACES as u32 {
+            m.create(app(n), one).unwrap();
+        }
+        assert!(m.create(app(99), one).is_err());
+        let system = Owner {
+            pid: 2,
+            uid: ids::SETTINGS,
+        };
+        assert!(m.create(system, one).is_ok());
     }
 }

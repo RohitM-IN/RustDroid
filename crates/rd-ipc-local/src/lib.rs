@@ -7,4 +7,4 @@ mod server;
 
 pub use client::{Client, ClientError};
 pub use files::MAX_FILES;
-pub use server::{Limits, Peer, Server};
+pub use server::{AppLimits, Limits, Peer, Server};

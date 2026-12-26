@@ -33,6 +33,7 @@ Method arguments and return values are serde types encoded into `body`.
 - The caller is identified by kernel credentials (`SO_PEERCRED`: PID, UID, GID), recorded at
   connect time. Authorize by UID or GID; a PID can be reused.
 - The socket file mode decides who may connect.
+- Services give an application at most 8 connections, and all applications together 32.
 - At most 64 connections by default, 16 per user; a stalled or idle one is closed after 30 s.
 - A client is unusable after a transport or protocol error, so a late reply is never misread.
 - A request may carry up to 4 open files (`SCM_RIGHTS`), attached to its frame. More closes the

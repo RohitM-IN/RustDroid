@@ -9,8 +9,7 @@ mod window;
 #[cfg(target_os = "linux")]
 pub use window::{OpenWatch, Window, request_open, wait_open, watch_open};
 
-/// Events topic on which the launcher asks an application to show itself.
-pub const OPEN_TOPIC: &str = "ui.open";
+pub use rd_interfaces::events::OPEN_TOPIC;
 
 pub const REGULAR: &str = "/usr/share/rustdroid/font-regular.otf";
 pub const SEMIBOLD: &str = "/usr/share/rustdroid/font-semibold.otf";

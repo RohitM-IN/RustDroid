@@ -112,7 +112,7 @@ mod linux {
             }
         });
 
-        rd_service::publish_with_files(NAME, move |peer, request, mut files| {
+        rd_service::publish_to_apps(NAME, move |peer, request, mut files| {
             let owner = Owner {
                 pid: peer.pid,
                 uid: peer.uid,

@@ -1,6 +1,6 @@
 # v0.5 application platform plan
 
-Status: decisions accepted; steps 1 to 7 not started. Done first: the visual design, a portrait 720x1440
+Status: decisions accepted; step 1 done; steps 2 to 7 not started. Done first: the visual design, a portrait 720x1440
 screen, redrawing of changed areas only, drag events, and the Sketch app in place of the demo windows.
 
 ## Goal

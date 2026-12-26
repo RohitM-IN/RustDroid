@@ -1,12 +1,14 @@
 //! What a RustDroid service needs: publish itself, find others, write to the log.
 #![cfg(target_os = "linux")]
 
+use rd_interfaces::ids;
 use rd_interfaces::log::{self, Level};
 use rd_interfaces::manager::{self, Lookup, Register, Registration};
 use rd_ipc_core::{CallError, Request};
 pub use rd_ipc_local::Client;
-use rd_ipc_local::{ClientError, Limits, Peer, Server};
+use rd_ipc_local::{AppLimits, ClientError, Limits, Peer, Server};
 use std::os::fd::OwnedFd;
+use std::os::unix::fs::MetadataExt;
 use std::path::PathBuf;
 use std::time::Duration;
 use std::{env, error, fmt, fs, io, thread};
@@ -71,19 +73,40 @@ pub fn connect(name: &str) -> Result<Client, Error> {
 pub fn bind(socket: &str) -> io::Result<Server> {
     let dir = runtime_dir();
     fs::create_dir_all(&dir)?;
-    Server::bind(dir.join(socket), 0o666, Limits::default())
+    let limits = Limits {
+        apps: Some(AppLimits {
+            first_uid: ids::FIRST_APP,
+            per_user: 8,
+            total: 32,
+        }),
+        ..Limits::default()
+    };
+    Server::bind(dir.join(socket), 0o666, limits)
 }
 
-/// Registers `name` with the service manager, then serves it forever.
+/// Whether a caller is part of the system: a system user, or in tests the service's own.
+pub fn is_system(uid: u32) -> bool {
+    let own = fs::metadata("/proc/self").is_ok_and(|me| me.uid() == uid);
+    ids::is_system(uid) || own
+}
+
+/// Registers `name` with the service manager, then serves it forever. Applications are refused;
+/// see [`publish_to_apps`].
 pub fn publish<H>(name: &str, handler: H) -> io::Result<()>
 where
     H: Fn(Peer, &Request) -> Result<Vec<u8>, CallError> + Send + Sync + 'static,
 {
-    publish_with_files(name, move |peer, request, _| handler(peer, request))
+    publish_to_apps(name, move |peer, request, _| {
+        if !is_system(peer.uid) {
+            return Err(CallError::PermissionDenied);
+        }
+        handler(peer, request)
+    })
 }
 
-/// Like [`publish`], for a handler that takes the files sent with a request.
-pub fn publish_with_files<H>(name: &str, handler: H) -> io::Result<()>
+/// Like [`publish`], for a service that applications use too. The handler takes the files sent
+/// with a request, and must itself decide what an application may do.
+pub fn publish_to_apps<H>(name: &str, handler: H) -> io::Result<()>
 where
     H: Fn(Peer, &Request, Vec<OwnedFd>) -> Result<Vec<u8>, CallError> + Send + Sync + 'static,
 {

@@ -51,10 +51,11 @@ fi
 (($(count "[PROBE] ok #1:") >= 1)) || fail "services could not call each other"
 (($(count "hello, probe; os=RustDroid; events=1") >= 1)) || fail "unexpected replies"
 (($(count "[LOG] Info") >= 1)) || fail "nothing reached the log service"
+(($(count "[APP-PROBE] allowed [], surfaces 2, connections 8") >= 1)) || fail "an application was not held back"
 (($(count "[BOOT] Data partition mounted") == 1)) || fail "data partition not mounted"
 (($(count "uid 901)") >= 1)) || fail "services not unprivileged"
 
-SERVICES=(rd-servicemanager rd-logd rd-configd rd-eventd rd-hello-service rd-probe
+SERVICES=(rd-servicemanager rd-logd rd-configd rd-eventd rd-hello-service rd-probe rd-probe-app
           rd-compositor rd-storaged rd-netd
           rd-sketch rd-launcher rd-settings)
 case $MODE in

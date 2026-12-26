@@ -24,6 +24,7 @@ macro_rules! methods {
 pub mod manager {
     use super::*;
 
+    pub const NAME: &str = "rustdroid.manager";
     pub const SOCKET: &str = "servicemanager.sock";
 
     #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -72,6 +73,9 @@ pub mod events {
     use super::*;
 
     pub const NAME: &str = "rustdroid.events";
+
+    /// The launcher asks an application to show itself here. The only topic applications may read.
+    pub const OPEN_TOPIC: &str = "ui.open";
 
     #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
     pub struct Event {
