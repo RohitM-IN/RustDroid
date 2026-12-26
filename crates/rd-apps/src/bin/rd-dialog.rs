@@ -1,5 +1,5 @@
-//! The permission question. The compositor keeps its window above the application that asked,
-//! and applications cannot draw there.
+//! The permission question: a card over the dimmed application that asked. The compositor keeps
+//! its window above that application, and applications cannot draw there.
 
 #[cfg(target_os = "linux")]
 fn main() {
@@ -25,6 +25,8 @@ mod linux {
     use std::convert::Infallible;
     use std::time::{Duration, Instant};
 
+    /// How much of the application behind is hidden, out of 255.
+    const DIM: u8 = 150;
     /// Presses this soon after it appears were meant for what was there before.
     const SETTLE: Duration = Duration::from_millis(500);
 
@@ -33,8 +35,9 @@ mod linux {
     }
 
     fn draw(canvas: &mut Canvas, fonts: &Fonts, theme: &Theme, ask: &Ask) {
-        canvas.gradient(theme.top, theme.bottom);
-        canvas.round(dialog::CARD, 44.0, theme.card, theme.card_alpha);
+        // The theme's card colour, made solid.
+        canvas.gradient(theme.top, theme.top);
+        canvas.round(dialog::CARD, 0.0, theme.card, theme.card_alpha);
         let middle = SCREEN.0 / 2;
         let what = if ask.permission == NETWORK_STATE {
             "your network connections?"
@@ -62,6 +65,7 @@ mod linux {
             let x = area.x + area.width / 2;
             centred(canvas, &fonts.semibold, label, x, area.y + 26, 30.0, colour);
         }
+        canvas.veil(dialog::CARD, 44.0, DIM);
     }
 
     const ANSWERS: [(Rect, &str, Answer); 3] = [

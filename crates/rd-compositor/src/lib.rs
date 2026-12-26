@@ -452,6 +452,9 @@ impl Manager {
                         width: s.at.width,
                         height: s.at.height,
                         pixels: Arc::clone(pixels),
+                        // Only the system's dialog may be seen through: an application
+                        // could otherwise pass its own picture off as part of another.
+                        blend: Some(s.owner.uid) == self.dialog,
                     })
                 })
                 .collect(),
@@ -712,6 +715,19 @@ mod tests {
 
         assert!(m.set_foreground(None));
         assert_eq!(m.frame().layers.len(), 1);
+    }
+
+    #[test]
+    fn only_the_dialog_is_blended() {
+        let dialog = Owner {
+            pid: 9,
+            uid: ids::DIALOG,
+        };
+        let mut m = Manager::new(100, 100, 0).with_dialog(ids::DIALOG);
+        window(&mut m, dialog, 0);
+        window(&mut m, A, 0);
+        let blended: Vec<_> = m.frame().layers.iter().map(|l| l.blend).collect();
+        assert_eq!(blended, [false, true]);
     }
 
     #[test]

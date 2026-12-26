@@ -112,6 +112,10 @@ permission and the user allows it. It asks `rd-permissiond`, which has `rd-dialo
 while the application is on screen; the network and storage services check the answer on every
 call.
 
+The question is a card over the dimmed application, which can be neither seen clearly nor touched
+until it is answered. The compositor blends this one window with what is beneath; applications'
+windows are always opaque.
+
 The dialog offers Allow always, Allow one time and Don't allow. One time lasts until the
 application has been off screen for a minute, or the device restarts. After one refusal the
 application may ask again; after two, only Settings can change it. Lasting decisions are kept by

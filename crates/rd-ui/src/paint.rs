@@ -89,6 +89,23 @@ impl Canvas {
         });
     }
 
+    /// For a window seen through: keeps `card` opaque and makes the rest a shade that hides
+    /// `dim` out of 255 of what is beneath.
+    pub fn veil(&mut self, card: Rect, radius: f32, dim: u8) {
+        let (width, height) = self.size();
+        self.each(Rect::new(0, 0, width, height), |canvas, x, y| {
+            let edge = distance(card, radius, x as f32 + 0.5, y as f32 + 0.5);
+            let inside = (0.5 - edge).clamp(0.0, 1.0);
+            let alpha = inside + f32::from(dim) / 255.0 * (1.0 - inside);
+            let share = if alpha > 0.0 { inside / alpha } else { 0.0 };
+            let at = (y as usize * width as usize + x as usize) * 4;
+            for channel in &mut canvas.pixels[at..at + 3] {
+                *channel = (f32::from(*channel) * share).round() as u8;
+            }
+            canvas.pixels[at + 3] = level(alpha);
+        });
+    }
+
     pub fn circle(&mut self, x: u32, y: u32, radius: u32, rgb: u32) {
         let side = radius * 2;
         let square = Rect::new(
@@ -193,6 +210,16 @@ mod tests {
         assert_eq!(canvas.colour_at(10, 10), 0x00FF_FFFF);
         let edge = canvas.colour_at(2, 2) & 0xFF;
         assert!(edge > 0 && edge < 255, "{edge}");
+    }
+
+    #[test]
+    fn a_veil_leaves_only_the_card_opaque() {
+        let mut canvas = Canvas::new(20, 20);
+        canvas.fill(Rect::new(0, 0, 20, 20), 0x00FF_FFFF);
+        canvas.veil(Rect::new(5, 5, 10, 10), 2.0, 128);
+        assert_eq!(canvas.pixels()[..4], [0, 0, 0, 128]);
+        let middle = (10 * 20 + 10) * 4;
+        assert_eq!(canvas.pixels()[middle..middle + 4], [255; 4]);
     }
 
     #[test]

@@ -14,7 +14,7 @@ pub struct DisplayInfo {
     pub stride: u32,
 }
 
-/// An image on screen. `pixels` are XRGB8888 rows without padding.
+/// An image on screen. `pixels` are XRGB8888 rows without padding, or ARGB8888 if `blend`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Layer {
     pub x: u32,
@@ -22,6 +22,8 @@ pub struct Layer {
     pub width: u32,
     pub height: u32,
     pub pixels: Arc<Vec<u8>>,
+    /// The fourth byte of each pixel says how much it hides what is beneath.
+    pub blend: bool,
 }
 
 /// The room the drawn pointer takes to the right of and below its position.
