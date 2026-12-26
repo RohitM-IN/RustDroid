@@ -5,3 +5,5 @@ CONFIG_DRM_BOCHS=y
 # CONFIG_DRM_FBDEV_EMULATION is not set
 # Input: /dev/input/event*
 CONFIG_INPUT_EVDEV=y
+# The QEMU tablet, an absolute pointer.
+CONFIG_VIRTIO_INPUT=y

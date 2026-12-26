@@ -1,6 +1,8 @@
 # v0.4 display plan
 
-Status: approved; step 1 done.
+Status: approved; steps 1 and 2 done.
+
+Until step 4 the display service draws the cursor, and asks the input service to wait for movement.
 
 ## Goal
 

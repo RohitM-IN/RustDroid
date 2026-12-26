@@ -56,8 +56,10 @@ in `/run/rd`, and clients look names up there.
 | `rustdroid.events` | `Publish`, `Since` |
 | `rustdroid.hello` | `Greet` |
 | `rustdroid.display` | `Info`, `Fill` |
-| `rustdroid.input` | `Since` |
+| `rustdroid.input` (version 2) | `Since`, `AwaitPointer` |
 | `rustdroid.storage` | `Volumes` |
 | `rustdroid.network` | `Interfaces` |
 
-Definitions are in `crates/rd-interfaces`; each is at version 1.
+Definitions are in `crates/rd-interfaces`; each is at version 1 unless marked.
+
+`AwaitPointer` holds the call for up to a second until the pointer moves.

@@ -59,12 +59,26 @@ fn main() {
         Ok(())
     }
 
-    /// Prints keys pressed since `after` and returns the latest sequence number.
+    /// Prints keys and buttons pressed since `after` and returns the latest sequence number.
     fn read_keys(mut after: u64) -> Result<u64, Error> {
+        const BTN_LEFT: u16 = 272;
         for key in connect(input::NAME)?.invoke::<input::Since>(&after)? {
             after = key.sequence;
-            if key.value == 1 {
-                println!("[PROBE] key {} pressed on {}", key.code, key.device);
+            if key.value != 1 {
+                continue;
+            }
+            match key.pointer {
+                Some((x, y)) if key.code == BTN_LEFT => {
+                    let screen = connect(display::NAME)?.invoke::<display::Info>(&())?;
+                    let pixel =
+                        |v: u16, size: u32| (u64::from(v) * u64::from(size - 1) + 32767) / 65535;
+                    println!(
+                        "[PROBE] click at {},{}",
+                        pixel(x, screen.width),
+                        pixel(y, screen.height)
+                    );
+                }
+                _ => println!("[PROBE] key {} pressed on {}", key.code, key.device),
             }
         }
         Ok(after)

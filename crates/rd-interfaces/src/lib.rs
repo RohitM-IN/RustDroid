@@ -129,15 +129,28 @@ pub mod input {
     pub struct KeyEvent {
         pub sequence: u64,
         pub device: String,
-        /// Linux key code.
+        /// Linux key or button code.
         pub code: u16,
         /// 0 released, 1 pressed, 2 repeating.
         pub value: i32,
+        /// Where the pointer was, if there is one.
+        pub pointer: Option<(u16, u16)>,
     }
 
-    methods!("rustdroid.input" version 1 {
-        // Events after a sequence number, oldest first.
+    /// The pointer position, scaled to the full `u16` range.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct Pointer {
+        /// Increases with every movement.
+        pub sequence: u64,
+        pub x: u16,
+        pub y: u16,
+    }
+
+    methods!("rustdroid.input" version 2 {
+        // Keys and buttons after a sequence number, oldest first.
         Since = 0 (u64) -> Vec<KeyEvent>;
+        // The pointer, once it has moved past a sequence number. Waits a while for that.
+        AwaitPointer = 1 (u64) -> Option<Pointer>;
     });
 }
 

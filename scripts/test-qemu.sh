@@ -26,11 +26,11 @@ starts() { count "[SUPERVISOR] Started $1 "; }
 echo "[TEST] $MODE: running QEMU for up to ${DURATION}s"
 STATUS=0
 if [[ $MODE == hardware ]]; then
-    export RD_MONITOR="unix:/tmp/rd-monitor,server,nowait"
+    export RD_QMP="unix:/tmp/rd-qmp,server,nowait"
     rm -f "$LOG"
     timeout "$DURATION" scripts/qemu.sh </dev/null >"$LOG" 2>&1 &
     QEMU=$!
-    scripts/hardware-test.py "$LOG" /tmp/rd-monitor 336699 || { kill "$QEMU"; fail "hardware"; }
+    scripts/hardware-test.py "$LOG" /tmp/rd-qmp 336699 || { kill "$QEMU"; fail "hardware"; }
     wait "$QEMU" || STATUS=$?
 else
     timeout "$DURATION" scripts/qemu.sh "${ARGS[@]}" </dev/null >"$LOG" 2>&1 || STATUS=$?

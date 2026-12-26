@@ -32,7 +32,7 @@ Docker runs out of memory.
 docker compose run --rm -e RD_VNC=1 --publish 127.0.0.1:5999:5900 dev scripts/qemu.sh
 ```
 
-Then point a VNC viewer at `localhost:5999`. There is no password, so keep the port bound to
+Then point a VNC viewer at `localhost:5999`. The cursor appears when the pointer first moves over the window. There is no password, so keep the port bound to
 `127.0.0.1`.
 
 ## Build time

@@ -9,6 +9,7 @@ workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 drm.workspace = true
+evdev.workspace = true
 nix.workspace = true
 rd-hal.workspace = true
 rd-interfaces.workspace = true

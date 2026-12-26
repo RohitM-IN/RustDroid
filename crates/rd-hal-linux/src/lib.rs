@@ -2,16 +2,18 @@
 //! The sysfs and `/dev` roots are parameters, so that tests can supply their own.
 #![cfg(target_os = "linux")]
 
+mod input;
 mod kms;
 
+pub use input::Evdev;
 pub use kms::Kms;
 
 use nix::sys::statvfs::statvfs;
-use rd_hal::{InputHal, Key, KeySource, NetworkHal, StorageHal};
+use rd_hal::{NetworkHal, StorageHal};
 use rd_interfaces::network::Interface;
 use rd_interfaces::storage::Volume;
-use std::fs::{self, File};
-use std::io::{self, Read};
+use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 
 fn attribute(path: PathBuf) -> io::Result<String> {
@@ -20,72 +22,6 @@ fn attribute(path: PathBuf) -> io::Result<String> {
 
 fn invalid(what: &str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, what)
-}
-
-/// `struct input_event` on 64-bit Linux: a 16 byte timestamp, type, code and value.
-const EVENT_LEN: usize = 24;
-const EV_KEY: u16 = 1;
-
-fn decode_key(event: &[u8; EVENT_LEN]) -> Option<Key> {
-    let kind = u16::from_ne_bytes([event[16], event[17]]);
-    (kind == EV_KEY).then(|| Key {
-        code: u16::from_ne_bytes([event[18], event[19]]),
-        value: i32::from_ne_bytes([event[20], event[21], event[22], event[23]]),
-    })
-}
-
-pub struct Evdev {
-    pub devices: PathBuf,
-    pub sysfs: PathBuf,
-}
-
-impl Default for Evdev {
-    fn default() -> Self {
-        Self {
-            devices: "/dev/input".into(),
-            sysfs: "/sys/class/input".into(),
-        }
-    }
-}
-
-struct EvdevSource {
-    name: String,
-    file: File,
-}
-
-impl KeySource for EvdevSource {
-    fn name(&self) -> &str {
-        &self.name
-    }
-
-    fn next_key(&mut self) -> io::Result<Key> {
-        let mut event = [0; EVENT_LEN];
-        loop {
-            self.file.read_exact(&mut event)?;
-            if let Some(key) = decode_key(&event) {
-                return Ok(key);
-            }
-        }
-    }
-}
-
-impl InputHal for Evdev {
-    fn open_all(&self) -> io::Result<Vec<Box<dyn KeySource>>> {
-        let mut sources: Vec<Box<dyn KeySource>> = Vec::new();
-        for entry in fs::read_dir(&self.devices)? {
-            let file_name = entry?.file_name();
-            if !file_name.to_string_lossy().starts_with("event") {
-                continue;
-            }
-            let Ok(file) = File::open(self.devices.join(&file_name)) else {
-                continue;
-            };
-            let name = attribute(self.sysfs.join(&file_name).join("device/name"))
-                .unwrap_or_else(|_| file_name.to_string_lossy().into_owned());
-            sources.push(Box::new(EvdevSource { name, file }));
-        }
-        Ok(sources)
-    }
 }
 
 pub struct Statvfs;
@@ -156,17 +92,6 @@ mod tests {
             fs::write(path, contents).unwrap();
         }
         root
-    }
-
-    #[test]
-    fn only_key_events_are_decoded() {
-        let mut event = [0; EVENT_LEN];
-        event[16..18].copy_from_slice(&EV_KEY.to_ne_bytes());
-        event[18..20].copy_from_slice(&30u16.to_ne_bytes());
-        event[20..].copy_from_slice(&1i32.to_ne_bytes());
-        assert_eq!(decode_key(&event), Some(Key { code: 30, value: 1 }));
-        event[16..18].copy_from_slice(&0u16.to_ne_bytes());
-        assert_eq!(decode_key(&event), None);
     }
 
     #[test]

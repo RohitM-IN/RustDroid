@@ -21,6 +21,7 @@ rd-system-services = { path = "crates/rd-system-services" }
 rd-ipc-core = { path = "crates/rd-ipc-core" }
 # MIT. If we need changes, fork it and override it with `[patch.crates-io]`.
 drm = "0.15"
+evdev = "0.13"
 nix = { version = "0.30", features = ["fs", "mount", "process", "reboot", "signal", "socket"] }
 postcard = { version = "1", default-features = false, features = ["alloc"] }
 serde = { version = "1", features = ["derive"] }

@@ -69,7 +69,7 @@ do not use them, except that `rd-probe` runs BusyBox `poweroff` in the shutdown 
 | Trait | Linux implementation | Limits |
 |---|---|---|
 | `DisplayHal` | DRM/KMS, two buffers with page flips | One screen at its preferred mode; software drawing; the service offers fill only |
-| `InputHal` | `/dev/input/event*` | Keys and buttons only; no pointer or touch; devices are found at start |
+| `InputHal` | `/dev/input/event*` through `evdev` | Keys, buttons and absolute pointers; no multi-touch or relative mice; devices are found at start |
 | `StorageHal` | `statvfs` | Space only |
 | `NetworkHal` | `/sys/class/net` | Read only; nothing is configured |
 
