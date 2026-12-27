@@ -14,6 +14,26 @@
 v0.2 is done when independent processes can register, discover and call each other through typed
 interfaces.
 
+## Before v0.6
+
+- [ ] All five boot tests pass with the SD card and the new Files (CI on `main`)
+- [ ] JPG and PNG pictures, not only BMP
+- [ ] A data disk large enough to copy big files into the shared folder (now 64 MiB)
+
+## v0.6 plan: simulated hardware
+
+There is no physical device, so everything is built and tested in QEMU. The devices named are
+the intended ones; none has been tried yet.
+
+| Step | Contents | Simulated with |
+|---|---|---|
+| 1 | Audio service and a Music app | `virtio-sound`; VNC clients mostly carry no sound, so tests record to a WAV file |
+| 2 | ARM64 build and boot | `qemu-system-aarch64 -machine virt`, emulated on an x86-64 host and so slower |
+| 3 | Display and touch | `virtio-gpu` and `virtio-multitouch` |
+| 4 | Wi-Fi | The kernel's `mac80211_hwsim` radios |
+| 5 | Power and battery | The kernel's `test_power` supply |
+| 6 | Sensors | The kernel's IIO dummy driver, or a service that replays recorded values |
+
 ## v0.1 release checklist
 
 - [x] Workspace builds; format, Clippy and unit tests pass
