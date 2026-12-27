@@ -10,9 +10,14 @@ jobs:
   build-and-boot:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
+    env:
+      RD_IMAGE: rohitmin/rustdroid-dev:prebuilt
     steps:
       - uses: actions/checkout@v4
-      # The container user is uid 1000.
-      - run: sudo chown -R 1000:1000 .
-      - run: docker compose build
+      # The container user is uid 1000. It needs KVM too, or the boot tests emulate the processor.
+      - run: |
+          sudo chown -R 1000:1000 .
+          sudo chmod 666 /dev/kvm
+      # Linux is already built in this image; see "Prebuilt image" in docs/BUILDING.md.
+      - run: docker compose pull
       - run: docker compose run --rm -T dev bash -c "scripts/test-host.sh && scripts/build.sh && scripts/test-qemu.sh restart && scripts/test-qemu.sh shutdown && scripts/test-qemu.sh persist && scripts/test-qemu.sh hardware && scripts/test-qemu.sh sdk"

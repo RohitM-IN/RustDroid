@@ -74,3 +74,16 @@ keeping most compiled objects.
 Native `cargo check` and `cargo test` need the MSVC build tools with the Windows C++ libraries
 (without them, linking fails on `msvcrt.lib`). Linux-only code is compiled out natively.
 Use `scripts/test-host.sh` in the container as the real check.
+
+## Prebuilt image
+
+Compiling Linux takes most of a first build. `docker/prebuilt.Dockerfile` makes an image with it
+already done, and CI pulls it from `rohitmin/rustdroid-dev:prebuilt`. Push it by hand whenever
+`docker/` or `board/` changes; until then CI keeps using the old tools and rebuilds what differs.
+
+```sh
+docker compose build
+docker build -f docker/prebuilt.Dockerfile -t rohitmin/rustdroid-dev:prebuilt .
+docker login
+docker push rohitmin/rustdroid-dev:prebuilt
+```
