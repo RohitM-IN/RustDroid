@@ -89,6 +89,16 @@ impl Canvas {
         });
     }
 
+    /// A rounded rectangle shading from the top colour to the bottom one.
+    pub fn shaded(&mut self, rect: Rect, radius: f32, top: u32, bottom: u32) {
+        self.each(rect, |canvas, x, y| {
+            let edge = distance(rect, radius, x as f32 + 0.5, y as f32 + 0.5);
+            let down = (y - rect.y) as f32 / rect.height as f32;
+            let colour = dithered(mix(top, bottom, down), x, y);
+            canvas.paint(x.into(), y.into(), colour, level(0.5 - edge));
+        });
+    }
+
     /// For a window seen through: keeps `card` opaque and makes the rest a shade that hides
     /// `dim` out of 255 of what is beneath.
     pub fn veil(&mut self, card: Rect, radius: f32, dim: u8) {

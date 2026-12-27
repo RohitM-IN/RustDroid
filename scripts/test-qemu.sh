@@ -12,7 +12,9 @@ case $MODE in
     hardware) DURATION=480; ARGS=(--test hardware); EXPECTED=0 ;;
     persist)  DURATION=90;  ARGS=(--test persist); EXPECTED=0 ;;
     sdk)      DURATION=300; ARGS=(); EXPECTED=0 ;;
-    *) echo "usage: $0 [restart|shutdown|persist|hardware|sdk|soak]"; exit 2 ;;
+    music)    DURATION=150; ARGS=(); EXPECTED=0 ;;
+    audio)    DURATION=90;  ARGS=(--test audio); EXPECTED=0 ;;
+    *) echo "usage: $0 [restart|shutdown|persist|hardware|sdk|audio|music|soak]"; exit 2 ;;
 esac
 LOG="dist/qemu-$MODE.log"
 export RD_CONTROL="dist/qemu-$MODE.control"
@@ -26,13 +28,29 @@ export RD_SD_FILES=dist/test-card
 mkdir -p "$RD_SD_FILES/Photos"
 echo "from the card" >"$RD_SD_FILES/Photos/hello.txt"
 
+# A card of its own with a 440 Hz tone, two seconds or, to be worked on screen, a minute, and a recording of what is played.
+if [[ $MODE == audio || $MODE == music ]]; then
+    export RD_SD_FILES="dist/test-card-$MODE" RD_AUDIO_OUT="dist/test-$MODE.wav"
+    rm -f "$RD_AUDIO_OUT"
+    mkdir -p "$RD_SD_FILES/Music"
+    python3 -c 'import math, struct, sys, wave
+with wave.open(sys.argv[1], "wb") as w:
+    w.setparams((1, 2, 44100, 0, "NONE", ""))
+    frames = 44100 * int(sys.argv[2])
+    w.writeframes(b"".join(struct.pack("<h", int(12000 * math.sin(2 * math.pi * 440 * i / 44100))) for i in range(frames)))
+' "$RD_SD_FILES/Music/tone.wav" "$([[ $MODE == music ]] && echo 60 || echo 2)"
+    # A second, shorter track for the Music application to move on to.
+    [[ $MODE == music ]] && head -c 44144 "$RD_SD_FILES/Music/tone.wav" >"$RD_SD_FILES/Music/zebra.wav"
+    true
+fi
+
 fail() { echo "[FAIL] $1"; tail -n 60 "$LOG"; exit 1; }
 count() { grep -Fc -- "$1" "$LOG" || true; }
 starts() { count "[SUPERVISOR] Started $1 "; }
 
 echo "[TEST] $MODE: running QEMU for up to ${DURATION}s"
 STATUS=0
-if [[ $MODE == hardware || $MODE == sdk ]]; then
+if [[ $MODE == hardware || $MODE == sdk || $MODE == music ]]; then
     export RD_QMP="unix:/tmp/rd-qmp,server,nowait"
     rm -f "$LOG"
     BOOT=(scripts/qemu.sh)
@@ -49,7 +67,7 @@ fi
 if [[ $MODE == persist ]]; then
     ((STATUS == 0)) || fail "first boot ended with status $STATUS"
     (($(count "[PROBE] boot.count = 1") == 1)) || fail "first boot did not count"
-    (($(count "[PROBE] packages: installed version 1 as uid 10106") == 1)) || fail "package not installed"
+    (($(count "[PROBE] packages: installed version 1 as uid 10107") == 1)) || fail "package not installed"
     STATUS=0
     timeout "$DURATION" scripts/qemu.sh "${ARGS[@]}" </dev/null >"$LOG" 2>&1 || STATUS=$?
 fi
@@ -68,7 +86,7 @@ fi
 (($(count "uid 901)") >= 1)) || fail "services not unprivileged"
 
 # These run long enough for the boot to be judged; the others power off first.
-if [[ $MODE == restart || $MODE == hardware || $MODE == sdk || $MODE == soak ]]; then
+if [[ $MODE == restart || $MODE == hardware || $MODE == sdk || $MODE == music || $MODE == soak ]]; then
     (($(count "[BOOT] Successful") == 1)) || fail "the boot did not succeed"
     grep -Fq '"event":"boot_success"' "$RD_CONTROL" || fail "the host was not told"
 fi
@@ -93,9 +111,24 @@ case $MODE in
         ;;
     persist)
         (($(count "[PROBE] boot.count = 2") == 1)) || fail "configuration was not kept"
-        (($(count "[PROBE] packages: kept version 1 as uid 10106") == 1)) || fail "package was not kept"
+        (($(count "[PROBE] packages: kept version 1 as uid 10107") == 1)) || fail "package was not kept"
         (($(count "[PROBE] packages: updated to 2, downgrade refused true, stranger refused true, 0 left") == 1)) ||
             fail "package update or removal"
+        ;;
+    audio)
+        (($(count "[AUDIO] cannot") == 0)) || fail "the audio service reported an error"
+        grep -Eq "\[PROBE\] audio: paused true, finished true, at 2000 of 2000 ms" "$LOG" || fail "playback"
+        # Two seconds of 440 Hz at the default volume, however the pause divides it.
+        python3 -c 'import array, sys, wave
+with wave.open(sys.argv[1], "rb") as w:
+    rate, samples = w.getframerate(), array.array("h", w.readframes(w.getnframes()))[::w.getnchannels()]
+loud = [i for i, s in enumerate(samples) if abs(s) > 2000]
+rises = sum(1 for a, b in zip(samples, samples[1:]) if a < 0 <= b)
+peak = max(map(abs, samples), default=0)
+seconds = len(loud) / rate
+print(f"[TEST] recorded {seconds:.2f} s loud, {rises} cycles, peak {peak}")
+sys.exit(not (1.5 < seconds < 2.2 and 820 < rises < 960 and 7500 < peak < 9000))
+' "$RD_AUDIO_OUT" || fail "what was recorded is not the tone"
         ;;
     soak)
         for service in "${SERVICES[@]}"; do

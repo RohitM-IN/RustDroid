@@ -163,7 +163,16 @@ fn bind_replaces_only_dead_sockets() {
 
     let stale = socket_path("stale");
     drop(Server::bind(&stale, 0o600, Limits::default()).unwrap());
-    assert_eq!(kind(&stale), None);
+    // Another test starting a process holds a copy of every descriptor until the program is
+    // loaded, so the closed socket can answer for a moment longer.
+    let free = (0..100).any(|_| {
+        let free = kind(&stale).is_none();
+        if !free {
+            thread::sleep(Duration::from_millis(10));
+        }
+        free
+    });
+    assert!(free, "a dead socket was not replaced");
 }
 
 #[test]

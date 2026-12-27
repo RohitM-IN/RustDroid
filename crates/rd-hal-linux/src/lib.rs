@@ -2,9 +2,11 @@
 //! The sysfs and `/dev` roots are parameters, so that tests can supply their own.
 #![cfg(target_os = "linux")]
 
+mod audio;
 mod input;
 mod kms;
 
+pub use audio::AlsaAudio;
 pub use input::Evdev;
 pub use kms::Kms;
 

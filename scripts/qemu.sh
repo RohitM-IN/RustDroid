@@ -53,6 +53,10 @@ fi
 # What the system reports to the host, such as that the boot succeeded. Written afresh each boot.
 CONTROL="${RD_CONTROL:-dist/rustdroid-control.log}"
 
+# Sound goes nowhere, or with `RD_AUDIO_OUT` into that WAV file.
+AUDIO="none,id=audio"
+[[ -n ${RD_AUDIO_OUT:-} ]] && AUDIO="wav,id=audio,path=$RD_AUDIO_OUT"
+
 SCREEN=(-display none)
 # Listens on every interface of the container; publish the port to localhost only.
 [[ -n ${RD_VNC:-} ]] && SCREEN+=(-vnc 0.0.0.0:0)
@@ -69,6 +73,7 @@ exec qemu-system-x86_64 -machine q35 -accel kvm -accel tcg -cpu max -smp 2 -m 10
     -kernel "$KERNEL" -initrd "$INITRAMFS" -append "$CMDLINE" \
     -drive "file=$DATA,if=virtio,format=raw" ${CARD_DRIVE[@]+"${CARD_DRIVE[@]}"} \
     -device virtio-tablet-pci \
+    -audiodev "$AUDIO" -device virtio-sound-pci,audiodev=audio \
     -device virtio-serial-pci -chardev "file,id=control,path=$CONTROL" \
     -device virtserialport,chardev=control,name=org.rustdroid.control \
     -vga none -device VGA,edid=on,xres=720,yres=1440 -nic user,model=virtio-net-pci,restrict=on \

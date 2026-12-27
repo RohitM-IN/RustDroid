@@ -46,6 +46,7 @@ QEMU x86-64
             ├── rd-permissiond     what each application may see
             ├── rd-dialog          asks the user, above the application
             ├── rd-health          tells the host whether the boot succeeded
+            ├── rd-audiod          plays sound files
             ├── rd-hello-service   example service
             ├── rd-launcher        home screen
             ├── rd-settings        system information and theme
@@ -63,6 +64,7 @@ Each crate has a `README.md` saying what is in it.
 | `rd-init` | PID 1: service files, start order, supervision, shutdown |
 | `rd-ipc-core` | Message types, framing and typed methods ([IPC.md](IPC.md)) |
 | `rd-ipc-local` | Unix socket client and server |
+| `rd-alsa` | Sound playback through the kernel's ALSA interface; the only `unsafe` code |
 | `rd-buffer` | Pixel buffers in memory files, shared between processes |
 | `rd-interfaces` | Interface definitions shared by clients and servers |
 | `rd-service` | What a service uses to publish itself and find others |
@@ -78,6 +80,7 @@ Each crate has a `README.md` saying what is in it.
 | `rd-permissiond` | Permission service |
 | `rd-sandbox` | Shuts an application in before running it |
 | `rd-info` | Device info, an application that needs permissions |
+| `rd-music` | Music player, shipped as a package |
 | `rd-package` | Application package format and `rd-pack` ([PACKAGES.md](PACKAGES.md)) |
 | `rd-rom` | The `.rdrom` format and `rd-rom` |
 | `rd-vm` | Virtual devices with two system slots, and `rdvm` |

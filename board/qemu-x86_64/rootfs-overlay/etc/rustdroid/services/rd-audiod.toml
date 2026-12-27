@@ -1,0 +1,5 @@
+name = "rd-audiod"
+exec = "/usr/bin/rd-audiod"
+uid = 919
+devices = ["/dev/snd"]
+after = ["rd-logd"]

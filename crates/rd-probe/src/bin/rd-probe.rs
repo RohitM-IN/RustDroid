@@ -3,7 +3,7 @@
 #[cfg(target_os = "linux")]
 fn main() {
     use rd_interfaces::log::Level;
-    use rd_interfaces::{config, events, hello, network, packages, storage, window};
+    use rd_interfaces::{audio, config, events, hello, network, packages, storage, window};
     use rd_service::{Error, connect, log};
     use std::fs::File;
     use std::os::fd::AsFd;
@@ -19,6 +19,47 @@ fn main() {
     let mut install_due = args.iter().any(|a| a == "--install-test");
     // `--check-packages` installs, updates and removes packages; it needs root.
     let mut packages_due = args.iter().any(|a| a == "--check-packages");
+
+    // `--play FILE` plays it, pausing once, and powers off when it has been heard.
+    let sound = args
+        .windows(2)
+        .find(|pair| pair[0] == "--play")
+        .map(|pair| pair[1].clone());
+
+    fn play(path: &str) -> Result<(), Error> {
+        let file = File::open(path)?;
+        let mut player = connect(audio::NAME)?;
+        player.invoke_with_files::<audio::Play>(&"tone".into(), &[file.as_fd()])?;
+        thread::sleep(Duration::from_millis(700));
+        player.invoke::<audio::Pause>(&true)?;
+        let paused = player.invoke::<audio::Status>(&())?.position_ms;
+        thread::sleep(Duration::from_millis(500));
+        let held = player.invoke::<audio::Status>(&())?;
+        player.invoke::<audio::Pause>(&false)?;
+        let mut now = held.clone();
+        for _ in 0..100 {
+            thread::sleep(Duration::from_millis(100));
+            now = player.invoke::<audio::Status>(&())?;
+            if !now.playing {
+                break;
+            }
+        }
+        println!(
+            "[PROBE] audio: paused {}, finished {}, at {} of {} ms",
+            !held.playing && held.position_ms == paused && paused > 0,
+            !now.playing,
+            now.position_ms,
+            now.duration_ms
+        );
+        Ok(())
+    }
+
+    fn power_off() {
+        println!("[PROBE] Requesting power off");
+        if let Err(error) = std::process::Command::new("/sbin/poweroff").status() {
+            println!("[PROBE] poweroff failed: {error}");
+        }
+    }
 
     fn round(number: u64) -> Result<String, Error> {
         let greeting = connect(hello::NAME)?.invoke::<hello::Greet>(&"probe".into())?;
@@ -141,10 +182,16 @@ fn main() {
                 successes += 1;
                 println!("[PROBE] ok #{successes}: {summary}");
                 if poweroff_after == Some(successes) {
-                    println!("[PROBE] Requesting power off");
-                    if let Err(error) = std::process::Command::new("/sbin/poweroff").status() {
-                        println!("[PROBE] poweroff failed: {error}");
+                    power_off();
+                }
+                // After a few rounds, so that everything has started.
+                if successes == 3
+                    && let Some(path) = &sound
+                {
+                    if let Err(error) = play(path) {
+                        println!("[PROBE] audio failed: {error}");
                     }
+                    power_off();
                 }
             }
             Err(error) => println!("[PROBE] waiting: {error}"),

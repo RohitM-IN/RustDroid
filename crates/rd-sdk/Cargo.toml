@@ -9,6 +9,7 @@ workspace = true
 
 [dependencies]
 rd-ui.workspace = true
+rd-interfaces.workspace = true
 png.workspace = true
 zune-jpeg.workspace = true
 
@@ -17,6 +18,6 @@ jpeg-encoder = "0.7"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 rd-common.workspace = true
-rd-interfaces.workspace = true
 rd-service.workspace = true
+rd-ipc-core.workspace = true
 rustix = { workspace = true, features = ["system"] }

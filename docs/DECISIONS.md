@@ -9,7 +9,7 @@
 | 5 | Docker as the build environment, replacing native WSL2 setup | Pinned, reproducible, shared with CI |
 | 6 | `rd-init` mounts `/dev`, `/proc`, `/sys` itself | Booting with `rdinit=` skips Buildroot's mount script |
 | 7 | `rd-init` reaps orphaned processes from the start | PID 1 inherits them; otherwise zombies accumulate |
-| 8 | `unsafe` is forbidden workspace-wide; `nix` provides system calls | Revisit only with a documented safety argument |
+| 8 | `unsafe` is forbidden workspace-wide (but see 27); `nix` provides system calls | Revisit only with a documented safety argument |
 | 9 | Rust linker default instead of `musl-gcc` | No C dependencies; avoids linker mismatch with static-PIE |
 | 10 | No default Cargo build target | Keeps `cargo test` usable on any host; scripts pass `--target` |
 | 11 | Add crates only when they have code | Avoids dozens of empty placeholders |
@@ -28,5 +28,6 @@
 | 24 | Own dark-first design, Inter type, shapes drawn in `rd-ui` | A distinct look without a toolkit |
 | 25 | Commits and redraws cover only changed areas | Software drawing cannot afford whole frames for each pointer move |
 | 26 | A package is a tar archive with an Ed25519 signature appended | The signature is checked before anything parses the archive |
+| 27 | Own ALSA code in `rd-alsa`, the one crate that may use `unsafe` | `libasound` is C and does not fit a static userspace. Playback needs four `ioctl` calls on a fixed structure; data goes through an ordinary `write`. Each call says why it is sound, and tests check the structure against the kernel's |
 
 Open: target ARM64 device.

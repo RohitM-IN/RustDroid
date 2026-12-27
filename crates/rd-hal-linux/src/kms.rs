@@ -138,6 +138,18 @@ fn paint(frame: &mut [u8], info: DisplayInfo, area: Placement, rgb: u32) {
     }
 }
 
+/// Whether every pixel of `area` is within the layer.
+fn covers(layer: &Layer, area: Placement) -> bool {
+    let at = Placement {
+        x: layer.x,
+        y: layer.y,
+        width: layer.width,
+        height: layer.height,
+    };
+    let whole = u64::from(layer.width) * u64::from(layer.height) * 4;
+    layer.pixels.len() as u64 == whole && at.intersect(&area) == Some(area)
+}
+
 /// Copies the part of the layer that is on screen and inside `area`.
 fn blit(frame: &mut [u8], info: DisplayInfo, area: Placement, layer: &Layer) {
     let at = Placement {
@@ -231,8 +243,14 @@ impl DisplayHal for Kms {
         let surface = &mut state.surfaces[back];
         {
             let mut pixels = self.card.map_dumb_buffer(&mut surface.buffer)?;
-            for &area in state.previous.iter().chain(&frame.damage) {
-                paint(&mut pixels, self.info, area, frame.background);
+            // What changed both times is drawn once.
+            let before = state.previous.iter().filter(|a| !frame.damage.contains(a));
+            for &area in before.chain(&frame.damage) {
+                // The background is not seen under a layer that hides the whole area.
+                let hidden = frame.layers.iter().any(|l| !l.blend && covers(l, area));
+                if !hidden {
+                    paint(&mut pixels, self.info, area, frame.background);
+                }
                 for layer in &frame.layers {
                     let length = u64::from(layer.width) * u64::from(layer.height) * 4;
                     if layer.pixels.len() as u64 == length {

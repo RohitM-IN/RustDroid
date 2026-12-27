@@ -25,11 +25,19 @@ Prefix each with `docker compose run --rm dev`.
 | `scripts/rom.sh` | Packs the built system into a signed `dist/rustdroid.rdrom` ([rd-rom](../crates/rd-rom/README.md)) |
 | `scripts/rdvm.sh` | Flashes and boots virtual devices with two slots ([rd-vm](../crates/rd-vm/README.md)) |
 | `scripts/flash-test.sh` | Flashes good and broken systems and checks what the device falls back to |
+| `scripts/test-qemu.sh audio` | Plays a tone inside the system and checks the recording of the sound card |
+| `scripts/test-qemu.sh music` | Uses the Music application on screen |
 | `scripts/app.sh DIR [run]` | Builds and packs an application, and boots with it ([PACKAGES.md](PACKAGES.md#writing-one)) |
 | `scripts/test-qemu.sh soak` | 10 min stability test |
 
 The data disk, `dist/rustdroid-data.img`, is 1 GiB; `RD_DATA_SIZE` names another size. It keeps its
 contents between boots, and an older, smaller one is grown in place. Delete it to start afresh.
+
+VNC carries no sound. On Windows, with TightVNC installed, `scripts\run.bat`
+(or `python scripts/run.py`) boots the machine, opens its screen and plays its sound.
+
+Sound is thrown away. `RD_AUDIO_OUT=dist/sound.wav` records what is played into that file, which is
+complete once the machine has powered off.
 
 `scripts/qemu.sh` also gives the machine an SD card, `dist/rustdroid-sdcard.img` (FAT). Before
 each boot it is synced with `dist/sdcard/`: what is new or changed on either side is copied to the

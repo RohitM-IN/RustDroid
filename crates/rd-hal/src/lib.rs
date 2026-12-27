@@ -76,3 +76,22 @@ pub trait StorageHal: Send + Sync {
 pub trait NetworkHal: Send + Sync {
     fn interfaces(&self) -> io::Result<Vec<Interface>>;
 }
+
+/// A playback stream of interleaved signed 16-bit samples.
+pub trait AudioOut: Send {
+    /// Plays whole frames, waiting while there is no room for them.
+    fn write(&mut self, samples: &[i16]) -> io::Result<()>;
+
+    /// Frames written and not yet heard.
+    fn delay(&self) -> u64;
+
+    /// Waits until everything written has been heard.
+    fn drain(&mut self) -> io::Result<()>;
+
+    /// Silences at once, forgetting what has not been heard.
+    fn stop(&mut self) -> io::Result<()>;
+}
+
+pub trait AudioHal: Send + Sync {
+    fn open(&self, channels: u32, rate: u32) -> io::Result<Box<dyn AudioOut>>;
+}

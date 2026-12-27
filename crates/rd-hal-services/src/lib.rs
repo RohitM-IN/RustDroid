@@ -1,5 +1,12 @@
 //! Error mapping of the hardware services.
 
+#[cfg(target_os = "linux")]
+mod player;
+#[cfg(target_os = "linux")]
+mod wav;
+#[cfg(target_os = "linux")]
+pub use player::Player;
+
 use rd_ipc_core::CallError;
 use std::io;
 

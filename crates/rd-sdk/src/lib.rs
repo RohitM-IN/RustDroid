@@ -31,6 +31,7 @@ pub use storage::Storage;
 mod picture;
 mod text;
 pub use picture::Picture;
+pub use rd_interfaces::audio::Playback;
 pub use text::wrap;
 
 use std::time::Duration;
@@ -57,6 +58,18 @@ pub trait App: Clone + PartialEq {
 
     /// Called once, before the first picture: the place to read what was saved.
     fn start(&mut self, _device: &mut Device) {}
+
+    /// A finger came down at `x`, `y`. `true` to keep hold of it, as a slider does: it is then
+    /// reported to [`App::slide`] and [`App::release`], and is not a tap or a drag.
+    fn grab(&mut self, _x: i32, _y: i32) -> bool {
+        false
+    }
+
+    /// The finger that was grabbed moved.
+    fn slide(&mut self, _x: i32, _y: i32, _device: &mut Device) {}
+
+    /// The finger that was grabbed was lifted.
+    fn release(&mut self, _x: i32, _y: i32, _device: &mut Device) {}
 
     /// A finger dragged `dy` pixels down the screen (up if negative). Such a touch is not a tap.
     fn drag(&mut self, _dy: i32) {}
@@ -183,6 +196,8 @@ pub enum Access {
 }
 
 #[cfg(target_os = "linux")]
+mod audio;
+#[cfg(target_os = "linux")]
 mod runtime;
 #[cfg(target_os = "linux")]
 pub use runtime::{Device, run};
@@ -221,6 +236,20 @@ mod elsewhere {
 
         pub fn system(&mut self) -> crate::System {
             crate::System::default()
+        }
+
+        pub fn play(&mut self, _path: &std::path::Path, _title: &str) -> bool {
+            false
+        }
+
+        pub fn pause(&mut self, _pause: bool) {}
+
+        pub fn seek(&mut self, _ms: u64) {}
+
+        pub fn set_volume(&mut self, _volume: u8) {}
+
+        pub fn playback(&mut self) -> Option<crate::Playback> {
+            None
         }
 
         pub fn storage(&self) -> crate::Storage {

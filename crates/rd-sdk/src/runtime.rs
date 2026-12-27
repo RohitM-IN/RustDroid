@@ -166,6 +166,7 @@ fn session(app: &mut impl App, fonts: &Fonts) -> Result<Infallible, Error> {
     // Where and when, until the finger has rested long enough to count as holding.
     let mut pressed: Option<(i32, i32, Instant)> = None;
     let mut across = 0;
+    let mut grabbed = false;
     let mut updated = Instant::now();
     loop {
         if redraw {
@@ -220,6 +221,8 @@ fn session(app: &mut impl App, fonts: &Fonts) -> Result<Infallible, Error> {
                             app.typed(typed, &mut device);
                         }
                         touched = true;
+                    } else if app.grab(x, y) {
+                        grabbed = true;
                     } else {
                         finger = Some((x, y, y, false));
                         pressed = Some((x, y, Instant::now()));
@@ -227,6 +230,9 @@ fn session(app: &mut impl App, fonts: &Fonts) -> Result<Infallible, Error> {
                     }
                 }
                 Event::Motion { x, y, .. } => {
+                    if grabbed {
+                        app.slide(x, y, &mut device);
+                    }
                     if let Some((from_x, from_y, last, dragging)) = &mut finger {
                         *dragging |= (y - *from_y).abs() > SLOP || (x - *from_x).abs() > SLOP * 4;
                         if *dragging {
@@ -243,7 +249,9 @@ fn session(app: &mut impl App, fonts: &Fonts) -> Result<Infallible, Error> {
                     pressed: false,
                     ..
                 } => {
-                    if keys.touched() {
+                    if std::mem::take(&mut grabbed) {
+                        app.release(x, y, &mut device);
+                    } else if keys.touched() {
                         keys.release();
                         touched = true;
                     } else {

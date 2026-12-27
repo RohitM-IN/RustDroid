@@ -562,6 +562,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "dc33ff2d4973d518d823d61aa239014831e521c75da58e3df4840d3f47749d09"
 
 [[package]]
+name = "rd-alsa"
+version = "0.5.0"
+dependencies = [
+ "nix 0.30.1",
+]
+
+[[package]]
 name = "rd-appmanager"
 version = "0.5.0"
 dependencies = [
@@ -650,6 +657,7 @@ dependencies = [
  "drm",
  "evdev",
  "nix 0.30.1",
+ "rd-alsa",
  "rd-hal",
  "rd-interfaces",
 ]
@@ -738,6 +746,14 @@ version = "0.5.0"
 dependencies = [
  "rd-interfaces",
  "rd-service",
+ "rd-ui",
+]
+
+[[package]]
+name = "rd-music"
+version = "0.5.0"
+dependencies = [
+ "rd-sdk",
  "rd-ui",
 ]
 
@@ -833,6 +849,7 @@ dependencies = [
  "png",
  "rd-common",
  "rd-interfaces",
+ "rd-ipc-core",
  "rd-service",
  "rd-ui",
  "rustix",

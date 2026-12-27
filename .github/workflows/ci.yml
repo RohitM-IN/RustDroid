@@ -39,6 +39,8 @@ jobs:
         run: docker compose run --rm -T dev scripts/test-qemu.sh shutdown
       - name: Boot test (persist)
         run: docker compose run --rm -T dev scripts/test-qemu.sh persist
+      - name: Boot test (audio)
+        run: docker compose run --rm -T dev scripts/test-qemu.sh audio
       - name: Boot test (flash)
         run: docker compose run --rm -T dev scripts/flash-test.sh
       # Slow: they drive the screens. Run for a pull request into main, or by hand from the Actions
@@ -46,6 +48,9 @@ jobs:
       - name: Boot test (hardware)
         if: github.event_name == 'workflow_dispatch' || github.base_ref == 'main'
         run: docker compose run --rm -T dev scripts/test-qemu.sh hardware
+      - name: Boot test (music)
+        if: github.event_name == 'workflow_dispatch' || github.base_ref == 'main'
+        run: docker compose run --rm -T dev scripts/test-qemu.sh music
       - name: Boot test (sdk)
         if: github.event_name == 'workflow_dispatch' || github.base_ref == 'main'
         run: docker compose run --rm -T dev scripts/test-qemu.sh sdk

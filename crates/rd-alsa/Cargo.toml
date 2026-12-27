@@ -1,0 +1,15 @@
+[package]
+name = "rd-alsa"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# Not the workspace's lints: this is the one crate that may use `unsafe` (docs/DECISIONS.md).
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+nix = { workspace = true, features = ["ioctl"] }

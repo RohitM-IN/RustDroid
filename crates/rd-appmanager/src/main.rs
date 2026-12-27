@@ -28,11 +28,12 @@ mod linux {
     use std::time::{Duration, Instant};
 
     /// Applications of the system image listed after the others.
-    const LATER: [&str; 4] = [
+    const LATER: [&str; 5] = [
         "com.rustdroid.calculator",
         "com.rustdroid.clock",
         "com.rustdroid.files",
         "com.rustdroid.notes",
+        "com.rustdroid.music",
     ];
 
     /// The one application that may hand a file to another, and those that can take one.
@@ -167,7 +168,7 @@ mod linux {
                         icon: "themes".into(),
                         removable: false,
                     };
-                    let (later, others): (Vec<_>, Vec<_>) = installed()
+                    let (mut later, others): (Vec<_>, Vec<_>) = installed()
                         .map_err(failed)?
                         .into_iter()
                         .map(|a| App {
@@ -177,6 +178,8 @@ mod linux {
                             removable: !a.system,
                         })
                         .partition(|a| LATER.contains(&a.id.as_str()));
+                    // In the order of `LATER`, so that one added does not move the others.
+                    later.sort_by_key(|a| LATER.iter().position(|&id| id == a.id));
                     // The dock takes the first few. Those in `LATER` stay out of it.
                     let all = std::iter::once(settings).chain(others);
                     Ok(all.chain([themes]).chain(later).collect())

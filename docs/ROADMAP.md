@@ -45,7 +45,7 @@ the intended ones; none has been tried yet.
 
 | Step | Contents | Simulated with |
 |---|---|---|
-| 1 | Audio service and a Music app | `virtio-sound`; VNC clients mostly carry no sound, so tests record to a WAV file |
+| 1 | Done: an audio service and a Music app, for WAV files | `virtio-sound`; VNC clients mostly carry no sound, so tests record to a WAV file |
 | 2 | ARM64 build and boot | `qemu-system-aarch64 -machine virt`, emulated on an x86-64 host and so slower |
 | 3 | Display and touch | `virtio-gpu` and `virtio-multitouch` |
 | 4 | Wi-Fi | The kernel's `mac80211_hwsim` radios |

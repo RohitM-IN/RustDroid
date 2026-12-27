@@ -286,6 +286,7 @@ dependencies = [
  "png",
  "rd-common",
  "rd-interfaces",
+ "rd-ipc-core",
  "rd-service",
  "rd-ui",
  "rustix",
