@@ -112,6 +112,13 @@ impl Buffer {
             ));
         }
         let (starts, row) = self.rows(x, y, width, height)?;
+        // Rows of the full width follow one another, and go in one piece.
+        if width == self.width {
+            let at = y as usize * row;
+            return self
+                .file
+                .write_all_at(&pixels[at..at + row * height as usize], at as u64);
+        }
         for at in starts {
             self.file.write_all_at(&pixels[at..at + row], at as u64)?;
         }
@@ -122,6 +129,11 @@ impl Buffer {
     pub fn read_area(&self, x: u32, y: u32, width: u32, height: u32) -> io::Result<Vec<u8>> {
         let (starts, row) = self.rows(x, y, width, height)?;
         let mut pixels = vec![0; row * height as usize];
+        if width == self.width {
+            self.file
+                .read_exact_at(&mut pixels, (y as usize * row) as u64)?;
+            return Ok(pixels);
+        }
         for (at, target) in starts.zip(pixels.chunks_exact_mut(row)) {
             self.file.read_exact_at(target, at as u64)?;
         }
@@ -172,6 +184,10 @@ mod tests {
         assert!(buffer.read_area(2, 0, 2, 1).is_err());
         assert!(buffer.read_area(0, 0, 0, 1).is_err());
         assert!(buffer.read_area(u32::MAX, 0, 2, 1).is_err());
+        // Full width rows go in one piece, to the same places.
+        buffer.write_area(&picture, 0, 1, 3, 1).unwrap();
+        assert_eq!(buffer.read_area(0, 1, 3, 1).unwrap(), picture[12..]);
+        assert_eq!(buffer.read_area(0, 0, 3, 1).unwrap(), [0; 12]);
     }
 
     #[test]

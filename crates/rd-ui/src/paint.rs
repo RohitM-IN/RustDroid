@@ -71,22 +71,36 @@ impl Canvas {
 
     /// A rounded rectangle. `alpha` out of 255 lets what is beneath show through.
     pub fn round(&mut self, rect: Rect, radius: f32, rgb: u32, alpha: u8) {
-        // Pixels this far from two opposite sides are wholly inside, which needs no arithmetic.
-        let inset = radius.ceil() as u32 + 1;
-        let within =
-            |v: u32, start: u32, length: u32, by: u32| v >= start + by && v + by < start + length;
-        self.each(rect, |canvas, x, y| {
-            let inside = (within(x, rect.x, rect.width, inset)
-                && within(y, rect.y, rect.height, 1))
-                || (within(y, rect.y, rect.height, inset) && within(x, rect.x, rect.width, 1));
-            let shape = if inside {
-                255
+        // Only the corners have edges to work out; the rest is wholly inside, and filled by row.
+        let side = (radius.ceil() as u32)
+            .min(rect.width / 2)
+            .min(rect.height / 2);
+        let (right, bottom) = (rect.width - side, rect.height - side);
+        for row in [0, bottom] {
+            for column in [0, right] {
+                let corner = Rect::new(rect.x + column, rect.y + row, side, side);
+                self.each(corner, |canvas, x, y| {
+                    let shape = level(0.5 - distance(rect, radius, x as f32 + 0.5, y as f32 + 0.5));
+                    let coverage = u32::from(shape) * u32::from(alpha) / 255;
+                    canvas.paint(x.into(), y.into(), rgb, coverage as u8);
+                });
+            }
+        }
+        let between = rect.width - 2 * side;
+        let flat = [
+            Rect::new(rect.x + side, rect.y, between, side),
+            Rect::new(rect.x, rect.y + side, rect.width, rect.height - 2 * side),
+            Rect::new(rect.x + side, rect.y + bottom, between, side),
+        ];
+        for area in flat {
+            if alpha == 255 {
+                self.fill(area, rgb);
             } else {
-                level(0.5 - distance(rect, radius, x as f32 + 0.5, y as f32 + 0.5))
-            };
-            let coverage = u32::from(shape) * u32::from(alpha) / 255;
-            canvas.paint(x.into(), y.into(), rgb, coverage as u8);
-        });
+                self.each(area, |canvas, x, y| {
+                    canvas.paint(x.into(), y.into(), rgb, alpha);
+                });
+            }
+        }
     }
 
     /// A rounded rectangle shading from the top colour to the bottom one.

@@ -1,5 +1,8 @@
 //! Drawing for system applications: shapes, text, colours and hit testing.
 
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, PoisonError};
+
 pub mod icons;
 pub mod keyboard;
 mod paint;
@@ -69,20 +72,44 @@ impl Rect {
     }
 }
 
-pub struct Font(fontdue::Font);
+/// A letter as drawn at one size.
+type Glyph = Arc<(fontdue::Metrics, Vec<u8>)>;
+
+/// Letters kept drawn, after which they are started again: a few screens' worth in every size.
+const GLYPHS: usize = 2048;
+
+pub struct Font {
+    font: fontdue::Font,
+    /// Drawing a letter costs far more than copying it, and screens repeat them.
+    glyphs: Mutex<HashMap<(char, u32), Glyph>>,
+}
 
 impl Font {
     pub fn load(path: &str) -> std::io::Result<Self> {
         let bytes = std::fs::read(path)?;
         fontdue::Font::from_bytes(bytes, fontdue::FontSettings::default())
-            .map(Self)
+            .map(|font| Self {
+                font,
+                glyphs: Mutex::default(),
+            })
             .map_err(std::io::Error::other)
     }
 
     /// How far a line of text advances.
     pub fn width(&self, text: &str, size: f32) -> u32 {
-        let advance = |c| self.0.metrics(c, size).advance_width;
+        let advance = |c| self.font.metrics(c, size).advance_width;
         text.chars().map(advance).sum::<f32>().ceil() as u32
+    }
+
+    fn glyph(&self, character: char, size: f32) -> Glyph {
+        let mut glyphs = self.glyphs.lock().unwrap_or_else(PoisonError::into_inner);
+        if glyphs.len() >= GLYPHS {
+            glyphs.clear();
+        }
+        let drawn = glyphs
+            .entry((character, size.to_bits()))
+            .or_insert_with(|| Arc::new(self.font.rasterize(character, size)));
+        Arc::clone(drawn)
     }
 }
 
@@ -167,7 +194,13 @@ impl Canvas {
     }
 
     fn paint(&mut self, x: i64, y: i64, rgb: u32, coverage: u8) {
-        if x < 0 || y < 0 || x >= i64::from(self.width) || y >= i64::from(self.height) {
+        // Most of a letter's box is empty.
+        if coverage == 0
+            || x < 0
+            || y < 0
+            || x >= i64::from(self.width)
+            || y >= i64::from(self.height)
+        {
             return;
         }
         let at = (y as usize * self.width as usize + x as usize) * 4;
@@ -238,13 +271,14 @@ impl Canvas {
     /// Draws one line of text with its top left corner at `x`, `y`.
     pub fn text(&mut self, font: &Font, text: &str, x: u32, y: u32, size: f32, rgb: u32) {
         let ascent = font
-            .0
+            .font
             .horizontal_line_metrics(size)
             .map_or(size, |m| m.ascent);
         let baseline = i64::from(y) + ascent.round() as i64;
         let mut pen = x as f32;
         for character in text.chars() {
-            let (glyph, coverage) = font.0.rasterize(character, size);
+            let drawn = font.glyph(character, size);
+            let (glyph, coverage) = &*drawn;
             if glyph.width > 0 {
                 let left = pen.round() as i64 + i64::from(glyph.xmin);
                 let top = baseline - glyph.height as i64 - i64::from(glyph.ymin);
