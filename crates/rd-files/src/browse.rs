@@ -1,0 +1,296 @@
+//! What is on screen: where it is, what is listed there, and the work under way.
+
+use super::*;
+
+pub(super) fn picture(item: &Item) -> Option<Picture> {
+    (item.size <= LARGEST)
+        .then(|| std::fs::read(&item.path).ok())
+        .flatten()
+        .and_then(|bytes| Picture::decode(&bytes))
+}
+
+fn preview(item: &Item) -> Preview {
+    match Kind::of(item) {
+        Kind::Picture => {
+            let Some(full) = picture(item) else {
+                return Preview::None;
+            };
+            let area = Rect::new(0, 0, 256, 148);
+            let mut canvas = Canvas::new(area.width, area.height);
+            canvas.fill(area, view::WHITE);
+            full.draw(&mut canvas, area);
+            Preview::Picture(Same::new(Picture::of(&canvas, area)))
+        }
+        Kind::Text => {
+            // Only the beginning, however long it is.
+            let mut start = Vec::new();
+            if let Ok(file) = std::fs::File::open(&item.path) {
+                let _ = io::Read::read_to_end(&mut io::Read::take(file, 4096), &mut start);
+            }
+            let text = String::from_utf8_lossy(&start);
+            let lines = text.lines().take(4);
+            Preview::Lines(Rc::new(
+                lines.map(|line| line.chars().take(40).collect()).collect(),
+            ))
+        }
+        _ => Preview::None,
+    }
+}
+
+impl Files {
+    /// The folder being looked at, if it is one.
+    pub(super) fn folder(&self) -> Option<PathBuf> {
+        match &self.at {
+            At::Folder(root, rest) => Some(self.roots.dir(*root).join(rest)),
+            _ => None,
+        }
+    }
+
+    pub(super) fn read_only(&self) -> bool {
+        matches!(self.at, At::Folder(root, _) if root.read_only())
+    }
+
+    /// Whether `path` is somewhere that can be changed.
+    pub(super) fn writable(&self, path: &Path) -> bool {
+        self.roots
+            .locate(path)
+            .is_some_and(|(root, _)| !root.read_only())
+    }
+
+    /// Everything in the places that can be changed.
+    pub(super) fn everything(&self) -> Vec<Item> {
+        let mut found = Vec::new();
+        for root in Root::YOURS {
+            disk::walk(self.roots.dir(root), 5000, &mut found);
+        }
+        found
+    }
+
+    /// Looks again at what the screen shows.
+    pub(super) fn reload(&mut self) {
+        let query = self.query.as_deref().unwrap_or_default().to_lowercase();
+        let mut found = match &self.at {
+            At::Home => {
+                self.summarise();
+                Vec::new()
+            }
+            At::Folder(..) => {
+                let folder = self.folder().unwrap_or_default();
+                if query.is_empty() {
+                    disk::list(&folder)
+                } else {
+                    let mut below = Vec::new();
+                    disk::walk(&folder, 5000, &mut below);
+                    below
+                }
+            }
+            At::Category(category) => {
+                let mut found = self.everything();
+                found.retain(|item| match category {
+                    Category::Pictures => Kind::of(item) == Kind::Picture,
+                    Category::Text => Kind::of(item) == Kind::Text,
+                    Category::Archives => Kind::of(item) == Kind::Archive,
+                    Category::Recent => !item.folder,
+                });
+                if *category == Category::Recent {
+                    found.sort_by_key(|item| std::cmp::Reverse(item.changed));
+                    found.truncate(30);
+                }
+                found
+            }
+            At::Favourites => self
+                .favourites
+                .iter()
+                .filter_map(|path| Item::at(path.clone()))
+                .collect(),
+            At::Bin => disk::discarded(&self.roots),
+            At::Storage => {
+                self.measure();
+                Vec::new()
+            }
+        };
+        found.retain(|item| item.name.to_lowercase().contains(&query));
+        if self.at != At::Category(Category::Recent) {
+            match self.sort {
+                Sort::Name => {}
+                Sort::Size => found.sort_by_key(|i| (!i.folder, std::cmp::Reverse(i.size))),
+                Sort::Date => found.sort_by_key(|i| (!i.folder, std::cmp::Reverse(i.changed))),
+            }
+        }
+        self.selected
+            .retain(|path| found.iter().any(|item| &item.path == path));
+        if *self.items != found {
+            self.items = Rc::new(found);
+        }
+        self.scroll = self.scroll.min(self.most());
+    }
+
+    pub(super) fn summarise(&mut self) {
+        let mut summary = Summary::default();
+        for root in Root::ALL {
+            if self.roots.has(root) {
+                let count = disk::list(self.roots.dir(root)).len();
+                summary.places.push((root, count));
+            }
+        }
+        for item in self.everything().iter().filter(|item| !item.folder) {
+            let kind = match Kind::of(item) {
+                Kind::Picture => 0,
+                Kind::Text => 1,
+                Kind::Archive => 2,
+                Kind::Folder | Kind::Other => 3,
+            };
+            summary.files += 1;
+            summary.bytes[kind] += item.size;
+        }
+        self.summary = summary;
+    }
+
+    pub(super) fn measure(&mut self) {
+        let mut biggest: Vec<(Item, u64)> = Vec::new();
+        for root in Root::YOURS {
+            for item in disk::list(self.roots.dir(root)) {
+                if item.folder {
+                    let (_, bytes) = disk::total(&item.path);
+                    biggest.push((item, bytes));
+                }
+            }
+        }
+        for item in self.everything().into_iter().filter(|item| !item.folder) {
+            let bytes = item.size;
+            biggest.push((item, bytes));
+        }
+        biggest.sort_by_key(|(_, bytes)| std::cmp::Reverse(*bytes));
+        biggest.truncate(7);
+        self.usage.biggest = biggest;
+    }
+
+    /// Shows another screen.
+    pub(super) fn go(&mut self, at: At) {
+        self.at = at;
+        self.scroll = 0;
+        self.selected.clear();
+        self.selecting = false;
+        self.query = None;
+        self.typing = false;
+        self.items = Rc::default();
+        self.reload();
+    }
+
+    /// Reads the previews of what can be seen.
+    pub(super) fn load_previews(&mut self) {
+        if self.rows || self.open.is_some() {
+            return;
+        }
+        let items = Rc::clone(&self.items);
+        for (at, item) in items.iter().enumerate() {
+            let known = self.previews.get(&item.path);
+            if self.cell(at).is_some() && known.is_none_or(|(when, _)| *when != item.changed) {
+                if self.previews.len() > 200 {
+                    self.previews.clear();
+                }
+                self.previews
+                    .insert(item.path.clone(), (item.changed, preview(item)));
+            }
+        }
+    }
+
+    pub(super) fn keep_favourites(&self, storage: &Storage) {
+        let lines: Vec<String> = self
+            .favourites
+            .iter()
+            .filter_map(|path| path.to_str().map(str::to_owned))
+            .collect();
+        if let Err(error) = storage.write(FAVOURITES, lines.join("\n").as_bytes()) {
+            println!("[FILES] cannot keep favourites: {error}");
+        }
+    }
+
+    pub(super) fn begin(&mut self, job: io::Result<Job>) {
+        match job {
+            Ok(job) => {
+                self.progress = (0, job.total);
+                self.job = Some(Same::new(RefCell::new(job)));
+            }
+            Err(error) => self.failed(&error),
+        }
+    }
+
+    pub(super) fn failed(&mut self, error: &io::Error) {
+        self.note = format!("Could not do that: {error}");
+    }
+
+    /// Does a part of the work under way.
+    pub(super) fn work(&mut self) {
+        let Some(job) = self.job.clone() else {
+            return;
+        };
+        let done = job.0.borrow_mut().work(Duration::from_millis(40));
+        let job = job.0.borrow();
+        self.progress = (job.done, job.total);
+        match done {
+            Ok(false) => return,
+            Ok(true) => self.note = "Done".into(),
+            Err(ref error) => self.failed(error),
+        }
+        let worked = done.is_ok();
+        drop(job);
+        self.job = None;
+        if let Some(Opened::Text(editor)) = &mut self.open {
+            if worked {
+                editor.saved();
+                self.note = "Saved".into();
+                if self.leaving {
+                    self.open = None;
+                }
+            }
+            self.leaving = false;
+        }
+        println!("[FILES] {}", self.note);
+        self.reload();
+    }
+
+    pub(super) fn open_item(&mut self, item: &Item) {
+        self.typing = false;
+        let writable = self.writable(&item.path);
+        println!("[FILES] opened {}", item.name);
+        self.open = Some(match Kind::of(item) {
+            Kind::Picture => {
+                let pictures = self
+                    .items
+                    .iter()
+                    .filter(|other| Kind::of(other) == Kind::Picture)
+                    .map(|other| other.path.clone())
+                    .collect::<Vec<_>>();
+                Opened::Picture(Viewer::new(pictures, &item.path))
+            }
+            Kind::Archive => Opened::archive(&item.path),
+            _ => match Editor::load(&item.path, writable) {
+                Some(editor) => Opened::Text(editor),
+                None => Opened::Other(item.clone()),
+            },
+        });
+    }
+
+    pub(super) fn details(&mut self, paths: &[PathBuf]) {
+        let mut rows = Vec::new();
+        if let [path] = paths
+            && let Some(item) = Item::at(path.clone())
+        {
+            rows.push(("Name", item.name.clone()));
+            rows.push(("Type", Kind::of(&item).name().into()));
+            let parent = path.parent().unwrap_or(path);
+            rows.push(("In", self.roots.describe(parent)));
+            rows.push(("Changed", date(item.changed)));
+        }
+        let (files, bytes) = paths
+            .iter()
+            .map(|path| disk::total(path))
+            .fold((0, 0), |a, b| (a.0 + b.0, a.1 + b.1));
+        rows.push(("Size", size(bytes)));
+        if files != 1 {
+            rows.push(("Files", files.to_string()));
+        }
+        self.dialog = Some(Dialog::Details(rows));
+    }
+}

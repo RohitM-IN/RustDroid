@@ -18,6 +18,7 @@
 pub use rd_ui::icons::Glyph;
 pub use rd_ui::keyboard::Typed;
 pub use rd_ui::theme::Theme;
+pub use rd_ui::time::civil;
 pub use rd_ui::{Canvas, Font, Fonts, Rect};
 
 /// The part of the screen an application has; the Home bar is below it.

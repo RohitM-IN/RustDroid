@@ -1,9 +1,10 @@
 //! What is open: a picture, a text being edited, an archive or a file with no preview.
 
+use crate::Same;
+use crate::browse::picture;
 use crate::disk::Item;
 use crate::doc::{Doc, Line};
 use crate::jobs::Job;
-use crate::{Same, picture};
 use rd_sdk::{Picture, Typed};
 use std::cell::RefCell;
 use std::fs;

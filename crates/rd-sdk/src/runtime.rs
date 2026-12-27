@@ -148,148 +148,225 @@ fn chosen_theme() -> Theme {
     theme::current().unwrap_or(theme::DARK)
 }
 
+/// A finger on the screen that has not yet become a tap or a swipe.
+#[derive(Clone, Copy)]
+struct Finger {
+    /// Where it landed.
+    from: (i32, i32),
+    /// Where it was last seen.
+    last: (i32, i32),
+    dragging: bool,
+    /// Since when, until it has rested long enough to count as holding.
+    resting: Option<Instant>,
+}
+
+/// One application on screen: its window, and what the user is doing to it.
+struct Session<'a, A: App> {
+    app: &'a mut A,
+    fonts: &'a Fonts,
+    window: Window,
+    canvas: Canvas,
+    device: Device,
+    look: Theme,
+    visible: bool,
+    keys: Keyboard,
+    finger: Option<Finger>,
+    /// The application has taken hold of the finger, as for a slider.
+    grabbed: bool,
+    updated: Instant,
+}
+
+impl<A: App> Session<'_, A> {
+    fn draw(&mut self) -> Result<(), Error> {
+        let (canvas, look) = (&mut self.canvas, self.look);
+        canvas.gradient(look.top, look.bottom);
+        self.app.draw(&mut Screen {
+            canvas,
+            fonts: self.fonts,
+            theme: look,
+        });
+        if self.app.keyboard() {
+            canvas.fill(Rect::new(0, KEYBOARD, WIDTH, keyboard::HEIGHT), look.bottom);
+            let card = (look.card, look.card_alpha);
+            keyboard::draw(canvas, self.fonts, KEYBOARD, self.keys.look(), card, look);
+            self.keys.draw_touched(canvas, self.fonts, look);
+        }
+        self.window.show(canvas)
+    }
+
+    /// The events since the last time round, waiting for one if nothing is moving.
+    fn events(&mut self) -> Result<Vec<Event>, Error> {
+        let resting = self.finger.is_some_and(|f| f.resting.is_some());
+        let moving =
+            self.visible && (self.app.every().is_some() || self.keys.repeating() || resting);
+        if moving {
+            std::thread::sleep(FRAME);
+            self.window.poll_events()
+        } else {
+            self.window.next_events()
+        }
+    }
+
+    /// Acts on an event. `true` if the picture changed in a way the application cannot show.
+    fn handle(&mut self, event: Event) -> bool {
+        match event {
+            Event::Visible { visible, .. } => {
+                self.visible = visible;
+                // It may have been changed while away.
+                if visible {
+                    self.look = chosen_theme();
+                    return true;
+                }
+            }
+            Event::Restyle { .. } => self.look = chosen_theme(),
+            Event::Back { .. } => {
+                if !self.app.back() {
+                    go_home();
+                }
+            }
+            Event::Button {
+                x,
+                y,
+                pressed: true,
+                ..
+            } => return self.landed(x, y),
+            Event::Motion { x, y, .. } => self.moved(x, y),
+            Event::Button {
+                x,
+                y,
+                pressed: false,
+                ..
+            } => return self.lifted(x, y),
+            _ => {}
+        }
+        false
+    }
+
+    fn landed(&mut self, x: i32, y: i32) -> bool {
+        if self.app.keyboard() && y >= KEYBOARD as i32 {
+            if let Some(typed) = self.keys.press(KEYBOARD, x, y, Instant::now()) {
+                self.app.typed(typed, &mut self.device);
+            }
+            return true;
+        }
+        if self.app.grab(x, y) {
+            self.grabbed = true;
+        } else {
+            self.finger = Some(Finger {
+                from: (x, y),
+                last: (x, y),
+                dragging: false,
+                resting: Some(Instant::now()),
+            });
+        }
+        false
+    }
+
+    fn moved(&mut self, x: i32, y: i32) {
+        if self.grabbed {
+            self.app.slide(x, y, &mut self.device);
+        }
+        let Some(finger) = &mut self.finger else {
+            return;
+        };
+        let (from, last) = (finger.from, finger.last);
+        finger.dragging |= (y - from.1).abs() > SLOP || (x - from.0).abs() > SLOP * 4;
+        if finger.dragging {
+            finger.resting = None;
+            finger.last = (x, y);
+            self.app.drag_across(x - last.0);
+            self.app.drag(y - last.1);
+        }
+    }
+
+    fn lifted(&mut self, x: i32, y: i32) -> bool {
+        if std::mem::take(&mut self.grabbed) {
+            self.app.release(x, y, &mut self.device);
+        } else if self.keys.touched() {
+            self.keys.release();
+            return true;
+        } else if let Some(finger) = self.finger.take() {
+            if finger.dragging {
+                self.app.swiped(x - finger.from.0, y - finger.from.1);
+            } else {
+                self.app.tap(x, y, &mut self.device);
+            }
+        }
+        false
+    }
+
+    /// What time alone brings about: a finger held still, and a key held down. `true` if the
+    /// application took the hold.
+    fn wait_out(&mut self) -> bool {
+        let mut held = false;
+        if let Some(finger) = &mut self.finger
+            && finger.resting.is_some_and(|since| since.elapsed() >= HOLD)
+        {
+            finger.resting = None;
+            let (x, y) = finger.from;
+            held = self.app.hold(x, y, &mut self.device);
+            if held {
+                self.finger = None;
+            }
+        }
+        if let Some(typed) = self.keys.repeat(Instant::now()) {
+            self.app.typed(typed, &mut self.device);
+        }
+        held
+    }
+
+    fn run(mut self) -> Result<Infallible, Error> {
+        let mut redraw = true;
+        loop {
+            if redraw {
+                self.draw()?;
+            }
+            let before = (self.app.clone(), self.look);
+            let mut touched = false;
+            let events = self.events()?;
+            let idle = events.is_empty();
+            for event in events {
+                touched |= self.handle(event);
+            }
+            touched |= self.wait_out();
+            let due = self
+                .app
+                .every()
+                .is_none_or(|every| self.updated.elapsed() >= every);
+            if self.visible && (!idle || due) {
+                self.app.update(&mut self.device);
+                self.updated = Instant::now();
+            }
+            if !self.app.keyboard() {
+                self.keys = Keyboard::default();
+            }
+            // A key lighting up or going out is a change of picture too.
+            redraw = touched || before != (self.app.clone(), self.look);
+        }
+    }
+}
+
 fn session(app: &mut impl App, fonts: &Fonts) -> Result<Infallible, Error> {
-    let mut canvas = Canvas::new(WIDTH, HEIGHT);
-    let mut window = Window::open(Placement {
+    let window = Window::open(Placement {
         x: 0,
         y: 0,
         width: WIDTH,
         height: HEIGHT,
     })?;
-    let mut device = Device;
-    let mut look = chosen_theme();
-    let mut visible = true;
-    let mut redraw = true;
-    let mut keys = Keyboard::default();
-    // Where the finger landed, where it was last, and whether it has become a drag.
-    let mut finger: Option<(i32, i32, i32, bool)> = None;
-    // Where and when, until the finger has rested long enough to count as holding.
-    let mut pressed: Option<(i32, i32, Instant)> = None;
-    let mut across = 0;
-    let mut grabbed = false;
-    let mut updated = Instant::now();
-    loop {
-        if redraw {
-            canvas.gradient(look.top, look.bottom);
-            app.draw(&mut Screen {
-                canvas: &mut canvas,
-                fonts,
-                theme: look,
-            });
-            if app.keyboard() {
-                canvas.fill(Rect::new(0, KEYBOARD, WIDTH, keyboard::HEIGHT), look.bottom);
-                let card = (look.card, look.card_alpha);
-                keyboard::draw(&mut canvas, fonts, KEYBOARD, keys.look(), card, look);
-                keys.draw_touched(&mut canvas, fonts, look);
-            }
-            window.show(&canvas)?;
-        }
-        let before = (app.clone(), look);
-        let mut touched = false;
-        let moving = visible && (app.every().is_some() || keys.repeating() || pressed.is_some());
-        let events = if moving {
-            std::thread::sleep(FRAME);
-            window.poll_events()?
-        } else {
-            window.next_events()?
-        };
-        let idle = events.is_empty();
-        for event in events {
-            match event {
-                Event::Visible { visible: now, .. } => {
-                    visible = now;
-                    // It may have been changed while away.
-                    if now {
-                        look = chosen_theme();
-                        touched = true;
-                    }
-                }
-                Event::Restyle { .. } => look = chosen_theme(),
-                Event::Back { .. } => {
-                    if !app.back() {
-                        go_home();
-                    }
-                }
-                Event::Button {
-                    x,
-                    y,
-                    pressed: true,
-                    ..
-                } => {
-                    if app.keyboard() && y >= KEYBOARD as i32 {
-                        if let Some(typed) = keys.press(KEYBOARD, x, y, Instant::now()) {
-                            app.typed(typed, &mut device);
-                        }
-                        touched = true;
-                    } else if app.grab(x, y) {
-                        grabbed = true;
-                    } else {
-                        finger = Some((x, y, y, false));
-                        pressed = Some((x, y, Instant::now()));
-                        across = x;
-                    }
-                }
-                Event::Motion { x, y, .. } => {
-                    if grabbed {
-                        app.slide(x, y, &mut device);
-                    }
-                    if let Some((from_x, from_y, last, dragging)) = &mut finger {
-                        *dragging |= (y - *from_y).abs() > SLOP || (x - *from_x).abs() > SLOP * 4;
-                        if *dragging {
-                            app.drag_across(x - across);
-                            across = x;
-                            app.drag(y - *last);
-                            *last = y;
-                        }
-                    }
-                }
-                Event::Button {
-                    x,
-                    y,
-                    pressed: false,
-                    ..
-                } => {
-                    if std::mem::take(&mut grabbed) {
-                        app.release(x, y, &mut device);
-                    } else if keys.touched() {
-                        keys.release();
-                        touched = true;
-                    } else {
-                        match finger.take() {
-                            Some((.., false)) => app.tap(x, y, &mut device),
-                            Some((from_x, from_y, ..)) => app.swiped(x - from_x, y - from_y),
-                            None => {}
-                        }
-                    }
-                }
-                _ => {}
-            }
-        }
-        match (finger, pressed) {
-            (Some((.., false)), Some((x, y, since))) if since.elapsed() >= HOLD => {
-                pressed = None;
-                if app.hold(x, y, &mut device) {
-                    finger = None;
-                    touched = true;
-                }
-            }
-            (Some((.., false)), _) => {}
-            _ => pressed = None,
-        }
-        if let Some(typed) = keys.repeat(Instant::now()) {
-            app.typed(typed, &mut device);
-        }
-        let due = app.every().is_none_or(|every| updated.elapsed() >= every);
-        if visible && (!idle || due) {
-            app.update(&mut device);
-            updated = Instant::now();
-        }
-        if !app.keyboard() {
-            keys = Keyboard::default();
-        }
-        // A key lighting up or going out is a change of picture too.
-        redraw = touched || before != (app.clone(), look);
+    Session {
+        app,
+        fonts,
+        window,
+        canvas: Canvas::new(WIDTH, HEIGHT),
+        device: Device,
+        look: chosen_theme(),
+        visible: true,
+        keys: Keyboard::default(),
+        finger: None,
+        grabbed: false,
+        updated: Instant::now(),
     }
+    .run()
 }
 
 /// Shows the application until the system ends it.

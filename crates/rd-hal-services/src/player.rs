@@ -181,126 +181,152 @@ fn decoder(sound: &Mutex<Sound>) -> MutexGuard<'_, Sound> {
     sound.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// The thread's own side of playing: the device, and what it last did with it.
+struct Feeder<'a> {
+    shared: &'a Shared,
+    hardware: &'a dyn AudioHal,
+    output: Option<(u32, Box<dyn AudioOut>)>,
+    /// The `changes` it has acted on.
+    seen: u64,
+    /// The level the last piece ended at; nought when the next is to fade in.
+    level: u8,
+}
+
 /// Hands the track to the device, a piece at a time, for ever.
 fn feed(shared: &Shared, hardware: &dyn AudioHal) -> ! {
-    let mut output: Option<(u32, Box<dyn AudioOut>)> = None;
-    let mut seen = 0;
-    // The level the last piece ended at; nought when the next is to fade in.
-    let mut level = 0;
+    let mut feeder = Feeder {
+        shared,
+        hardware,
+        output: None,
+        seen: 0,
+        level: 0,
+    };
     loop {
-        let mut state = shared.lock();
-        while seen == state.changes && !state.track.as_ref().is_some_and(|t| t.playing) {
-            state = shared
+        let state = feeder.wait();
+        if feeder.seen == state.changes {
+            feeder.play_piece(state);
+        } else {
+            feeder.follow(state);
+        }
+    }
+}
+
+impl<'a> Feeder<'a> {
+    /// Sleeps while there is nothing to play and nothing has changed.
+    fn wait(&self) -> MutexGuard<'a, State> {
+        let mut state = self.shared.lock();
+        while self.seen == state.changes && !state.track.as_ref().is_some_and(|t| t.playing) {
+            state = self
+                .shared
                 .changed
                 .wait(state)
                 .unwrap_or_else(PoisonError::into_inner);
         }
-        if seen != state.changes {
-            seen = state.changes;
-            let moves = state.moves;
-            // Paused, with sound going: it fades out from where it has got to.
-            let pausing = state
-                .track
-                .as_ref()
-                .filter(|t| !t.playing && level > 0)
-                .map(|t| (Arc::clone(&t.sound), t.next));
-            drop(state);
-            let from = level;
-            level = 0;
-            if let (Some((sound, next)), Some((_, out))) = (pausing, &mut output) {
-                let samples = decoder(&sound).read(next, FADE, (from, 0));
-                let faded = samples.and_then(|samples| {
-                    out.write(&samples)?;
-                    out.drain()?;
-                    Ok(samples.len() as u64 / 2)
-                });
-                let faded = faded.unwrap_or_else(|e| {
-                    println!("[AUDIO] cannot fade out: {e}");
-                    0
-                });
-                output = None;
-                let mut state = shared.lock();
-                if state.moves == moves {
-                    // All that was handed over has been heard: nothing to go back for.
-                    if let Some(track) = &mut state.track {
-                        track.next = next + faded;
-                    }
-                    state.delay = 0;
-                }
-                state.flushed = seen;
-                shared.flushed.notify_all();
-                continue;
-            }
-            let mut unheard = 0;
-            if let Some((_, out)) = &mut output {
-                // Measured now: sound has gone on since it was last looked at.
-                unheard = out.delay();
-                if let Err(e) = out.stop() {
-                    println!("[AUDIO] cannot stop: {e}");
-                    output = None;
-                }
-            }
-            let mut state = shared.lock();
-            if state.moves == moves {
-                if let Some(track) = &mut state.track {
-                    track.next = track.next.saturating_sub(unheard);
-                }
-                state.delay = 0;
-            }
-            // A device left open keeps the hardware powered.
-            if !state.track.as_ref().is_some_and(|t| t.playing) {
-                output = None;
-            }
-            state.flushed = seen;
-            shared.flushed.notify_all();
-            continue;
-        }
-        let Some(track) = &state.track else {
-            continue;
-        };
-        let (sound, from, volume) = (Arc::clone(&track.sound), track.next, state.volume);
-        let rate = track.rate;
+        state
+    }
+
+    /// Brings the device up to date with a change, and says that it has.
+    fn follow(&mut self, state: MutexGuard<'a, State>) {
+        self.seen = state.changes;
         let moves = state.moves;
+        // Paused, with sound going: it fades out from where it has got to.
+        let pausing = state
+            .track
+            .as_ref()
+            .filter(|t| !t.playing && self.level > 0)
+            .map(|t| (Arc::clone(&t.sound), t.next));
+        drop(state);
+        let from = std::mem::take(&mut self.level);
+        match pausing {
+            Some((sound, next)) if self.output.is_some() => {
+                self.fade_out(&sound, next, from, moves);
+            }
+            _ => self.silence(moves),
+        }
+        self.shared.flushed.notify_all();
+    }
+
+    fn fade_out(&mut self, sound: &Mutex<Sound>, next: u64, from: u8, moves: u64) {
+        let samples = decoder(sound).read(next, FADE, (from, 0));
+        let faded = samples.and_then(|samples| {
+            if let Some((_, out)) = &mut self.output {
+                out.write(&samples)?;
+                out.drain()?;
+            }
+            Ok(samples.len() as u64 / 2)
+        });
+        let faded = faded.unwrap_or_else(|e| {
+            println!("[AUDIO] cannot fade out: {e}");
+            0
+        });
+        self.output = None;
+        let mut state = self.shared.lock();
+        if state.moves == moves {
+            // All that was handed over has been heard: nothing to go back for.
+            if let Some(track) = &mut state.track {
+                track.next = next + faded;
+            }
+            state.delay = 0;
+        }
+        state.flushed = self.seen;
+    }
+
+    /// Drops what waits in the device, and goes back to where the sound had got to.
+    fn silence(&mut self, moves: u64) {
+        let mut unheard = 0;
+        if let Some((_, out)) = &mut self.output {
+            // Measured now: sound has gone on since it was last looked at.
+            unheard = out.delay();
+            if let Err(e) = out.stop() {
+                println!("[AUDIO] cannot stop: {e}");
+                self.output = None;
+            }
+        }
+        let mut state = self.shared.lock();
+        if state.moves == moves {
+            if let Some(track) = &mut state.track {
+                track.next = track.next.saturating_sub(unheard);
+            }
+            state.delay = 0;
+        }
+        // A device left open keeps the hardware powered.
+        if !state.track.as_ref().is_some_and(|t| t.playing) {
+            self.output = None;
+        }
+        state.flushed = self.seen;
+    }
+
+    /// Hands over the next piece of the track.
+    fn play_piece(&mut self, state: MutexGuard<'a, State>) {
+        let Some(track) = &state.track else {
+            return;
+        };
+        let (sound, from, rate) = (Arc::clone(&track.sound), track.next, track.rate);
+        let (volume, moves) = (state.volume, state.moves);
         // Not held while the device takes the sound, which is as long as it plays.
         drop(state);
-        let (fade, most) = if level == 0 {
+        let (fade, most) = if self.level == 0 {
             ((0, volume), FADE)
         } else {
-            ((level, volume), CHUNK)
+            ((self.level, volume), CHUNK)
         };
-        level = volume;
+        self.level = volume;
         let (samples, frames) = {
             let mut sound = decoder(&sound);
             (sound.read(from, most, fade), sound.frames)
         };
-        let played = samples.and_then(|samples| {
-            if samples.is_empty() {
-                if let Some((_, out)) = &mut output {
-                    out.drain()?;
-                }
-                return Ok(0);
-            }
-            if output.as_ref().is_none_or(|(open, _)| *open != rate) {
-                // Closed first: the device can be open once.
-                output = None;
-                output = Some((rate, hardware.open(2, rate)?));
-            }
-            if let Some((_, out)) = &mut output {
-                out.write(&samples)?;
-            }
-            Ok(samples.len() as u64 / 2)
-        });
-        let delay = output.as_ref().map_or(0, |(_, out)| out.delay());
+        let played = samples.and_then(|samples| self.hand_over(rate, &samples));
+        let delay = self.output.as_ref().map_or(0, |(_, out)| out.delay());
 
-        let mut state = shared.lock();
+        let mut state = self.shared.lock();
         // Another position was asked for meanwhile, and this no longer counts.
         if moves != state.moves {
-            continue;
+            return;
         }
         state.delay = delay;
-        let changed = seen != state.changes;
+        let changed = self.seen != state.changes;
         let Some(track) = &mut state.track else {
-            continue;
+            return;
         };
         track.frames = frames;
         match played {
@@ -309,16 +335,36 @@ fn feed(shared: &Shared, hardware: &dyn AudioHal) -> ! {
             Ok(0) => {
                 track.playing = false;
                 state.delay = 0;
-                output = None;
-                level = 0;
+                self.output = None;
+                self.level = 0;
                 println!("[AUDIO] finished");
             }
             Ok(frames) => track.next = from + frames,
             Err(e) => {
                 println!("[AUDIO] cannot play: {e}");
                 track.playing = false;
-                output = None;
+                self.output = None;
             }
         }
+    }
+
+    /// Writes to the device, opening it as needed. Returns how many frames went: none at the
+    /// end of the track, once all of it has been heard.
+    fn hand_over(&mut self, rate: u32, samples: &[i16]) -> io::Result<u64> {
+        if samples.is_empty() {
+            if let Some((_, out)) = &mut self.output {
+                out.drain()?;
+            }
+            return Ok(0);
+        }
+        if self.output.as_ref().is_none_or(|(open, _)| *open != rate) {
+            // Closed first: the device can be open once.
+            self.output = None;
+            self.output = Some((rate, self.hardware.open(2, rate)?));
+        }
+        if let Some((_, out)) = &mut self.output {
+            out.write(samples)?;
+        }
+        Ok(samples.len() as u64 / 2)
     }
 }
