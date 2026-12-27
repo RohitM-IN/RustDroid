@@ -35,6 +35,12 @@ change to `docker/Dockerfile`, run `docker compose build`.
 `scripts/build.sh` uses 8 parallel jobs; override with `-e JOBS=4` on `docker compose run` if
 Docker runs out of memory.
 
+CI runs the host checks and the `restart`, `shutdown` and `persist` boot tests. `hardware` and
+`sdk` are slow and run only for a pull request into `main`, or on request with
+`gh workflow run CI --ref <branch>`.
+
+Work goes into `dev`; `main` takes it through a pull request, which runs everything.
+
 ## Speed
 
 QEMU uses hardware virtualisation (`/dev/kvm`), which Docker Desktop on Windows provides. Without

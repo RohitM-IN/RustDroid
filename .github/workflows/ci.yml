@@ -2,9 +2,18 @@ name: CI
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main, dev]
+    paths-ignore: ['**.md']
   pull_request:
-    branches: [main, develop]
+    branches: [main, dev]
+    paths-ignore: ['**.md']
+  # By hand, to run every boot test.
+  workflow_dispatch:
+
+# A newer push replaces the run of an older one.
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build-and-boot:
@@ -20,4 +29,8 @@ jobs:
           sudo chmod 666 /dev/kvm
       # Linux is already built in this image; see "Prebuilt image" in docs/BUILDING.md.
       - run: docker compose pull
-      - run: docker compose run --rm -T dev bash -c "scripts/test-host.sh && scripts/build.sh && scripts/test-qemu.sh restart && scripts/test-qemu.sh shutdown && scripts/test-qemu.sh persist && scripts/test-qemu.sh hardware && scripts/test-qemu.sh sdk"
+      - run: docker compose run --rm -T dev bash -c "scripts/test-host.sh && scripts/build.sh && scripts/test-qemu.sh restart && scripts/test-qemu.sh shutdown && scripts/test-qemu.sh persist"
+      # Slow: they drive the screens. Run for a pull request into main, or by hand from the Actions
+      # page or with `gh workflow run CI`.
+      - if: github.event_name == 'workflow_dispatch' || github.base_ref == 'main'
+        run: docker compose run --rm -T dev bash -c "scripts/build.sh && scripts/test-qemu.sh hardware && scripts/test-qemu.sh sdk"
