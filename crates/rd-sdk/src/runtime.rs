@@ -16,6 +16,8 @@ use std::time::{Duration, Instant};
 const SLOP: i32 = 16;
 /// Between pictures while something moves or a key is held.
 const FRAME: Duration = Duration::from_millis(16);
+/// How long a finger rests before it is holding.
+const HOLD: Duration = Duration::from_millis(500);
 
 /// What the system can tell an application.
 pub struct Device;
@@ -156,6 +158,8 @@ fn session(app: &mut impl App, fonts: &Fonts) -> Result<Infallible, Error> {
     let mut keys = Keyboard::default();
     // Where the finger landed, where it was last, and whether it has become a drag.
     let mut finger: Option<(i32, i32, i32, bool)> = None;
+    // Where and when, until the finger has rested long enough to count as holding.
+    let mut pressed: Option<(i32, i32, Instant)> = None;
     let mut updated = Instant::now();
     loop {
         if redraw {
@@ -175,7 +179,7 @@ fn session(app: &mut impl App, fonts: &Fonts) -> Result<Infallible, Error> {
         }
         let before = (app.clone(), look);
         let mut touched = false;
-        let moving = visible && (app.every().is_some() || keys.repeating());
+        let moving = visible && (app.every().is_some() || keys.repeating() || pressed.is_some());
         let events = if moving {
             std::thread::sleep(FRAME);
             window.poll_events()?
@@ -212,6 +216,7 @@ fn session(app: &mut impl App, fonts: &Fonts) -> Result<Infallible, Error> {
                         touched = true;
                     } else {
                         finger = Some((x, y, y, false));
+                        pressed = Some((x, y, Instant::now()));
                     }
                 }
                 Event::Motion { x, y, .. } => {
@@ -238,6 +243,17 @@ fn session(app: &mut impl App, fonts: &Fonts) -> Result<Infallible, Error> {
                 }
                 _ => {}
             }
+        }
+        match (finger, pressed) {
+            (Some((.., false)), Some((x, y, since))) if since.elapsed() >= HOLD => {
+                pressed = None;
+                if app.hold(x, y, &mut device) {
+                    finger = None;
+                    touched = true;
+                }
+            }
+            (Some((.., false)), _) => {}
+            _ => pressed = None,
         }
         if let Some(typed) = keys.repeat(Instant::now()) {
             app.typed(typed, &mut device);

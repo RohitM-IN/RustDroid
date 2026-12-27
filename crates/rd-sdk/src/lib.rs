@@ -44,6 +44,11 @@ pub trait App: Clone + PartialEq {
     /// The user tapped at `x`, `y`.
     fn tap(&mut self, _x: i32, _y: i32, _device: &mut Device) {}
 
+    /// A finger rested at `x`, `y`. `true` if that did something, so lifting it is not a tap.
+    fn hold(&mut self, _x: i32, _y: i32, _device: &mut Device) -> bool {
+        false
+    }
+
     /// The user swiped in from a side: leave whatever was last opened. `false` if nothing was,
     /// which takes them home.
     fn back(&mut self) -> bool {

@@ -1,6 +1,6 @@
 //! What an application keeps between runs: named files in the one directory it can write to.
 
-use std::io::{self, Write};
+use std::io::{self, Read, Write};
 use std::path::PathBuf;
 use std::{fs, fs::File};
 
@@ -62,6 +62,81 @@ impl Storage {
         found.is_dir().then_some(Self(path))
     }
 
+    pub fn has(&self, name: &str) -> bool {
+        self.path(name)
+            .is_ok_and(|path| fs::symlink_metadata(path).is_ok())
+    }
+
+    pub fn create_folder(&self, name: &str) -> io::Result<()> {
+        fs::create_dir(self.path(name)?)
+    }
+
+    /// Gives what is called `name` another name, never writing over anything.
+    pub fn rename(&self, name: &str, to: &str) -> io::Result<()> {
+        if self.has(to) {
+            return Err(io::ErrorKind::AlreadyExists.into());
+        }
+        fs::rename(self.path(name)?, self.path(to)?)
+    }
+
+    /// Removes a file, or a folder with everything in it.
+    pub fn remove_all(&self, name: &str) -> io::Result<()> {
+        match self.folder(name) {
+            Some(folder) => fs::remove_dir_all(folder.0),
+            None => self.remove(name),
+        }
+    }
+
+    /// `name`, or with a number added if something here has it already.
+    pub fn free_name(&self, name: &str) -> String {
+        let (stem, extension) = match name.rsplit_once('.') {
+            Some((stem, extension)) if !stem.is_empty() => (stem, format!(".{extension}")),
+            _ => (name, String::new()),
+        };
+        let mut free = name.to_owned();
+        let mut at = 2;
+        while self.has(&free) {
+            free = format!("{stem} {at}{extension}");
+            at += 1;
+        }
+        free
+    }
+
+    /// Copies a file or folder into `to`, which may be another place, writing over nothing.
+    /// Links to folders, and hidden files, are left behind.
+    pub fn copy(&self, name: &str, to: &Self) -> io::Result<()> {
+        let from = self.path(name)?;
+        if to.0.starts_with(&from) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "a folder cannot go inside itself",
+            ));
+        }
+        let target = to.free_name(name);
+        if let Some(folder) = self.folder(name) {
+            to.create_folder(&target)?;
+            let inner = Self(to.path(&target)?);
+            for child in folder.names()? {
+                folder.copy(&child, &inner)?;
+            }
+            return Ok(());
+        }
+        if !fs::metadata(&from)?.is_file() {
+            return Ok(());
+        }
+        // Read and written by hand: the sandbox does not allow the kernel's own copying.
+        let mut source = File::open(from)?;
+        let mut copy = File::create_new(to.path(&target)?)?;
+        let mut part = vec![0; 64 << 10];
+        loop {
+            let read = source.read(&mut part)?;
+            if read == 0 {
+                return copy.sync_all();
+            }
+            copy.write_all(&part[..read])?;
+        }
+    }
+
     /// `stem.extension`, or with a number added so that nothing is written over.
     pub fn unused(&self, stem: &str, extension: &str) -> String {
         let mut name = format!("{stem}.{extension}");
@@ -111,6 +186,19 @@ mod tests {
         for name in ["", ".a", "../a", "a/b"] {
             assert!(storage.write(name, b"").is_err(), "{name}");
         }
+        storage.write("f.txt", b"f").unwrap();
+        let inside = storage.folder("in").unwrap();
+        storage.copy("f.txt", &inside).unwrap();
+        storage.copy("f.txt", &inside).unwrap();
+        assert_eq!(inside.names().unwrap(), ["f 2.txt", "f.txt"]);
+        assert!(storage.copy("in", &inside).is_err());
+        assert!(storage.rename("f.txt", "in").is_err());
+        storage.create_folder("more").unwrap();
+        storage
+            .copy("in", &storage.folder("more").unwrap())
+            .unwrap();
+        storage.remove_all("in").unwrap();
+        assert_eq!(storage.names().unwrap(), ["f.txt", "more"]);
         fs::remove_dir_all(directory).unwrap();
     }
 }

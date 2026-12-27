@@ -1,18 +1,35 @@
-//! Files: the shared folder and the SD card, to look at or delete from, and the system's own
-//! files, to look at.
+//! Files: the shared folder and the SD card, to browse and manage, and the system's own files,
+//! to read and copy from.
 
-use rd_sdk::{
-    App, Canvas, Device, Font, Glyph, HEIGHT, Picture, Rect, Screen, Storage, Theme, WIDTH, wrap,
-};
+mod view;
+
+use rd_sdk::{App, Canvas, Device, HEIGHT, KEYBOARD, Picture, Rect, Screen, Storage, Typed};
+use std::collections::BTreeSet;
 
 const BACK: Rect = Rect::new(36, 56, 96, 96);
-const DELETE: Rect = Rect::new(36, 1240, 648, 100);
-/// Where lists and file contents begin, below the heading.
-const TOP: u32 = 280;
-const ROW: u32 = 120;
-/// A place on the first screen, and the space from one to the next.
-const PLACE: u32 = 168;
-const PLACES: u32 = 192;
+/// The buttons at the top of a folder, and "All" while choosing.
+const SEARCH: Rect = Rect::new(372, 56, 96, 96);
+const SORT: Rect = Rect::new(480, 56, 96, 96);
+const NEW: Rect = Rect::new(588, 56, 96, 96);
+const ALL: Rect = NEW;
+const DELETE: Rect = Rect::new(210, 1240, 300, 100);
+/// Where grids and file contents begin, below the heading.
+const TOP: u32 = 320;
+/// A tile of the grid, and the space from one row of them to the next.
+const TILE: u32 = 312;
+const TALL: u32 = 300;
+const STEP: u32 = 324;
+/// The card summing up what is stored, and the places under it.
+const HERO: Rect = Rect::new(36, 210, 648, 340);
+const SHARED: Rect = Rect::new(36, 630, 312, 270);
+const CARD: Rect = Rect::new(372, 630, 312, 270);
+const SHARED_ALONE: Rect = Rect::new(36, 630, 648, 270);
+const SYSTEM: Rect = Rect::new(36, 924, 648, 150);
+/// The bar of actions at the bottom.
+const BAR: Rect = Rect::new(36, 1216, 648, 128);
+/// The box asking for a name, above the keyboard, and the one asking to delete.
+const ASK: Rect = Rect::new(36, KEYBOARD - 340, 648, 316);
+const SURE: Rect = Rect::new(36, 1028, 648, 316);
 const LINE: u32 = 44;
 const WHITE: u32 = 0xFF_FFFF;
 const DANGER: u32 = 0xE5_484D;
@@ -79,6 +96,49 @@ struct Entry {
     name: String,
     /// `None` for a folder.
     size: Option<u64>,
+    preview: Preview,
+}
+
+/// What a tile shows of its file.
+#[derive(Clone, PartialEq, Default)]
+enum Preview {
+    #[default]
+    None,
+    Picture(Picture),
+    Lines(Vec<String>),
+}
+
+/// How much is stored in the places that can be changed.
+#[derive(Clone, Copy, PartialEq, Default)]
+struct Usage {
+    files: usize,
+    /// Bytes of pictures, of text and of everything else.
+    bytes: [u64; 3],
+}
+
+#[derive(Clone, Copy, PartialEq, Default)]
+enum Sort {
+    #[default]
+    Name,
+    Size,
+    Type,
+}
+
+/// What was copied or cut, until it is pasted.
+#[derive(Clone, PartialEq)]
+struct Clipboard {
+    place: Place,
+    path: Vec<String>,
+    names: Vec<String>,
+    moving: bool,
+}
+
+/// What is being asked before something is done.
+#[derive(Clone, PartialEq)]
+enum Dialog {
+    NewFolder(String),
+    Rename { from: String, to: String },
+    Delete,
 }
 
 #[derive(Clone, PartialEq, Default)]
@@ -89,8 +149,19 @@ struct Files {
     /// The folders gone into, from the place downwards.
     path: Vec<String>,
     entries: Vec<Entry>,
+    usage: Usage,
     open: Option<Open>,
     scroll: u32,
+    /// The names chosen, to act on together.
+    selected: BTreeSet<String>,
+    clipboard: Option<Clipboard>,
+    dialog: Option<Dialog>,
+    /// What is searched for, while searching.
+    query: Option<String>,
+    typing: bool,
+    sort: Sort,
+    /// What the last action came to.
+    note: String,
 }
 
 fn size(bytes: u64) -> String {
@@ -135,15 +206,6 @@ impl Kind {
         }
     }
 
-    fn name(self) -> &'static str {
-        match self {
-            Self::Folder => "Folder",
-            Self::Picture => "Picture",
-            Self::Text => "Text",
-            Self::Other => "File",
-        }
-    }
-
     fn colour(self) -> u32 {
         match self {
             Self::Folder => 0xF0_A030,
@@ -152,62 +214,6 @@ impl Kind {
             Self::Other => 0x6B_7285,
         }
     }
-
-    /// The white symbol on its tile.
-    fn mark(self, canvas: &mut Canvas, tile: Rect) {
-        let (x, y) = (tile.x, tile.y);
-        match self {
-            Self::Folder => folder_mark(canvas, tile, WHITE),
-            Self::Picture => {
-                canvas.glyph(Glyph::Photos, (x + 38, y + 38), 48, WHITE, self.colour())
-            }
-            Self::Text | Self::Other => {
-                canvas.round(Rect::new(x + 22, y + 16, 32, 44), 7.0, WHITE, 255);
-                if matches!(self, Self::Text) {
-                    for line in [28, 36, 44] {
-                        let rule = Rect::new(x + 29, y + line, 18, 4);
-                        canvas.round(rule, 2.0, self.colour(), 255);
-                    }
-                }
-            }
-        }
-    }
-}
-
-/// A folder filling the middle of `area`.
-fn folder_mark(canvas: &mut Canvas, area: Rect, rgb: u32) {
-    let unit = |part: u32| area.width * part / 76;
-    let tab = Rect::new(area.x + unit(16), area.y + unit(20), unit(22), unit(16));
-    canvas.round(tab, unit(6) as f32, rgb, 255);
-    let body = Rect::new(area.x + unit(16), area.y + unit(27), unit(44), unit(30));
-    canvas.round(body, unit(7) as f32, rgb, 255);
-}
-
-/// A raised panel.
-fn surface(canvas: &mut Canvas, area: Rect, theme: Theme) {
-    if theme.is_light() {
-        canvas.shadow(area, 36.0, 24, 22);
-    }
-    canvas.round(area, 36.0, theme.card, theme.card_alpha);
-}
-
-/// Says that a row leads on.
-fn chevron(canvas: &mut Canvas, font: &Font, row: Rect, theme: Theme) {
-    let x = row.x + row.width - 48;
-    let y = (row.y + row.height / 2).saturating_sub(28);
-    canvas.text(font, "\u{203a}", x, y, 44.0, theme.muted);
-}
-
-/// `text`, cut short if it is wider than `width`.
-fn fit(font: &Font, text: &str, width: u32, size: f32) -> String {
-    if font.width(text, size) <= width {
-        return text.to_owned();
-    }
-    let mut kept = text.to_owned();
-    while !kept.is_empty() && font.width(&format!("{kept}\u{2026}"), size) > width {
-        kept.pop();
-    }
-    format!("{kept}\u{2026}")
 }
 
 fn items(count: usize) -> String {
@@ -217,14 +223,68 @@ fn items(count: usize) -> String {
     }
 }
 
+/// A small picture of the file, for its tile.
+fn preview(folder: &Storage, entry: &Entry) -> Preview {
+    let small = match Kind::of(entry) {
+        Kind::Picture => LARGEST,
+        Kind::Text => 64 << 10,
+        Kind::Folder | Kind::Other => return Preview::None,
+    };
+    if entry.size.is_none_or(|bytes| bytes > small) {
+        return Preview::None;
+    }
+    match read(folder, &entry.name) {
+        Contents::Picture(picture) => {
+            let area = Rect::new(0, 0, 256, 148);
+            let mut canvas = Canvas::new(area.width, area.height);
+            canvas.fill(area, WHITE);
+            picture.draw(&mut canvas, area);
+            Preview::Picture(Picture::of(&canvas, area))
+        }
+        Contents::Text(text) => Preview::Lines(
+            text.lines()
+                .take(4)
+                .map(|line| line.chars().take(40).collect())
+                .collect(),
+        ),
+        Contents::Unreadable => Preview::None,
+    }
+}
+
+impl Usage {
+    /// Adds what is in `folder`, and in the folders a little way inside it.
+    fn add(&mut self, folder: &Storage, depth: u8) {
+        for name in folder.names().unwrap_or_default() {
+            if self.files >= 500 {
+                return;
+            }
+            if let Some(inner) = folder.folder(&name) {
+                if depth > 0 {
+                    self.add(&inner, depth - 1);
+                }
+                continue;
+            }
+            let size = folder.size(&name);
+            let entry = Entry {
+                name,
+                size,
+                preview: Preview::None,
+            };
+            let kind = match Kind::of(&entry) {
+                Kind::Picture => 0,
+                Kind::Text => 1,
+                Kind::Folder | Kind::Other => 2,
+            };
+            self.files += 1;
+            self.bytes[kind] += size.unwrap_or(0);
+        }
+    }
+}
+
 impl Files {
     /// The folder being looked at.
     fn folder(&self, device: &Device) -> Option<Storage> {
-        let mut folder = self.place?.storage(device)?;
-        for name in &self.path {
-            folder = folder.folder(name)?;
-        }
-        Some(folder)
+        folder_at(device, self.place?, &self.path)
     }
 
     fn list(&mut self, device: &Device) {
@@ -235,205 +295,291 @@ impl Files {
                 Some((place, names.map_or(0, |names| names.len())))
             })
             .collect();
-        let folder = self.folder(device);
-        self.entries = folder.map_or_else(Vec::new, |folder| {
-            let mut entries: Vec<Entry> = folder
-                .names()
-                .unwrap_or_default()
-                .into_iter()
-                .map(|name| {
-                    let size = match folder.folder(&name) {
-                        Some(_) => None,
-                        None => Some(folder.size(&name).unwrap_or(0)),
-                    };
-                    Entry { name, size }
-                })
-                .collect();
-            // Folders first; each kind is already in order.
-            entries.sort_by_key(|entry| entry.size.is_some());
-            entries
-        });
+        if self.place.is_none() {
+            let mut usage = Usage::default();
+            for &(place, _) in &self.places {
+                if !place.read_only()
+                    && let Some(folder) = place.storage(device)
+                {
+                    usage.add(&folder, 3);
+                }
+            }
+            self.usage = usage;
+        }
+        let Some(folder) = self.folder(device) else {
+            self.entries = Vec::new();
+            return;
+        };
+        let before = std::mem::take(&mut self.entries);
+        for name in folder.names().unwrap_or_default() {
+            let size = match folder.folder(&name) {
+                Some(_) => None,
+                None => Some(folder.size(&name).unwrap_or(0)),
+            };
+            let mut entry = Entry {
+                name,
+                size,
+                preview: Preview::None,
+            };
+            // Read once, not each time the folder is looked at again.
+            entry.preview = before
+                .iter()
+                .find(|old| old.name == entry.name && old.size == entry.size)
+                .map_or_else(|| preview(&folder, &entry), |old| old.preview.clone());
+            self.entries.push(entry);
+        }
+        // Folders first; the names are already in order.
+        match self.sort {
+            Sort::Name => self.entries.sort_by_key(|e| e.size.is_some()),
+            Sort::Size => self
+                .entries
+                .sort_by_key(|e| (e.size.is_some(), std::cmp::Reverse(e.size))),
+            Sort::Type => self.entries.sort_by_key(|e| {
+                let kind = e.name.rsplit_once('.').map(|(_, x)| x.to_lowercase());
+                (e.size.is_some(), kind)
+            }),
+        }
+        self.selected
+            .retain(|name| self.entries.iter().any(|e| &e.name == name));
         self.scroll = self.scroll.min(self.most());
     }
 
-    fn rows(&self) -> usize {
-        match self.place {
-            Some(_) => self.entries.len(),
-            None => self.places.len(),
-        }
-    }
-
-    fn step(&self) -> (u32, u32) {
-        match self.place {
-            Some(_) => (ROW, ROW),
-            None => (PLACE, PLACES),
-        }
-    }
-
     fn most(&self) -> u32 {
-        let (_, step) = self.step();
-        (self.rows() as u32 * step).saturating_sub(HEIGHT - TOP - 80)
+        let rows = self.shown().len().div_ceil(2) as u32;
+        let bar = if self.has_bar() { BAR.height } else { 0 };
+        (rows * STEP + bar).saturating_sub(HEIGHT - TOP - 80)
     }
 
-    /// Where a row is, if any of it shows below the heading.
-    fn row(&self, at: usize) -> Option<Rect> {
-        let (height, step) = self.step();
-        let y = (TOP + at as u32 * step).checked_sub(self.scroll)?;
-        (y + height > TOP && y < HEIGHT).then(|| Rect::new(36, y, WIDTH - 72, height))
+    /// Where a tile is, if any of it shows below the heading.
+    fn cell(&self, at: usize) -> Option<Rect> {
+        let x = 36 + (at % 2) as u32 * (TILE + 24);
+        let y = (TOP + (at / 2) as u32 * STEP).checked_sub(self.scroll)?;
+        (y + TALL > TOP && y < HEIGHT).then(|| Rect::new(x, y, TILE, TALL))
     }
 
-    fn places(&self, screen: &mut Screen<'_>) {
-        let theme = screen.theme;
-        let fonts = screen.fonts;
-        let canvas = &mut *screen.canvas;
-        canvas.text(&fonts.semibold, "Files", 40, 96, 76.0, theme.text);
-        canvas.text(&fonts.regular, "Browse", 44, 196, 30.0, theme.muted);
-        for (at, &(place, count)) in self.places.iter().enumerate() {
-            let Some(area) = self.row(at) else { continue };
-            surface(canvas, area, theme);
-            let (colour, about) = place.look();
-            let tile = Rect::new(area.x + 28, area.y + 32, 104, 104);
-            canvas.round(tile, 32.0, colour, 255);
-            let middle = (tile.x + 52, tile.y + 52);
-            match place {
-                Place::Shared => canvas.glyph(Glyph::Files, middle, 64, WHITE, colour),
-                Place::System => canvas.glyph(Glyph::Settings, middle, 64, WHITE, colour),
-                Place::Card => {
-                    let body = Rect::new(tile.x + 30, tile.y + 22, 44, 60);
-                    canvas.round(body, 10.0, WHITE, 255);
-                    for x in [8, 19, 30] {
-                        let contact = Rect::new(body.x + x, body.y + 8, 6, 16);
-                        canvas.round(contact, 3.0, colour, 255);
-                    }
-                }
-            }
-            let x = area.x + 164;
-            canvas.text(
-                &fonts.semibold,
-                place.name(),
-                x,
-                area.y + 42,
-                36.0,
-                theme.text,
-            );
-            let holds = format!("{} \u{b7} {about}", items(count));
-            canvas.text(&fonts.regular, &holds, x, area.y + 96, 26.0, theme.muted);
-            chevron(canvas, &fonts.regular, area, theme);
+    fn place_area(&self, place: Place) -> Rect {
+        let card = self.places.iter().any(|&(p, _)| p == Place::Card);
+        match place {
+            Place::Shared if card => SHARED,
+            Place::Shared => SHARED_ALONE,
+            Place::Card => CARD,
+            Place::System => SYSTEM,
         }
     }
 
-    /// The list of a folder, drawn apart so that it scrolls away under the heading.
-    fn list_view(&self, screen: &mut Screen<'_>) {
-        let theme = screen.theme;
-        let fonts = screen.fonts;
-        if self.entries.is_empty() {
-            folder_mark(screen.canvas, Rect::new(300, 520, 120, 120), theme.muted);
-            screen.centred("Nothing here yet", 690, 34.0);
+    /// The entries the search leaves, in order.
+    fn shown(&self) -> Vec<usize> {
+        let query = self.query.as_deref().unwrap_or_default().to_lowercase();
+        (0..self.entries.len())
+            .filter(|&at| self.entries[at].name.to_lowercase().contains(&query))
+            .collect()
+    }
+
+    fn entry_at(&self, x: i32, y: i32) -> Option<usize> {
+        if y < TOP as i32 {
+            return None;
+        }
+        (0..)
+            .zip(self.shown())
+            .find(|&(cell, _)| self.cell(cell).is_some_and(|a| a.contains(x, y)))
+            .map(|(_, at)| at)
+    }
+
+    /// A tap on an entry: ticks it while choosing, and otherwise goes into or opens it.
+    fn choose(&mut self, at: usize, device: &Device) {
+        let name = self.entries[at].name.clone();
+        if !self.selected.is_empty() {
+            if !self.selected.remove(&name) {
+                self.selected.insert(name);
+            }
+        } else if self.entries[at].size.is_none() {
+            println!("[FILES] folder {name}");
+            self.path.push(name);
+            self.go_to(self.path.len());
+        } else if let Some(folder) = self.folder(device) {
+            println!("[FILES] opened {name}");
+            self.typing = false;
+            self.open = Some(Open {
+                contents: read(&folder, &name),
+                name,
+                sure: false,
+            });
+        }
+    }
+
+    fn read_only(&self) -> bool {
+        self.place.is_some_and(Place::read_only)
+    }
+
+    fn has_bar(&self) -> bool {
+        !self.selected.is_empty() || (self.clipboard.is_some() && !self.read_only())
+    }
+
+    /// The actions offered at the bottom, and where each is.
+    fn actions(&self) -> Vec<(&'static str, Rect)> {
+        let names: Vec<&str> = if self.selected.is_empty() {
+            match &self.clipboard {
+                Some(_) if !self.read_only() => vec!["Cancel", "Paste here"],
+                _ => Vec::new(),
+            }
+        } else if self.read_only() {
+            vec!["Copy"]
+        } else if self.selected.len() == 1 {
+            vec!["Copy", "Move", "Rename", "Delete"]
+        } else {
+            vec!["Copy", "Move", "Delete"]
+        };
+        let width = BAR.width / names.len().max(1) as u32;
+        (0..)
+            .zip(names)
+            .map(|(at, name)| {
+                let area = Rect::new(BAR.x + at * width, BAR.y, width, BAR.height);
+                (name, area)
+            })
+            .collect()
+    }
+
+    /// The parts of the path that can be gone back to: how deep each is, and its chip.
+    fn crumbs(&self) -> Vec<(usize, String, Rect)> {
+        let Some(place) = self.place else {
+            return Vec::new();
+        };
+        let deep = self.path.len();
+        // The place, the folder above and this one.
+        let mut depths = vec![0];
+        depths.extend((deep.saturating_sub(1)..=deep).filter(|&depth| depth > 0));
+        (0..)
+            .zip(depths)
+            .map(|(at, depth)| {
+                let label = match depth.checked_sub(1) {
+                    None => place.name().to_owned(),
+                    Some(folder) if depth + 1 == deep && depth > 1 => {
+                        format!("\u{2026} {}", self.path[folder])
+                    }
+                    Some(folder) => self.path[folder].clone(),
+                };
+                (depth, label, Rect::new(36 + at * 224, 236, 200, 56))
+            })
+            .collect()
+    }
+
+    /// Shows the folder `depth` steps down from the place.
+    fn go_to(&mut self, depth: usize) {
+        self.path.truncate(depth);
+        self.entries.clear();
+        self.selected.clear();
+        self.query = None;
+        self.typing = false;
+        self.scroll = 0;
+    }
+
+    fn paste(&mut self, device: &Device) {
+        let Some(clipboard) = self.clipboard.take() else {
+            return;
+        };
+        let from = folder_at(device, clipboard.place, &clipboard.path);
+        let (Some(from), Some(to)) = (from, self.folder(device)) else {
+            self.note = "Those files are no longer there".into();
+            return;
+        };
+        let same = self.place == Some(clipboard.place) && self.path == clipboard.path;
+        if clipboard.moving && same {
             return;
         }
-        let mut list = Canvas::new(WIDTH, HEIGHT);
-        list.gradient(theme.top, theme.bottom);
-        let rows = self.entries.len() as u32;
-        if let Some(y) = TOP.checked_sub(self.scroll.min(TOP)) {
-            let height = (rows * ROW).saturating_sub(self.scroll - self.scroll.min(TOP));
-            surface(&mut list, Rect::new(36, y, WIDTH - 72, height), theme);
-        }
-        for (at, entry) in self.entries.iter().enumerate() {
-            let Some(area) = self.row(at) else { continue };
-            let kind = Kind::of(entry);
-            let tile = Rect::new(area.x + 24, area.y + 22, 76, 76);
-            list.round(tile, 24.0, kind.colour(), 255);
-            kind.mark(&mut list, tile);
-            let x = area.x + 128;
-            let name = fit(&fonts.semibold, &entry.name, 420, 30.0);
-            list.text(&fonts.semibold, &name, x, area.y + 26, 30.0, theme.text);
-            let about = entry.size.map_or_else(
-                || "Folder".into(),
-                |bytes| format!("{} \u{b7} {}", size(bytes), kind.name()),
-            );
-            list.text(&fonts.regular, &about, x, area.y + 72, 24.0, theme.muted);
-            if entry.size.is_none() {
-                chevron(&mut list, &fonts.regular, area, theme);
+        let done = clipboard.names.iter().try_for_each(|name| {
+            from.copy(name, &to)?;
+            if clipboard.moving {
+                from.remove_all(name)?;
             }
-            if at + 1 < self.entries.len() {
-                let rule = Rect::new(x, area.y + ROW - 1, area.width - 128, 1);
-                list.round(rule, 0.0, theme.muted, 60);
-            }
-        }
-        screen.canvas.blit(&list, 0, 0, TOP, HEIGHT - 60);
+            Ok::<_, std::io::Error>(())
+        });
+        self.note = match done {
+            Ok(()) if clipboard.moving => format!("Moved {}", items(clipboard.names.len())),
+            Ok(()) => format!("Copied {}", items(clipboard.names.len())),
+            Err(error) => format!("Could not paste: {}", error.kind()),
+        };
     }
 
-    /// The way back, what this is, and a line about it.
-    fn heading(screen: &mut Screen<'_>, title: &str, about: &str) {
-        let theme = screen.theme;
-        let fonts = screen.fonts;
-        screen
-            .canvas
-            .round(BACK, 48.0, theme.card, theme.card_alpha);
-        screen.canvas.chevron_left(BACK, theme.text);
-        let title = fit(&fonts.semibold, title, WIDTH - 80, 48.0);
-        screen
-            .canvas
-            .text(&fonts.semibold, &title, 40, 176, 48.0, theme.text);
-        let about = fit(&fonts.regular, about, WIDTH - 80, 26.0);
-        screen
-            .canvas
-            .text(&fonts.regular, &about, 42, 236, 26.0, theme.muted);
+    fn act(&mut self, action: &str, device: &Device) {
+        let names: Vec<String> = self.selected.iter().cloned().collect();
+        match action {
+            "Copy" | "Move" => {
+                let Some(place) = self.place else {
+                    return;
+                };
+                self.clipboard = Some(Clipboard {
+                    place,
+                    path: self.path.clone(),
+                    names,
+                    moving: action == "Move",
+                });
+                self.selected.clear();
+                self.note = "Open a folder, then paste".into();
+            }
+            "Rename" => {
+                if let Some(from) = names.into_iter().next() {
+                    let to = from.clone();
+                    self.dialog = Some(Dialog::Rename { from, to });
+                    self.typing = true;
+                }
+            }
+            "Delete" => self.dialog = Some(Dialog::Delete),
+            "Paste here" => self.paste(device),
+            "Cancel" => self.clipboard = None,
+            _ => {}
+        }
     }
+
+    /// Does what the dialog asked about.
+    fn confirm(&mut self, device: &Device) {
+        let (Some(dialog), Some(folder)) = (self.dialog.take(), self.folder(device)) else {
+            return;
+        };
+        self.typing = false;
+        let done = match dialog {
+            Dialog::NewFolder(name) => folder.create_folder(name.trim()),
+            Dialog::Rename { from, to } if from != to.trim() => folder.rename(&from, to.trim()),
+            Dialog::Rename { .. } => Ok(()),
+            Dialog::Delete => self
+                .selected
+                .iter()
+                .try_for_each(|name| folder.remove_all(name)),
+        };
+        self.note = match done {
+            Ok(()) => String::new(),
+            Err(error) => format!("Could not do that: {}", error.kind()),
+        };
+        self.selected.clear();
+    }
+
+    fn tap_dialog(&mut self, x: i32, y: i32, device: &Device) {
+        let sheet = if self.dialog == Some(Dialog::Delete) {
+            SURE
+        } else {
+            ASK
+        };
+        let [cancel, done] = view::buttons(sheet);
+        if done.contains(x, y) {
+            self.confirm(device);
+            self.list(device);
+        } else if cancel.contains(x, y) {
+            self.dialog = None;
+            self.typing = false;
+        }
+    }
+}
+
+fn folder_at(device: &Device, place: Place, path: &[String]) -> Option<Storage> {
+    let mut folder = place.storage(device)?;
+    for name in path {
+        folder = folder.folder(name)?;
+    }
+    Some(folder)
 }
 
 impl App for Files {
     fn draw(&self, screen: &mut Screen<'_>) {
-        let theme = screen.theme;
-        let fonts = screen.fonts;
-        let Some(place) = self.place else {
-            self.places(screen);
-            return;
-        };
-        let Some(open) = &self.open else {
-            let title = self.path.last().map_or(place.name(), String::as_str);
-            let mut crumbs = place.name().to_owned();
-            for folder in &self.path {
-                crumbs = format!("{crumbs} \u{203a} {folder}");
-            }
-            let about = format!("{crumbs} \u{b7} {}", items(self.entries.len()));
-            Self::heading(screen, title, &about);
-            self.list_view(screen);
-            return;
-        };
-        let mut about = place.name().to_owned();
-        if place.read_only() {
-            about.push_str(" \u{b7} Read only");
-        }
-        Self::heading(screen, &open.name, &about);
-        let sheet = Rect::new(36, TOP, WIDTH - 72, 920);
-        surface(screen.canvas, sheet, theme);
-        match &open.contents {
-            Contents::Text(text) => {
-                let font = &fonts.regular;
-                let lines = wrap(text, WIDTH - 136, |line| font.width(line, 30.0));
-                let room = ((sheet.height - 64) / LINE) as usize;
-                for (y, line) in (TOP + 36..)
-                    .step_by(LINE as usize)
-                    .zip(lines.iter().take(room))
-                {
-                    screen.canvas.text(font, line, 68, y, 30.0, theme.text);
-                }
-            }
-            Contents::Picture(picture) => picture.draw(screen.canvas, sheet),
-            Contents::Unreadable => screen.centred("No preview for this file", 720, 32.0),
-        }
-        if !place.read_only() {
-            let (label, fill, ink) = if open.sure {
-                ("Tap again to delete", 255, WHITE)
-            } else {
-                ("Delete", 36, DANGER)
-            };
-            screen.canvas.round(DELETE, 50.0, DANGER, fill);
-            let font = &fonts.semibold;
-            let x = (WIDTH - font.width(label, 32.0)) / 2;
-            screen.canvas.text(font, label, x, DELETE.y + 30, 32.0, ink);
-        }
+        view::draw(self, screen);
     }
 
     fn start(&mut self, device: &mut Device) {
@@ -441,68 +587,152 @@ impl App for Files {
     }
 
     fn tap(&mut self, x: i32, y: i32, device: &mut Device) {
+        self.note.clear();
         let Some(place) = self.place else {
-            let tapped =
-                (0..self.places.len()).find(|&at| self.row(at).is_some_and(|a| a.contains(x, y)));
-            if let Some(at) = tapped {
-                self.place = Some(self.places[at].0);
-                self.scroll = 0;
+            let tapped = self
+                .places
+                .iter()
+                .map(|&(place, _)| place)
+                .find(|&place| self.place_area(place).contains(x, y));
+            if let Some(place) = tapped {
+                self.place = Some(place);
+                self.go_to(0);
                 self.list(device);
-                println!("[FILES] place: {}", self.places[at].0.name());
+                println!("[FILES] place: {}", place.name());
             }
             return;
         };
-        if BACK.contains(x, y) {
-            self.back();
-            self.list(device);
+        if self.dialog.is_some() {
+            self.tap_dialog(x, y, device);
             return;
         }
-        let Some(folder) = self.folder(device) else {
-            return;
-        };
         if let Some(open) = &mut self.open {
-            if DELETE.contains(x, y) && !place.read_only() {
+            if BACK.contains(x, y) {
+                self.back();
+            } else if DELETE.contains(x, y) && !place.read_only() {
                 if !open.sure {
                     open.sure = true;
                     return;
                 }
-                if folder.remove(&open.name).is_ok() {
+                let name = open.name.clone();
+                if let Some(folder) = self.folder(device)
+                    && folder.remove(&name).is_ok()
+                {
                     self.open = None;
                     self.list(device);
                     println!("[FILES] deleted: {}", self.entries.len());
                 }
             }
-        } else if y >= TOP as i32
-            && let Some((_, entry)) = (self.entries.iter().enumerate())
-                .find(|&(at, _)| self.row(at).is_some_and(|a| a.contains(x, y)))
-        {
-            let name = entry.name.clone();
-            if entry.size.is_none() {
-                println!("[FILES] folder {name}");
-                self.path.push(name);
-                self.scroll = 0;
-                self.list(device);
-            } else {
-                println!("[FILES] opened {name}");
-                self.open = Some(Open {
-                    contents: read(&folder, &name),
-                    name,
-                    sure: false,
-                });
-            }
+            return;
         }
+        let action = self.actions().into_iter().find(|(_, a)| a.contains(x, y));
+        if let Some((action, _)) = action {
+            self.act(action, device);
+        } else if BACK.contains(x, y) {
+            self.back();
+        } else if !self.selected.is_empty() && ALL.contains(x, y) {
+            let shown = self.shown();
+            self.selected = shown
+                .iter()
+                .map(|&at| self.entries[at].name.clone())
+                .collect();
+        } else if self.selected.is_empty() && SEARCH.contains(x, y) {
+            self.typing = self.query.is_none();
+            self.query = self.query.is_none().then(String::new);
+            self.scroll = 0;
+        } else if self.selected.is_empty() && SORT.contains(x, y) {
+            let (sort, name) = match self.sort {
+                Sort::Name => (Sort::Size, "size"),
+                Sort::Size => (Sort::Type, "type"),
+                Sort::Type => (Sort::Name, "name"),
+            };
+            self.sort = sort;
+            self.note = format!("Sorted by {name}");
+        } else if self.selected.is_empty() && NEW.contains(x, y) && !place.read_only() {
+            self.dialog = Some(Dialog::NewFolder(String::new()));
+            self.typing = true;
+        } else if let Some((depth, ..)) = (self.query.is_none() && self.selected.is_empty())
+            .then(|| self.crumbs().into_iter().find(|c| c.2.contains(x, y)))
+            .flatten()
+        {
+            println!("[FILES] crumb {depth}");
+            self.go_to(depth);
+        } else if let Some(at) = self.entry_at(x, y) {
+            self.choose(at, device);
+        }
+        self.list(device);
+    }
+
+    fn hold(&mut self, x: i32, y: i32, _device: &mut Device) -> bool {
+        if self.place.is_none() || self.open.is_some() || self.dialog.is_some() {
+            return false;
+        }
+        let Some(at) = self.entry_at(x, y) else {
+            return false;
+        };
+        self.typing = false;
+        self.selected.insert(self.entries[at].name.clone());
+        println!("[FILES] selected: {}", self.selected.len());
+        true
     }
 
     fn drag(&mut self, dy: i32) {
-        if self.open.is_none() {
+        if self.place.is_some() && self.open.is_none() && self.dialog.is_none() {
             let to = i64::from(self.scroll) - i64::from(dy);
             self.scroll = to.clamp(0, i64::from(self.most())) as u32;
         }
     }
 
+    fn keyboard(&self) -> bool {
+        self.typing
+    }
+
+    fn typed(&mut self, typed: Typed, device: &mut Device) {
+        let text = match &mut self.dialog {
+            Some(Dialog::NewFolder(name)) => name,
+            Some(Dialog::Rename { to, .. }) => to,
+            _ => match &mut self.query {
+                Some(query) => query,
+                None => return,
+            },
+        };
+        match typed {
+            Typed::Char(c) if text.chars().count() < 60 => text.push(c),
+            Typed::Char(_) => {}
+            Typed::Delete => {
+                text.pop();
+            }
+            Typed::Enter if self.dialog.is_some() => {
+                self.confirm(device);
+                self.list(device);
+            }
+            Typed::Enter => self.typing = false,
+        }
+        self.scroll = 0;
+    }
+
+    /// Leaves whatever was last entered.
     fn back(&mut self) -> bool {
-        let went =
-            self.open.take().is_some() || self.path.pop().is_some() || self.place.take().is_some();
+        let went = if self.dialog.take().is_some() {
+            self.typing = false;
+            true
+        } else if self.open.take().is_some() {
+            true
+        } else if !self.selected.is_empty() {
+            self.selected.clear();
+            true
+        } else if self.query.take().is_some() {
+            self.typing = false;
+            true
+        } else if !self.path.is_empty() {
+            self.go_to(self.path.len() - 1);
+            true
+        } else if self.place.take().is_some() {
+            self.entries.clear();
+            true
+        } else {
+            false
+        };
         self.scroll = 0;
         if went {
             println!("[FILES] back");
