@@ -7,6 +7,8 @@ CONFIG_DRM_BOCHS=y
 CONFIG_INPUT_EVDEV=y
 # The QEMU tablet, an absolute pointer.
 CONFIG_VIRTIO_INPUT=y
+# The serial port on which the system tells the host how the boot went.
+CONFIG_VIRTIO_CONSOLE=y
 # The application sandbox: its own view of files and network, and a system call filter.
 CONFIG_NAMESPACES=y
 CONFIG_NET_NS=y

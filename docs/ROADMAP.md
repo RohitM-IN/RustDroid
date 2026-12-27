@@ -16,9 +16,27 @@ interfaces.
 
 ## Before v0.6
 
-- [ ] All five boot tests pass with the SD card and the new Files (CI on `main`)
-- [ ] JPG and PNG pictures, not only BMP
-- [ ] A data disk large enough to copy big files into the shared folder (now 64 MiB)
+- [x] All five boot tests pass with the SD card and the new Files (CI on `main`)
+- [x] JPG and PNG pictures, not only BMP
+- [x] A data disk large enough to copy big files into the shared folder (now 1 GiB)
+
+## Virtual ROM flashing
+
+After the list above and before v0.6. A new system is installed into the inactive one of two
+slots, booted, and dropped for the old one if it does not come up. It runs in Docker on x86-64;
+ARM64 stays step 2 of v0.6.
+
+| Step | Contents |
+|---|---|
+| 1 | Done: `rd-health` reports a successful boot to the host over `virtio-serial`, once everything has started and stayed up |
+| 2 | A `.rdrom` file: manifest, kernel and initramfs. The manifest holds the SHA-256 of each file and is signed with Ed25519, as packages are |
+| 3 | `rdvm create` and `flash`: two slots, and a device state written atomically |
+| 4 | `rdvm boot` and `rollback`: a new slot is kept only after a successful boot, and dropped after two failed attempts |
+| 5 | The data disk is copied before the first boot of a new slot, so that rollback can restore what the old system can read |
+
+- Flashing keeps the data disk. It overwrites the inactive slot, so after a successful upgrade the
+  next flash replaces the older system, and the running one is what there is to fall back to.
+- Slot selection is done on the host. It tests the workflow, and does not stand for a bootloader.
 
 ## v0.6 plan: simulated hardware
 

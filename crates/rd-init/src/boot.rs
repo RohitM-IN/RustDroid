@@ -3,12 +3,17 @@
 use crate::config::{self, ServiceSpec};
 use crate::supervisor::SERVICE_GROUP;
 use rd_common::{OS_NAME, OS_VERSION};
+use rd_interfaces::boot::{DEVICE, PORT};
 use rd_platform_api::Platform;
 use rd_platform_linux::Linux;
 use signal_hook::consts::{SIGINT, SIGTERM, SIGUSR1, SIGUSR2};
+use std::fs;
+use std::os::unix::fs::symlink;
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::AtomicUsize;
+use std::thread;
+use std::time::Duration;
 
 const SERVICES: &str = "/etc/rustdroid/services";
 /// The first virtio disk.
@@ -78,6 +83,31 @@ pub fn load_services() -> Vec<ServiceSpec> {
 pub fn create_runtime_directory() {
     if let Err(e) = Linux.create_directory("/run/rd", 0, SERVICE_GROUP, 0o1775) {
         println!("[ERROR] Cannot create the runtime directory: {e}");
+    }
+}
+
+/// Links the serial port to the host, if the machine has one, to where `rd-health` looks.
+pub fn link_control_port() {
+    // Ports appear a moment after their device, so a machine that has one is waited for.
+    let has_serial = fs::read_dir("/sys/bus/virtio/drivers/virtio_console").is_ok_and(|bound| {
+        let mut names = bound.flatten().map(|entry| entry.file_name());
+        names.any(|name| name.to_string_lossy().starts_with("virtio"))
+    });
+    for _ in 0..if has_serial { 100 } else { 0 } {
+        let ports = fs::read_dir("/sys/class/virtio-ports")
+            .into_iter()
+            .flatten();
+        let found = ports.flatten().find(|port| {
+            fs::read_to_string(port.path().join("name")).is_ok_and(|name| name.trim() == PORT)
+        });
+        if let Some(port) = found {
+            let node = Path::new("/dev").join(port.file_name());
+            if let Err(e) = symlink(node, DEVICE) {
+                println!("[ERROR] Cannot link the port to the host: {e}");
+            }
+            return;
+        }
+        thread::sleep(Duration::from_millis(10));
     }
 }
 

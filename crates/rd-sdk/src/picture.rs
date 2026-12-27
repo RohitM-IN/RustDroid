@@ -1,10 +1,16 @@
-//! Pictures as files: 24-bit BMP, which other systems open too.
+//! Pictures as files. PNG, JPEG and 24-bit BMP are read; BMP is written.
 
 use rd_ui::{Canvas, Rect};
+use std::io::Cursor;
+use zune_jpeg::JpegDecoder;
+use zune_jpeg::zune_core::colorspace::ColorSpace;
+use zune_jpeg::zune_core::options::DecoderOptions;
 
 const HEADER: usize = 54;
-/// No side of a picture read is longer than this.
+/// No side of a picture kept is longer than this.
 const LONGEST: u32 = 4096;
+/// A PNG or JPEG of more pixels is not decoded: an application has little memory.
+const MOST: u64 = 24_000_000;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Picture {
@@ -59,8 +65,88 @@ impl Picture {
         file
     }
 
-    /// Reads what [`Picture::encode`] writes; `None` for anything else.
+    /// Reads a PNG, a JPEG or what [`Picture::encode`] writes, whatever the file is called;
+    /// `None` for anything else. A side over 4096 pixels is halved until it is not.
     pub fn decode(file: &[u8]) -> Option<Self> {
+        match file {
+            [0x89, b'P', b'N', b'G', ..] => Self::decode_png(file),
+            [0xFF, 0xD8, 0xFF, ..] => Self::decode_jpeg(file),
+            _ => Self::decode_bmp(file),
+        }
+    }
+
+    fn decode_png(file: &[u8]) -> Option<Self> {
+        let limits = png::Limits {
+            bytes: MOST as usize,
+        };
+        let mut decoder = png::Decoder::new_with_limits(Cursor::new(file), limits);
+        // Palettes and fewer or more than eight bits all become eight bits.
+        decoder.set_transformations(png::Transformations::normalize_to_color8());
+        let mut reader = decoder.read_info().ok()?;
+        let (width, height) = reader.info().size();
+        if u64::from(width) * u64::from(height) > MOST {
+            return None;
+        }
+        let mut bytes = vec![0; reader.output_buffer_size()?];
+        let channels = reader.next_frame(&mut bytes).ok()?.color_type.samples();
+        // What shows through is put on white.
+        let over = |colour: u8, alpha: u8| {
+            let (colour, alpha) = (u32::from(colour), u32::from(alpha));
+            (colour * alpha + 255 * (255 - alpha)) / 255
+        };
+        let pixels = bytes.chunks_exact(channels).map(|p| {
+            let (r, g, b, a) = match *p {
+                [grey] => (grey, grey, grey, 255),
+                [grey, a] => (grey, grey, grey, a),
+                [r, g, b] => (r, g, b, 255),
+                [r, g, b, a] => (r, g, b, a),
+                _ => (0, 0, 0, 255),
+            };
+            over(r, a) << 16 | over(g, a) << 8 | over(b, a)
+        });
+        Some(Self::fitted(width, height, pixels.collect()))
+    }
+
+    fn decode_jpeg(file: &[u8]) -> Option<Self> {
+        let options = DecoderOptions::default().jpeg_set_out_colorspace(ColorSpace::RGB);
+        let mut decoder = JpegDecoder::new_with_options(Cursor::new(file), options);
+        decoder.decode_headers().ok()?;
+        let (width, height) = decoder.dimensions()?;
+        if width as u64 * height as u64 > MOST {
+            return None;
+        }
+        let pixels = decoder
+            .decode()
+            .ok()?
+            .chunks_exact(3)
+            .map(|p| u32::from_be_bytes([0, p[0], p[1], p[2]]))
+            .collect();
+        Some(Self::fitted(width as u32, height as u32, pixels))
+    }
+
+    /// The picture, made small enough to keep.
+    fn fitted(width: u32, height: u32, pixels: Vec<u32>) -> Self {
+        let step = width.max(height).div_ceil(LONGEST) as usize;
+        if step <= 1 {
+            return Self {
+                width,
+                height,
+                pixels,
+            };
+        }
+        let kept: Vec<u32> = pixels
+            .chunks(width as usize)
+            .step_by(step)
+            .flat_map(|row| row.iter().step_by(step).copied())
+            .collect();
+        Self {
+            width: width.div_ceil(step as u32),
+            height: height.div_ceil(step as u32),
+            pixels: kept,
+        }
+    }
+
+    fn decode_bmp(file: &[u8]) -> Option<Self> {
         let word = |at: usize| Some(u32::from_le_bytes(file.get(at..at + 4)?.try_into().ok()?));
         let (width, height) = (word(18)?, word(22)?);
         let plain = file.starts_with(b"BM")
@@ -144,5 +230,46 @@ mod tests {
         let mut huge = file.clone();
         huge[18..22].copy_from_slice(&u32::MAX.to_le_bytes());
         assert_eq!(Picture::decode(&huge), None);
+    }
+
+    fn png_of(width: u32, height: u32, colour: png::ColorType, bytes: &[u8]) -> Vec<u8> {
+        let mut file = Vec::new();
+        let mut encoder = png::Encoder::new(&mut file, width, height);
+        encoder.set_color(colour);
+        let mut writer = encoder.write_header().unwrap();
+        writer.write_image_data(bytes).unwrap();
+        writer.finish().unwrap();
+        file
+    }
+
+    #[test]
+    fn a_png_is_read_with_what_shows_through_on_white() {
+        let file = png_of(2, 1, png::ColorType::Rgba, &[10, 20, 30, 255, 0, 0, 0, 0]);
+        let picture = Picture::decode(&file).unwrap();
+        assert_eq!(picture.pixels, [0x000A_141E, 0x00FF_FFFF]);
+        assert_eq!(Picture::decode(&file[..20]), None);
+    }
+
+    #[test]
+    fn a_long_picture_is_made_smaller() {
+        let file = png_of(5000, 2, png::ColorType::Grayscale, &[7; 10_000]);
+        let picture = Picture::decode(&file).unwrap();
+        assert_eq!((picture.width, picture.height), (2500, 1));
+        assert_eq!(picture.pixels.len(), 2500);
+    }
+
+    #[test]
+    fn a_jpeg_is_read() {
+        let mut file = Vec::new();
+        let encoder = jpeg_encoder::Encoder::new(&mut file, 100);
+        let red = [255, 0, 0].repeat(64);
+        encoder
+            .encode(&red, 8, 8, jpeg_encoder::ColorType::Rgb)
+            .unwrap();
+        let picture = Picture::decode(&file).unwrap();
+        assert_eq!((picture.width, picture.height), (8, 8));
+        let pixel = picture.pixels[0];
+        assert!(pixel >> 16 > 250 && pixel & 0xFFFF < 0x0505, "{pixel:06x}");
+        assert_eq!(Picture::decode(&file[..10]), None);
     }
 }

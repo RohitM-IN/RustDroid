@@ -20,7 +20,7 @@ mod linux {
     use rd_hal_linux::{Evdev, Kms};
     use rd_interfaces::manager::Lookup;
     use rd_interfaces::window::{
-        Commit, Create, Destroy, Event, Info, NAME, NextEvents, Placement, Poll, Restyle,
+        Commit, Create, Destroy, Event, Info, NAME, NextEvents, Placement, Poll, Ready, Restyle,
         SetForeground,
     };
     use rd_interfaces::{apps, config, ids, log, network, packages, permissions, storage};
@@ -268,6 +268,12 @@ mod linux {
                     shared.lock().manager.restyle();
                     shared.changed.notify_all();
                     Ok(())
+                }),
+                Ready::ID => dispatch::<Ready>(request, |()| {
+                    if !ids::is_system(owner.uid) {
+                        return Err(CallError::PermissionDenied);
+                    }
+                    Ok(steps(&shared.lock()).iter().all(|step| step.1))
                 }),
                 SetForeground::ID => dispatch::<SetForeground>(request, |uid| {
                     if ![0, ids::APPS].contains(&owner.uid) {

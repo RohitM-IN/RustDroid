@@ -5,7 +5,7 @@ SYSTEM_PROGRAMS=(
     rd-init rd-servicemanager rd-logd rd-configd rd-eventd rd-hello-service rd-storaged rd-netd
     rd-packaged rd-compositor rd-appmanager rd-permissiond rd-sandbox
     rd-launcher rd-bar rd-dialog rd-settings rd-themes
-    rd-probe rd-probe-app
+    rd-probe rd-probe-app rd-health
 )
 # Shipped as packages, and installed at boot: program, then package name.
 BUNDLED_APPS=(rd-sketch:sketch rd-info:info rd-notes:notes rd-calculator:calculator rd-clock:clock rd-files:files)

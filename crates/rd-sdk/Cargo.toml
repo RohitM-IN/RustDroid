@@ -9,6 +9,11 @@ workspace = true
 
 [dependencies]
 rd-ui.workspace = true
+png.workspace = true
+zune-jpeg.workspace = true
+
+[dev-dependencies]
+jpeg-encoder = "0.7"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 rd-common.workspace = true

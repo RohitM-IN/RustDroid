@@ -1,0 +1,5 @@
+name = "rd-health"
+exec = "/usr/bin/rd-health"
+uid = 918
+devices = ["/dev/rd-control"]
+after = ["rd-compositor"]

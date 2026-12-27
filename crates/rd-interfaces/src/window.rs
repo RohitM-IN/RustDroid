@@ -73,7 +73,7 @@ pub enum Event {
 /// The bottom of the screen belongs to the system bar, which covers whatever is there.
 pub const BAR_HEIGHT: u32 = 72;
 
-methods!("rustdroid.window" version 6 {
+methods!("rustdroid.window" version 7 {
     // Screen width and height.
     Info = 0 (()) -> (u32, u32);
     Create = 1 (Placement) -> u32;
@@ -88,4 +88,7 @@ methods!("rustdroid.window" version 6 {
     Poll = 6 (()) -> Vec<Event>;
     // Tells every window that the theme changed. Only a system program may say.
     Restyle = 7 (()) -> ();
+    // Whether everything has started and the home screen and bar are drawn. Only a system
+    // program may ask.
+    Ready = 8 (()) -> bool;
 });

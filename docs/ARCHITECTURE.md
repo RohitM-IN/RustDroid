@@ -45,6 +45,7 @@ QEMU x86-64
             ├── rd-bar             the Home bar, above everything
             ├── rd-permissiond     what each application may see
             ├── rd-dialog          asks the user, above the application
+            ├── rd-health          tells the host whether the boot succeeded
             ├── rd-hello-service   example service
             ├── rd-launcher        home screen
             ├── rd-settings        system information and theme
@@ -69,6 +70,7 @@ Each crate has a `README.md` saying what is in it.
 | `rd-hal` | Hardware traits: display, input, storage, network |
 | `rd-hal-linux` | Linux implementations over sysfs and device files |
 | `rd-hal-services` | Storage and network daemons |
+| `rd-health` | Judges the boot and reports it to the host |
 | `rd-compositor` | Window manager and `rustdroid.window` |
 | `rd-sketch` | Drawing application, shipped as a package |
 | `rd-packaged` | Package service |
@@ -195,7 +197,8 @@ A service that exits is restarted after 1 s, doubling to 30 s while it keeps fai
   windows, read the theme setting, and use what the user has permitted.
 - The root filesystem is in memory; only `/data` (a virtio disk) survives a reboot.
 - Events are polled, and only the latest 256 are kept.
-- Init supervises processes, not health: a hung service is not detected.
+- Init supervises processes, not health: a hung service is not detected. `rd-health` judges only the
+  boot: everything registered, the home screen drawn, and no service gone for a few seconds.
 
 ## Planned subsystems
 

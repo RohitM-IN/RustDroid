@@ -14,9 +14,19 @@ CMDLINE="console=ttyS0 rdinit=/usr/bin/rd-init panic=1"
 
 # The data partition keeps its contents between boots; delete the file to reset it.
 DATA="${RD_DATA_DISK:-dist/rustdroid-data.img}"
+SIZE="${RD_DATA_SIZE:-1G}"
+# Held by QEMU for as long as it runs, so that a disk in use is not resized.
+exec 8>"$DATA.lock"
+flock -n 8 || { echo "[FAIL] Another VM is using $DATA"; exit 1; }
 if [[ ! -f $DATA ]]; then
-    truncate -s 64M "$DATA"
+    truncate -s "$SIZE" "$DATA"
     mkfs.ext4 -q -F "$DATA"
+elif (($(stat -c %s "$DATA") < $(numfmt --from=iec "$SIZE"))); then
+    echo "[DATA] Growing $DATA to $SIZE"
+    # resize2fs wants a checked file system; 1 means that errors were put right.
+    e2fsck -f -p "$DATA" >/dev/null || (($? == 1))
+    truncate -s "$SIZE" "$DATA"
+    resize2fs "$DATA" >/dev/null 2>&1
 fi
 
 # A FAT disk standing in for an SD card, kept up to date with dist/sdcard/ (or `RD_SD_FILES`)
@@ -40,6 +50,9 @@ if [[ $CARD != none ]]; then
     CARD_DRIVE=(-drive "file=$CARD,if=virtio,format=raw")
 fi
 
+# What the system reports to the host, such as that the boot succeeded. Written afresh each boot.
+CONTROL="${RD_CONTROL:-dist/rustdroid-control.log}"
+
 SCREEN=(-display none)
 # Listens on every interface of the container; publish the port to localhost only.
 [[ -n ${RD_VNC:-} ]] && SCREEN+=(-vnc 0.0.0.0:0)
@@ -56,5 +69,7 @@ exec qemu-system-x86_64 -machine q35 -accel kvm -accel tcg -cpu max -smp 2 -m 10
     -kernel "$KERNEL" -initrd "$INITRAMFS" -append "$CMDLINE" \
     -drive "file=$DATA,if=virtio,format=raw" ${CARD_DRIVE[@]+"${CARD_DRIVE[@]}"} \
     -device virtio-tablet-pci \
+    -device virtio-serial-pci -chardev "file,id=control,path=$CONTROL" \
+    -device virtserialport,chardev=control,name=org.rustdroid.control \
     -vga none -device VGA,edid=on,xres=720,yres=1440 -nic user,model=virtio-net-pci,restrict=on \
     "${SCREEN[@]}" -serial stdio -monitor none -no-reboot

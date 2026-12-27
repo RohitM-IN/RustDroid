@@ -44,6 +44,7 @@ pub fn run() -> ! {
     boot::banner();
     let requested = boot::catch_signals();
     boot::mount_filesystems();
+    boot::link_control_port();
     let services = boot::load_services();
     boot::create_runtime_directory();
 

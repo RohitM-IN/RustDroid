@@ -25,6 +25,9 @@ Prefix each with `docker compose run --rm dev`.
 | `scripts/app.sh DIR [run]` | Builds and packs an application, and boots with it ([PACKAGES.md](PACKAGES.md#writing-one)) |
 | `scripts/test-qemu.sh soak` | 10 min stability test |
 
+The data disk, `dist/rustdroid-data.img`, is 1 GiB; `RD_DATA_SIZE` names another size. It keeps its
+contents between boots, and an older, smaller one is grown in place. Delete it to start afresh.
+
 `scripts/qemu.sh` also gives the machine an SD card, `dist/rustdroid-sdcard.img` (FAT). Before
 each boot it is synced with `dist/sdcard/`: what is new or changed on either side is copied to the
 other, and a file changed on both is kept twice. Deletions are not synced, and hidden files stay

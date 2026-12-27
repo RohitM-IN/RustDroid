@@ -15,6 +15,7 @@ case $MODE in
     *) echo "usage: $0 [restart|shutdown|persist|hardware|sdk|soak]"; exit 2 ;;
 esac
 LOG="dist/qemu-$MODE.log"
+export RD_CONTROL="dist/qemu-$MODE.control"
 
 # Each test starts from an empty data partition of its own.
 export RD_DATA_DISK="dist/test-$MODE.img"
@@ -66,6 +67,12 @@ fi
 (($(count "[BOOT] SD card mounted") == 1)) || fail "SD card not mounted"
 (($(count "uid 901)") >= 1)) || fail "services not unprivileged"
 
+# These run long enough for the boot to be judged; the others power off first.
+if [[ $MODE == restart || $MODE == hardware || $MODE == sdk || $MODE == soak ]]; then
+    (($(count "[BOOT] Successful") == 1)) || fail "the boot did not succeed"
+    grep -Fq '"event":"boot_success"' "$RD_CONTROL" || fail "the host was not told"
+fi
+
 # Every service of the image; each has a file named after it.
 mapfile -t SERVICES < <(cd board/qemu-x86_64/rootfs-overlay/etc/rustdroid/services && ls *.toml | sed 's/\.toml$//')
 case $MODE in
@@ -100,5 +107,5 @@ case $MODE in
         ;;
 esac
 # The disks were only for this run; after a failure they are left to look at.
-rm -f "$RD_DATA_DISK" "$RD_SD_DISK" "$RD_SD_DISK".{lock,sync.json}
+rm -f "$RD_DATA_DISK"{,.lock} "$RD_SD_DISK" "$RD_SD_DISK".{lock,sync.json}
 echo "[PASS] $MODE"

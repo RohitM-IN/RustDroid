@@ -21,6 +21,7 @@ macro_rules! methods {
 }
 
 pub mod apps;
+pub mod boot;
 pub mod config;
 pub mod events;
 pub mod hello;
