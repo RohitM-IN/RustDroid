@@ -35,4 +35,5 @@ pub mod network;
 pub mod packages;
 pub mod permissions;
 pub mod storage;
+pub mod time;
 pub mod window;

@@ -34,7 +34,7 @@ QEMU x86-64
     └── initramfs
         └── rd-init (PID 1)        mounts filesystems, supervises, shuts down
             ├── rd-servicemanager  maps service names to sockets
-            ├── rd-logd            console log, stamped with the caller
+            ├── rd-logd            logs and crashes, stamped with the caller
             ├── rd-configd         key/value system configuration
             ├── rd-eventd          publish and poll events
             ├── rd-compositor      owns screen and input; windows
@@ -47,6 +47,7 @@ QEMU x86-64
             ├── rd-dialog          asks the user, above the application
             ├── rd-health          tells the host whether the boot succeeded
             ├── rd-indexd            indexes the shared folder and SD card
+            ├── rd-timed             opens applications at the times they asked for
             ├── rd-audiod          plays sound files
             ├── rd-hello-service   example service
             ├── rd-launcher        home screen
@@ -83,6 +84,7 @@ Each crate has a `README.md` saying what is in it.
 | `rd-info` | Device info, an application that needs permissions |
 | `rd-music` | Music player, shipped as a package |
 | `rd-indexd` | Index of the shared files, kept up to date with inotify |
+| `rd-timed` | Alarms: opens an application at the time it asked for, even if it was stopped |
 | `rd-package` | Application package format and `rd-pack` ([PACKAGES.md](PACKAGES.md)) |
 | `rd-rom` | The `.rdrom` format and `rd-rom` |
 | `rd-vm` | Virtual devices with two system slots, and `rdvm` |
@@ -176,6 +178,16 @@ own. Layout, drawing and search follow from that. A page reads nothing until it 
 dropped when left, only rows on screen are drawn, and each is kept once drawn. Search reads every
 page once, when it is opened.
 Sketch ships as a package that `rd-packaged` installs at boot.
+
+## Logs and crashes
+
+`rd-logd` prints each record and keeps it, with the time and the caller the kernel reports, in
+`/data/rd-logd`: 512 KiB of logs and, apart from them, 128 KiB of crashes, the oldest going first.
+Without a data partition they are kept in memory until the restart. Init reports each service that
+ends, and each application that ends badly without being told to, from a thread of its own, so it
+never waits for the log. A user's records are limited to 100 at once and then 5 a second, and one
+program's crashes to 8 at once and then one in ten minutes. System services may read them in pages,
+newest first; applications may not. What programs print themselves is not kept.
 
 ## Services
 

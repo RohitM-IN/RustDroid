@@ -2,6 +2,7 @@
 
 use crate::boot;
 use crate::control::{self, Call};
+use crate::report;
 use crate::supervisor::Supervisor;
 use rd_common::OS_NAME;
 use rd_platform_api::{Platform, PowerAction};
@@ -65,6 +66,7 @@ pub fn run() -> ! {
     println!("[BOOT] Starting {} system services", services.len());
     let mut supervisor = Supervisor::new(Linux, services, Instant::now());
     supervisor.tick(Instant::now());
+    let crashes = report::start();
     println!("\n[READY] {OS_NAME} is operational\n");
 
     // PID 1 must never return: the kernel panics if it does.
@@ -72,6 +74,10 @@ pub fn run() -> ! {
         let action = match requested.swap(0, Ordering::SeqCst) as i32 {
             0 => {
                 supervise(&mut supervisor, calls.as_ref());
+                for crash in supervisor.take_crashes() {
+                    // Dropped if the log service is far behind: init waits for no one.
+                    let _ = crashes.try_send(crash);
+                }
                 continue;
             }
             SIGUSR1 => PowerAction::Halt,

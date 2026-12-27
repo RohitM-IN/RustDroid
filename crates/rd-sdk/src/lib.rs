@@ -202,6 +202,8 @@ pub enum Access {
 }
 
 #[cfg(target_os = "linux")]
+mod alarms;
+#[cfg(target_os = "linux")]
 mod audio;
 #[cfg(target_os = "linux")]
 mod index;
@@ -254,6 +256,22 @@ mod elsewhere {
 
         pub fn system(&mut self) -> crate::System {
             crate::System::default()
+        }
+
+        pub fn set_alarm(&mut self, _id: u32, _at: std::time::SystemTime) -> bool {
+            false
+        }
+
+        pub fn cancel_alarm(&mut self, _id: u32) -> bool {
+            false
+        }
+
+        pub fn alarms(&mut self) -> Option<Vec<(u32, std::time::SystemTime)>> {
+            None
+        }
+
+        pub fn fired_alarms(&mut self) -> Vec<u32> {
+            Vec::new()
         }
 
         pub fn play(&mut self, _path: &std::path::Path, _title: &str) -> bool {

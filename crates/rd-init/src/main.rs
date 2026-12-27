@@ -9,6 +9,8 @@ mod config;
 #[cfg(target_os = "linux")]
 mod control;
 #[cfg(target_os = "linux")]
+mod report;
+#[cfg(target_os = "linux")]
 mod run;
 mod supervisor;
 

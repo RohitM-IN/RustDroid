@@ -2,8 +2,8 @@
 
 #![cfg(target_os = "linux")]
 
-use rd_ipc_core::{CallError, MAX_PAYLOAD_LEN, Request};
-use rd_ipc_local::{Client, ClientError, Limits, Peer, Server};
+use rd_ipc_core::{CallError, MAX_PAYLOAD_LEN, Method, Request, encode_body};
+use rd_ipc_local::{Changes, Client, ClientError, Limits, Peer, Server};
 use std::io::{ErrorKind, Read, Write};
 use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
@@ -234,4 +234,50 @@ fn a_shared_buffer_reaches_another_process() {
         .status()
         .unwrap();
     assert!(status.success());
+}
+
+struct Watch;
+
+impl Method for Watch {
+    const INTERFACE: &'static str = "test";
+    const VERSION: u16 = 1;
+    const ID: u16 = 9;
+    type Args = ();
+    type Reply = u64;
+}
+
+#[test]
+fn subscribers_are_told_of_changes_and_refused_ones_are_not() {
+    let changes = Changes::new(1);
+    let serve = |name: &str, allow: bool| {
+        let path = socket_path(name);
+        let server = Server::bind(&path, 0o600, Limits::default()).unwrap();
+        let server = server.announce::<Watch>(changes.clone());
+        thread::spawn(move || {
+            server.serve(move |_, _| match allow {
+                true => Ok(encode_body(&0u64).unwrap()),
+                false => Err(CallError::PermissionDenied),
+            })
+        });
+        Client::connect(&path, TIMEOUT).unwrap()
+    };
+
+    let mut subscription = serve("watch", true).subscribe::<Watch>().unwrap();
+    assert_eq!(subscription.version(), 1);
+    assert!(!subscription.changed().unwrap());
+
+    changes.set(5);
+    assert_eq!(subscription.wait().unwrap(), 5);
+    // Changes missed in between are not queued for: the latest is what matters.
+    changes.changed();
+    changes.changed();
+    while subscription.version() != 7 {
+        subscription.wait().unwrap();
+    }
+
+    let refused = serve("refused", false).subscribe::<Watch>();
+    assert!(matches!(
+        refused,
+        Err(ClientError::Call(CallError::PermissionDenied))
+    ));
 }

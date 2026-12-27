@@ -2,7 +2,7 @@
 
 #[cfg(target_os = "linux")]
 fn main() {
-    use rd_interfaces::log::Level;
+    use rd_interfaces::log::{Kind, Level, Read};
     use rd_interfaces::{audio, config, events, hello, network, packages, storage, window};
     use rd_service::{Error, connect, log};
     use std::fs::File;
@@ -81,7 +81,28 @@ fn main() {
         let previous = client.invoke::<config::Get>(&"boot.count".into())?;
         let count = previous.and_then(|v| v.parse::<u64>().ok()).unwrap_or(0) + 1;
         client.invoke::<config::Set>(&("boot.count".into(), count.to_string()))?;
+        log(Level::Info, &format!("boot {count} counted"));
+        if count > 1 {
+            let kept = logged(&format!("boot {} counted", count - 1))?;
+            println!("[PROBE] log of the boot before kept: {kept}");
+        }
         Ok(count)
+    }
+
+    /// Whether the log service still has a record saying `message`.
+    fn logged(message: &str) -> Result<bool, Error> {
+        let mut records = connect(rd_interfaces::log::NAME)?;
+        let mut before = None;
+        loop {
+            let page = records.invoke::<Read>(&(Kind::Log, before))?;
+            let Some(oldest) = page.last() else {
+                return Ok(false);
+            };
+            if page.iter().any(|record| record.message == message) {
+                return Ok(true);
+            }
+            before = Some(oldest.sequence);
+        }
     }
 
     fn install_test() -> Result<(), Error> {

@@ -49,7 +49,9 @@ ARM64 is the last step of v0.6.
 
 ## Before v0.6: push messages and alarms
 
-Steps 1 and 2 of the v0.7 plan, brought forward because the Clock timer is lost today.
+Done: steps 1 and 2 of the v0.7 plan, brought forward because the Clock timer was lost, and logs
+and crash records that are kept across restarts. Push messages are used for the file index and
+settings so far.
 
 ## v0.6 plan: simulated hardware
 
@@ -71,7 +73,8 @@ Most features rest on services applications never see. Each is built before the 
 that needs it, in this order. Those in a group depend on the groups above.
 
 Running today: supervision, service manager, log, configuration, events, compositor, packages,
-application manager, permissions, storage and network information, audio, file index, boot health.
+application manager, permissions, storage and network information, audio, file index, boot health,
+push delivery, alarms, kept logs and crash records.
 
 | Group | Service | Does | Needed by |
 |---|---|---|---|
@@ -108,8 +111,8 @@ Rules for every such service:
 
 | Step | Contents | As in Android |
 |---|---|---|
-| 1 | Before v0.6: messages pushed from services to applications, replacing polling | Broadcasts, content observers |
-| 2 | Before v0.6: alarms and timers that ring although the application is stopped. Fixes Clock, whose timer is lost after five minutes in the background | `AlarmManager` |
+| 1 | Done: messages pushed from services to applications, replacing polling | Broadcasts, content observers |
+| 2 | Done: alarms and timers that ring although the application is stopped. Fixes Clock, whose timer is lost after five minutes in the background | `AlarmManager` |
 | 3 | Notifications, which the user can turn off for each application | `NotificationManager` |
 | 4 | An application saves its state on leaving, and is given it on return | Saved instance state |
 | 5 | Media library on the file index: track details and thumbnails | `MediaStore` |

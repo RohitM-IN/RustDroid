@@ -92,9 +92,8 @@ pub struct Music {
     pub inside: Option<PathBuf>,
     /// How many tracks have had their length asked for.
     probed: usize,
-    /// The version of the index the tracks are from, and when it was last asked about.
+    /// The version of the index the tracks are from.
     version: Option<u64>,
-    consulted: Option<Instant>,
     pub heard: Playback,
     /// The last track asked for could not be played.
     pub refused: bool,
@@ -553,13 +552,7 @@ impl App for Music {
         if let Some(by) = self.swipe.take() {
             self.skip(by, device);
         }
-        if self
-            .consulted
-            .is_none_or(|at| now >= at + Duration::from_secs(1))
-        {
-            self.consulted = Some(now);
-            self.consult(device);
-        }
+        self.consult(device);
         // One at a time, so that the screen is not kept waiting.
         if let Some(track) = self.tracks.get_mut(self.probed) {
             if track.ms == 0 {

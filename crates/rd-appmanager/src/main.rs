@@ -19,7 +19,7 @@ mod linux {
         system_uid,
     };
     use rd_interfaces::window::SetForeground;
-    use rd_interfaces::{init, packages, window};
+    use rd_interfaces::{init, packages, time, window};
     use rd_ipc_core::{CallError, Method, dispatch};
     use rd_ipc_local::Client;
     use rd_service::{Error, connect, runtime_dir};
@@ -58,6 +58,15 @@ mod linux {
     fn show(apps: &Apps) -> Result<(), Error> {
         connect(window::NAME)?.invoke::<SetForeground>(&apps.foreground_uid())?;
         Ok(())
+    }
+
+    /// So that a force stopped application is not opened again by itself.
+    fn cancel_alarms(id: &str) {
+        let cancelled =
+            connect(time::NAME).and_then(|mut t| Ok(t.invoke::<time::CancelAll>(&id.to_owned())?));
+        if let Err(error) = cancelled {
+            println!("[APPS] cannot cancel the alarms of {id}: {error}");
+        }
     }
 
     fn open(apps: &mut Apps, id: &str) -> Result<(), Error> {
@@ -152,6 +161,7 @@ mod linux {
                     init_process()
                         .and_then(|mut i| Ok(i.invoke::<init::Stop>(&id)?))
                         .map_err(failed)?;
+                    cancel_alarms(&id);
                     println!("[APPS] stopped {id}");
                     Ok(())
                 }),

@@ -3,12 +3,14 @@
 
 mod config;
 mod events;
+mod limit;
 mod log;
 mod registry;
 
 pub use config::Config;
 pub use events::{EVENTS_PER_REPLY, Events, MAX_EVENT_PAYLOAD};
-pub use log::sanitize;
+pub use limit::Limiter;
+pub use log::{Journal, sanitize};
 pub use registry::{Registry, may_register};
 
 use rd_interfaces::ids;

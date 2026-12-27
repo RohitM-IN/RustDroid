@@ -16,4 +16,6 @@ pub const SETTINGS_ROUTE: &str = "settings.route";
 methods!("rustdroid.config" version 1 {
     Get = 0 (String) -> Option<String>;
     Set = 1 ((String, String)) -> ();
+    // Subscribes to a version that differs after anything is set.
+    Watch = 2 (()) -> u64;
 });

@@ -111,6 +111,7 @@ case $MODE in
         ;;
     persist)
         (($(count "[PROBE] boot.count = 2") == 1)) || fail "configuration was not kept"
+    (($(count "[PROBE] log of the boot before kept: true") == 1)) || fail "logs were not kept"
         (($(count "[PROBE] packages: kept version 1 as uid 10107") == 1)) || fail "package was not kept"
         (($(count "[PROBE] packages: updated to 2, downgrade refused true, stranger refused true, 0 left") == 1)) ||
             fail "package update or removal"

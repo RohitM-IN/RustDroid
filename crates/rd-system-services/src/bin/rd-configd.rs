@@ -2,11 +2,12 @@
 
 #[cfg(target_os = "linux")]
 fn main() -> std::io::Result<()> {
-    use rd_interfaces::config::{Get, NAME, Set, THEME, TIME_OFFSET};
+    use rd_interfaces::config::{Get, NAME, Set, THEME, TIME_OFFSET, Watch};
     use rd_ipc_core::{CallError, Method, dispatch};
     use rd_service::is_system;
     use rd_system_services::{Config, require_system};
     use std::sync::Mutex;
+    use std::time::{SystemTime, UNIX_EPOCH};
 
     let path = "/etc/rustdroid/system.conf";
     let config = match std::fs::read_to_string(path) {
@@ -35,7 +36,11 @@ fn main() -> std::io::Result<()> {
     let state = Mutex::new((config, changes));
     let own_uid = nix::unistd::getuid().as_raw();
 
-    rd_service::publish_to_apps(NAME, move |peer, request, _| {
+    let started = SystemTime::now().duration_since(UNIX_EPOCH);
+    let announced = rd_service::Changes::new(started.map_or(0, |age| age.as_nanos() as u64));
+    let told = announced.clone();
+
+    rd_service::publish_watched::<Watch, _>(NAME, announced, move |peer, request, _| {
         let mut state = state
             .lock()
             .map_err(|_| CallError::Failed("poisoned".into()))?;
@@ -49,8 +54,11 @@ fn main() -> std::io::Result<()> {
                     replace_file(path, &changes.serialize())
                         .map_err(|e| CallError::Failed(format!("not saved: {e}")))?;
                 }
+                told.changed();
                 Ok(())
             }),
+            // Says only that something changed, which tells nothing.
+            Watch::ID => dispatch::<Watch>(request, |()| Ok(told.version())),
             _ => dispatch::<Get>(request, |key| {
                 if !is_system(peer.uid) && key != THEME && key != TIME_OFFSET {
                     return Err(CallError::PermissionDenied);

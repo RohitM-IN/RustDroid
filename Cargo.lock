@@ -751,6 +751,7 @@ dependencies = [
  "rd-ipc-local",
  "rd-platform-api",
  "rd-platform-linux",
+ "rd-service",
  "serde",
  "signal-hook",
  "toml",
@@ -1019,6 +1020,15 @@ dependencies = [
  "rd-launcher",
  "rd-service",
  "rd-ui",
+]
+
+[[package]]
+name = "rd-timed"
+version = "0.5.0"
+dependencies = [
+ "rd-interfaces",
+ "rd-ipc-core",
+ "rd-service",
 ]
 
 [[package]]

@@ -12,7 +12,7 @@ its drivers, firmware, and probably a browser engine.
 | Feature | Status |
 |---|---|
 | Boot, supervision, orderly shutdown | Done |
-| Services and messages between processes | Partly: applications must ask, nothing is pushed yet (0.6) |
+| Services and messages between processes | Partly: the file index and settings push changes; the rest are asked |
 | Settings and configuration | Partly: few settings |
 | Updates with two system slots and rollback | Partly: in the virtual machine only; real device 0.10 |
 | Verified boot | 0.10 |
@@ -30,7 +30,7 @@ its drivers, firmware, and probably a browser engine.
 | Permissions, asked when first used | Partly: network list and storage figures only |
 | A user and a sandbox for each application | Done |
 | Intents, share and "Open with" | 0.7 and 0.9 |
-| Alarms | 0.6 |
+| Alarms | Done: they ring although the application is stopped |
 | Background work, wake locks | 0.7 |
 | Notifications | 0.7 |
 | SDK for developers | Partly: native Rust only, few controls |
@@ -86,7 +86,7 @@ its drivers, firmware, and probably a browser engine.
 | Lock screen, encrypted data | 0.10 |
 | SELinux-like policy | Not scheduled |
 | Backup, restore, factory reset | 0.9 |
-| Developer tool like `adb`, logs, crash reports | 0.9 |
+| Developer tool like `adb`, logs, crash reports | Partly: logs and crashes are kept; no tool to read them (0.9) |
 | Accessibility | 1.0 |
 | Other languages, scripts and input methods | 1.0 |
 | Several users, work profile | Not scheduled |

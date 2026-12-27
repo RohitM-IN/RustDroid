@@ -1,0 +1,5 @@
+name = "rd-timed"
+exec = "/usr/bin/rd-timed"
+uid = 921
+data = true
+after = ["rd-packaged", "rd-appmanager"]

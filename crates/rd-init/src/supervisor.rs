@@ -1,8 +1,9 @@
 //! Keeps services running and stops them on shutdown.
 
 use crate::config::ServiceSpec;
-use rd_platform_api::{Launch, Platform};
-use std::collections::BTreeMap;
+use rd_interfaces::log::Exit;
+use rd_platform_api::{ChildExit, ExitReason, Launch, Platform};
+use std::collections::{BTreeMap, BTreeSet};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -36,8 +37,12 @@ struct Service {
 pub struct Supervisor<P> {
     platform: P,
     services: Vec<Service>,
-    /// Running applications by ID. Unlike services, they are not restarted.
-    apps: BTreeMap<String, u32>,
+    /// Running applications by ID, as process and user. Unlike services, they are not restarted.
+    apps: BTreeMap<String, (u32, u32)>,
+    /// Applications told to stop, whose end is therefore no crash.
+    stopped: BTreeSet<u32>,
+    /// What ended when it should not have, until taken.
+    crashes: Vec<Exit>,
 }
 
 impl<P: Platform> Supervisor<P> {
@@ -55,6 +60,8 @@ impl<P: Platform> Supervisor<P> {
             platform,
             services,
             apps: BTreeMap::new(),
+            stopped: BTreeSet::new(),
+            crashes: Vec::new(),
         }
     }
 
@@ -67,14 +74,7 @@ impl<P: Platform> Supervisor<P> {
     /// Notices what has ended. A service is scheduled to start again; an application is not.
     fn record_exits(&mut self, now: Instant) {
         for exit in self.platform.reap() {
-            let before = self.apps.len();
-            self.apps.retain(|id, &mut pid| {
-                if pid == exit.pid {
-                    println!("[SUPERVISOR] {id} exited ({:?})", exit.reason);
-                }
-                pid != exit.pid
-            });
-            if self.apps.len() != before {
+            if self.record_app_exit(exit) {
                 continue;
             }
             // Anything not found here is an adopted orphan; reaping it was enough.
@@ -90,8 +90,30 @@ impl<P: Platform> Supervisor<P> {
             {
                 service.failures = 0;
             }
+            // A service is never meant to end, whatever it says on the way out.
+            self.crashes
+                .push(crash(&service.spec.name, service.spec.uid, exit));
             schedule(service, &format!("exited ({:?})", exit.reason), now);
         }
+    }
+
+    /// Forgets an application that has ended. Says whether it was one.
+    fn record_app_exit(&mut self, exit: ChildExit) -> bool {
+        let ended = self.apps.iter().find(|(_, app)| app.0 == exit.pid);
+        let Some((id, uid)) = ended.map(|(id, app)| (id.clone(), app.1)) else {
+            return false;
+        };
+        self.apps.remove(&id);
+        println!("[SUPERVISOR] {id} exited ({:?})", exit.reason);
+        if !self.stopped.remove(&exit.pid) && exit.reason != ExitReason::Code(0) {
+            self.crashes.push(crash(&id, uid, exit));
+        }
+        true
+    }
+
+    /// The crashes seen since the last call.
+    pub fn take_crashes(&mut self) -> Vec<Exit> {
+        std::mem::take(&mut self.crashes)
     }
 
     /// Starts every service whose time to start has come.
@@ -145,7 +167,7 @@ impl<P: Platform> Supervisor<P> {
             };
             let pid = self.platform.spawn(&launch)?;
             println!("[SUPERVISOR] Started {id} (PID {pid}, uid {uid})");
-            self.apps.insert(id.into(), pid);
+            self.apps.insert(id.into(), (pid, uid));
         }
         Ok(())
     }
@@ -153,7 +175,11 @@ impl<P: Platform> Supervisor<P> {
     /// Ends an application at once. It is forgotten when its exit is collected.
     pub fn stop_app(&mut self, id: &str) -> std::io::Result<()> {
         match self.apps.get(id) {
-            Some(&pid) => self.platform.kill(pid),
+            Some(&(pid, _)) => {
+                self.platform.kill(pid)?;
+                self.stopped.insert(pid);
+                Ok(())
+            }
             None => Ok(()),
         }
     }
@@ -164,7 +190,7 @@ impl<P: Platform> Supervisor<P> {
 
     /// Stops services in reverse start order, forcing any that do not exit in time.
     pub fn stop_all(&mut self) {
-        for &pid in self.apps.values() {
+        for &(pid, _) in self.apps.values() {
             if let Err(e) = self.platform.kill(pid) {
                 println!("[ERROR] Cannot kill PID {pid}: {e}");
             }
@@ -204,6 +230,15 @@ impl<P: Platform> Supervisor<P> {
     }
 }
 
+fn crash(name: &str, uid: u32, exit: ChildExit) -> Exit {
+    Exit {
+        name: name.into(),
+        pid: exit.pid,
+        uid,
+        reason: format!("{:?}", exit.reason),
+    }
+}
+
 fn schedule(service: &mut Service, what: &str, now: Instant) {
     let delay = restart_delay(service.failures);
     service.failures = service.failures.saturating_add(1);
@@ -218,7 +253,7 @@ fn schedule(service: &mut Service, what: &str, now: Instant) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rd_platform_api::{ChildExit, ExitReason, PowerAction};
+    use rd_platform_api::PowerAction;
     use std::cell::RefCell;
     use std::io;
 
@@ -319,5 +354,35 @@ mod tests {
         assert_eq!(*s.platform.spawned.borrow(), 1);
         s.stop_all();
         assert!(s.platform.killed.borrow().is_empty());
+        // Ending because init asked is no crash.
+        assert!(s.take_crashes().is_empty());
+    }
+
+    #[test]
+    fn crashes_are_told_apart_from_requested_and_clean_ends() {
+        let now = Instant::now();
+        let mut s = supervisor(now);
+        s.tick(now);
+        s.platform.exit(1);
+        s.tick(now);
+        let names = |s: &mut Supervisor<Fake>| -> Vec<String> {
+            s.take_crashes().into_iter().map(|c| c.name).collect()
+        };
+        assert_eq!(names(&mut s), ["a"]);
+
+        s.start_app("crashes", 10_100).unwrap();
+        s.platform.exit(2);
+        s.start_app("stopped", 10_101).unwrap();
+        s.stop_app("stopped").unwrap();
+        s.platform.exit(3);
+        s.start_app("closes", 10_102).unwrap();
+        let reason = ExitReason::Code(0);
+        s.platform
+            .exits
+            .borrow_mut()
+            .push(ChildExit { pid: 4, reason });
+        s.tick(now);
+        assert_eq!(names(&mut s), ["crashes"]);
+        assert!(s.running_apps().is_empty());
     }
 }

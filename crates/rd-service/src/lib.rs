@@ -4,9 +4,9 @@
 use rd_interfaces::ids;
 use rd_interfaces::log::{self, Level};
 use rd_interfaces::manager::{self, Lookup, Register, Registration};
-use rd_ipc_core::{CallError, Request};
+use rd_ipc_core::{CallError, Method, Request};
 use rd_ipc_local::{AppLimits, Limits, Peer, Server};
-pub use rd_ipc_local::{Client, ClientError};
+pub use rd_ipc_local::{Changes, Client, ClientError, Subscription};
 use std::os::fd::OwnedFd;
 use std::os::unix::fs::MetadataExt;
 use std::path::PathBuf;
@@ -110,13 +110,72 @@ pub fn publish_to_apps<H>(name: &str, handler: H) -> io::Result<()>
 where
     H: Fn(Peer, &Request, Vec<OwnedFd>) -> Result<Vec<u8>, CallError> + Send + Sync + 'static,
 {
-    let registration = Registration {
+    let registration = registration(name);
+    let server = bind(&registration.socket)?;
+    serve(registration, server, handler)
+}
+
+/// Like [`publish_to_apps`], for a service whose `M` subscribes to `changes`. The handler is
+/// asked first, and refusing there refuses the subscription.
+pub fn publish_watched<M, H>(name: &str, changes: Changes, handler: H) -> io::Result<()>
+where
+    M: Method<Args = (), Reply = u64>,
+    H: Fn(Peer, &Request, Vec<OwnedFd>) -> Result<Vec<u8>, CallError> + Send + Sync + 'static,
+{
+    let registration = registration(name);
+    let server = bind(&registration.socket)?.announce::<M>(changes);
+    serve(registration, server, handler)
+}
+
+fn registration(name: &str) -> Registration {
+    Registration {
         name: name.into(),
         socket: format!("{name}.sock"),
-    };
-    let server = bind(&registration.socket)?;
+    }
+}
+
+fn serve<H>(registration: Registration, server: Server, handler: H) -> io::Result<()>
+where
+    H: Fn(Peer, &Request, Vec<OwnedFd>) -> Result<Vec<u8>, CallError> + Send + Sync + 'static,
+{
     thread::spawn(move || keep_registered(&registration));
     server.serve_with_files(handler)
+}
+
+/// A subscription to a service that is made again whenever it is lost.
+pub struct Watch<M> {
+    subscription: Option<Subscription>,
+    method: std::marker::PhantomData<M>,
+}
+
+impl<M: Method<Args = (), Reply = u64>> Watch<M> {
+    pub const fn new() -> Self {
+        Self {
+            subscription: None,
+            method: std::marker::PhantomData,
+        }
+    }
+
+    /// The service's version, without waiting once subscribed. It differs after every change.
+    /// `None` if the service cannot be reached or refuses.
+    pub fn version(&mut self) -> Option<u64> {
+        if let Some(subscription) = &mut self.subscription
+            && subscription.changed().is_ok()
+        {
+            return Some(subscription.version());
+        }
+        let subscribed = connect(M::INTERFACE)
+            .ok()
+            .and_then(|client| client.subscribe::<M>().ok());
+        self.subscription = subscribed;
+        self.subscription.as_ref().map(Subscription::version)
+    }
+}
+
+impl<M: Method<Args = (), Reply = u64>> Default for Watch<M> {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 const QUICK_RETRIES: u32 = 20;

@@ -85,6 +85,10 @@ mod linux {
                 refused::<log::Write>(log::NAME, &(log::Level::Info, "x".into()))?,
             ),
             (
+                "log.read",
+                refused::<log::Read>(log::NAME, &(log::Kind::Log, None))?,
+            ),
+            (
                 "hello.greet",
                 refused::<hello::Greet>(hello::NAME, &"x".into())?,
             ),

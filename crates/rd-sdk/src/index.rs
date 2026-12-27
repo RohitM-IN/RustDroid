@@ -3,17 +3,20 @@
 
 use crate::kept::Kept;
 use crate::{Device, Indexed};
-use rd_interfaces::index::{self, List, Version};
+use rd_interfaces::index::{self, List, Watch};
+use std::cell::RefCell;
 
 thread_local! {
     static KEPT: Kept = const { Kept::new(index::NAME) };
+    static WATCH: RefCell<rd_service::Watch<Watch>> = const { RefCell::new(rd_service::Watch::new()) };
 }
 
 impl Device {
-    /// Differs whenever a shared file has been added, changed or removed. Cheap to ask.
+    /// Differs whenever a shared file has been added, changed or removed. The index says so
+    /// unasked, so this is free to call.
     /// `None` if there is no index, and the folders must be read instead.
     pub fn files_version(&mut self) -> Option<u64> {
-        KEPT.with(|kept| kept.call::<Version>(&(), &[])).ok()
+        WATCH.with_borrow_mut(rd_service::Watch::version)
     }
 
     /// Every shared file and folder, with the version they are of.

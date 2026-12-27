@@ -1,8 +1,10 @@
 //! Listening for calls, limiting connections and saying who is calling.
 
+use crate::Changes;
 use crate::files::Receiver;
+use crate::peek::{Waiting, peek};
 use nix::sys::socket::{getsockopt, sockopt::PeerCredentials};
-use rd_ipc_core::{CallError, FrameError, Message, Request, Response};
+use rd_ipc_core::{CallError, FrameError, Message, Method, Request, Response, encode_body};
 use rd_ipc_core::{read_message, write_message};
 use std::collections::HashMap;
 use std::io::{self, ErrorKind};
@@ -79,7 +81,19 @@ impl Default for Limits {
 pub struct Server {
     listener: UnixListener,
     limits: Limits,
+    announced: Option<Announced>,
 }
+
+/// The method that subscribes, and what its subscribers are told.
+#[derive(Clone)]
+struct Announced {
+    interface: &'static str,
+    method: u16,
+    changes: Changes,
+}
+
+/// How often a quiet subscription is checked for a subscriber that has gone.
+const LOOK: Duration = Duration::from_secs(5);
 
 impl Server {
     /// Listens on `path`, replacing a socket left behind by a dead server.
@@ -89,7 +103,22 @@ impl Server {
         remove_stale_socket(path)?;
         let listener = UnixListener::bind(path)?;
         fs::set_permissions(path, fs::Permissions::from_mode(mode))?;
-        Ok(Self { listener, limits })
+        Ok(Self {
+            listener,
+            limits,
+            announced: None,
+        })
+    }
+
+    /// Makes `M` a subscription. Once the handler has allowed such a call, the connection is
+    /// given the version now and again after each change, until the caller closes it.
+    pub fn announce<M: Method<Args = (), Reply = u64>>(mut self, changes: Changes) -> Self {
+        self.announced = Some(Announced {
+            interface: M::INTERFACE,
+            method: M::ID,
+            changes,
+        });
+        self
     }
 
     /// Serves forever, with one thread per connection. Files sent by callers are closed.
@@ -129,9 +158,10 @@ impl Server {
             };
             let handler = Arc::clone(&handler);
             let timeout = self.limits.idle_timeout;
+            let announced = self.announced.clone();
             let spawned = thread::Builder::new().spawn(move || {
                 let _slot = slot;
-                match serve_connection(stream, peer, timeout, handler.as_ref()) {
+                match serve_connection(stream, peer, timeout, announced, handler.as_ref()) {
                     // A connection left idle is closed as a matter of course.
                     Err(FrameError::Io(e)) if e.kind() == ErrorKind::WouldBlock => {}
                     Err(error) => println!("[IPC] connection closed: {error}"),
@@ -202,6 +232,7 @@ fn serve_connection<H>(
     stream: UnixStream,
     peer: Peer,
     timeout: Duration,
+    announced: Option<Announced>,
     handler: &H,
 ) -> Result<(), FrameError>
 where
@@ -219,6 +250,12 @@ where
         };
         let id = request.id;
         let result = handler(peer, &request, std::mem::take(&mut reader.files));
+        if result.is_ok()
+            && let Some(announced) = &announced
+            && (announced.interface, announced.method) == (&*request.interface, request.method)
+        {
+            return tell(&stream, id, &announced.changes);
+        }
         match write_message(&mut &stream, &Message::Response(Response { id, result })) {
             // Nothing was written, so the caller can still be told.
             Err(FrameError::TooLarge(_)) => {
@@ -229,6 +266,27 @@ where
         }
     }
     Ok(())
+}
+
+/// Serves a subscription until the subscriber goes.
+fn tell(stream: &UnixStream, id: u64, changes: &Changes) -> Result<(), FrameError> {
+    let mut version = changes.version();
+    loop {
+        let body = encode_body(&version).map_err(|e| io::Error::other(e.to_string()))?;
+        let response = Response {
+            id,
+            result: Ok(body),
+        };
+        write_message(&mut &*stream, &Message::Response(response))?;
+        let told = version;
+        while version == told {
+            version = changes.after(told, LOOK);
+            // A subscriber sends nothing more: anything from it, or its end, finishes this.
+            if version == told && peek(stream) != Waiting::Nothing {
+                return Ok(());
+            }
+        }
+    }
 }
 
 #[cfg(test)]

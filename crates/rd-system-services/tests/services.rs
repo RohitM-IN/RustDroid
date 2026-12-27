@@ -2,7 +2,7 @@
 
 #![cfg(target_os = "linux")]
 
-use rd_interfaces::{config, events, manager};
+use rd_interfaces::{config, events, log, manager};
 use rd_service::{connect, manager as manager_client};
 use std::process::{Child, Command};
 use std::time::{Duration, Instant};
@@ -86,5 +86,11 @@ fn services_are_discovered_called_and_recovered() {
     eventually("re-registration", || {
         (registered()? == [config::NAME]).then_some(())
     });
+    let _log = Daemon::start(env!("CARGO_BIN_EXE_rd-logd"));
+    let mut logger = eventually("log registration", || connect(log::NAME).ok());
+    let record = (log::Level::Warn, "kept\n".to_owned());
+    logger.invoke::<log::Write>(&record).unwrap();
+    let page = logger.invoke::<log::Read>(&(log::Kind::Log, None)).unwrap();
+    assert_eq!(page[0].message, "kept ");
     let _ = fs::remove_dir_all(env::var_os("RD_RUNTIME_DIR").unwrap());
 }

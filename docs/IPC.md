@@ -2,6 +2,14 @@
 
 Defined in `crates/rd-ipc-core`. Transport-independent.
 
+## Subscriptions
+
+A service can name one method of an interface as a subscription: no arguments, and a `u64` reply.
+Once the handler has allowed the call, the server sends that reply again, with the same ID, each
+time the version changes. The connection carries nothing else, and the subscriber ends it by
+closing. Only the latest version matters, so changes are not queued one by one. What changed is
+asked for over another connection.
+
 ## Frame
 
 | Bytes | Field |

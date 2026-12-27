@@ -7,7 +7,7 @@ use rd_launcher::layout;
 use rd_launcher::menu::{Item, Menu, moved};
 use rd_launcher::motion::Motion;
 use rd_launcher::ribbon::{Art, Search, listed};
-use rd_service::{Error, connect};
+use rd_service::{Error, Watch, connect};
 use rd_ui::keyboard::{self, Keyboard, Typed};
 use rd_ui::{Canvas, Fonts, Rect, SCREEN, Window};
 use std::convert::Infallible;
@@ -373,6 +373,10 @@ pub fn session() -> Result<Infallible, Error> {
     let mut frame = Instant::now();
     let mut was_open = false;
     let mut looked = Instant::now();
+    // Settings say when they change, so are only read again then.
+    let mut settings = Watch::<config::Watch>::new();
+    let mut seen = settings.version();
+    let mut offset = rd_ui::time::offset();
     loop {
         // A held key types as time goes by, so is waited on like something moving.
         let moving = screen.motion.animating()
@@ -395,12 +399,14 @@ pub fn session() -> Result<Infallible, Error> {
         // Idle: pick up a new minute or a changed setting. Not while covered.
         let idle = events.is_empty() && !moving && screen.visible;
         if idle {
-            let home = if looked.elapsed() >= LOOK {
-                looked = Instant::now();
+            let version = settings.version();
+            let home = if version != seen || looked.elapsed() >= LOOK {
+                (seen, looked) = (version, Instant::now());
+                offset = rd_ui::time::offset();
                 read()?
             } else {
                 let mut home = screen.art.home().clone();
-                tick(&mut home)?;
+                tick(&mut home, offset);
                 home
             };
             if home == *screen.art.home() {

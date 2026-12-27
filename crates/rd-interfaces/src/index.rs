@@ -24,8 +24,8 @@ pub struct Page {
 }
 
 methods!("rustdroid.index" version 1 {
-    // Differs whenever anything indexed has changed.
-    Version = 0 (()) -> u64;
+    // Subscribes to the version, which differs whenever anything indexed has changed.
+    Watch = 0 (()) -> u64;
     // The entries from this position on.
     List = 1 (u32) -> Page;
 });

@@ -1,6 +1,7 @@
 //! Connecting to a service and calling it.
 
 use crate::files::Sender;
+use crate::peek::{Waiting, peek};
 use rd_ipc_core::{CallError, FrameError, Message, Method, Request};
 use rd_ipc_core::{decode_body, encode_body, read_message, write_message};
 use std::os::fd::BorrowedFd;
@@ -120,8 +121,69 @@ impl Client {
         }
     }
 
+    /// Turns the connection into a subscription, through a method the server announces.
+    pub fn subscribe<M: Method<Args = (), Reply = u64>>(
+        mut self,
+    ) -> Result<Subscription, ClientError> {
+        let version = self.invoke::<M>(&())?;
+        Ok(Subscription {
+            client: self,
+            version,
+        })
+    }
+
     fn fail(&mut self, error: ClientError) -> ClientError {
         self.broken = true;
         error
+    }
+}
+
+/// A connection on which a service says when something has changed.
+pub struct Subscription {
+    client: Client,
+    version: u64,
+}
+
+impl Subscription {
+    /// The version last told of.
+    pub fn version(&self) -> u64 {
+        self.version
+    }
+
+    /// Takes in whatever has been sent, without waiting. `true` if the version differs now.
+    pub fn changed(&mut self) -> Result<bool, ClientError> {
+        let before = self.version;
+        loop {
+            match peek(&self.client.stream) {
+                Waiting::Nothing => return Ok(self.version != before),
+                Waiting::Data => self.read()?,
+                Waiting::Closed => return Err(ClientError::Protocol),
+            }
+        }
+    }
+
+    /// Waits, however long, for the version to differ.
+    pub fn wait(&mut self) -> Result<u64, ClientError> {
+        let before = self.version;
+        self.client
+            .stream
+            .set_read_timeout(None)
+            .map_err(|e| ClientError::Transport(FrameError::Io(e)))?;
+        while self.version == before {
+            self.read()?;
+        }
+        Ok(self.version)
+    }
+
+    fn read(&mut self) -> Result<(), ClientError> {
+        match read_message(&mut self.client.stream) {
+            Ok(Some(Message::Response(response))) if response.id == self.client.next_id => {
+                let body = response.result.map_err(ClientError::Call)?;
+                self.version = decode_body(&body).map_err(|e| ClientError::Transport(e.into()))?;
+                Ok(())
+            }
+            Ok(_) => Err(ClientError::Protocol),
+            Err(error) => Err(ClientError::Transport(error)),
+        }
     }
 }

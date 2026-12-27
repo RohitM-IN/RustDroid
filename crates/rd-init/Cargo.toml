@@ -20,4 +20,5 @@ toml.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 rd-platform-linux.workspace = true
+rd-service.workspace = true
 signal-hook.workspace = true

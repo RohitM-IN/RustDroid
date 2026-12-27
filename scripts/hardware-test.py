@@ -392,9 +392,34 @@ hold(117, 764, "calculator")
 save("launcher-menu")
 tap(360, 812, "[LAUNCHER] dock changed")
 save("launcher-dock")
+# A timer rings although its application is not on screen.
+def start_timer():
+    click(160, 848)
+    time.sleep(0.5)
+    click(510, 696)
+    time.sleep(1)
+
+
+launch(279, "clock")
+rung = count("[CLOCK] time is up")
+start_timer()
+tap(*HANDLE, "[APPS] home")
+wait_for("the alarm to open the clock", logged("[TIME] alarm: opened com.rustdroid.clock"))
+wait_for("the timer to ring", lambda: count("[CLOCK] time is up") > rung)
+save("clock-rang")
+
+# Force stopping it cancels its alarms.
+start_timer()
+tap(*HANDLE, "[APPS] home")
+woken = count("[TIME] alarm: opened")
 hold(279, 764, "clock")
 tap(360, 708, "[SETTINGS] page: Clock")
 save("settings-app-size")
+at(296, "[APPS] stopped com.rustdroid.clock")
+wait_for("its alarms to go", logged("[TIME] alarms cancelled: com.rustdroid.clock"))
+time.sleep(12)
+if count("[TIME] alarm: opened") != woken:
+    fail("a force stopped clock was opened by its alarm")
 tap(*HANDLE, "[SETTINGS] closed")
 
 # Date and time, found by searching and chosen with the enter key.
