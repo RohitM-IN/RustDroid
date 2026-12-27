@@ -8,7 +8,6 @@ use rd_sdk::{Canvas, Font, Fonts, Glyph, HEIGHT, KEYBOARD, Rect, Screen, Theme, 
 pub const WHITE: u32 = 0xFF_FFFF;
 const DANGER: u32 = 0xE5_484D;
 
-pub const BACK: Rect = Rect::new(36, 56, 96, 96);
 pub const SEARCH: Rect = Rect::new(480, 56, 96, 96);
 /// "More", or "All" while choosing.
 pub const MORE: Rect = Rect::new(588, 56, 96, 96);
@@ -16,9 +15,9 @@ pub const SAVE: Rect = Rect::new(516, 56, 168, 96);
 /// Puts the keyboard away.
 pub const DONE: Rect = Rect::new(332, 56, 168, 96);
 /// Where lists begin, below the heading.
-const TOP: u32 = 320;
+const TOP: u32 = 248;
 /// Where the text of the editor begins, and the height of its lines.
-pub const PAGE: u32 = 240;
+pub const PAGE: u32 = 176;
 pub const LINE: u32 = 44;
 /// A tile of the grid, and the space from one row of them to the next.
 const TILE: u32 = 312;
@@ -40,7 +39,7 @@ pub const ZOOM_OUT: Rect = Rect::new(36, 1232, 120, 104);
 pub const ZOOM_IN: Rect = Rect::new(172, 1232, 120, 104);
 pub const VIEW_DELETE: Rect = Rect::new(440, 1232, 244, 104);
 pub const EXTRACT: Rect = Rect::new(180, 1232, 360, 104);
-pub const FREE: Rect = Rect::new(36, 420, 648, 100);
+pub const FREE: Rect = Rect::new(36, 310, 648, 100);
 const PROGRESS: Rect = Rect::new(36, 540, 648, 320);
 pub const CANCEL_JOB: Rect = Rect::new(210, 730, 300, 100);
 
@@ -90,7 +89,7 @@ pub fn buttons(sheet: Rect) -> [Rect; 2] {
 
 /// The row of one of the biggest things on the storage screen.
 pub fn big(at: usize) -> Rect {
-    Rect::new(36, 600 + at as u32 * ROW, 648, ROW)
+    Rect::new(36, 500 + at as u32 * ROW, 648, ROW)
 }
 
 impl Files {
@@ -139,30 +138,39 @@ impl Files {
         (0..self.items.len()).find(|&at| self.cell(at).is_some_and(|a| a.contains(x, y)))
     }
 
-    /// The parts of the path that can be gone back to: how deep each is, and its chip.
-    pub fn crumbs(&self) -> Vec<(usize, String, Rect)> {
-        let At::Folder(root, rest) = &self.at else {
-            return Vec::new();
-        };
-        let path: Vec<String> = rest
-            .iter()
-            .map(|part| part.to_string_lossy().into_owned())
-            .collect();
-        let deep = path.len();
-        // The place, the folder above and this one.
-        let mut depths = vec![0];
-        depths.extend((deep.saturating_sub(1)..=deep).filter(|&depth| depth > 0));
+    /// The way to where this is, from the home screen: how deep in its place each part is
+    /// (`None` for home), its name and its chip.
+    pub fn crumbs(&self) -> Vec<(Option<usize>, String, Rect)> {
+        let mut parts = vec![(None, "Files".to_owned())];
+        match &self.at {
+            At::Home => return Vec::new(),
+            At::Folder(root, rest) => {
+                let path: Vec<String> = rest
+                    .iter()
+                    .map(|part| part.to_string_lossy().into_owned())
+                    .collect();
+                let deep = path.len();
+                parts.push((Some(0), root.name().to_owned()));
+                // Of the folders, the one above and this one.
+                for depth in (deep.saturating_sub(1)..=deep).filter(|&depth| depth > 0) {
+                    let name = &path[depth - 1];
+                    let name = if depth + 1 == deep && depth > 1 {
+                        format!("\u{2026} {name}")
+                    } else {
+                        name.clone()
+                    };
+                    parts.push((Some(depth), name));
+                }
+            }
+            _ => parts.push((Some(0), self.title())),
+        }
+        let count = parts.len() as u32;
+        let width = ((648 - (count - 1) * 24) / count).min(200);
         (0..)
-            .zip(depths)
-            .map(|(at, depth)| {
-                let label = match depth.checked_sub(1) {
-                    None => root.name().to_owned(),
-                    Some(folder) if depth + 1 == deep && depth > 1 => {
-                        format!("\u{2026} {}", path[folder])
-                    }
-                    Some(folder) => path[folder].clone(),
-                };
-                (depth, label, Rect::new(36 + at * 224, 236, 200, 56))
+            .zip(parts)
+            .map(|(at, (depth, name))| {
+                let area = Rect::new(36 + at * (width + 24), 168, width, 56);
+                (depth, name, area)
             })
             .collect()
     }
@@ -403,23 +411,45 @@ fn round_button(screen: &mut Screen<'_>, area: Rect, on: bool) {
     }
 }
 
-/// The way back, and what this is.
-fn heading(screen: &mut Screen<'_>, title: &str) {
+/// What this is. There is no button to go back: swiping in from a side does that.
+fn heading(screen: &mut Screen<'_>, title: &str, width: u32) {
     let theme = screen.theme;
     let fonts = screen.fonts;
-    round_button(screen, BACK, false);
-    screen.canvas.chevron_left(BACK, theme.text);
-    let title = fit(&fonts.semibold, title, WIDTH - 80, 56.0);
+    let title = fit(&fonts.semibold, title, width, 56.0);
     screen
         .canvas
-        .text(&fonts.semibold, &title, 40, 164, 56.0, theme.text);
+        .text(&fonts.semibold, &title, 40, 70, 56.0, theme.text);
+}
+
+/// The path, each part of which can be tapped.
+fn path_bar(files: &Files, screen: &mut Screen<'_>) {
+    let theme = screen.theme;
+    let fonts = screen.fonts;
+    let crumbs = files.crumbs();
+    let last = crumbs.len().saturating_sub(1);
+    for (at, (_, name, area)) in crumbs.iter().enumerate() {
+        let here = at == last;
+        let (fill, alpha, ink) = if here {
+            (theme.accent, 36, theme.accent)
+        } else {
+            (theme.card, theme.card_alpha, theme.muted)
+        };
+        screen.canvas.round(*area, 28.0, fill, alpha);
+        label(screen.canvas, &fonts.semibold, name, *area, 24.0, ink);
+        if !here {
+            let x = area.x + area.width + 6;
+            screen
+                .canvas
+                .text(&fonts.regular, "\u{203a}", x, area.y + 4, 36.0, theme.muted);
+        }
+    }
 }
 
 /// The top of a list: its buttons, its name, and the path or the search.
 fn toolbar(files: &Files, screen: &mut Screen<'_>) {
     let theme = screen.theme;
     let fonts = screen.fonts;
-    heading(screen, &files.title());
+    heading(screen, &files.title(), 420);
     let ink = theme.text;
     if files.selecting {
         round_button(screen, MORE, false);
@@ -442,34 +472,11 @@ fn toolbar(files: &Files, screen: &mut Screen<'_>) {
         }
     }
     if let Some(query) = &files.query {
-        let area = Rect::new(36, 232, 648, 68);
+        let area = Rect::new(36, 164, 648, 68);
         screen.field(area, query, "Search here and below", files.typing);
         return;
     }
-    let crumbs = files.crumbs();
-    if crumbs.is_empty() {
-        let about = items(files.items.len());
-        screen
-            .canvas
-            .text(&fonts.regular, &about, 42, 244, 26.0, theme.muted);
-    }
-    let last = crumbs.len().saturating_sub(1);
-    for (at, (_, name, area)) in crumbs.iter().enumerate() {
-        let here = at == last;
-        let (fill, alpha, ink) = if here {
-            (theme.accent, 36, theme.accent)
-        } else {
-            (theme.card, theme.card_alpha, theme.muted)
-        };
-        screen.canvas.round(*area, 28.0, fill, alpha);
-        label(screen.canvas, &fonts.semibold, name, *area, 24.0, ink);
-        if !here {
-            let x = area.x + area.width + 6;
-            screen
-                .canvas
-                .text(&fonts.regular, "\u{203a}", x, area.y + 4, 36.0, theme.muted);
-        }
-    }
+    path_bar(files, screen);
 }
 
 fn about(files: &Files, item: &Item) -> String {
@@ -588,12 +595,13 @@ fn entries(files: &Files, screen: &mut Screen<'_>) {
 fn storage(files: &Files, screen: &mut Screen<'_>) {
     let theme = screen.theme;
     let fonts = screen.fonts;
-    heading(screen, "Storage");
+    heading(screen, "Storage", 640);
+    path_bar(files, screen);
     let total: u64 = files.summary.bytes.iter().sum();
     let used = format!("{} in {} files of yours", size(total), files.summary.files);
     screen
         .canvas
-        .text(&fonts.regular, &used, 42, 244, 28.0, theme.muted);
+        .text(&fonts.regular, &used, 42, 250, 28.0, theme.muted);
     if files.usage.free.is_empty() {
         button(
             screen,
@@ -629,7 +637,7 @@ fn storage(files: &Files, screen: &mut Screen<'_>) {
         &fonts.semibold,
         "Taking the most",
         44,
-        550,
+        444,
         30.0,
         theme.text,
     );
@@ -675,16 +683,14 @@ fn viewer(files: &Files, screen: &mut Screen<'_>, viewer: &Viewer) {
     let path = viewer.path();
     let name = path.file_name().unwrap_or_default().to_string_lossy();
     screen.canvas.fill(Rect::new(0, 0, WIDTH, HEIGHT), 0);
-    screen.canvas.round(BACK, 48.0, WHITE, 40);
-    screen.canvas.chevron_left(BACK, WHITE);
-    let title = fit(&fonts.semibold, &name, 500, 32.0);
+    let title = fit(&fonts.semibold, &name, 640, 32.0);
     screen
         .canvas
-        .text(&fonts.semibold, &title, 160, 68, 32.0, WHITE);
+        .text(&fonts.semibold, &title, 40, 68, 32.0, WHITE);
     let place = format!("{} of {}", viewer.at + 1, viewer.count());
     screen
         .canvas
-        .text(&fonts.regular, &place, 160, 116, 26.0, 0xA0_A0A8);
+        .text(&fonts.regular, &place, 40, 116, 26.0, 0xA0_A0A8);
     let area = Rect::new(0, 180, WIDTH, 1032);
     match &viewer.picture {
         Some(picture) => {
@@ -798,13 +804,11 @@ fn editor(files: &Files, screen: &mut Screen<'_>, editor: &Editor) {
     window.lines = lines;
     drop(window);
 
-    round_button(screen, BACK, false);
-    screen.canvas.chevron_left(BACK, theme.text);
     let name = editor.path.file_name().unwrap_or_default();
-    let name = fit(&fonts.semibold, &name.to_string_lossy(), 640, 36.0);
+    let name = fit(&fonts.semibold, &name.to_string_lossy(), 270, 36.0);
     screen
         .canvas
-        .text(&fonts.semibold, &name, 40, 172, 36.0, theme.text);
+        .text(&fonts.semibold, &name, 40, 82, 36.0, theme.text);
     if files.typing {
         button(
             screen,
@@ -833,14 +837,14 @@ fn opened(files: &Files, screen: &mut Screen<'_>, open: &Opened) {
         Opened::Text(text) => editor(files, screen, text),
         Opened::Archive(path, names) => {
             let name = path.file_name().unwrap_or_default().to_string_lossy();
-            heading(screen, &name);
+            heading(screen, &name, 640);
             let count = items(names.len());
             screen
                 .canvas
-                .text(&fonts.regular, &count, 42, 244, 26.0, theme.muted);
+                .text(&fonts.regular, &count, 42, 150, 26.0, theme.muted);
             for (at, inside) in names.iter().take(20).enumerate() {
                 let inside = fit(&fonts.regular, inside, 600, 28.0);
-                let y = 310 + at as u32 * LINE;
+                let y = 220 + at as u32 * LINE;
                 screen
                     .canvas
                     .text(&fonts.regular, &inside, 48, y, 28.0, theme.text);
@@ -857,7 +861,7 @@ fn opened(files: &Files, screen: &mut Screen<'_>, open: &Opened) {
             }
         }
         Opened::Other(item) => {
-            heading(screen, &item.name);
+            heading(screen, &item.name, 640);
             screen.centred("No preview for this file", 620, 32.0);
             button(screen, EXTRACT, "Details", theme.accent, 36, theme.accent);
         }

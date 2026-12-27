@@ -823,6 +823,20 @@ impl Files {
         }
     }
 
+    /// Goes where a part of the path leads: `None` is home.
+    fn go_to(&mut self, depth: Option<usize>) {
+        match (depth, &self.at) {
+            (None, _) => self.go(At::Home),
+            (Some(deep), At::Folder(root, rest)) => {
+                let (root, rest) = (*root, rest.iter().take(deep).collect());
+                println!("[FILES] crumb {deep}");
+                self.go(At::Folder(root, rest));
+            }
+            // Already there.
+            _ => {}
+        }
+    }
+
     fn tap_home(&mut self, x: i32, y: i32) {
         if view::HERO.contains(x, y) {
             self.go(At::Storage);
@@ -1042,10 +1056,6 @@ impl App for Files {
 
 impl Files {
     fn tap_open(&mut self, x: i32, y: i32) {
-        if view::BACK.contains(x, y) {
-            self.back();
-            return;
-        }
         let writable = |path: &Path| self.writable(path);
         match &self.open {
             Some(Opened::Picture(viewer)) => {
@@ -1107,8 +1117,8 @@ impl Files {
 
     fn tap_list(&mut self, x: i32, y: i32, device: &mut Device) {
         if self.at == At::Storage {
-            if view::BACK.contains(x, y) {
-                self.back();
+            if let Some(crumb) = self.crumbs().into_iter().find(|c| c.2.contains(x, y)) {
+                self.go_to(crumb.0);
             } else if view::FREE.contains(x, y) && self.usage.free.is_empty() {
                 device.ask(Permission::StorageInfo);
                 self.usage.free = device.volumes().unwrap_or_default();
@@ -1130,8 +1140,6 @@ impl Files {
             if self.dialog.is_none() && self.job.is_none() {
                 self.reload();
             }
-        } else if view::BACK.contains(x, y) {
-            self.back();
         } else if self.selecting && view::MORE.contains(x, y) {
             self.selected = self.items.iter().map(|item| item.path.clone()).collect();
         } else if !self.selecting && view::MORE.contains(x, y) {
@@ -1142,16 +1150,12 @@ impl Files {
             self.query = self.query.is_none().then(String::new);
             self.scroll = 0;
             self.reload();
-        } else if let Some((deep, _, _)) = self
+        } else if let Some((depth, _, _)) = self
             .crumbs()
             .into_iter()
             .find(|crumb| self.query.is_none() && !self.selecting && crumb.2.contains(x, y))
         {
-            if let At::Folder(root, rest) = &self.at {
-                let (root, rest) = (*root, rest.iter().take(deep).collect());
-                println!("[FILES] crumb {deep}");
-                self.go(At::Folder(root, rest));
-            }
+            self.go_to(depth);
         } else if let Some(at) = self.entry_at(x, y) {
             let item = self.items[at].clone();
             if self.selecting {
