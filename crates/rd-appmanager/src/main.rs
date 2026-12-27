@@ -15,7 +15,8 @@ fn main() {}
 mod linux {
     use crate::apps::Apps;
     use rd_interfaces::apps::{
-        App, Current, Home, List, NAME, Open, SETTINGS, Size, Stop, THEMES, system_uid,
+        App, Current, Home, List, NAME, Open, OpenFile, SETTINGS, Size, Stop, THEMES, TakeFile,
+        system_uid,
     };
     use rd_interfaces::window::SetForeground;
     use rd_interfaces::{init, packages, window};
@@ -33,6 +34,16 @@ mod linux {
         "com.rustdroid.files",
         "com.rustdroid.notes",
     ];
+
+    /// The one application that may hand a file to another, and those that can take one.
+    const FILES: &str = "com.rustdroid.files";
+    const TAKES_FILES: [&str; 1] = ["com.rustdroid.notes"];
+
+    /// A file in a place that applications share, named without any way out of it.
+    fn shared_path(path: &str) -> bool {
+        (path.starts_with("/shared/") || path.starts_with("/sdcard/"))
+            && !path.split('/').any(|part| part == "..")
+    }
 
     fn init_process() -> Result<Client, Error> {
         let socket = runtime_dir().join(init::SOCKET);
@@ -82,12 +93,18 @@ mod linux {
             }
         });
 
+        // The file waiting for an application to ask for it.
+        let waiting: Mutex<Option<(String, String)>> = Mutex::default();
         let failed = |e: Error| CallError::Failed(e.to_string());
         // Applications may make one call: the one on screen may leave it.
         rd_service::publish_to_apps(NAME, move |peer, request, _| {
             let mut apps = apps.lock().unwrap_or_else(PoisonError::into_inner);
             let leaving = request.method == Home::ID && apps.foreground_uid() == Some(peer.uid);
-            if !rd_service::is_system(peer.uid) && !leaving {
+            let front = apps.foreground_uid() == Some(peer.uid);
+            let handing = front
+                && ((request.method == OpenFile::ID && apps.foreground() == Some(FILES))
+                    || request.method == TakeFile::ID);
+            if !rd_service::is_system(peer.uid) && !leaving && !handing {
                 return Err(CallError::PermissionDenied);
             }
             match request.method {
@@ -109,6 +126,26 @@ mod linux {
                     init_process()
                         .and_then(|mut i| Ok(i.invoke::<init::Size>(&id)?))
                         .map_err(failed)
+                }),
+                OpenFile::ID => dispatch::<OpenFile>(request, |(id, path)| {
+                    if !TAKES_FILES.contains(&id.as_str()) || !shared_path(&path) {
+                        return Err(CallError::PermissionDenied);
+                    }
+                    open(&mut apps, &id).map_err(failed)?;
+                    println!("[APPS] opened {id}");
+                    *waiting.lock().unwrap_or_else(PoisonError::into_inner) = Some((id, path));
+                    Ok(())
+                }),
+                TakeFile::ID => dispatch::<TakeFile>(request, |()| {
+                    let mut waiting = waiting.lock().unwrap_or_else(PoisonError::into_inner);
+                    let mine = waiting
+                        .as_ref()
+                        .is_some_and(|(id, _)| apps.foreground() == Some(id.as_str()));
+                    Ok(if mine {
+                        waiting.take().map(|(_, path)| path)
+                    } else {
+                        None
+                    })
                 }),
                 Stop::ID => dispatch::<Stop>(request, |id| {
                     init_process()

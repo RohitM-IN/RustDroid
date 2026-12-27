@@ -145,6 +145,8 @@ then drops to the application's user and starts the program:
 An application whose manifest says `shared_files = true` also has `/shared` (`/data/shared`,
 open to one group only): Notes and Sketch export there, and Files browses and manages what is there: copy, move,
 rename, delete and new folders.
+Deleted files go to a hidden `.trash` folder in the same place. Files may ask the application
+manager to open one of these files in Notes, which takes the path once; no other application may.
 The same applications have `/sdcard` when the machine has a card: a second disk, FAT formatted,
 which init mounts (`scripts/qemu.sh` makes one, filled from `dist/sdcard/`). Files alone also has
 the image's `/etc` and `/usr`, read only, under `/system`.

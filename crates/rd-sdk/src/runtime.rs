@@ -83,16 +83,21 @@ impl Device {
         shared.is_dir().then(|| Storage::at(shared))
     }
 
-    /// The SD card, for an application that shares files, when there is one.
-    pub fn card(&self) -> Option<Storage> {
-        let card = std::path::Path::new("/sdcard");
-        card.is_dir().then(|| Storage::at(card))
+    /// Asks for `app` to be opened on a file in the shared folder or on the SD card. Only
+    /// Files may.
+    pub fn open_in(&mut self, app: &str, path: &str) -> bool {
+        let asked = connect(apps::NAME).and_then(|mut apps| {
+            Ok(apps.invoke::<apps::OpenFile>(&(app.to_owned(), path.to_owned()))?)
+        });
+        asked.is_ok()
     }
 
-    /// The system's own files, which only Files is shown, and cannot change.
-    pub fn system_files(&self) -> Option<Storage> {
-        let system = std::path::Path::new("/system");
-        system.is_dir().then(|| Storage::at(system))
+    /// The file this application was just opened on, given once.
+    pub fn opened(&mut self) -> Option<std::path::PathBuf> {
+        let found = connect(apps::NAME)
+            .and_then(|mut apps| Ok(apps.invoke::<apps::TakeFile>(&())?))
+            .ok()??;
+        Some(found.into())
     }
 
     /// Every volume and the bytes free on it. `None` without [`Permission::StorageInfo`].
@@ -160,6 +165,7 @@ fn session(app: &mut impl App, fonts: &Fonts) -> Result<Infallible, Error> {
     let mut finger: Option<(i32, i32, i32, bool)> = None;
     // Where and when, until the finger has rested long enough to count as holding.
     let mut pressed: Option<(i32, i32, Instant)> = None;
+    let mut across = 0;
     let mut updated = Instant::now();
     loop {
         if redraw {
@@ -217,12 +223,15 @@ fn session(app: &mut impl App, fonts: &Fonts) -> Result<Infallible, Error> {
                     } else {
                         finger = Some((x, y, y, false));
                         pressed = Some((x, y, Instant::now()));
+                        across = x;
                     }
                 }
                 Event::Motion { x, y, .. } => {
                     if let Some((from_x, from_y, last, dragging)) = &mut finger {
                         *dragging |= (y - *from_y).abs() > SLOP || (x - *from_x).abs() > SLOP * 4;
                         if *dragging {
+                            app.drag_across(x - across);
+                            across = x;
                             app.drag(y - *last);
                             *last = y;
                         }
@@ -237,8 +246,12 @@ fn session(app: &mut impl App, fonts: &Fonts) -> Result<Infallible, Error> {
                     if keys.touched() {
                         keys.release();
                         touched = true;
-                    } else if let Some((.., false)) = finger.take() {
-                        app.tap(x, y, &mut device);
+                    } else {
+                        match finger.take() {
+                            Some((.., false)) => app.tap(x, y, &mut device),
+                            Some((from_x, from_y, ..)) => app.swiped(x - from_x, y - from_y),
+                            None => {}
+                        }
                     }
                 }
                 _ => {}

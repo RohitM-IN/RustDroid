@@ -61,6 +61,12 @@ pub trait App: Clone + PartialEq {
     /// A finger dragged `dy` pixels down the screen (up if negative). Such a touch is not a tap.
     fn drag(&mut self, _dy: i32) {}
 
+    /// The same drag, `dx` pixels to the right.
+    fn drag_across(&mut self, _dx: i32) {}
+
+    /// A drag ended, having moved this far from where it began.
+    fn swiped(&mut self, _dx: i32, _dy: i32) {}
+
     /// Whether the keyboard is showing. It covers the screen from [`KEYBOARD`] down, and what is
     /// typed on it is given to [`App::typed`].
     fn keyboard(&self) -> bool {
