@@ -17,7 +17,7 @@ pub struct Playback {
 }
 
 methods!("rustdroid.audio" version 1 {
-    // Plays the WAV file sent with the call, under this title.
+    // Plays the sound file sent with the call, under this title.
     Play = 0 (String) -> ();
     Pause = 1 (bool) -> ();
     Stop = 2 (()) -> ();
@@ -25,4 +25,6 @@ methods!("rustdroid.audio" version 1 {
     Seek = 3 (u64) -> ();
     SetVolume = 4 (u8) -> ();
     Status = 5 (()) -> Playback;
+    // How long the sound file sent with the call lasts, in milliseconds.
+    Probe = 6 (()) -> u64;
 });

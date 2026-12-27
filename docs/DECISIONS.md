@@ -29,5 +29,6 @@
 | 25 | Commits and redraws cover only changed areas | Software drawing cannot afford whole frames for each pointer move |
 | 26 | A package is a tar archive with an Ed25519 signature appended | The signature is checked before anything parses the archive |
 | 27 | Own ALSA code in `rd-alsa`, the one crate that may use `unsafe` | `libasound` is C and does not fit a static userspace. Playback needs four `ioctl` calls on a fixed structure; data goes through an ordinary `write`. Each call says why it is sound, and tests check the structure against the kernel's |
+| 28 | Sound files are decoded in the audio service with `symphonia` and `symphonia-opus` (MPL-2.0) | Written in Rust, so hostile files meet no C decoder, and the service runs unprivileged. Rates above 48 kHz are averaged down |
 
 Open: target ARM64 device.

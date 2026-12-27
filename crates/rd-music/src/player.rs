@@ -1,10 +1,11 @@
 //! What Music does: its state, and what each touch changes.
 
-use crate::library::{self, Track};
+use crate::library::{self, Folder, Track};
 use crate::motion::Tween;
 use crate::view;
 use rd_sdk::{App, Canvas, Device, Playback, Screen};
 use std::cell::RefCell;
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -83,6 +84,14 @@ pub struct Music {
     pub tracks: Vec<Track>,
     /// The track last asked for.
     pub current: Option<usize>,
+    /// The list it was chosen from, which the next and previous go through.
+    queue: Vec<usize>,
+    /// Folders are listed, rather than all the songs.
+    pub by_folder: bool,
+    /// The folder that has been opened.
+    pub inside: Option<PathBuf>,
+    /// How many tracks have had their length asked for.
+    probed: usize,
     pub heard: Playback,
     /// The last track asked for could not be played.
     pub refused: bool,
@@ -128,6 +137,40 @@ impl PartialEq for Backdrop {
 }
 
 impl Music {
+    /// The folders shown, when it is they that are.
+    pub fn folders(&self) -> Option<Vec<Folder>> {
+        (self.by_folder && self.inside.is_none()).then(|| library::folders(&self.tracks))
+    }
+
+    /// The tracks of the list on screen.
+    pub fn listed(&self) -> Vec<usize> {
+        let inside = self.inside.as_deref();
+        (0..self.tracks.len())
+            .filter(|&at| inside.is_none_or(|folder| self.tracks[at].path.parent() == Some(folder)))
+            .collect()
+    }
+
+    /// How many rows the list has.
+    pub fn rows(&self) -> usize {
+        self.folders()
+            .map_or_else(|| self.listed().len(), |folders| folders.len())
+    }
+
+    /// Plays a track of the list on screen.
+    fn choose(&mut self, at: usize, device: &mut Device) {
+        // From the folders, the whole collection plays on.
+        self.queue = self.listed();
+        self.play(at, device);
+    }
+
+    fn go(&mut self, by_folder: bool, inside: Option<PathBuf>) {
+        self.by_folder = by_folder;
+        self.inside = inside;
+        self.scroll = 0;
+        self.speed = 0;
+        self.motion.list.run(0.0, 1.0, 500, Instant::now());
+    }
+
     fn play(&mut self, at: usize, device: &mut Device) {
         let Some(track) = self.tracks.get(at) else {
             return;
@@ -139,22 +182,35 @@ impl Music {
         self.look(device);
     }
 
-    /// Any track but the current one.
+    /// Where the current track is in the queue.
+    fn place(&self) -> Option<usize> {
+        let current = self.current?;
+        self.queue.iter().position(|&at| at == current)
+    }
+
+    /// Any track of the queue but the current one.
     fn any_other(&mut self) -> usize {
         // Xorshift, which is random enough to pick a song.
         self.random ^= self.random << 13;
         self.random ^= self.random >> 7;
         self.random ^= self.random << 17;
-        let others = self.tracks.len().saturating_sub(1).max(1) as u64;
+        let others = self.queue.len().saturating_sub(1).max(1) as u64;
         let by = 1 + (self.random % others) as usize;
-        (self.current.unwrap_or(0) + by) % self.tracks.len().max(1)
+        let from = self.place().unwrap_or(0);
+        self.queue
+            .get((from + by) % self.queue.len().max(1))
+            .copied()
+            .unwrap_or(0)
     }
 
     /// The track `by` places from the current one, going round at the ends.
     pub fn neighbour(&self, by: isize) -> usize {
-        let count = self.tracks.len().max(1) as isize;
-        let at = self.current.map_or(0, |at| at as isize + by);
-        at.rem_euclid(count) as usize
+        let count = self.queue.len().max(1) as isize;
+        let at = self.place().map_or(0, |at| at as isize + by);
+        self.queue
+            .get(at.rem_euclid(count) as usize)
+            .copied()
+            .unwrap_or(0)
     }
 
     fn skip(&mut self, by: isize, device: &mut Device) {
@@ -238,7 +294,7 @@ impl Music {
     }
 
     fn scroll_by(&mut self, pixels: i32) {
-        let most = view::most_scroll(self.tracks.len(), self.has_player());
+        let most = view::most_scroll(self.rows(), self.has_player());
         self.scroll = (self.scroll + pixels).clamp(0, most);
     }
 
@@ -264,15 +320,31 @@ impl Music {
                 self.show(true);
                 println!("[MUSIC] opened the player");
             }
+        } else if view::TABS.contains(x, y) {
+            let by_folder = x >= view::FOLDERS_TAB as i32;
+            self.go(by_folder, None);
+            println!(
+                "[MUSIC] listing {}",
+                if by_folder { "folders" } else { "songs" }
+            );
+        } else if self.inside.is_some() && view::UP.contains(x, y) {
+            self.go(true, None);
         } else if view::SHUFFLE_ALL.contains(x, y) && !self.tracks.is_empty() {
             self.shuffle = true;
+            self.queue = self.listed();
             let at = self.any_other();
             self.play(at, device);
-        } else if let Some(at) = view::row_at(x, y, self.scroll, self.tracks.len()) {
-            if self.current == Some(at) && self.has_player() {
-                self.show(true);
-            } else {
-                self.play(at, device);
+        } else if let Some(row) = view::row_at(x, y, self.scroll, self.rows()) {
+            if let Some(mut folders) = self.folders() {
+                let folder = folders.swap_remove(row);
+                println!("[MUSIC] folder {}", folder.name);
+                self.go(true, Some(folder.path));
+            } else if let Some(&at) = self.listed().get(row) {
+                if self.current == Some(at) && self.has_player() {
+                    self.show(true);
+                } else {
+                    self.choose(at, device);
+                }
             }
         }
     }
@@ -320,6 +392,7 @@ impl App for Music {
         self.look(device);
         // What was left playing when this was last open.
         self.current = self.tracks.iter().position(|t| t.title == self.heard.title);
+        self.queue = self.listed();
         let now = SystemTime::now().duration_since(UNIX_EPOCH);
         self.random = now.map_or(1, |since| since.as_nanos() as u64 | 1);
         println!("[MUSIC] {} tracks", self.tracks.len());
@@ -342,11 +415,15 @@ impl App for Music {
     }
 
     fn back(&mut self) -> bool {
-        let was = self.open;
-        if was {
+        if self.open {
             self.show(false);
+            true
+        } else if self.inside.is_some() {
+            self.go(true, None);
+            true
+        } else {
+            false
         }
-        was
     }
 
     fn grab(&mut self, x: i32, y: i32) -> bool {
@@ -418,7 +495,7 @@ impl App for Music {
     }
 
     fn every(&self) -> Option<Duration> {
-        if self.speed != 0 || self.motion.busy() {
+        if self.speed != 0 || self.motion.busy() || self.probed < self.tracks.len() {
             Some(FRAME)
         } else {
             self.heard.playing.then_some(PLAYING)
@@ -435,6 +512,11 @@ impl App for Music {
         }
         if let Some(by) = self.swipe.take() {
             self.skip(by, device);
+        }
+        // One at a time, so that the screen is not kept waiting.
+        if let Some(track) = self.tracks.get_mut(self.probed) {
+            track.ms = device.duration(&track.path).unwrap_or(0);
+            self.probed += 1;
         }
         if self.looked.is_some_and(|looked| now < looked + LOOK) {
             return;

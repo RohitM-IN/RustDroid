@@ -2,6 +2,9 @@
 # Boots RustDroid on the serial console. Extra arguments are passed to rd-init.
 # Exit QEMU with Ctrl+A, then X.
 # With RD_VNC=1 the screen is served over VNC on container port 5900; see docs/BUILDING.md.
+# With RD_ARGS=FILE the disks are made ready and QEMU's arguments are written to FILE, a line
+# each, for QEMU to be run elsewhere (scripts/run.py --native). RD_ACCEL, RD_SCREEN and
+# RD_AUDIODEV then say what suits that computer.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
@@ -56,25 +59,37 @@ CONTROL="${RD_CONTROL:-dist/rustdroid-control.log}"
 # Sound goes nowhere, or with `RD_AUDIO_OUT` into that WAV file.
 AUDIO="none,id=audio"
 [[ -n ${RD_AUDIO_OUT:-} ]] && AUDIO="wav,id=audio,path=$RD_AUDIO_OUT"
+AUDIO=${RD_AUDIODEV:-$AUDIO}
 
 SCREEN=(-display none)
+[[ -n ${RD_SCREEN:-} ]] && read -ra SCREEN <<<"$RD_SCREEN"
 # Listens on every interface of the container; publish the port to localhost only.
 [[ -n ${RD_VNC:-} ]] && SCREEN+=(-vnc 0.0.0.0:0)
 
 # `RD_QMP` opens a control socket, used by the hardware test.
 [[ -n ${RD_QMP:-} ]] && SCREEN+=(-qmp "$RD_QMP")
 
+ACCEL=()
+for accel in ${RD_ACCEL:-kvm tcg}; do ACCEL+=(-accel "$accel"); done
+
+ARGS=(-machine q35 "${ACCEL[@]}" -cpu max -smp 2 -m 1024
+    -kernel "$KERNEL" -initrd "$INITRAMFS" -append "$CMDLINE"
+    -drive "file=$DATA,if=virtio,format=raw" ${CARD_DRIVE[@]+"${CARD_DRIVE[@]}"}
+    -device virtio-tablet-pci
+    -audiodev "$AUDIO" -device virtio-sound-pci,audiodev=audio
+    -device virtio-serial-pci -chardev "file,id=control,path=$CONTROL"
+    -device virtserialport,chardev=control,name=org.rustdroid.control
+    -vga none -device VGA,edid=on,xres=720,yres=1440 -nic user,model=virtio-net-pci,restrict=on
+    "${SCREEN[@]}" -serial stdio -monitor none -no-reboot)
+
+if [[ -n ${RD_ARGS:-} ]]; then
+    printf '%s\n' "${ARGS[@]}" >"$RD_ARGS"
+    exit 0
+fi
+
 # Hardware virtualisation where the host offers it: emulating the processor is ten times slower.
 if [[ ! -w /dev/kvm ]]; then
     echo "[WARN] /dev/kvm is not usable: emulating, which is slow. See docs/BUILDING.md."
 fi
 
-exec qemu-system-x86_64 -machine q35 -accel kvm -accel tcg -cpu max -smp 2 -m 1024 \
-    -kernel "$KERNEL" -initrd "$INITRAMFS" -append "$CMDLINE" \
-    -drive "file=$DATA,if=virtio,format=raw" ${CARD_DRIVE[@]+"${CARD_DRIVE[@]}"} \
-    -device virtio-tablet-pci \
-    -audiodev "$AUDIO" -device virtio-sound-pci,audiodev=audio \
-    -device virtio-serial-pci -chardev "file,id=control,path=$CONTROL" \
-    -device virtserialport,chardev=control,name=org.rustdroid.control \
-    -vga none -device VGA,edid=on,xres=720,yres=1440 -nic user,model=virtio-net-pci,restrict=on \
-    "${SCREEN[@]}" -serial stdio -monitor none -no-reboot
+exec qemu-system-x86_64 "${ARGS[@]}"

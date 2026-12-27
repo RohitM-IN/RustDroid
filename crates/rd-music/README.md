@@ -1,6 +1,7 @@
 # rd-music
 
-Music: plays the WAV files (16-bit, mono or stereo) on the SD card and in the shared folder.
+Music: plays the sound files on the SD card and in the shared folder (MP3, AAC, M4A, ALAC, FLAC,
+Ogg Vorbis, Opus, WAV, AIFF, CAF, MP2), listed by song or by folder.
 
 The audio service does the playing, so a track goes on while another application is on screen.
 The next one starts only while Music is on screen.

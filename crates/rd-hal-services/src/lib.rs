@@ -3,9 +3,11 @@
 #[cfg(target_os = "linux")]
 mod player;
 #[cfg(target_os = "linux")]
-mod wav;
+mod sound;
 #[cfg(target_os = "linux")]
 pub use player::Player;
+#[cfg(target_os = "linux")]
+pub use sound::Sound;
 
 use rd_ipc_core::CallError;
 use std::io;

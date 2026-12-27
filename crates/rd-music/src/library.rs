@@ -1,12 +1,16 @@
-//! The tracks: every WAV file in the places applications share.
+//! The tracks: every sound file in the places applications share.
 
-use std::fs::{self, File};
-use std::io::{Read, Seek, SeekFrom};
+use std::fs;
 use std::path::{Path, PathBuf};
 
 /// Folders within folders looked into.
 const DEPTH: usize = 4;
 const MOST: usize = 500;
+/// The names of the files the audio service can play.
+const KINDS: [&str; 17] = [
+    "aac", "aif", "aiff", "caf", "flac", "m4a", "m4b", "mka", "mp1", "mp2", "mp3", "mp4", "oga",
+    "ogg", "opus", "wav", "webm",
+];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Track {
@@ -14,34 +18,29 @@ pub struct Track {
     pub title: String,
     /// The folder it is in.
     pub folder: String,
-    /// 0 if the file does not say.
+    /// What its name says it is, such as `MP3`.
+    pub kind: String,
+    /// 0 until the audio service has said, or if it cannot.
     pub ms: u64,
 }
 
-/// How long a WAV file plays, from the sizes in its headers.
-fn length(path: &Path) -> Option<u64> {
-    let mut file = File::open(path).ok()?;
-    let size = file.metadata().ok()?.len();
-    file.seek(SeekFrom::Start(12)).ok()?;
-    let mut bytes_a_second = 0;
-    for _ in 0..16 {
-        let mut chunk = [0; 8];
-        file.read_exact(&mut chunk).ok()?;
-        let long = u64::from(u32::from_le_bytes(chunk[4..].try_into().ok()?));
-        let mut skip = long + (long & 1);
-        if &chunk[..4] == b"fmt " && long >= 16 {
-            let mut format = [0; 12];
-            file.read_exact(&mut format).ok()?;
-            bytes_a_second = u64::from(u32::from_le_bytes(format[8..].try_into().ok()?));
-            skip -= 12;
-        } else if &chunk[..4] == b"data" {
-            let left = size.saturating_sub(file.stream_position().ok()?);
-            return (long.min(left) * 1000).checked_div(bytes_a_second);
-        }
-        file.seek(SeekFrom::Current(i64::try_from(skip).ok()?))
-            .ok()?;
-    }
-    None
+/// A folder with tracks directly in it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Folder {
+    pub path: PathBuf,
+    pub name: String,
+    pub count: usize,
+}
+
+/// A file name as it is to be shown: without the marks that take no room and have no shape.
+fn shown(part: Option<&std::ffi::OsStr>) -> String {
+    let text = part.map_or_else(String::new, |p| p.to_string_lossy().into_owned());
+    let hidden = |c: char| c.is_control() || matches!(c, '\u{200b}'..='\u{200f}' | '\u{feff}');
+    text.chars()
+        .filter(|c| !hidden(*c))
+        .collect::<String>()
+        .trim()
+        .to_owned()
 }
 
 fn walk(directory: &Path, depth: usize, found: &mut Vec<Track>) {
@@ -62,17 +61,14 @@ fn walk(directory: &Path, depth: usize, found: &mut Vec<Track>) {
         if kind.is_dir() && depth < DEPTH {
             walk(&path, depth + 1, found);
         } else if kind.is_file()
-            && path
-                .extension()
-                .is_some_and(|e| e.eq_ignore_ascii_case("wav"))
+            && let Some(extension) = path.extension().and_then(|e| e.to_str())
+            && KINDS.iter().any(|k| extension.eq_ignore_ascii_case(k))
         {
-            let text = |part: Option<&std::ffi::OsStr>| {
-                part.map_or_else(String::new, |p| p.to_string_lossy().into_owned())
-            };
             found.push(Track {
-                title: text(path.file_stem()).trim().to_owned(),
-                folder: text(directory.file_name()),
-                ms: length(&path).unwrap_or(0),
+                title: shown(path.file_stem()),
+                folder: shown(directory.file_name()),
+                kind: extension.to_ascii_uppercase(),
+                ms: 0,
                 path,
             });
         }
@@ -89,30 +85,54 @@ pub fn tracks(roots: &[&str]) -> Vec<Track> {
     found
 }
 
+/// The folders the `tracks` are in, by name.
+pub fn folders(tracks: &[Track]) -> Vec<Folder> {
+    let mut found: Vec<Folder> = Vec::new();
+    for track in tracks {
+        let Some(path) = track.path.parent() else {
+            continue;
+        };
+        match found.iter_mut().find(|f| f.path == path) {
+            Some(folder) => folder.count += 1,
+            None => found.push(Folder {
+                path: path.to_owned(),
+                name: track.folder.clone(),
+                count: 1,
+            }),
+        }
+    }
+    found.sort_by_key(|f| (f.name.to_lowercase(), f.path.clone()));
+    found
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn only_visible_sound_files_are_listed_by_title() {
+    fn only_visible_sound_files_are_listed_by_title_and_folder() {
         let root = std::env::temp_dir().join(format!("rd-music-{}", std::process::id()));
-        for file in ["b.wav", "deep/A.WAV", ".trash/c.wav", "notes.txt"] {
+        for file in [
+            "b\u{200b}.wav",
+            "deep/A.MP3",
+            "deep/c.flac",
+            ".trash/c.wav",
+            "notes.txt",
+        ] {
             let path = root.join(file);
             fs::create_dir_all(path.parent().unwrap()).unwrap();
             fs::write(path, b"").unwrap();
         }
         let found = tracks(&[root.to_str().unwrap(), "/nowhere"]);
         let titles: Vec<_> = found.iter().map(|t| t.title.as_str()).collect();
-        assert_eq!(titles, ["A", "b"]);
-        assert_eq!(found[0].folder, "deep");
-
-        // Half a second of 8 kHz mono.
-        let mut wav =
-            b"RIFF\0\0\0\0WAVEfmt \x10\0\0\0\x01\0\x01\0\x40\x1f\0\0\x80\x3e\0\0".to_vec();
-        wav.extend(b"\x02\0\x10\0data\x40\x1f\0\0");
-        wav.resize(wav.len() + 8000, 0);
-        fs::write(root.join("b.wav"), wav).unwrap();
-        assert_eq!(length(&root.join("b.wav")), Some(500));
+        assert_eq!(titles, ["A", "b", "c"]);
+        assert_eq!(
+            (found[0].folder.as_str(), found[0].kind.as_str()),
+            ("deep", "MP3")
+        );
+        let folders = folders(&found);
+        let deep = folders.iter().find(|f| f.name == "deep").unwrap();
+        assert_eq!((folders.len(), deep.count), (2, 2));
         fs::remove_dir_all(root).unwrap();
     }
 }

@@ -1,11 +1,17 @@
 //! How Music looks, and where on the screen each thing is.
 
 use crate::art::{self, fitted};
+use crate::library::Folder;
 use crate::player::{Held, Motions, Music};
 use rd_sdk::{Canvas, Fonts, HEIGHT, Rect, Screen, Theme, WIDTH};
 
-pub const SHUFFLE_ALL: Rect = Rect::new(40, 224, 640, 104);
-const LIST_TOP: u32 = 356;
+/// The two ways of listing: all the songs, and by folder.
+pub const TABS: Rect = Rect::new(40, 204, 640, 80);
+pub const FOLDERS_TAB: u32 = 360;
+/// The heading of an opened folder, which leads back.
+pub const UP: Rect = Rect::new(20, 48, 680, 144);
+pub const SHUFFLE_ALL: Rect = Rect::new(40, 308, 640, 100);
+const LIST_TOP: u32 = 432;
 const ROW: u32 = 128;
 pub const MINI: Rect = Rect::new(20, 1208, 680, 140);
 pub const MINI_PLAY: Rect = Rect::new(500, 1230, 96, 96);
@@ -89,9 +95,9 @@ fn row(music: &Music, at: usize, top: u32, canvas: &mut Canvas, fonts: &Fonts, t
     let colour = if chosen { theme.accent } else { theme.text };
     canvas.text(&fonts.semibold, &name, 164, top + 28, 32.0, colour);
     let about = if track.ms > 0 {
-        format!("{}  ·  {}", track.folder, span(track.ms))
+        format!("{}  ·  {}  ·  {}", track.folder, track.kind, span(track.ms))
     } else {
-        track.folder.clone()
+        format!("{}  ·  {}", track.folder, track.kind)
     };
     let about = fitted(&fonts.regular, &about, 25.0, 500);
     canvas.text(&fonts.regular, &about, 164, top + 76, 25.0, theme.muted);
@@ -187,15 +193,62 @@ pub fn draw(music: &Music, screen: &mut Screen) {
     screen.canvas.blit(over, 0, top, 0, HEIGHT);
 }
 
+fn folder_row(folder: &Folder, top: u32, canvas: &mut Canvas, fonts: &Fonts, theme: Theme) {
+    let square = Rect::new(40, top + 16, 96, 96);
+    canvas.round(square, 16.0, theme.card, theme.card_alpha);
+    canvas.round(Rect::new(62, top + 46, 26, 16), 6.0, theme.accent, 255);
+    canvas.round(Rect::new(62, top + 54, 52, 34), 7.0, theme.accent, 255);
+    let name = fitted(&fonts.semibold, &folder.name, 32.0, 500);
+    canvas.text(&fonts.semibold, &name, 164, top + 28, 32.0, theme.text);
+    let count = songs(folder.count);
+    canvas.text(&fonts.regular, &count, 164, top + 76, 25.0, theme.muted);
+}
+
+fn songs(count: usize) -> String {
+    match count {
+        1 => "1 song".to_owned(),
+        count => format!("{count} songs"),
+    }
+}
+
+fn tabs(by_folder: bool, canvas: &mut Canvas, fonts: &Fonts, theme: Theme) {
+    canvas.round(TABS, 40.0, theme.card, theme.card_alpha);
+    for (label, x, on) in [
+        ("Songs", TABS.x, !by_folder),
+        ("Folders", FOLDERS_TAB, by_folder),
+    ] {
+        let half = Rect::new(x + 6, TABS.y + 6, 308, TABS.height - 12);
+        if on {
+            canvas.round(half, 34.0, theme.accent, 255);
+        }
+        let colour = if on { theme.on_accent } else { theme.muted };
+        let left = half.x + half.width.saturating_sub(fonts.semibold.width(label, 30.0)) / 2;
+        canvas.text(&fonts.semibold, label, left, TABS.y + 22, 30.0, colour);
+    }
+}
+
 fn list(music: &Music, screen: &mut Screen) {
     let theme = screen.theme;
     let fonts = screen.fonts;
     let canvas = &mut *screen.canvas;
     canvas.glow((600, 40), 380, theme.warm, 60);
-    canvas.text(&fonts.semibold, "Music", 40, 68, 72.0, theme.text);
-    let count = match music.tracks.len() {
-        1 => "1 song".to_owned(),
-        count => format!("{count} songs"),
+    let folders = music.folders();
+    let listed = music.listed();
+    let title = match &music.inside {
+        Some(folder) => {
+            let name = folder
+                .file_name()
+                .map_or_else(Default::default, |n| n.to_string_lossy());
+            canvas.text(&fonts.semibold, "‹", 40, 62, 72.0, theme.accent);
+            (fitted(&fonts.semibold, &name, 60.0, 560), 96, 60.0)
+        }
+        None => ("Music".to_owned(), 40, 72.0),
+    };
+    canvas.text(&fonts.semibold, &title.0, title.1, 68, title.2, theme.text);
+    let count = match &folders {
+        Some(folders) if folders.len() == 1 => "1 folder".to_owned(),
+        Some(folders) => format!("{} folders", folders.len()),
+        None => songs(listed.len()),
     };
     canvas.text(&fonts.regular, &count, 42, 160, 28.0, theme.muted);
 
@@ -209,17 +262,18 @@ fn list(music: &Music, screen: &mut Screen) {
             44.0,
             theme.text,
         );
-        let hint = "Put WAV files on the SD card";
+        let hint = "Put music on the SD card";
         centred(canvas, &fonts.regular, hint, 824, 30.0, theme.muted);
         return;
     }
-    canvas.round(SHUFFLE_ALL, 52.0, theme.accent, 255);
-    art::shuffle(canvas, (248, 276), theme.on_accent);
+    tabs(music.by_folder, canvas, fonts, theme);
+    canvas.round(SHUFFLE_ALL, 50.0, theme.accent, 255);
+    art::shuffle(canvas, (248, 358), theme.on_accent);
     canvas.text(
         &fonts.semibold,
         "Shuffle all",
         296,
-        256,
+        338,
         34.0,
         theme.on_accent,
     );
@@ -230,7 +284,7 @@ fn list(music: &Music, screen: &mut Screen) {
     let offset = music.scroll.max(0) as u32 % ROW;
     let end = bottom(music.has_player());
     let coming = music.motion.list.at(music.motion.now());
-    for (place, at) in (first..music.tracks.len()).enumerate() {
+    for (place, at) in (first..music.rows()).enumerate() {
         // Each row a little behind the one above.
         let late = (place as f32 * 0.07).min(0.5);
         let in_place = ((coming - late) / (1.0 - late)).clamp(0.0, 1.0);
@@ -238,7 +292,10 @@ fn list(music: &Music, screen: &mut Screen) {
         if top >= end {
             break;
         }
-        row(music, at, top, &mut rows, fonts, theme);
+        match &folders {
+            Some(folders) => folder_row(&folders[at], top, &mut rows, fonts, theme),
+            None => row(music, listed[at], top, &mut rows, fonts, theme),
+        }
     }
     canvas.blit(&rows, 0, 0, LIST_TOP, end);
     if music.has_player() {
@@ -416,9 +473,9 @@ mod tests {
 
     #[test]
     fn a_touch_finds_its_row_and_its_place_on_a_slider() {
-        assert_eq!(row_at(100, 360, 0, 3), Some(0));
-        assert_eq!(row_at(100, 360, 128, 3), Some(1));
-        assert_eq!(row_at(100, 300, 0, 3), None);
+        assert_eq!(row_at(100, 440, 0, 3), Some(0));
+        assert_eq!(row_at(100, 440, 128, 3), Some(1));
+        assert_eq!(row_at(100, 400, 0, 3), None);
         assert_eq!(row_at(100, 1000, 0, 3), None);
         assert_eq!(along(SEEK, 0), 0);
         assert_eq!(along(SEEK, 360), 500);

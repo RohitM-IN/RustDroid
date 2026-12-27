@@ -36,6 +36,11 @@ contents between boots, and an older, smaller one is grown in place. Delete it t
 VNC carries no sound. On Windows, with TightVNC installed, `scripts\run.bat`
 (or `python scripts/run.py`) boots the machine, opens its screen and plays its sound.
 
+With QEMU for Windows installed (8.2 or newer), `scripts\run.bat --native` boots in QEMU's own
+window instead: no VNC, sound straight from QEMU, and Windows' own virtualisation where the
+Windows Hypervisor Platform feature is on. Docker still builds the system and makes the disks
+ready. `--scale` sets the window's size. Close the window to exit.
+
 Sound is thrown away. `RD_AUDIO_OUT=dist/sound.wav` records what is played into that file, which is
 complete once the machine has powered off.
 

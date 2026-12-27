@@ -15,3 +15,5 @@ rd-service.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 rd-hal-linux.workspace = true
+symphonia.workspace = true
+symphonia-opus.workspace = true

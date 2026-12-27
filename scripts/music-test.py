@@ -17,7 +17,7 @@ tap(117, 954, "[APPS] opened com.rustdroid.music")
 wait_for("the list", logged("[MUSIC] 2 tracks"))
 time.sleep(1)
 save("music")
-tap(360, 420, "[MUSIC] play 1: true")
+tap(360, 496, "[MUSIC] play 1: true")
 time.sleep(1.5)
 save("music-mini")
 # The small player opens the full one.

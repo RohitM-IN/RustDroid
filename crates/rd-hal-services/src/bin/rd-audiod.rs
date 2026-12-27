@@ -3,8 +3,8 @@
 #[cfg(target_os = "linux")]
 fn main() -> std::io::Result<()> {
     use rd_hal_linux::AlsaAudio;
-    use rd_hal_services::{Player, hardware_error};
-    use rd_interfaces::audio::{NAME, Pause, Play, Seek, SetVolume, Status, Stop};
+    use rd_hal_services::{Player, Sound, hardware_error};
+    use rd_interfaces::audio::{NAME, Pause, Play, Probe, Seek, SetVolume, Status, Stop};
     use rd_ipc_core::{CallError, Method, dispatch};
 
     // Every application may play sound, as on a phone, and the latest request wins.
@@ -29,6 +29,11 @@ fn main() -> std::io::Result<()> {
         SetVolume::ID => dispatch::<SetVolume>(request, |volume| {
             player.set_volume(volume);
             Ok(())
+        }),
+        Probe::ID => dispatch::<Probe>(request, |()| {
+            let file = files.pop().ok_or(CallError::InvalidArguments)?;
+            let sound = Sound::open(file.into()).map_err(hardware_error)?;
+            Ok(sound.frames * 1000 / u64::from(sound.rate))
         }),
         _ => dispatch::<Status>(request, |()| Ok(player.status())),
     })

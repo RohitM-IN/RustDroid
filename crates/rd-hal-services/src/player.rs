@@ -1,6 +1,6 @@
 //! What is playing, and the thread that feeds the sound device.
 
-use crate::wav::Wav;
+use crate::sound::Sound;
 use rd_hal::{AudioHal, AudioOut};
 use rd_interfaces::audio::Playback;
 use std::fs::File;
@@ -18,7 +18,10 @@ const MAX_TITLE: usize = 100;
 
 struct Track {
     title: String,
-    sound: Arc<Wav>,
+    sound: Arc<Mutex<Sound>>,
+    rate: u32,
+    /// As long as the sound is known to be.
+    frames: u64,
     /// The next frame to hand over.
     next: u64,
     playing: bool,
@@ -85,7 +88,9 @@ impl Player {
     }
 
     pub fn play(&self, title: &str, file: File) -> io::Result<()> {
-        let sound = Arc::new(Wav::open(file)?);
+        let sound = Sound::open(file)?;
+        let (rate, frames) = (sound.rate, sound.frames);
+        let sound = Arc::new(Mutex::new(sound));
         let title: String = title
             .chars()
             .filter(|c| !c.is_control())
@@ -97,6 +102,8 @@ impl Player {
             state.track = Some(Track {
                 title,
                 sound,
+                rate,
+                frames,
                 next: 0,
                 playing: true,
             });
@@ -120,7 +127,7 @@ impl Player {
             state.changes += 1;
             if let Some(track) = &mut state.track {
                 // Played again from the end, it starts over.
-                if !pause && track.next >= track.sound.frames {
+                if !pause && track.next >= track.frames {
                     track.next = 0;
                 }
                 track.playing = !pause;
@@ -140,8 +147,8 @@ impl Player {
         self.0.change(|state| {
             moved(state);
             if let Some(track) = &mut state.track {
-                let frame = ms.saturating_mul(u64::from(track.sound.rate)) / 1000;
-                track.next = frame.min(track.sound.frames);
+                let frame = ms.saturating_mul(u64::from(track.rate)) / 1000;
+                track.next = frame.min(track.frames);
             }
         });
     }
@@ -159,15 +166,19 @@ impl Player {
                 ..Playback::default()
             };
         };
-        let ms = |frames: u64| frames * 1000 / u64::from(track.sound.rate);
+        let ms = |frames: u64| frames * 1000 / u64::from(track.rate);
         Playback {
             title: track.title.clone(),
             position_ms: ms(track.next.saturating_sub(state.delay)),
-            duration_ms: ms(track.sound.frames),
+            duration_ms: ms(track.frames),
             playing: track.playing,
             volume: state.volume,
         }
     }
+}
+
+fn decoder(sound: &Mutex<Sound>) -> MutexGuard<'_, Sound> {
+    sound.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// Hands the track to the device, a piece at a time, for ever.
@@ -197,7 +208,8 @@ fn feed(shared: &Shared, hardware: &dyn AudioHal) -> ! {
             let from = level;
             level = 0;
             if let (Some((sound, next)), Some((_, out))) = (pausing, &mut output) {
-                let faded = sound.read(next, FADE, (from, 0)).and_then(|samples| {
+                let samples = decoder(&sound).read(next, FADE, (from, 0));
+                let faded = samples.and_then(|samples| {
                     out.write(&samples)?;
                     out.drain()?;
                     Ok(samples.len() as u64 / 2)
@@ -247,6 +259,7 @@ fn feed(shared: &Shared, hardware: &dyn AudioHal) -> ! {
             continue;
         };
         let (sound, from, volume) = (Arc::clone(&track.sound), track.next, state.volume);
+        let rate = track.rate;
         let moves = state.moves;
         // Not held while the device takes the sound, which is as long as it plays.
         drop(state);
@@ -256,17 +269,21 @@ fn feed(shared: &Shared, hardware: &dyn AudioHal) -> ! {
             ((level, volume), CHUNK)
         };
         level = volume;
-        let played = sound.read(from, most, fade).and_then(|samples| {
+        let (samples, frames) = {
+            let mut sound = decoder(&sound);
+            (sound.read(from, most, fade), sound.frames)
+        };
+        let played = samples.and_then(|samples| {
             if samples.is_empty() {
                 if let Some((_, out)) = &mut output {
                     out.drain()?;
                 }
                 return Ok(0);
             }
-            if output.as_ref().is_none_or(|(rate, _)| *rate != sound.rate) {
+            if output.as_ref().is_none_or(|(open, _)| *open != rate) {
                 // Closed first: the device can be open once.
                 output = None;
-                output = Some((sound.rate, hardware.open(2, sound.rate)?));
+                output = Some((rate, hardware.open(2, rate)?));
             }
             if let Some((_, out)) = &mut output {
                 out.write(&samples)?;
@@ -285,6 +302,7 @@ fn feed(shared: &Shared, hardware: &dyn AudioHal) -> ! {
         let Some(track) = &mut state.track else {
             continue;
         };
+        track.frames = frames;
         match played {
             // Paused meanwhile: the end is found again on resuming.
             Ok(0) if changed => {}

@@ -12,7 +12,7 @@ fn call<M: rd_ipc_core::Method>(args: &M::Args) -> Result<M::Reply, Error> {
 }
 
 impl Device {
-    /// Plays a 16-bit WAV file, in place of whatever was playing. It goes on while another
+    /// Plays a sound file, in place of whatever was playing. It goes on while another
     /// application is on screen. `false` if it cannot be played.
     pub fn play(&mut self, path: &Path, title: &str) -> bool {
         let Ok(file) = File::open(path) else {
@@ -23,6 +23,14 @@ impl Device {
                 Ok(c.invoke_with_files::<audio::Play>(&title.to_owned(), &[file.as_fd()])?)
             })
             .is_ok()
+    }
+
+    /// How long a sound file lasts, in milliseconds. `None` if it cannot be played.
+    pub fn duration(&mut self, path: &Path) -> Option<u64> {
+        let file = File::open(path).ok()?;
+        connect(audio::NAME)
+            .and_then(|mut c| Ok(c.invoke_with_files::<audio::Probe>(&(), &[file.as_fd()])?))
+            .ok()
     }
 
     pub fn pause(&mut self, pause: bool) {
