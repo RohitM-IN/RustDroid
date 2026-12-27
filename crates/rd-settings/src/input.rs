@@ -180,7 +180,15 @@ pub fn session() -> Result<Infallible, Box<dyn std::error::Error>> {
     let mut screen = Screen::open()?;
     let mut touch = Touch::default();
     loop {
-        for event in touch.events(&mut screen)? {
+        let events = touch.events(&mut screen)?;
+        let mut events = events.into_iter().peekable();
+        while let Some(event) = events.next() {
+            // Only where the finger is now is worth drawing: older places are behind it.
+            if matches!(event, Event::Motion { .. })
+                && matches!(events.peek(), Some(Event::Motion { .. }))
+            {
+                continue;
+            }
             handle(&mut screen, &mut touch, event)?;
         }
     }

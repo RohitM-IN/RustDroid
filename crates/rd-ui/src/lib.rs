@@ -101,6 +101,9 @@ impl Fonts {
     }
 }
 
+/// Unchanged rows that two changed areas may have between them and still be taken as one.
+const NEAR: u32 = 48;
+
 /// The areas in which two pictures of a `size` differ: one for each run of changed rows.
 /// All of it, if there was no picture before.
 pub fn changes(before: &[u8], after: &[u8], size: (u32, u32)) -> Vec<Rect> {
@@ -118,11 +121,13 @@ pub fn changes(before: &[u8], after: &[u8], size: (u32, u32)) -> Vec<Rect> {
         let left = pairs().position(differs).unwrap_or(0) as u32;
         let right = size.0 - pairs().rev().position(differs).unwrap_or(0) as u32;
         match areas.last_mut() {
-            Some(last) if last.y + last.height == y => {
+            // Areas close together are sent as one: each one sent costs a picture of its own,
+            // which is far more than a few unchanged rows.
+            Some(last) if y - (last.y + last.height) <= NEAR => {
                 let start = last.x.min(left);
                 last.width = (last.x + last.width).max(right) - start;
                 last.x = start;
-                last.height += 1;
+                last.height = y - last.y + 1;
             }
             _ => areas.push(Rect::new(left, y, right - left, 1)),
         }
@@ -286,17 +291,23 @@ mod tests {
     }
 
     #[test]
-    fn only_differences_are_reported() {
-        let before = vec![0; 4 * 4 * 4];
+    fn only_differences_are_reported_and_near_ones_together() {
+        let size = (4, NEAR + 8);
+        let before = vec![0; 4 * 4 * size.1 as usize];
         let mut after = before.clone();
-        assert!(changes(&before, &after, (4, 4)).is_empty());
-        for (x, y) in [(1, 0), (2, 1), (3, 3)] {
-            after[(y * 4 + x) * 4] = 1;
+        assert!(changes(&before, &after, size).is_empty());
+        let far = 2 + NEAR + 1;
+        for (x, y) in [(1, 0), (2, 1), (3, far)] {
+            after[(y as usize * 4 + x) * 4] = 1;
         }
         assert_eq!(
-            changes(&before, &after, (4, 4)),
-            [Rect::new(1, 0, 2, 2), Rect::new(3, 3, 1, 1)]
+            changes(&before, &after, size),
+            [Rect::new(1, 0, 2, 2), Rect::new(3, far, 1, 1)]
         );
+        // One row nearer, and they are sent as one.
+        after[(far as usize * 4 + 3) * 4] = 0;
+        after[((far as usize - 1) * 4 + 3) * 4] = 1;
+        assert_eq!(changes(&before, &after, size), [Rect::new(1, 0, 3, far)]);
         assert_eq!(changes(&[], &after, (4, 4)), [Rect::new(0, 0, 4, 4)]);
     }
 
