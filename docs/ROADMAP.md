@@ -24,7 +24,7 @@ interfaces.
 
 After the list above and before v0.6. A new system is installed into the inactive one of two
 slots, booted, and dropped for the old one if it does not come up. It runs in Docker on x86-64;
-ARM64 stays step 2 of v0.6.
+ARM64 is the last step of v0.6.
 
 | Step | Contents |
 |---|---|
@@ -46,11 +46,11 @@ the intended ones; none has been tried yet.
 | Step | Contents | Simulated with |
 |---|---|---|
 | 1 | Done: an audio service and a Music app, for the common sound formats | `virtio-sound`; VNC clients mostly carry no sound, so tests record to a WAV file |
-| 2 | ARM64 build and boot | `qemu-system-aarch64 -machine virt`, emulated on an x86-64 host and so slower |
-| 3 | Display and touch | `virtio-gpu` and `virtio-multitouch` |
-| 4 | Wi-Fi | The kernel's `mac80211_hwsim` radios |
-| 5 | Power and battery | The kernel's `test_power` supply |
-| 6 | Sensors | The kernel's IIO dummy driver, or a service that replays recorded values |
+| 2 | Display and touch | `virtio-gpu` and `virtio-multitouch` |
+| 3 | Wi-Fi | The kernel's `mac80211_hwsim` radios |
+| 4 | Power and battery | The kernel's `test_power` supply |
+| 5 | Sensors | The kernel's IIO dummy driver, or a service that replays recorded values |
+| 6 | ARM64 build and boot | `qemu-system-aarch64 -machine virt`, emulated on an x86-64 host and so slower |
 
 ## v0.1 release checklist
 
