@@ -55,6 +55,13 @@ impl Storage {
         fs::metadata(self.path(name).ok()?).ok().map(|m| m.len())
     }
 
+    /// The folder called `name` in this one. A link is not followed into.
+    pub fn folder(&self, name: &str) -> Option<Self> {
+        let path = self.path(name).ok()?;
+        let found = fs::symlink_metadata(&path).ok()?;
+        found.is_dir().then_some(Self(path))
+    }
+
     /// `stem.extension`, or with a number added so that nothing is written over.
     pub fn unused(&self, stem: &str, extension: &str) -> String {
         let mut name = format!("{stem}.{extension}");
@@ -98,6 +105,9 @@ mod tests {
         storage.remove("a").unwrap();
         storage.remove("a").unwrap();
         assert!(storage.names().unwrap().is_empty());
+        fs::create_dir(directory.join("in")).unwrap();
+        assert!(storage.folder("in").is_some());
+        assert!(storage.folder("..").is_none());
         for name in ["", ".a", "../a", "a/b"] {
             assert!(storage.write(name, b"").is_err(), "{name}");
         }

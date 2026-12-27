@@ -81,6 +81,18 @@ impl Device {
         shared.is_dir().then(|| Storage::at(shared))
     }
 
+    /// The SD card, for an application that shares files, when there is one.
+    pub fn card(&self) -> Option<Storage> {
+        let card = std::path::Path::new("/sdcard");
+        card.is_dir().then(|| Storage::at(card))
+    }
+
+    /// The system's own files, which only Files is shown, and cannot change.
+    pub fn system_files(&self) -> Option<Storage> {
+        let system = std::path::Path::new("/system");
+        system.is_dir().then(|| Storage::at(system))
+    }
+
     /// Every volume and the bytes free on it. `None` without [`Permission::StorageInfo`].
     pub fn volumes(&mut self) -> Option<Vec<(String, u64)>> {
         let found = connect(storage::NAME)

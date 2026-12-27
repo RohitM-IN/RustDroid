@@ -4,7 +4,8 @@
 //!
 //! The application sees its own directory at `/app`, the system fonts, the service sockets,
 //! `/dev/null` and, at `/data`, a directory of its own to write to. One whose manifest says
-//! `shared_files` also has `/shared`. Nothing else exists for it, and it has no network.
+//! `shared_files` also has `/shared`, and `/sdcard` if there is a card. Files alone sees the
+//! system's `/etc` and `/usr`, read only, under `/system`. Nothing else exists for it, and it has no network.
 
 #[cfg(target_os = "linux")]
 mod filter;
@@ -74,6 +75,9 @@ mod linux {
         )?;
         Ok(own)
     }
+
+    /// The one application that may look at the system's files.
+    const FILES: &str = "com.rustdroid.files";
 
     /// What applications that ask for it read and write together.
     const SHARED: &str = "/data/shared";
@@ -171,6 +175,15 @@ mod linux {
         let shared = shares(id)?;
         if shared {
             lend(SHARED, "/shared")?;
+            if Path::new("/sdcard").is_dir() {
+                lend("/sdcard", "/sdcard")?;
+            }
+        }
+        // Part of the image and the same on every device, so there is nothing private in them.
+        // Each user's permissions still apply.
+        if id == FILES {
+            show("/etc", "/system/etc")?;
+            show("/usr", "/system/usr")?;
         }
         // The view itself cannot be written to either.
         let read_only = MsFlags::MS_REMOUNT | MsFlags::MS_RDONLY | flags;

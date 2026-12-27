@@ -9,7 +9,7 @@ case $MODE in
     restart)  DURATION=60;  ARGS=(--test restart) ;;
     shutdown) DURATION=90;  ARGS=(--test shutdown); EXPECTED=0 ;;
     soak)     DURATION=600; ARGS=() ;;
-    hardware) DURATION=360; ARGS=(--test hardware); EXPECTED=0 ;;
+    hardware) DURATION=480; ARGS=(--test hardware); EXPECTED=0 ;;
     persist)  DURATION=90;  ARGS=(--test persist); EXPECTED=0 ;;
     sdk)      DURATION=300; ARGS=(); EXPECTED=0 ;;
     *) echo "usage: $0 [restart|shutdown|persist|hardware|sdk|soak]"; exit 2 ;;
@@ -19,6 +19,11 @@ LOG="dist/qemu-$MODE.log"
 # Each test starts from an empty data partition of its own.
 export RD_DATA_DISK="dist/test-$MODE.img"
 rm -f "$RD_DATA_DISK"
+export RD_SD_DISK="dist/test-$MODE-sdcard.img"
+rm -f "$RD_SD_DISK"
+export RD_SD_FILES=dist/test-card
+mkdir -p "$RD_SD_FILES/Photos"
+echo "from the card" >"$RD_SD_FILES/Photos/hello.txt"
 
 fail() { echo "[FAIL] $1"; tail -n 60 "$LOG"; exit 1; }
 count() { grep -Fc -- "$1" "$LOG" || true; }
@@ -58,6 +63,7 @@ fi
 (($(count "[LOG] Info") >= 1)) || fail "nothing reached the log service"
 (($(count "[APP-PROBE] allowed [], surfaces 2, connections 8") >= 1)) || fail "an application was not held back"
 (($(count "[BOOT] Data partition mounted") == 1)) || fail "data partition not mounted"
+(($(count "[BOOT] SD card mounted") == 1)) || fail "SD card not mounted"
 (($(count "uid 901)") >= 1)) || fail "services not unprivileged"
 
 # Every service of the image; each has a file named after it.

@@ -46,6 +46,11 @@ pub trait Platform {
     /// Mounts the data partition. `Ok(false)` if the machine has none.
     fn mount_data(&self, device: &str, target: &str) -> io::Result<bool>;
 
+    /// Mounts a FAT memory card, whose files then belong to `gid`. `Ok(false)` if there is none.
+    fn mount_card(&self, _device: &str, _target: &str, _gid: u32) -> io::Result<bool> {
+        Ok(false)
+    }
+
     /// Lets programs run from a directory of a partition that otherwise allows none.
     fn allow_programs(&self, directory: &str) -> io::Result<()>;
 

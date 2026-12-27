@@ -15,6 +15,7 @@
 //! }
 //! ```
 
+pub use rd_ui::icons::Glyph;
 pub use rd_ui::keyboard::Typed;
 pub use rd_ui::theme::Theme;
 pub use rd_ui::{Canvas, Font, Fonts, Rect};

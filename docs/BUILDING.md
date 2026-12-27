@@ -25,6 +25,11 @@ Prefix each with `docker compose run --rm dev`.
 | `scripts/app.sh DIR [run]` | Builds and packs an application, and boots with it ([PACKAGES.md](PACKAGES.md#writing-one)) |
 | `scripts/test-qemu.sh soak` | 10 min stability test |
 
+`scripts/qemu.sh` also gives the machine an SD card, `dist/rustdroid-sdcard.img` (64 MiB, FAT).
+To put files on it, place them in `dist/sdcard/` and delete the image; it is made again at the next
+boot. `RD_SD_DISK=none` boots without a card. After pulling a change to `docker/Dockerfile`, run
+`docker compose build`.
+
 `scripts/build.sh` uses 8 parallel jobs; override with `-e JOBS=4` on `docker compose run` if
 Docker runs out of memory.
 
