@@ -29,8 +29,21 @@ jobs:
           sudo chmod 666 /dev/kvm
       # Linux is already built in this image; see "Prebuilt image" in docs/BUILDING.md.
       - run: docker compose pull
-      - run: docker compose run --rm -T dev bash -c "scripts/test-host.sh && scripts/build.sh && scripts/test-qemu.sh restart && scripts/test-qemu.sh shutdown && scripts/test-qemu.sh persist"
+      - name: Format, lint and unit tests
+        run: docker compose run --rm -T dev scripts/test-host.sh
+      - name: Build
+        run: docker compose run --rm -T dev scripts/build.sh
+      - name: Boot test (restart)
+        run: docker compose run --rm -T dev scripts/test-qemu.sh restart
+      - name: Boot test (shutdown)
+        run: docker compose run --rm -T dev scripts/test-qemu.sh shutdown
+      - name: Boot test (persist)
+        run: docker compose run --rm -T dev scripts/test-qemu.sh persist
       # Slow: they drive the screens. Run for a pull request into main, or by hand from the Actions
       # page or with `gh workflow run CI`.
-      - if: github.event_name == 'workflow_dispatch' || github.base_ref == 'main'
-        run: docker compose run --rm -T dev bash -c "scripts/build.sh && scripts/test-qemu.sh hardware && scripts/test-qemu.sh sdk"
+      - name: Boot test (hardware)
+        if: github.event_name == 'workflow_dispatch' || github.base_ref == 'main'
+        run: docker compose run --rm -T dev scripts/test-qemu.sh hardware
+      - name: Boot test (sdk)
+        if: github.event_name == 'workflow_dispatch' || github.base_ref == 'main'
+        run: docker compose run --rm -T dev scripts/test-qemu.sh sdk
