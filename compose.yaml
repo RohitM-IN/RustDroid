@@ -11,7 +11,7 @@ services:
     volumes:
       - .:/src
       # Buildroot needs a case-sensitive Linux filesystem, so build output stays out of /src.
-      - work:/work
+      - ${RD_WORK:-work}:/work
 
 volumes:
   work:
