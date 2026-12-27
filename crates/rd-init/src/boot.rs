@@ -13,6 +13,8 @@ use std::sync::atomic::AtomicUsize;
 const SERVICES: &str = "/etc/rustdroid/services";
 /// The first virtio disk.
 const DATA_DEVICE: &str = "/dev/vda";
+/// The second, standing in for a memory card.
+const CARD_DEVICE: &str = "/dev/vdb";
 
 pub fn banner() {
     println!("\n=================================");
@@ -76,6 +78,22 @@ pub fn load_services() -> Vec<ServiceSpec> {
 pub fn create_runtime_directory() {
     if let Err(e) = Linux.create_directory("/run/rd", 0, SERVICE_GROUP, 0o1775) {
         println!("[ERROR] Cannot create the runtime directory: {e}");
+    }
+}
+
+/// Mounts the SD card at `/sdcard`, if there is one. Says whether it did.
+pub fn mount_card() -> bool {
+    match Linux.mount_card(CARD_DEVICE, "/sdcard", rd_interfaces::ids::SHARED_FILES) {
+        Ok(mounted) => {
+            if mounted {
+                println!("[BOOT] SD card mounted");
+            }
+            mounted
+        }
+        Err(e) => {
+            println!("[ERROR] Cannot mount the SD card: {e}");
+            false
+        }
     }
 }
 

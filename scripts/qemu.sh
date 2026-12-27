@@ -19,6 +19,27 @@ if [[ ! -f $DATA ]]; then
     mkfs.ext4 -q -F "$DATA"
 fi
 
+# A FAT disk standing in for an SD card, kept up to date with dist/sdcard/ (or `RD_SD_FILES`)
+# before each boot; see scripts/sync-card.py. `RD_SD_DISK=none` boots with no card.
+CARD="${RD_SD_DISK:-dist/rustdroid-sdcard.img}"
+CARD_DRIVE=()
+if [[ $CARD != none ]]; then
+    FILES="${RD_SD_FILES:-dist/sdcard}"
+    mkdir -p "$FILES"
+    # Held by QEMU for as long as it runs, so that a card in use is not written to.
+    exec 9>"$CARD.lock"
+    flock -n 9 || { echo "[FAIL] Another VM is using $CARD"; exit 1; }
+    if [[ ! -f $CARD ]]; then
+        # Room for what is to go on it, and as much again as an empty card has.
+        size=$((64 * 1024 + $(du -sk "$FILES" | cut -f1) * 11 / 10))
+        mkfs.vfat -C -n SDCARD "$CARD" "$size" >/dev/null
+        rm -f "$CARD.sync.json"
+    fi
+    echo "[CARD] Syncing with $FILES"
+    scripts/sync-card.py "$CARD" "$FILES" || echo "[WARN] The card was not fully synced"
+    CARD_DRIVE=(-drive "file=$CARD,if=virtio,format=raw")
+fi
+
 SCREEN=(-display none)
 # Listens on every interface of the container; publish the port to localhost only.
 [[ -n ${RD_VNC:-} ]] && SCREEN+=(-vnc 0.0.0.0:0)
@@ -33,7 +54,7 @@ fi
 
 exec qemu-system-x86_64 -machine q35 -accel kvm -accel tcg -cpu max -smp 2 -m 1024 \
     -kernel "$KERNEL" -initrd "$INITRAMFS" -append "$CMDLINE" \
-    -drive "file=$DATA,if=virtio,format=raw" \
+    -drive "file=$DATA,if=virtio,format=raw" ${CARD_DRIVE[@]+"${CARD_DRIVE[@]}"} \
     -device virtio-tablet-pci \
     -vga none -device VGA,edid=on,xres=720,yres=1440 -nic user,model=virtio-net-pci,restrict=on \
     "${SCREEN[@]}" -serial stdio -monitor none -no-reboot

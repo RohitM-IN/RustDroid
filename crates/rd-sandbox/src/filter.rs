@@ -101,6 +101,7 @@ const OLD: &[libc::c_long] = &[
     libc::SYS_mkdir,
     libc::SYS_rename,
     libc::SYS_unlink,
+    libc::SYS_rmdir,
     libc::SYS_stat,
     libc::SYS_lstat,
     libc::SYS_access,

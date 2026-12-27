@@ -9,3 +9,4 @@ workspace = true
 
 [dependencies]
 rd-sdk.workspace = true
+zip = { version = "9.10.1", default-features = false, features = ["deflate"] }

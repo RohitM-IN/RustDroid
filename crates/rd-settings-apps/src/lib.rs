@@ -172,7 +172,7 @@ impl Panel for App {
         let version = Row::new("Version", app.version.to_string());
         let mut about = vec![version];
         if app.shared_files {
-            about.push(Row::new("Shared files", "Can read, change and delete them"));
+            about.push(Row::new("Shared files", "Shared folder and SD card"));
         }
         if let Some((app, data)) = self.size {
             let saved = format!("{} saved data", bytes(data));

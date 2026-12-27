@@ -86,6 +86,24 @@ impl Platform for Linux {
         Ok(true)
     }
 
+    fn mount_card(&self, device: &str, target: &str, gid: u32) -> io::Result<bool> {
+        if !Path::new(device).exists() {
+            return Ok(false);
+        }
+        fs::create_dir_all(target)?;
+        // Flushed as it is written, as a card may be taken out without warning.
+        let flags = MsFlags::MS_NOSUID | MsFlags::MS_NODEV | MsFlags::MS_NOEXEC;
+        let options = format!("gid={gid},umask=007,utf8,flush");
+        mount(
+            Some(device),
+            target,
+            Some("vfat"),
+            flags,
+            Some(options.as_str()),
+        )?;
+        Ok(true)
+    }
+
     fn allow_programs(&self, directory: &str) -> io::Result<()> {
         let none = None::<&str>;
         // A mount of its own, which can then be given flags of its own.

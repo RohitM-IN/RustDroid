@@ -93,6 +93,27 @@ impl Notes {
         }
     }
 
+    /// Takes a copy of a file Files was asked to open here, as a new note.
+    fn import(&mut self, path: &std::path::Path, storage: &Storage) {
+        // No more than a note holds, however long the file is.
+        let mut start = Vec::new();
+        let Ok(file) = std::fs::File::open(path) else {
+            return;
+        };
+        let most = LONGEST as u64 * 4;
+        if std::io::Read::read_to_end(&mut std::io::Read::take(file, most), &mut start).is_err() {
+            return;
+        }
+        let text = String::from_utf8_lossy(&start);
+        self.close(storage);
+        self.create();
+        let note = &mut self.notes[0];
+        note.text = text.chars().take(LONGEST).collect();
+        let name = note.number.to_string();
+        self.failed = storage.write(&name, note.text.as_bytes()).is_err();
+        println!("[NOTES] imported");
+    }
+
     fn create(&mut self) {
         let number = self.notes.iter().map(|n| n.number).max().unwrap_or(0) + 1;
         let text = String::new();
@@ -217,6 +238,12 @@ impl App for Notes {
         if self.open.is_none() {
             let to = i64::from(self.scroll) - i64::from(dy);
             self.scroll = to.clamp(0, i64::from(self.most())) as u32;
+        }
+    }
+
+    fn update(&mut self, device: &mut Device) {
+        if let Some(path) = device.opened() {
+            self.import(&path, &device.storage());
         }
     }
 

@@ -28,7 +28,7 @@ pub struct App {
     pub removable: bool,
 }
 
-methods!("rustdroid.apps" version 5 {
+methods!("rustdroid.apps" version 6 {
     Open = 0 (String) -> ();
     Home = 1 (()) -> ();
     List = 2 (()) -> Vec<App>;
@@ -38,4 +38,8 @@ methods!("rustdroid.apps" version 5 {
     Stop = 4 (String) -> ();
     // The bytes an application takes: itself, and what it has saved.
     Size = 5 (String) -> (u64, u64);
+    // Opens an application on a file: its ID and the path. Only Files may ask.
+    OpenFile = 6 ((String, String)) -> ();
+    // The file the application on screen was opened on, once.
+    TakeFile = 7 (()) -> Option<String>;
 });

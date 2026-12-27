@@ -3,3 +3,4 @@ name = "Files"
 icon = "files"
 version = 1
 shared_files = true
+permissions = ["storage-info"]

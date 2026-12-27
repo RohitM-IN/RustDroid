@@ -15,6 +15,7 @@
 //! }
 //! ```
 
+pub use rd_ui::icons::Glyph;
 pub use rd_ui::keyboard::Typed;
 pub use rd_ui::theme::Theme;
 pub use rd_ui::{Canvas, Font, Fonts, Rect};
@@ -43,6 +44,11 @@ pub trait App: Clone + PartialEq {
     /// The user tapped at `x`, `y`.
     fn tap(&mut self, _x: i32, _y: i32, _device: &mut Device) {}
 
+    /// A finger rested at `x`, `y`. `true` if that did something, so lifting it is not a tap.
+    fn hold(&mut self, _x: i32, _y: i32, _device: &mut Device) -> bool {
+        false
+    }
+
     /// The user swiped in from a side: leave whatever was last opened. `false` if nothing was,
     /// which takes them home.
     fn back(&mut self) -> bool {
@@ -54,6 +60,12 @@ pub trait App: Clone + PartialEq {
 
     /// A finger dragged `dy` pixels down the screen (up if negative). Such a touch is not a tap.
     fn drag(&mut self, _dy: i32) {}
+
+    /// The same drag, `dx` pixels to the right.
+    fn drag_across(&mut self, _dx: i32) {}
+
+    /// A drag ended, having moved this far from where it began.
+    fn swiped(&mut self, _dx: i32, _dy: i32) {}
 
     /// Whether the keyboard is showing. It covers the screen from [`KEYBOARD`] down, and what is
     /// typed on it is given to [`App::typed`].
