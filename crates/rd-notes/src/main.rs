@@ -1,9 +1,10 @@
 //! Notes: write them, and they are kept. Each is one file of text, named by a number.
 
-use rd_sdk::{App, Device, Font, HEIGHT, KEYBOARD, Rect, Screen, Storage, Typed, WIDTH};
+use rd_sdk::{App, Device, Font, HEIGHT, KEYBOARD, Rect, Screen, Storage, Typed, WIDTH, wrap};
 
 const NEW: Rect = Rect::new(496, 56, 188, 80);
 const BACK: Rect = Rect::new(36, 56, 160, 80);
+const EXPORT: Rect = Rect::new(280, 56, 160, 80);
 const DELETE: Rect = Rect::new(524, 56, 160, 80);
 /// Where the list and the text of a note begin, and how tall each is per entry.
 const TOP: u32 = 180;
@@ -28,28 +29,8 @@ struct Notes {
     scroll: u32,
     /// The last thing that could not be saved.
     failed: bool,
-}
-
-/// The lines `text` takes in `width`, broken between words where there are any.
-fn wrap(text: &str, width: u32, measure: impl Fn(&str) -> u32) -> Vec<String> {
-    let mut lines = Vec::new();
-    for written in text.split('\n') {
-        let mut line = String::new();
-        for c in written.chars() {
-            line.push(c);
-            if measure(&line) > width && line.chars().count() > 1 {
-                // Back to the last space, or else just before this character.
-                let at = match line.rfind(' ') {
-                    Some(space) if space > 0 && c != ' ' => space + 1,
-                    _ => line.len() - c.len_utf8(),
-                };
-                let rest = line.split_off(at);
-                lines.push(std::mem::replace(&mut line, rest));
-            }
-        }
-        lines.push(line);
-    }
-    lines
+    /// The name the open note was last exported under.
+    exported: Option<String>,
 }
 
 /// `text`, cut short with an ellipsis to fit `width`.
@@ -83,6 +64,7 @@ impl Notes {
 
     /// Leaves the note being written. One with nothing in it is not kept.
     fn close(&mut self, storage: &Storage) {
+        self.exported = None;
         if let Some(at) = self.open.take()
             && self.notes[at].text.trim().is_empty()
         {
@@ -94,6 +76,21 @@ impl Notes {
         let note = self.notes.remove(at);
         self.failed = storage.remove(&note.number.to_string()).is_err();
         self.open = None;
+        self.exported = None;
+    }
+
+    /// Copies a note to the shared folder.
+    fn export(&mut self, at: usize, device: &mut Device) {
+        let Some(shared) = device.shared() else {
+            return;
+        };
+        let note = &self.notes[at];
+        let name = shared.unused(&format!("Note {}", note.number), "txt");
+        self.failed = shared.write(&name, note.text.as_bytes()).is_err();
+        if !self.failed {
+            println!("[NOTES] exported {name}");
+            self.exported = Some(name);
+        }
     }
 
     fn create(&mut self) {
@@ -145,6 +142,7 @@ impl App for Notes {
         if let Some(note) = self.open.and_then(|at| self.notes.get(at)) {
             screen.button(BACK, "Back");
             screen.button(DELETE, "Delete");
+            screen.button(EXPORT, "Export");
             let area = Rect::new(36, TOP, WIDTH - 72, KEYBOARD - TOP - 24);
             screen.card(area);
             let lines = wrap(&note.text, area.width - 64, |line| font.width(line, SIZE));
@@ -175,6 +173,9 @@ impl App for Notes {
                 screen.canvas.text(font, &title, 68, y, SIZE, theme.text);
             }
         }
+        if let Some(name) = self.exported.as_ref().filter(|_| self.open.is_some()) {
+            screen.centred(&format!("Exported as {name}"), TOP - 36, 26.0);
+        }
         if self.failed {
             screen.centred("Could not save", TOP - 36, 26.0);
         }
@@ -183,7 +184,9 @@ impl App for Notes {
     fn tap(&mut self, x: i32, y: i32, device: &mut Device) {
         let storage = device.storage();
         if let Some(at) = self.open {
-            if BACK.contains(x, y) {
+            if EXPORT.contains(x, y) {
+                self.export(at, device);
+            } else if BACK.contains(x, y) {
                 self.close(&storage);
                 println!("[NOTES] closed: {}", self.notes.len());
             } else if DELETE.contains(x, y) {
@@ -201,11 +204,13 @@ impl App for Notes {
         }
     }
 
-    fn back(&mut self) {
-        if self.open.is_some() {
+    fn back(&mut self) -> bool {
+        let open = self.open.is_some();
+        if open {
             self.close(&Device.storage());
             println!("[NOTES] closed: {}", self.notes.len());
         }
+        open
     }
 
     fn drag(&mut self, dy: i32) {
@@ -227,20 +232,4 @@ impl App for Notes {
 
 fn main() {
     rd_sdk::run(Notes::default())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn lines_break_between_words_or_else_anywhere() {
-        let count = |line: &str| line.chars().count() as u32;
-        assert_eq!(wrap("one two three", 8, count), ["one two ", "three"]);
-        assert_eq!(
-            wrap("abcdefgh\n\ni", 3, count),
-            ["abc", "def", "gh", "", "i"]
-        );
-        assert_eq!(wrap("", 3, count), [""]);
-    }
 }

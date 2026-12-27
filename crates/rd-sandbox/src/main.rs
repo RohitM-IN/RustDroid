@@ -3,8 +3,8 @@
 //! what it may ask of the kernel, and then becomes the application.
 //!
 //! The application sees its own directory at `/app`, the system fonts, the service sockets,
-//! `/dev/null` and, at `/data`, the one directory it can write to. Nothing else exists for it, and
-//! it has no network.
+//! `/dev/null` and, at `/data`, a directory of its own to write to. One whose manifest says
+//! `shared_files` also has `/shared`. Nothing else exists for it, and it has no network.
 
 #[cfg(target_os = "linux")]
 mod filter;
@@ -34,6 +34,8 @@ mod linux {
     use nix::sys::prctl::set_no_new_privs;
     use nix::sys::resource::{Resource, setrlimit};
     use nix::unistd::{Gid, Uid, chdir, chown, chroot, setgid, setgroups, setuid};
+    use rd_interfaces::ids;
+    use rd_package::Manifest;
     use std::error::Error;
     use std::fs::{self, File, Permissions};
     use std::os::unix::fs::{MetadataExt, PermissionsExt};
@@ -71,6 +73,42 @@ mod linux {
             Some(Gid::from_raw(uid)),
         )?;
         Ok(own)
+    }
+
+    /// What applications that ask for it read and write together.
+    const SHARED: &str = "/data/shared";
+
+    /// Whether this application's manifest asks for the shared folder. Makes the folder, which
+    /// only its group may enter.
+    fn shares(id: &str) -> Result<bool, Box<dyn Error>> {
+        let manifest = fs::read(format!("/data/apps/{id}/manifest.toml"))?;
+        if !Manifest::parse(&manifest)?.shared_files {
+            return Ok(false);
+        }
+        fs::create_dir_all(SHARED)?;
+        chown(
+            Path::new(SHARED),
+            None,
+            Some(Gid::from_raw(ids::SHARED_FILES)),
+        )?;
+        // New files belong to the group, whoever makes them.
+        fs::set_permissions(SHARED, Permissions::from_mode(0o2770))?;
+        Ok(true)
+    }
+
+    /// Shows `source` at `target`, to be written to but never run from.
+    fn lend(source: &str, target: &str) -> Result<(), Box<dyn Error>> {
+        let target = format!("{ROOT}{target}");
+        fs::create_dir_all(&target)?;
+        let none = None::<&str>;
+        mount(Some(source), target.as_str(), none, MsFlags::MS_BIND, none)?;
+        let flags = MsFlags::MS_REMOUNT
+            | MsFlags::MS_BIND
+            | MsFlags::MS_NOEXEC
+            | MsFlags::MS_NOSUID
+            | MsFlags::MS_NODEV;
+        mount(none, target.as_str(), none, flags, none)?;
+        Ok(())
     }
 
     /// The ID names one directory. Init checks it too; this is the last step before using it.
@@ -129,18 +167,11 @@ mod linux {
         show("/usr/share/rustdroid", "/usr/share/rustdroid")?;
         show("/run/rd", "/run/rd")?;
         show(&format!("/data/apps/{id}"), "/app")?;
-        let data = own_data(id, uid)?;
-        let kept = format!("{ROOT}/data");
-        fs::create_dir_all(&kept)?;
-        mount(
-            Some(data.as_str()),
-            kept.as_str(),
-            none,
-            MsFlags::MS_BIND,
-            none,
-        )?;
-        let writable = MsFlags::MS_REMOUNT | MsFlags::MS_BIND | MsFlags::MS_NOEXEC | flags;
-        mount(none, kept.as_str(), none, writable, none)?;
+        lend(&own_data(id, uid)?, "/data")?;
+        let shared = shares(id)?;
+        if shared {
+            lend(SHARED, "/shared")?;
+        }
         // The view itself cannot be written to either.
         let read_only = MsFlags::MS_REMOUNT | MsFlags::MS_RDONLY | flags;
         mount(none, ROOT, none, read_only, none)?;
@@ -159,7 +190,12 @@ mod linux {
         ] {
             setrlimit(resource, most, most)?;
         }
-        setgroups(&[])?;
+        let groups: &[Gid] = if shared {
+            &[Gid::from_raw(ids::SHARED_FILES)]
+        } else {
+            &[]
+        };
+        setgroups(groups)?;
         setgid(Gid::from_raw(uid))?;
         setuid(Uid::from_raw(uid))?;
         set_no_new_privs()?;

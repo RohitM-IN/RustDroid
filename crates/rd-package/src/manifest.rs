@@ -41,6 +41,9 @@ pub struct Manifest {
     pub icon: String,
     #[serde(default)]
     pub permissions: Vec<Permission>,
+    /// Whether it may read and write the folder applications share.
+    #[serde(default)]
+    pub shared_files: bool,
 }
 
 /// Two or more parts joined by dots, each a lowercase letter and then letters, digits or `_`.

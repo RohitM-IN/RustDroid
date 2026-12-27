@@ -27,9 +27,10 @@ mod linux {
     use std::time::{Duration, Instant};
 
     /// Applications of the system image listed after the others.
-    const LATER: [&str; 3] = [
+    const LATER: [&str; 4] = [
         "com.rustdroid.calculator",
         "com.rustdroid.clock",
+        "com.rustdroid.files",
         "com.rustdroid.notes",
     ];
 
@@ -82,8 +83,13 @@ mod linux {
         });
 
         let failed = |e: Error| CallError::Failed(e.to_string());
-        rd_service::publish(NAME, move |_, request| {
+        // Applications may make one call: the one on screen may leave it.
+        rd_service::publish_to_apps(NAME, move |peer, request, _| {
             let mut apps = apps.lock().unwrap_or_else(PoisonError::into_inner);
+            let leaving = request.method == Home::ID && apps.foreground_uid() == Some(peer.uid);
+            if !rd_service::is_system(peer.uid) && !leaving {
+                return Err(CallError::PermissionDenied);
+            }
             match request.method {
                 Open::ID => dispatch::<Open>(request, |id| {
                     open(&mut apps, &id).map_err(failed)?;

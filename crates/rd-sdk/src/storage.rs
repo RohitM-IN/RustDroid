@@ -35,6 +35,8 @@ impl Storage {
     pub fn write(&self, name: &str, contents: &[u8]) -> io::Result<()> {
         let target = self.path(name)?;
         let unfinished = self.0.join(format!(".{name}"));
+        // One left part way by another application cannot be written over, only removed.
+        let _ = fs::remove_file(&unfinished);
         let mut file = File::create(&unfinished)?;
         file.write_all(contents)?;
         file.sync_all()?;
@@ -46,6 +48,22 @@ impl Storage {
             Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
             done => done,
         }
+    }
+
+    /// How many bytes are under `name`.
+    pub fn size(&self, name: &str) -> Option<u64> {
+        fs::metadata(self.path(name).ok()?).ok().map(|m| m.len())
+    }
+
+    /// `stem.extension`, or with a number added so that nothing is written over.
+    pub fn unused(&self, stem: &str, extension: &str) -> String {
+        let mut name = format!("{stem}.{extension}");
+        let mut at = 2;
+        while self.size(&name).is_some() {
+            name = format!("{stem} {at}.{extension}");
+            at += 1;
+        }
+        name
     }
 
     /// The names of everything kept, in order.

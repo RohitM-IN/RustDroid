@@ -142,6 +142,11 @@ then drops to the application's user and starts the program:
 - A seccomp allowlist, with `no_new_privs`. Only Unix sockets can be made. Any other system call
   ends the process.
 
+An application whose manifest says `shared_files = true` also has `/shared` (`/data/shared`,
+open to one group only): Notes and Sketch export there, and Files shows and deletes what is there.
+Every such application can read and change all of it, and it is granted by installing, not asked
+for; Settings shows which have it.
+
 Saved data has no size limit yet. What an uninstalled application saved is removed when any
 application next starts, and a reinstalled one never sees it. Settings shows how much each takes:
 init, which alone can look, reports sizes and nothing else.

@@ -43,7 +43,7 @@ fi
 if [[ $MODE == persist ]]; then
     ((STATUS == 0)) || fail "first boot ended with status $STATUS"
     (($(count "[PROBE] boot.count = 1") == 1)) || fail "first boot did not count"
-    (($(count "[PROBE] packages: installed version 1 as uid 10105") == 1)) || fail "package not installed"
+    (($(count "[PROBE] packages: installed version 1 as uid 10106") == 1)) || fail "package not installed"
     STATUS=0
     timeout "$DURATION" scripts/qemu.sh "${ARGS[@]}" </dev/null >"$LOG" 2>&1 || STATUS=$?
 fi
@@ -80,7 +80,7 @@ case $MODE in
         ;;
     persist)
         (($(count "[PROBE] boot.count = 2") == 1)) || fail "configuration was not kept"
-        (($(count "[PROBE] packages: kept version 1 as uid 10105") == 1)) || fail "package was not kept"
+        (($(count "[PROBE] packages: kept version 1 as uid 10106") == 1)) || fail "package was not kept"
         (($(count "[PROBE] packages: updated to 2, downgrade refused true, stranger refused true, 0 left") == 1)) ||
             fail "package update or removal"
         ;;

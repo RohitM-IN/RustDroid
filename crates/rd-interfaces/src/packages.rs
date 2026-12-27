@@ -17,9 +17,11 @@ pub struct Installed {
     pub permissions: Vec<String>,
     /// It came with the system image, and cannot be removed.
     pub system: bool,
+    /// It may read, change and delete the shared files.
+    pub shared_files: bool,
 }
 
-methods!("rustdroid.packages" version 3 {
+methods!("rustdroid.packages" version 4 {
     // Installs or updates from the package file sent with the call.
     Install = 0 (()) -> Installed;
     Remove = 1 (String) -> ();

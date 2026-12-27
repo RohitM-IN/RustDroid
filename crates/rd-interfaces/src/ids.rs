@@ -19,6 +19,8 @@ pub const BAR: u32 = 914;
 pub const PERMISSIONS: u32 = 915;
 pub const DIALOG: u32 = 916;
 pub const THEMES: u32 = 917;
+/// The group of the folder applications share.
+pub const SHARED_FILES: u32 = 950;
 /// Applications that are part of the system: always running, and only shown or hidden.
 pub const SYSTEM_APPS: [u32; 2] = [SETTINGS, THEMES];
 pub const FIRST_APP: u32 = 10_000;

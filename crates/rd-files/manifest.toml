@@ -1,0 +1,5 @@
+id = "com.rustdroid.files"
+name = "Files"
+icon = "files"
+version = 1
+shared_files = true

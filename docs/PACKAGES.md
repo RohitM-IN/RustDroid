@@ -79,7 +79,8 @@ permissions.
 
 For typing, `App::keyboard` shows the keyboard and `App::typed` receives what is typed; `Screen::field`
 draws a line of text. `Device::storage` keeps named files between runs, `App::drag` receives
-scrolling, `App::every` asks for regular updates and `Device::system` describes the device.
+scrolling, `Device::shared` gives the shared folder to an application whose manifest says
+`shared_files = true`, `App::every` asks for regular updates and `Device::system` describes the device.
 
 [examples/tally](../examples/tally/) is a complete application in a workspace of its own. Copy it,
 change the `id` and `name` in `manifest.toml`, and point the `rd-sdk` dependency at this

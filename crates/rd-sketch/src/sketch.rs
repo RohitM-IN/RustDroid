@@ -28,6 +28,7 @@ pub const fn brush_button(index: u32) -> Rect {
     Rect::new(36 + index * 165, 1270, 153, 76)
 }
 
+pub const EXPORT: Rect = Rect::new(280, 56, 160, 72);
 pub const ERASER: Rect = brush_button(3);
 /// In the gallery: starting another drawing.
 pub const NEW: Rect = Rect::new(456, 56, 240, 72);
@@ -143,6 +144,22 @@ pub fn draw_segment(canvas: &mut Canvas, ink: &mut Ink, drawing: &Drawing) {
     canvas.line(ink, from, to, stroke.radius, stroke.colour);
 }
 
+/// The drawing alone, at the size of the paper.
+pub fn on_its_own(drawing: &[Stroke]) -> Canvas {
+    let mut canvas = Canvas::new(WIDTH, HEIGHT);
+    let mut ink = Ink::new(WIDTH, HEIGHT);
+    canvas.fill(PAPER, PAPER_COLOUR);
+    for stroke in drawing {
+        ink.clear();
+        let mut from = stroke.points[0];
+        for &to in &stroke.points {
+            canvas.line(&mut ink, from, to, stroke.radius, stroke.colour);
+            from = to;
+        }
+    }
+    canvas
+}
+
 /// One stroke a line: colour, radius, then each point.
 pub fn encode(strokes: &[Stroke]) -> Vec<u8> {
     let line = |stroke: &Stroke| {
@@ -234,6 +251,9 @@ pub fn draw_gallery(
         canvas.text(&fonts.semibold, "Drawings", 36, 66, 42.0, theme.text);
     }
     button(canvas, fonts, theme, NEW, "New drawing");
+    if scroll == 0 {
+        button(canvas, fonts, theme, EXPORT, "Export");
+    }
 }
 
 fn button(canvas: &mut Canvas, fonts: &Fonts, theme: &Theme, area: Rect, label: &str) {

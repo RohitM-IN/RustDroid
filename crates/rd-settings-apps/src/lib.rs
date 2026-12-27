@@ -171,6 +171,9 @@ impl Panel for App {
         }
         let version = Row::new("Version", app.version.to_string());
         let mut about = vec![version];
+        if app.shared_files {
+            about.push(Row::new("Shared files", "Can read, change and delete them"));
+        }
         if let Some((app, data)) = self.size {
             let saved = format!("{} saved data", bytes(data));
             about.push(Row::new(
@@ -213,6 +216,7 @@ mod tests {
                 uid: 10_100,
                 permissions: vec![STORAGE_INFO.into()],
                 system: false,
+                shared_files: false,
             }),
             permissions: vec![(STORAGE_INFO.into(), State::Denied)],
             size: None,
