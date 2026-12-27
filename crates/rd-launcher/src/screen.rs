@@ -2,7 +2,7 @@
 
 use rd_interfaces::window::{Event, Placement};
 use rd_interfaces::{apps, config};
-use rd_launcher::data::read;
+use rd_launcher::data::{read, tick};
 use rd_launcher::layout;
 use rd_launcher::menu::{Item, Menu, moved};
 use rd_launcher::motion::Motion;
@@ -18,6 +18,8 @@ const FRAME: Duration = Duration::from_millis(16);
 /// How long the orbit takes to come to rest on returning home.
 const INTRO: f32 = 0.6;
 const LONGEST_QUERY: usize = 24;
+/// Between askings for what seldom changes: the applications, the network and the space.
+const LOOK: Duration = Duration::from_secs(10);
 /// A finger resting this long on an application opens its menu.
 const HOLD: Duration = Duration::from_millis(500);
 
@@ -370,6 +372,7 @@ pub fn session() -> Result<Infallible, Error> {
 
     let mut frame = Instant::now();
     let mut was_open = false;
+    let mut looked = Instant::now();
     loop {
         // A held key types as time goes by, so is waited on like something moving.
         let moving = screen.motion.animating()
@@ -392,7 +395,14 @@ pub fn session() -> Result<Infallible, Error> {
         // Idle: pick up a new minute or a changed setting. Not while covered.
         let idle = events.is_empty() && !moving && screen.visible;
         if idle {
-            let home = read()?;
+            let home = if looked.elapsed() >= LOOK {
+                looked = Instant::now();
+                read()?
+            } else {
+                let mut home = screen.art.home().clone();
+                tick(&mut home)?;
+                home
+            };
             if home == *screen.art.home() {
                 continue;
             }

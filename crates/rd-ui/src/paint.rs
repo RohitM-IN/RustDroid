@@ -322,10 +322,21 @@ impl Canvas {
     /// Fills the canvas, shading from the top colour to the bottom one.
     pub fn gradient(&mut self, top: u32, bottom: u32) {
         let (width, height) = self.size();
-        self.each(Rect::new(0, 0, width, height), |canvas, x, y| {
+        let row = width as usize * 4;
+        for (y, pixels) in (0..height).zip(self.pixels.chunks_exact_mut(row.max(4))) {
             let colour = mix(top, bottom, y as f32 / height as f32);
-            canvas.paint(x.into(), y.into(), dithered(colour, x, y), 255);
-        });
+            // The dithering repeats every four pixels, so those are worked out once a row.
+            let mut four = [0; 16];
+            for (x, pixel) in (0..4).zip(four.chunks_exact_mut(4)) {
+                pixel.copy_from_slice(&dithered(colour, x, y).to_le_bytes());
+            }
+            let mut parts = pixels.chunks_exact_mut(16);
+            for part in &mut parts {
+                part.copy_from_slice(&four);
+            }
+            let rest = parts.into_remainder();
+            rest.copy_from_slice(&four[..rest.len()]);
+        }
     }
 
     /// A round patch of light fading out from its centre.
@@ -334,8 +345,14 @@ impl Canvas {
         let side = radius * 2;
         let area = Rect::new(start(centre.0), start(centre.1), side, side);
         self.each(area, |canvas, x, y| {
-            let away = (x as f32 - centre.0 as f32).hypot(y as f32 - centre.1 as f32);
-            let near = (1.0 - away / radius as f32).clamp(0.0, 1.0);
+            let (dx, dy) = (x as f32 - centre.0 as f32, y as f32 - centre.1 as f32);
+            // Not `hypot`, which takes care over sizes that no screen has, and is far slower.
+            let square = dx * dx + dy * dy;
+            // Beyond the edge nothing changes.
+            if square >= (radius as f32) * (radius as f32) {
+                return;
+            }
+            let near = 1.0 - square.sqrt() / radius as f32;
             let smooth = near * near * (3.0 - 2.0 * near);
             let under = canvas.colour_at(x, y);
             let colour = mix(under, rgb, smooth * f32::from(alpha) / 255.0);

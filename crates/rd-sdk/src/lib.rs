@@ -97,6 +97,10 @@ pub trait App: Clone + PartialEq {
     /// Called after input, and about once a second otherwise, while on screen. For what changes
     /// by itself, such as the answer to a permission question.
     fn update(&mut self, _device: &mut Device) {}
+
+    /// Called when the application comes on screen again, and when it leaves it, which is the
+    /// last it may hear before being stopped.
+    fn visibility(&mut self, _visible: bool, _device: &mut Device) {}
 }
 
 /// What an application draws on. Call methods of `canvas` for anything not offered here.

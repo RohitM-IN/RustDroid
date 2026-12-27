@@ -1,6 +1,7 @@
 //! Notes: write them, and they are kept. Each is one file of text, named by a number.
 
 use rd_sdk::{App, Device, Font, HEIGHT, KEYBOARD, Rect, Screen, Storage, Typed, WIDTH, wrap};
+use std::time::{Duration, Instant};
 
 const NEW: Rect = Rect::new(496, 56, 188, 80);
 const BACK: Rect = Rect::new(36, 56, 160, 80);
@@ -12,6 +13,8 @@ const ROW: u32 = 128;
 const LINE: u32 = 48;
 const SIZE: f32 = 32.0;
 const LONGEST: usize = 4000;
+/// How long after a key the note is written: typing is not to wait on storage.
+const PAUSE: Duration = Duration::from_millis(800);
 
 #[derive(Clone, PartialEq)]
 struct Note {
@@ -31,6 +34,8 @@ struct Notes {
     failed: bool,
     /// The name the open note was last exported under.
     exported: Option<String>,
+    /// When the open note was last typed into, if that is not written yet.
+    unsaved: Option<Instant>,
 }
 
 /// `text`, cut short with an ellipsis to fit `width`.
@@ -64,6 +69,7 @@ impl Notes {
 
     /// Leaves the note being written. One with nothing in it is not kept.
     fn close(&mut self, storage: &Storage) {
+        self.save(storage);
         self.exported = None;
         if let Some(at) = self.open.take()
             && self.notes[at].text.trim().is_empty()
@@ -73,6 +79,8 @@ impl Notes {
     }
 
     fn delete(&mut self, at: usize, storage: &Storage) {
+        // What was waiting to be written goes with it.
+        self.unsaved = None;
         let note = self.notes.remove(at);
         self.failed = storage.remove(&note.number.to_string()).is_err();
         self.open = None;
@@ -121,7 +129,7 @@ impl Notes {
         self.open = Some(0);
     }
 
-    fn write(&mut self, typed: Typed, storage: &Storage) {
+    fn write(&mut self, typed: Typed) {
         let Some(note) = self.open.and_then(|at| self.notes.get_mut(at)) else {
             return;
         };
@@ -133,8 +141,18 @@ impl Notes {
             Typed::Char(c) => note.text.push(c),
             Typed::Enter => note.text.push('\n'),
         }
-        let name = note.number.to_string();
-        self.failed = storage.write(&name, note.text.as_bytes()).is_err();
+        self.unsaved = Some(Instant::now());
+    }
+
+    /// Writes the open note, if it has changed since it was last written.
+    fn save(&mut self, storage: &Storage) {
+        if self.unsaved.take().is_none() {
+            return;
+        }
+        if let Some(note) = self.open.and_then(|at| self.notes.get(at)) {
+            let name = note.number.to_string();
+            self.failed = storage.write(&name, note.text.as_bytes()).is_err();
+        }
     }
 
     /// The furthest the list scrolls.
@@ -245,14 +263,27 @@ impl App for Notes {
         if let Some(path) = device.opened() {
             self.import(&path, &device.storage());
         }
+        if self.unsaved.is_some_and(|since| since.elapsed() >= PAUSE) {
+            self.save(&device.storage());
+        }
+    }
+
+    fn every(&self) -> Option<Duration> {
+        self.unsaved.map(|_| PAUSE)
+    }
+
+    fn visibility(&mut self, visible: bool, device: &mut Device) {
+        if !visible {
+            self.save(&device.storage());
+        }
     }
 
     fn keyboard(&self) -> bool {
         self.open.is_some()
     }
 
-    fn typed(&mut self, typed: Typed, device: &mut Device) {
-        self.write(typed, &device.storage());
+    fn typed(&mut self, typed: Typed, _device: &mut Device) {
+        self.write(typed);
         println!("[NOTES] typed");
     }
 }

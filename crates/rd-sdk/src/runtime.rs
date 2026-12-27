@@ -212,6 +212,7 @@ impl<A: App> Session<'_, A> {
         match event {
             Event::Visible { visible, .. } => {
                 self.visible = visible;
+                self.app.visibility(visible, &mut self.device);
                 // It may have been changed while away.
                 if visible {
                     self.look = chosen_theme();

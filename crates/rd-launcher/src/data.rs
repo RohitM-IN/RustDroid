@@ -13,6 +13,13 @@ fn dock() -> String {
     found.ok().flatten().unwrap_or_default()
 }
 
+/// Brings the time and look up to date, which is all that changes by the second.
+pub fn tick(home: &mut Home) -> Result<(), Error> {
+    (home.time, home.date) = rd_ui::time::now(rd_ui::time::offset());
+    home.theme = theme::current()?;
+    Ok(())
+}
+
 pub fn read() -> Result<Home, Error> {
     let (time, date) = rd_ui::time::now(rd_ui::time::offset());
     // The summaries are optional: the home screen works without their services.
