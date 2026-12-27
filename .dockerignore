@@ -1,0 +1,7 @@
+# Only docker/prebuilt.Dockerfile takes the whole repository.
+.git
+.tokensave
+.serena
+target
+dist
+**/target

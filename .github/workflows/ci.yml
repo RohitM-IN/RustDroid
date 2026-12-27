@@ -10,22 +10,14 @@ jobs:
   build-and-boot:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
+    env:
+      RD_IMAGE: rohitmin/rustdroid-dev:prebuilt
     steps:
       - uses: actions/checkout@v4
-      # Build output, downloads and compiler caches. Anything that shapes the image is in the key.
-      - uses: actions/cache@v4
-        with:
-          path: ~/rd-work
-          key: work-${{ hashFiles('docker/**', 'board/**', 'scripts/build.sh', 'scripts/post-build.sh', 'scripts/programs.sh') }}-${{ hashFiles('Cargo.lock') }}
-          restore-keys: work-${{ hashFiles('docker/**', 'board/**', 'scripts/build.sh', 'scripts/post-build.sh', 'scripts/programs.sh') }}-
       # The container user is uid 1000. It needs KVM too, or the boot tests emulate the processor.
       - run: |
-          mkdir -p ~/rd-work/{target,br-output,dl,cargo,ccache}
-          sudo chown -R 1000:1000 . ~/rd-work
+          sudo chown -R 1000:1000 .
           sudo chmod 666 /dev/kvm
-          echo "RD_WORK=$HOME/rd-work" >>"$GITHUB_ENV"
-      - run: docker compose build
+      # Linux is already built in this image; see "Prebuilt image" in docs/BUILDING.md.
+      - run: docker compose pull
       - run: docker compose run --rm -T dev bash -c "scripts/test-host.sh && scripts/build.sh && scripts/test-qemu.sh restart && scripts/test-qemu.sh shutdown && scripts/test-qemu.sh persist && scripts/test-qemu.sh hardware && scripts/test-qemu.sh sdk"
-      # The cache is saved as the runner's own user.
-      - if: always()
-        run: sudo chown -R "$(id -u):$(id -g)" ~/rd-work

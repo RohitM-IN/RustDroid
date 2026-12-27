@@ -1,7 +1,7 @@
 services:
   dev:
     build: docker
-    image: rustdroid-dev
+    image: ${RD_IMAGE:-rustdroid-dev}
     init: true
     # Lets QEMU use hardware virtualisation; see docs/BUILDING.md to change or disable.
     devices:
@@ -11,7 +11,7 @@ services:
     volumes:
       - .:/src
       # Buildroot needs a case-sensitive Linux filesystem, so build output stays out of /src.
-      - ${RD_WORK:-work}:/work
+      - work:/work
 
 volumes:
   work:
