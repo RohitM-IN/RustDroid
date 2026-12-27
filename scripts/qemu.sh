@@ -19,18 +19,24 @@ if [[ ! -f $DATA ]]; then
     mkfs.ext4 -q -F "$DATA"
 fi
 
-# A FAT disk standing in for an SD card. What is in dist/sdcard/ (or `RD_SD_FILES`) is copied onto it when it is
-# made; delete the image to make it again. `RD_SD_DISK=none` boots with no card.
+# A FAT disk standing in for an SD card, kept up to date with dist/sdcard/ (or `RD_SD_FILES`)
+# before each boot; see scripts/sync-card.py. `RD_SD_DISK=none` boots with no card.
 CARD="${RD_SD_DISK:-dist/rustdroid-sdcard.img}"
 CARD_DRIVE=()
 if [[ $CARD != none ]]; then
+    FILES="${RD_SD_FILES:-dist/sdcard}"
+    mkdir -p "$FILES"
+    # Held by QEMU for as long as it runs, so that a card in use is not written to.
+    exec 9>"$CARD.lock"
+    flock -n 9 || { echo "[FAIL] Another VM is using $CARD"; exit 1; }
     if [[ ! -f $CARD ]]; then
-        mkfs.vfat -C -n SDCARD "$CARD" $((64 * 1024)) >/dev/null
-        FILES="${RD_SD_FILES:-dist/sdcard}"
-        if compgen -G "$FILES/*" >/dev/null; then
-            mcopy -s -i "$CARD" "$FILES"/* ::/
-        fi
+        # Room for what is to go on it, and as much again as an empty card has.
+        size=$((64 * 1024 + $(du -sk "$FILES" | cut -f1) * 11 / 10))
+        mkfs.vfat -C -n SDCARD "$CARD" "$size" >/dev/null
+        rm -f "$CARD.sync.json"
     fi
+    echo "[CARD] Syncing with $FILES"
+    scripts/sync-card.py "$CARD" "$FILES" || echo "[WARN] The card was not fully synced"
     CARD_DRIVE=(-drive "file=$CARD,if=virtio,format=raw")
 fi
 

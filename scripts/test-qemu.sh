@@ -99,4 +99,6 @@ case $MODE in
         (($(count "[LAUNCHER] shown") == 1)) || fail "launcher"
         ;;
 esac
+# The disks were only for this run; after a failure they are left to look at.
+rm -f "$RD_DATA_DISK" "$RD_SD_DISK" "$RD_SD_DISK".{lock,sync.json}
 echo "[PASS] $MODE"
