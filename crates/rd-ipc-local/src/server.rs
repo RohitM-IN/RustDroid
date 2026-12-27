@@ -131,8 +131,11 @@ impl Server {
             let timeout = self.limits.idle_timeout;
             let spawned = thread::Builder::new().spawn(move || {
                 let _slot = slot;
-                if let Err(error) = serve_connection(stream, peer, timeout, handler.as_ref()) {
-                    println!("[IPC] connection closed: {error}");
+                match serve_connection(stream, peer, timeout, handler.as_ref()) {
+                    // A connection left idle is closed as a matter of course.
+                    Err(FrameError::Io(e)) if e.kind() == ErrorKind::WouldBlock => {}
+                    Err(error) => println!("[IPC] connection closed: {error}"),
+                    Ok(()) => {}
                 }
             });
             if let Err(error) = spawned {
