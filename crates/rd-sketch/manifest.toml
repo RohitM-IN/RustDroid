@@ -3,3 +3,4 @@ id = "com.rustdroid.sketch"
 name = "Sketch"
 icon = "sketch"
 version = 1
+shared_files = true

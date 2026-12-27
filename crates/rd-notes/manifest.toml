@@ -2,3 +2,4 @@ id = "com.rustdroid.notes"
 name = "Notes"
 icon = "notes"
 version = 1
+shared_files = true

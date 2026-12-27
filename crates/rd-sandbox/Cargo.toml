@@ -11,3 +11,5 @@ workspace = true
 libc.workspace = true
 nix = { workspace = true, features = ["resource", "sched", "user", "process"] }
 seccompiler.workspace = true
+rd-interfaces.workspace = true
+rd-package.workspace = true

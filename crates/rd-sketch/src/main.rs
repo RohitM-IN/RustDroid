@@ -16,11 +16,12 @@ mod sketch;
 #[cfg(target_os = "linux")]
 mod linux {
     use crate::sketch::{
-        Action, Drawing, HEIGHT, NEW, PAPER, WIDTH, action_at, decode, draw, draw_gallery,
-        draw_segment, encode, most_scroll, thumbnail,
+        Action, Drawing, EXPORT, HEIGHT, NEW, PAPER, WIDTH, action_at, decode, draw, draw_gallery,
+        draw_segment, encode, most_scroll, on_its_own, thumbnail,
     };
+    use rd_interfaces::apps;
     use rd_interfaces::window::{Event, Placement};
-    use rd_sdk::{Device, Storage};
+    use rd_sdk::{Device, Picture, Storage};
     use rd_ui::theme::{self, Theme};
     use rd_ui::{Canvas, Fonts, Ink, Window};
     use std::convert::Infallible;
@@ -72,6 +73,19 @@ mod linux {
         fn another(&mut self) {
             self.number = self.numbers().first().map_or(1, |n| n + 1);
             self.drawing.show(Vec::new());
+        }
+
+        /// Copies the drawing to the shared folder, as a picture.
+        fn export(&self) {
+            let Some(shared) = Device.shared() else {
+                return;
+            };
+            let picture = Picture::of(&on_its_own(&self.drawing.strokes), PAPER);
+            let name = shared.unused(&format!("Drawing {}", self.number), "bmp");
+            match shared.write(&name, &picture.encode()) {
+                Ok(()) => println!("[SKETCH] exported {name}"),
+                Err(error) => println!("[SKETCH] cannot export: {error}"),
+            }
         }
 
         /// Keeps the drawing as it is now. An empty one is not kept.
@@ -213,7 +227,10 @@ mod linux {
                     };
                     let chosen = (0..gallery.numbers.len())
                         .find(|&i| thumbnail(i, gallery.scroll).is_some_and(|a| a.contains(x, y)));
-                    if NEW.contains(x, y) {
+                    if EXPORT.contains(x, y) && gallery.scroll == 0 {
+                        self.book.export();
+                        return false;
+                    } else if NEW.contains(x, y) {
                         self.book.another();
                     } else if let Some(at) = chosen {
                         let number = gallery.numbers[at];
@@ -257,6 +274,11 @@ mod linux {
                 // From the gallery, back to the drawing.
                 Event::Back { .. } => {
                     if self.gallery.take().is_none() {
+                        let home = rd_service::connect(apps::NAME)
+                            .and_then(|mut apps| Ok(apps.invoke::<apps::Home>(&())?));
+                        if let Err(error) = home {
+                            println!("[SKETCH] cannot go home: {error}");
+                        }
                         return false;
                     }
                     self.redraw();

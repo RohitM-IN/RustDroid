@@ -47,6 +47,7 @@ impl App {
                 .map(|p| p.name().to_owned())
                 .collect(),
             system,
+            shared_files: self.manifest.shared_files,
         }
     }
 }

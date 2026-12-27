@@ -4,7 +4,7 @@ use crate::{Access, App, HEIGHT, KEYBOARD, Permission, Screen, Storage, System, 
 use rd_common::{OS_NAME, OS_VERSION};
 use rd_interfaces::permissions::{NETWORK_STATE, Request, STORAGE_INFO, State, Status};
 use rd_interfaces::window::{Event, Placement};
-use rd_interfaces::{network, permissions, storage};
+use rd_interfaces::{apps, network, permissions, storage};
 use rd_service::{Error, connect};
 use rd_ui::keyboard::{self, Keyboard};
 use rd_ui::theme::{self, Theme};
@@ -75,6 +75,12 @@ impl Device {
         Storage::at("/data")
     }
 
+    /// The folder applications share, for one whose manifest says `shared_files`.
+    pub fn shared(&self) -> Option<Storage> {
+        let shared = std::path::Path::new("/shared");
+        shared.is_dir().then(|| Storage::at(shared))
+    }
+
     /// Every volume and the bytes free on it. `None` without [`Permission::StorageInfo`].
     pub fn volumes(&mut self) -> Option<Vec<(String, u64)>> {
         let found = connect(storage::NAME)
@@ -107,6 +113,14 @@ impl Device {
     /// Whether a network is up. `None` without [`Permission::NetworkState`].
     pub fn online(&mut self) -> Option<bool> {
         Some(self.networks()?.iter().any(|(_, up)| *up))
+    }
+}
+
+/// Allowed only to the application on screen.
+fn go_home() {
+    let home = connect(apps::NAME).and_then(|mut apps| Ok(apps.invoke::<apps::Home>(&())?));
+    if let Err(error) = home {
+        println!("[APP] cannot go home: {error}");
     }
 }
 
@@ -168,7 +182,11 @@ fn session(app: &mut impl App, fonts: &Fonts) -> Result<Infallible, Error> {
                     }
                 }
                 Event::Restyle { .. } => look = chosen_theme(),
-                Event::Back { .. } => app.back(),
+                Event::Back { .. } => {
+                    if !app.back() {
+                        go_home();
+                    }
+                }
                 Event::Button {
                     x,
                     y,

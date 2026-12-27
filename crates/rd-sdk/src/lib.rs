@@ -27,6 +27,10 @@ pub const KEYBOARD: u32 = HEIGHT - rd_ui::keyboard::HEIGHT;
 
 mod storage;
 pub use storage::Storage;
+mod picture;
+mod text;
+pub use picture::Picture;
+pub use text::wrap;
 
 use std::time::Duration;
 
@@ -39,8 +43,11 @@ pub trait App: Clone + PartialEq {
     /// The user tapped at `x`, `y`.
     fn tap(&mut self, _x: i32, _y: i32, _device: &mut Device) {}
 
-    /// The user swiped in from a side: leave whatever was last opened, if anything.
-    fn back(&mut self) {}
+    /// The user swiped in from a side: leave whatever was last opened. `false` if nothing was,
+    /// which takes them home.
+    fn back(&mut self) -> bool {
+        false
+    }
 
     /// Called once, before the first picture: the place to read what was saved.
     fn start(&mut self, _device: &mut Device) {}
@@ -206,6 +213,10 @@ mod elsewhere {
 
         pub fn storage(&self) -> crate::Storage {
             crate::Storage::at("data")
+        }
+
+        pub fn shared(&self) -> Option<crate::Storage> {
+            None
         }
     }
 
