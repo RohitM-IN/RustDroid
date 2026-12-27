@@ -116,6 +116,17 @@ impl Item {
         })
     }
 
+    pub fn indexed(entry: rd_sdk::Indexed) -> Option<Self> {
+        let path = PathBuf::from(entry.path);
+        Some(Self {
+            name: path.file_name()?.to_str()?.to_owned(),
+            path,
+            folder: entry.folder,
+            size: entry.size,
+            changed: entry.changed,
+        })
+    }
+
     pub fn extension(&self) -> String {
         let after = self.name.rsplit_once('.').map_or("", |(_, after)| after);
         after.to_lowercase()

@@ -33,6 +33,7 @@ mod picture;
 mod text;
 pub use picture::Picture;
 pub use rd_interfaces::audio::Playback;
+pub use rd_interfaces::index::Entry as Indexed;
 pub use text::wrap;
 
 use std::time::Duration;
@@ -203,13 +204,17 @@ pub enum Access {
 #[cfg(target_os = "linux")]
 mod audio;
 #[cfg(target_os = "linux")]
+mod index;
+#[cfg(target_os = "linux")]
+mod kept;
+#[cfg(target_os = "linux")]
 mod runtime;
 #[cfg(target_os = "linux")]
 pub use runtime::{Device, run};
 
 #[cfg(not(target_os = "linux"))]
 mod elsewhere {
-    use super::{Access, App, Permission};
+    use super::{Access, App, Indexed, Permission};
 
     /// Applications run on RustDroid. This lets them be checked on other systems.
     pub struct Device;
@@ -221,6 +226,14 @@ mod elsewhere {
 
         pub fn ask(&mut self, _permission: Permission) -> Access {
             Access::Refused
+        }
+
+        pub fn files_version(&mut self) -> Option<u64> {
+            None
+        }
+
+        pub fn files(&mut self) -> Option<(u64, Vec<Indexed>)> {
+            None
         }
 
         pub fn free_storage(&mut self) -> Option<u64> {

@@ -1,14 +1,26 @@
 //! Playing sound files.
 
 use crate::Device;
+use crate::kept::Kept;
 use rd_interfaces::audio::{self, Playback};
-use rd_service::{Error, connect};
 use std::fs::File;
-use std::os::fd::AsFd;
+use std::os::fd::{AsFd, BorrowedFd};
 use std::path::Path;
 
-fn call<M: rd_ipc_core::Method>(args: &M::Args) -> Result<M::Reply, Error> {
-    Ok(connect(audio::NAME)?.invoke::<M>(args)?)
+thread_local! {
+    /// Kept: what is playing is asked for several times a second, and a slider sends as it moves.
+    static KEPT: Kept = const { Kept::new(audio::NAME) };
+}
+
+fn call_with<M: rd_ipc_core::Method>(
+    args: &M::Args,
+    files: &[BorrowedFd<'_>],
+) -> Result<M::Reply, rd_service::Error> {
+    KEPT.with(|kept| kept.call::<M>(args, files))
+}
+
+fn call<M: rd_ipc_core::Method>(args: &M::Args) -> Result<M::Reply, rd_service::Error> {
+    call_with::<M>(args, &[])
 }
 
 impl Device {
@@ -18,19 +30,13 @@ impl Device {
         let Ok(file) = File::open(path) else {
             return false;
         };
-        connect(audio::NAME)
-            .and_then(|mut c| {
-                Ok(c.invoke_with_files::<audio::Play>(&title.to_owned(), &[file.as_fd()])?)
-            })
-            .is_ok()
+        call_with::<audio::Play>(&title.to_owned(), &[file.as_fd()]).is_ok()
     }
 
     /// How long a sound file lasts, in milliseconds. `None` if it cannot be played.
     pub fn duration(&mut self, path: &Path) -> Option<u64> {
         let file = File::open(path).ok()?;
-        connect(audio::NAME)
-            .and_then(|mut c| Ok(c.invoke_with_files::<audio::Probe>(&(), &[file.as_fd()])?))
-            .ok()
+        call_with::<audio::Probe>(&(), &[file.as_fd()]).ok()
     }
 
     pub fn pause(&mut self, pause: bool) {

@@ -21,11 +21,13 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// Anything larger is listed but not decoded.
 const LARGEST: u64 = 8 << 20;
 const FAVOURITES: &str = "favourites";
+/// Between looks over every folder while the home screen is up.
+const OVERVIEW: Duration = Duration::from_secs(10);
 
 /// Something large, or that cannot be compared: equal only to itself.
 #[derive(Debug)]
@@ -216,6 +218,12 @@ struct Files {
     leaving: bool,
     /// What the last action came to.
     note: String,
+    /// When every folder was last looked over, which is only done without an index.
+    overviewed: Option<Instant>,
+    /// Everything shared, as the index service has it, and the version that is.
+    index: Option<(u64, Same<Vec<Item>>)>,
+    /// Whether the screen is behind the index.
+    stale: bool,
 }
 
 fn size(bytes: u64) -> String {
@@ -249,6 +257,7 @@ impl App for Files {
         let kept = device.storage().read(FAVOURITES).ok().flatten();
         let kept = String::from_utf8(kept.unwrap_or_default()).unwrap_or_default();
         self.favourites = kept.lines().map(PathBuf::from).collect();
+        self.consult(device);
         self.reload();
     }
 
@@ -317,6 +326,13 @@ impl App for Files {
             && dx.abs() > dy.abs() * 2
         {
             viewer.swiped(if dx < 0 { 1 } else { -1 });
+        }
+    }
+
+    fn visibility(&mut self, visible: bool, _device: &mut Device) {
+        // What was added meanwhile is shown at once.
+        if visible {
+            self.overviewed = None;
         }
     }
 
@@ -396,13 +412,22 @@ impl App for Files {
     }
 
     // Others add to the folders while this one is away.
-    fn update(&mut self, _device: &mut Device) {
+    fn update(&mut self, device: &mut Device) {
         if self.job.is_some() {
             self.work();
             return;
         }
+        self.consult(device);
         let still = self.open.is_none() && self.dialog.is_none() && self.query.is_none();
-        if still && matches!(self.at, At::Home | At::Folder(..)) {
+        // Without an index there is no knowing what changed, so the folders are read again: one
+        // often, all of them seldom. The system's files never change.
+        let unknown = self.index.is_none()
+            && match self.at {
+                At::Folder(root, _) => !root.read_only(),
+                At::Home => self.overviewed.is_none_or(|at| at.elapsed() >= OVERVIEW),
+                _ => false,
+            };
+        if still && (self.stale || unknown) {
             self.reload();
         }
         self.load_previews();

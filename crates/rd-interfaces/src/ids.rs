@@ -21,6 +21,7 @@ pub const DIALOG: u32 = 916;
 pub const THEMES: u32 = 917;
 pub const HEALTH: u32 = 918;
 pub const AUDIO: u32 = 919;
+pub const INDEX: u32 = 920;
 /// The group of the folder applications share.
 pub const SHARED_FILES: u32 = 950;
 /// Applications that are part of the system: always running, and only shown or hidden.
@@ -38,6 +39,7 @@ pub fn owner(name: &str) -> Option<u32> {
     match name {
         super::log::NAME => Some(LOG),
         super::audio::NAME => Some(AUDIO),
+        super::index::NAME => Some(INDEX),
         super::config::NAME => Some(CONFIG),
         super::events::NAME => Some(EVENTS),
         super::hello::NAME => Some(HELLO),

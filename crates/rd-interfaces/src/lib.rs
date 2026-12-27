@@ -27,6 +27,7 @@ pub mod config;
 pub mod events;
 pub mod hello;
 pub mod ids;
+pub mod index;
 pub mod init;
 pub mod log;
 pub mod manager;

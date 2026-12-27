@@ -46,6 +46,7 @@ QEMU x86-64
             ├── rd-permissiond     what each application may see
             ├── rd-dialog          asks the user, above the application
             ├── rd-health          tells the host whether the boot succeeded
+            ├── rd-indexd            indexes the shared folder and SD card
             ├── rd-audiod          plays sound files
             ├── rd-hello-service   example service
             ├── rd-launcher        home screen
@@ -81,6 +82,7 @@ Each crate has a `README.md` saying what is in it.
 | `rd-sandbox` | Shuts an application in before running it |
 | `rd-info` | Device info, an application that needs permissions |
 | `rd-music` | Music player, shipped as a package |
+| `rd-indexd` | Index of the shared files, kept up to date with inotify |
 | `rd-package` | Application package format and `rd-pack` ([PACKAGES.md](PACKAGES.md)) |
 | `rd-rom` | The `.rdrom` format and `rd-rom` |
 | `rd-vm` | Virtual devices with two system slots, and `rdvm` |

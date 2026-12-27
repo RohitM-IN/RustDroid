@@ -4,6 +4,7 @@ use crate::config::{self, ServiceSpec};
 use crate::supervisor::SERVICE_GROUP;
 use rd_common::{OS_NAME, OS_VERSION};
 use rd_interfaces::boot::{DEVICE, PORT};
+use rd_interfaces::ids;
 use rd_platform_api::Platform;
 use rd_platform_linux::Linux;
 use signal_hook::consts::{SIGINT, SIGTERM, SIGUSR1, SIGUSR2};
@@ -113,7 +114,8 @@ pub fn link_control_port() {
 
 /// Mounts the SD card at `/sdcard`, if there is one. Says whether it did.
 pub fn mount_card() -> bool {
-    match Linux.mount_card(CARD_DEVICE, "/sdcard", rd_interfaces::ids::SHARED_FILES) {
+    // Owned by the index service, which so reads it without being able to share it.
+    match Linux.mount_card(CARD_DEVICE, "/sdcard", ids::INDEX, ids::SHARED_FILES) {
         Ok(mounted) => {
             if mounted {
                 println!("[BOOT] SD card mounted");
@@ -168,6 +170,11 @@ pub fn create_data_directories(services: &[ServiceSpec]) {
         if let Err(e) = Linux.create_directory(&path, uid, SERVICE_GROUP, mode) {
             println!("[ERROR] Cannot create {path}: {e}");
         }
+    }
+    // What applications share: theirs through the group, and the index service's to watch.
+    let shared = "/data/shared";
+    if let Err(e) = Linux.create_directory(shared, ids::INDEX, ids::SHARED_FILES, 0o2770) {
+        println!("[ERROR] Cannot create {shared}: {e}");
     }
     for path in program_directories(services) {
         if let Err(e) = Linux.allow_programs(&path) {

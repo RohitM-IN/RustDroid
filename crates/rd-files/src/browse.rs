@@ -57,8 +57,26 @@ impl Files {
             .is_some_and(|(root, _)| !root.read_only())
     }
 
+    /// Asks the index whether anything has changed, and takes what it now has.
+    pub(super) fn consult(&mut self, device: &mut Device) {
+        let version = device.files_version();
+        if version.is_some() && version == self.index.as_ref().map(|(known, _)| *known) {
+            return;
+        }
+        let latest = version.and_then(|_| device.files());
+        self.stale |= latest.is_some();
+        self.index = latest.map(|(version, entries)| {
+            let items: Vec<Item> = entries.into_iter().filter_map(Item::indexed).collect();
+            println!("[FILES] index: {} items", items.len());
+            (version, Same::new(items))
+        });
+    }
+
     /// Everything in the places that can be changed.
     pub(super) fn everything(&self) -> Vec<Item> {
+        if let Some((_, items)) = &self.index {
+            return items.0.to_vec();
+        }
         let mut found = Vec::new();
         for root in Root::YOURS {
             disk::walk(self.roots.dir(root), 5000, &mut found);
@@ -68,6 +86,7 @@ impl Files {
 
     /// Looks again at what the screen shows.
     pub(super) fn reload(&mut self) {
+        self.stale = false;
         let query = self.query.as_deref().unwrap_or_default().to_lowercase();
         let mut found = match &self.at {
             At::Home => {
@@ -86,6 +105,8 @@ impl Files {
             }
             At::Category(category) => {
                 let mut found = self.everything();
+                // The index may be a moment behind what was just done here.
+                found.retain(|item| item.path.symlink_metadata().is_ok());
                 found.retain(|item| match category {
                     Category::Pictures => Kind::of(item) == Kind::Picture,
                     Category::Text => Kind::of(item) == Kind::Text,
@@ -144,19 +165,23 @@ impl Files {
             summary.bytes[kind] += item.size;
         }
         self.summary = summary;
+        self.overviewed = Some(Instant::now());
     }
 
     pub(super) fn measure(&mut self) {
         let mut biggest: Vec<(Item, u64)> = Vec::new();
+        let everything = self.everything();
         for root in Root::YOURS {
             for item in disk::list(self.roots.dir(root)) {
                 if item.folder {
-                    let (_, bytes) = disk::total(&item.path);
+                    let within = everything.iter().filter(|other| !other.folder);
+                    let within = within.filter(|other| other.path.starts_with(&item.path));
+                    let bytes = within.map(|other| other.size).sum();
                     biggest.push((item, bytes));
                 }
             }
         }
-        for item in self.everything().into_iter().filter(|item| !item.folder) {
+        for item in everything.into_iter().filter(|item| !item.folder) {
             let bytes = item.size;
             biggest.push((item, bytes));
         }

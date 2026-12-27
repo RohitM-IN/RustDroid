@@ -92,6 +92,9 @@ pub struct Music {
     pub inside: Option<PathBuf>,
     /// How many tracks have had their length asked for.
     probed: usize,
+    /// The version of the index the tracks are from, and when it was last asked about.
+    version: Option<u64>,
+    consulted: Option<Instant>,
     pub heard: Playback,
     /// The last track asked for could not be played.
     pub refused: bool,
@@ -382,9 +385,46 @@ impl Music {
     }
 }
 
+impl Music {
+    /// Takes the tracks from the index, if it has changed. `false` if there is no index.
+    fn consult(&mut self, device: &mut Device) -> bool {
+        let Some(version) = device.files_version() else {
+            return false;
+        };
+        if self.version == Some(version) {
+            return true;
+        }
+        let Some((version, files)) = device.files() else {
+            return false;
+        };
+        self.version = Some(version);
+        let mut tracks = library::indexed(files.into_iter().map(|e| (e.folder, e.path)));
+        for track in &mut tracks {
+            if let Some(known) = self.tracks.iter().find(|t| t.path == track.path) {
+                track.ms = known.ms;
+            }
+        }
+        if tracks != self.tracks {
+            // What is chosen is found again by where it is, as positions have moved.
+            let path = |at: usize| self.tracks.get(at).map(|t| t.path.clone());
+            let current = self.current.and_then(path);
+            let queue: Vec<_> = self.queue.iter().filter_map(|&at| path(at)).collect();
+            let find = |path: &PathBuf| tracks.iter().position(|t| &t.path == path);
+            self.current = current.as_ref().and_then(find);
+            self.queue = queue.iter().filter_map(find).collect();
+            self.tracks = tracks;
+            self.probed = 0;
+            println!("[MUSIC] now {} tracks", self.tracks.len());
+        }
+        true
+    }
+}
+
 impl App for Music {
     fn start(&mut self, device: &mut Device) {
-        self.tracks = library::tracks(&["/sdcard", "/shared"]);
+        if !self.consult(device) {
+            self.tracks = library::tracks(&["/sdcard", "/shared"]);
+        }
         let opened = Instant::now();
         self.motion.opened = Some(opened);
         self.motion.now = Some(opened);
@@ -513,9 +553,18 @@ impl App for Music {
         if let Some(by) = self.swipe.take() {
             self.skip(by, device);
         }
+        if self
+            .consulted
+            .is_none_or(|at| now >= at + Duration::from_secs(1))
+        {
+            self.consulted = Some(now);
+            self.consult(device);
+        }
         // One at a time, so that the screen is not kept waiting.
         if let Some(track) = self.tracks.get_mut(self.probed) {
-            track.ms = device.duration(&track.path).unwrap_or(0);
+            if track.ms == 0 {
+                track.ms = device.duration(&track.path).unwrap_or(0);
+            }
             self.probed += 1;
         }
         if self.looked.is_some_and(|looked| now < looked + LOOK) {

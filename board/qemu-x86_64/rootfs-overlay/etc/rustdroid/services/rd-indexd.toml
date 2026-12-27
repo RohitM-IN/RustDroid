@@ -1,0 +1,4 @@
+name = "rd-indexd"
+exec = "/usr/bin/rd-indexd"
+uid = 920
+after = ["rd-logd"]

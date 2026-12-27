@@ -43,6 +43,21 @@ fn shown(part: Option<&std::ffi::OsStr>) -> String {
         .to_owned()
 }
 
+/// The track at `path`, if its name says it is sound.
+fn track(path: PathBuf) -> Option<Track> {
+    let extension = path.extension()?.to_str()?;
+    if !KINDS.iter().any(|k| extension.eq_ignore_ascii_case(k)) {
+        return None;
+    }
+    Some(Track {
+        title: shown(path.file_stem()),
+        folder: shown(path.parent()?.file_name()),
+        kind: extension.to_ascii_uppercase(),
+        ms: 0,
+        path,
+    })
+}
+
 fn walk(directory: &Path, depth: usize, found: &mut Vec<Track>) {
     let Ok(entries) = fs::read_dir(directory) else {
         return;
@@ -60,19 +75,15 @@ fn walk(directory: &Path, depth: usize, found: &mut Vec<Track>) {
         };
         if kind.is_dir() && depth < DEPTH {
             walk(&path, depth + 1, found);
-        } else if kind.is_file()
-            && let Some(extension) = path.extension().and_then(|e| e.to_str())
-            && KINDS.iter().any(|k| extension.eq_ignore_ascii_case(k))
-        {
-            found.push(Track {
-                title: shown(path.file_stem()),
-                folder: shown(directory.file_name()),
-                kind: extension.to_ascii_uppercase(),
-                ms: 0,
-                path,
-            });
+        } else if kind.is_file() {
+            found.extend(track(path));
         }
     }
+}
+
+fn by_title(mut tracks: Vec<Track>) -> Vec<Track> {
+    tracks.sort_by_key(|t| (t.title.to_lowercase(), t.path.clone()));
+    tracks
 }
 
 /// The tracks under the `roots`, by title.
@@ -81,8 +92,19 @@ pub fn tracks(roots: &[&str]) -> Vec<Track> {
     for root in roots {
         walk(Path::new(root), 0, &mut found);
     }
-    found.sort_by_key(|t| (t.title.to_lowercase(), t.path.clone()));
-    found
+    by_title(found)
+}
+
+/// The tracks among the indexed `files`, each given as whether it is a folder and its path.
+pub fn indexed(files: impl Iterator<Item = (bool, String)>) -> Vec<Track> {
+    let found = files
+        .filter(|(folder, _)| !folder)
+        .map(|(_, path)| PathBuf::from(path))
+        // The root and the place count as two.
+        .filter(|path| path.components().count() <= DEPTH + 3)
+        .filter_map(track)
+        .take(MOST);
+    by_title(found.collect())
 }
 
 /// The folders the `tracks` are in, by name.
