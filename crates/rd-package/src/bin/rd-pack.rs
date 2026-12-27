@@ -6,44 +6,18 @@
 //! rd-pack verify PACKAGE          checks a package and says what is in it
 //! ```
 
-use rd_package::{MANIFEST, MAX_PACKAGE, PROGRAM, SigningKey};
+use rd_package::{MANIFEST, MAX_PACKAGE, PROGRAM, hex, parse_key};
 use std::collections::BTreeMap;
 use std::error::Error;
-use std::fs::{self, OpenOptions};
-use std::io::{Read, Write};
+use std::fs;
+use std::io::Read;
 use std::path::Path;
 use std::process::ExitCode;
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
-}
-
-/// A secret key file is 64 hex digits.
-fn parse_key(text: &str) -> Option<SigningKey> {
-    let text = text.trim();
-    if text.len() != 64 || !text.bytes().all(|b| b.is_ascii_hexdigit()) {
-        return None;
-    }
-    let mut seed = [0; 32];
-    for (i, byte) in seed.iter_mut().enumerate() {
-        *byte = u8::from_str_radix(&text[2 * i..2 * i + 2], 16).ok()?;
-    }
-    Some(SigningKey::from_bytes(&seed))
-}
-
 fn keygen(path: &Path) -> Result<()> {
-    let mut seed = [0; 32];
-    getrandom::fill(&mut seed).map_err(|e| e.to_string())?;
-    // Losing a key loses the ability to update, so never write over one.
-    let mut options = OpenOptions::new();
-    options.write(true).create_new(true);
-    #[cfg(unix)]
-    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
-    writeln!(options.open(path)?, "{}", hex(&seed))?;
-    let public = SigningKey::from_bytes(&seed).verifying_key();
-    println!("developer {}", hex(public.as_bytes()));
+    println!("developer {}", rd_package::keygen(path)?);
     println!("Keep {} secret, and a copy of it safe.", path.display());
     Ok(())
 }
@@ -123,20 +97,6 @@ fn main() -> ExitCode {
         Err(error) => {
             eprintln!("rd-pack: {error}");
             ExitCode::FAILURE
-        }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn key_files_are_read_strictly() {
-        let key = parse_key(&format!("{}\n", "0a".repeat(32))).unwrap();
-        assert_eq!(key.to_bytes(), [10; 32]);
-        for bad in ["", "0a", &"g".repeat(64), &"+1".repeat(32), &"é".repeat(32)] {
-            assert!(parse_key(bad).is_none(), "{bad}");
         }
     }
 }

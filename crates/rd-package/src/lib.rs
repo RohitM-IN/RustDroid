@@ -10,10 +10,12 @@
 //! Developers sign with their own keys, so a good signature says who built a package, not that
 //! it is safe. Everything inside is checked as hostile input.
 
+mod keys;
 mod manifest;
 
 pub use ed25519_dalek::SigningKey;
 use ed25519_dalek::{Signature, Signer, VerifyingKey};
+pub use keys::{hex, keygen, parse_key};
 pub use manifest::{Manifest, Permission, valid_id};
 use std::collections::BTreeMap;
 use std::fmt;

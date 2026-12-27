@@ -79,6 +79,7 @@ Each crate has a `README.md` saying what is in it.
 | `rd-sandbox` | Shuts an application in before running it |
 | `rd-info` | Device info, an application that needs permissions |
 | `rd-package` | Application package format and `rd-pack` ([PACKAGES.md](PACKAGES.md)) |
+| `rd-rom` | The `.rdrom` format and `rd-rom` |
 | `rd-sdk` | What an application is written against |
 | `rd-ui` | Text, rectangles and windows for applications |
 | `rd-settings-*` | The sections of Settings ([STRUCTURE-PLAN.md](STRUCTURE-PLAN.md)) |

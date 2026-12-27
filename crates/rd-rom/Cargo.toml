@@ -1,0 +1,16 @@
+[package]
+name = "rd-rom"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ed25519-dalek.workspace = true
+rd-common.workspace = true
+rd-package.workspace = true
+serde.workspace = true
+sha2.workspace = true
+toml.workspace = true

@@ -22,6 +22,7 @@ Prefix each with `docker compose run --rm dev`.
 | `scripts/test-qemu.sh persist` | Two boots: configuration and an installed package survive |
 | `scripts/test-qemu.sh hardware` | Uses the launcher, settings, applications, permission dialog and sandbox through QMP; saves screenshots to `dist/screens/` |
 | `scripts/test-qemu.sh sdk` | Builds [examples/tally](../examples/tally/), boots with it installed and uses it |
+| `scripts/rom.sh` | Packs the built system into a signed `dist/rustdroid.rdrom` ([rd-rom](../crates/rd-rom/README.md)) |
 | `scripts/app.sh DIR [run]` | Builds and packs an application, and boots with it ([PACKAGES.md](PACKAGES.md#writing-one)) |
 | `scripts/test-qemu.sh soak` | 10 min stability test |
 
