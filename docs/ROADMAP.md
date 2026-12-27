@@ -9,7 +9,16 @@
 | 0.4 | Graphics | Compositor, window manager, input manager, launcher, settings |
 | 0.5 | Application platform | Native runtime, lifecycle, package manager, permissions |
 | 0.6 | Mobile hardware | ARM64, display, touch, Wi-Fi, audio, sensors, power |
-| Later | Compatibility and production | ART and Android framework bridge, verified boot, OTA, security audits |
+| 0.7 | System services for applications | Alarms, notifications, saved state, media library, file picker, clipboard, keyboard, audio focus, background work |
+| 0.8 | Network | Internet permission, network setup, Wi-Fi settings, downloads, network time |
+| 0.9 | Daily use and developers | Recent apps, status bar, media controls, default apps, screenshots, `adb`-like tool, logs, backup, reset |
+| 0.10 | Real device | ARM64, a first phone, GPU drawing, memory limits, lock screen, encrypted data, verified boot, updates |
+| 0.11 | Phone hardware | Camera, location, Bluetooth, telephony, fingerprint |
+| 1.0 | Usable as a daily phone | Browser, accessibility, languages, stability and security review |
+| Later | Android applications | ART and Android framework bridge |
+
+Versions after 0.7 are an order of work, not a promise of dates, and will change as we learn.
+[FEATURES.md](FEATURES.md) compares what there is with Android, feature by feature.
 
 v0.2 is done when independent processes can register, discover and call each other through typed
 interfaces.
@@ -38,6 +47,10 @@ ARM64 is the last step of v0.6.
   next flash replaces the older system, and the running one is what there is to fall back to.
 - Slot selection is done on the host. It tests the workflow, and does not stand for a bootloader.
 
+## Before v0.6: push messages and alarms
+
+Steps 1 and 2 of the v0.7 plan, brought forward because the Clock timer is lost today.
+
 ## v0.6 plan: simulated hardware
 
 There is no physical device, so everything is built and tested in QEMU. The devices named are
@@ -51,6 +64,64 @@ the intended ones; none has been tried yet.
 | 4 | Power and battery | The kernel's `test_power` supply |
 | 5 | Sensors | The kernel's IIO dummy driver, or a service that replays recorded values |
 | 6 | ARM64 build and boot | `qemu-system-aarch64 -machine virt`, emulated on an x86-64 host and so slower |
+
+## Internal services first
+
+Most features rest on services applications never see. Each is built before the first feature
+that needs it, in this order. Those in a group depend on the groups above.
+
+Running today: supervision, service manager, log, configuration, events, compositor, packages,
+application manager, permissions, storage and network information, audio, file index, boot health.
+
+| Group | Service | Does | Needed by |
+|---|---|---|---|
+| 1. Foundations | Push delivery, in IPC | Tells a subscriber of a change | Nearly everything below |
+| 1. Foundations | Time | Clock, time zone, wake-ups at a given time | Alarms, background work, network time |
+| 1. Foundations | Power | Wake locks, suspend, battery state | Alarms, playback, downloads |
+| 1. Foundations | Devices | Notices hardware added or removed; today it is found only at start | SD card, USB, sensors, network |
+| 1. Foundations | Logs and crashes | Keeps them across restarts | Developer tool, fixing everything else |
+| 2. Core | Resources | Control groups, memory pressure, ending applications | Background work, a real device |
+| 2. Core | Jobs | Runs work when its conditions are met | Downloads, sync, backup |
+| 2. Core | Keys | Holds secrets and encrypts data | Lock screen, accounts, encryption |
+| 2. Core | Network manager | Connects and configures, and reports it | Internet, Wi-Fi, downloads |
+| 3. For applications | Notifications | Takes, keeps and shows them | Alarms, downloads, messages |
+| 3. For applications | Media library | Track details and thumbnails over the file index | Music, gallery, picker |
+| 3. For applications | Broker | Gives one application one file or item the user chose | Picker, share, clipboard |
+| 3. For applications | Input method | The one keyboard | Every text field, languages |
+| 3. For applications | Updates | Fetches and applies system updates | Real devices |
+
+Push delivery, time and logs come first: alarms need the first two, and the third makes every
+later service quicker to debug.
+
+## v0.7 plan: system services for applications
+
+A job every application would otherwise do itself belongs to the system. Android is the guide to
+which jobs those are and how they behave. Its API is not copied, and compatibility with it stays
+a later, separate layer.
+
+Rules for every such service:
+
+- It gives a caller only what that caller may do itself, or what the user has just chosen. It
+  is never a way round a permission.
+- It tells applications when something changes, rather than being asked again and again.
+- It keeps working while the application that asked is stopped.
+
+| Step | Contents | As in Android |
+|---|---|---|
+| 1 | Before v0.6: messages pushed from services to applications, replacing polling | Broadcasts, content observers |
+| 2 | Before v0.6: alarms and timers that ring although the application is stopped. Fixes Clock, whose timer is lost after five minutes in the background | `AlarmManager` |
+| 3 | Notifications, which the user can turn off for each application | `NotificationManager` |
+| 4 | An application saves its state on leaving, and is given it on return | Saved instance state |
+| 5 | Media library on the file index: track details and thumbnails | `MediaStore` |
+| 6 | File picker, "Save to" and "Share": the user's choice gives access to one file | Storage Access Framework, intents |
+| 7 | Clipboard, read only by the application on screen | `ClipboardManager` |
+| 8 | One system keyboard | Input method service |
+| 9 | Audio focus: one application's sound pauses or lowers another's | `AudioManager` |
+| 10 | Background work the system schedules, and keeping the device awake for it | `WorkManager`, wake locks |
+
+Already in place in some form: packages (`PackageManager`), permissions asked when first used,
+application lifecycle (`ActivityManager`), one user and a sandbox per application, sound played
+by the system, and an index of the shared files.
 
 ## v0.1 release checklist
 

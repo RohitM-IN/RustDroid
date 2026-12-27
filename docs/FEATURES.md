@@ -1,0 +1,92 @@
+# Features, compared with Android
+
+The aim is what Android does, written in Rust, with our own API. Android is the guide to what a
+feature does, not to how it is built. Some parts stay in other languages: the Linux kernel and
+its drivers, firmware, and probably a browser engine.
+
+**Done** works today. **Partly** works with limits. A number is the planned version
+([ROADMAP.md](ROADMAP.md)).
+
+## System
+
+| Feature | Status |
+|---|---|
+| Boot, supervision, orderly shutdown | Done |
+| Services and messages between processes | Partly: applications must ask, nothing is pushed yet (0.6) |
+| Settings and configuration | Partly: few settings |
+| Updates with two system slots and rollback | Partly: in the virtual machine only; real device 0.10 |
+| Verified boot | 0.10 |
+| Ending applications when memory is short, resource limits | Partly: fixed limits per application; 0.10 |
+| Power and battery | 0.6, simulated |
+
+## Applications
+
+| Feature | Status |
+|---|---|
+| Signed packages: install, update, remove | Done |
+| A screen to install packages | 0.9 |
+| Lifecycle: foreground, background, stopped | Done |
+| Saved state | 0.7 |
+| Permissions, asked when first used | Partly: network list and storage figures only |
+| A user and a sandbox for each application | Done |
+| Intents, share and "Open with" | 0.7 and 0.9 |
+| Alarms | 0.6 |
+| Background work, wake locks | 0.7 |
+| Notifications | 0.7 |
+| SDK for developers | Partly: native Rust only, few controls |
+| Store and automatic updates | Not scheduled |
+| Running Android applications | Later |
+
+## Screen and input
+
+| Feature | Status |
+|---|---|
+| Windows, system bars, dialogs | Partly: one application at a time and a Home bar |
+| Touch | Partly: one finger; several 0.6 |
+| Gestures | Partly: home and back |
+| Recent applications | 0.9 |
+| Status bar and quick settings | 0.9 |
+| Keyboard | Partly: drawn by each application; one for the system 0.7 |
+| Clipboard | 0.7 |
+| Themes | Done |
+| GPU drawing | 0.10 |
+| Rotation, other screen sizes, several screens | Not scheduled |
+| Home screen widgets, split screen | Not scheduled |
+
+## Files and media
+
+| Feature | Status |
+|---|---|
+| Shared folder and SD card, file manager | Done |
+| File index, kept up to date as files change | Done: shared folder and SD card |
+| Media library with track details and thumbnails | 0.7 |
+| File picker | 0.7 |
+| Sound playback | Done: common formats |
+| Audio focus, media controls | 0.7 and 0.9 |
+| Sound recording | 0.11 |
+| Video | Not scheduled |
+| Camera | 0.11 |
+
+## Network and devices
+
+| Feature | Status |
+|---|---|
+| List of network interfaces | Done |
+| Internet for applications, network setup | 0.8 |
+| Wi-Fi | 0.6 simulated, settings 0.8 |
+| Bluetooth, location, telephony and SMS | 0.11 |
+| Sensors | 0.6, simulated |
+| Fingerprint and face unlock | 0.11; face not scheduled |
+| NFC, USB modes | Not scheduled |
+
+## Security, care and reach
+
+| Feature | Status |
+|---|---|
+| Lock screen, encrypted data | 0.10 |
+| SELinux-like policy | Not scheduled |
+| Backup, restore, factory reset | 0.9 |
+| Developer tool like `adb`, logs, crash reports | 0.9 |
+| Accessibility | 1.0 |
+| Other languages, scripts and input methods | 1.0 |
+| Several users, work profile | Not scheduled |
