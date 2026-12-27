@@ -187,8 +187,17 @@ impl Job {
         Ok(job)
     }
 
-    /// Works for about `budget`. `true` once there is nothing left.
+    /// Works for about `budget`. `true` once there is nothing left. After an error nothing is
+    /// left part made.
     pub fn work(&mut self, budget: Duration) -> io::Result<bool> {
+        let done = self.proceed(budget);
+        if done.is_err() {
+            self.cancel();
+        }
+        done
+    }
+
+    fn proceed(&mut self, budget: Duration) -> io::Result<bool> {
         let started = Instant::now();
         let mut part = vec![0; PART];
         while started.elapsed() < budget {
@@ -278,9 +287,12 @@ impl Job {
                 }
                 let entry = zip.by_index(at).map_err(broken)?;
                 let size = entry.size();
-                let mut file = File::create_new(to)?;
+                let mut file = File::create_new(&to)?;
                 // Never more than the archive said, whatever is inside.
-                io::copy(&mut entry.take(size), &mut Blocks(&mut file))?;
+                if let Err(error) = io::copy(&mut entry.take(size), &mut Blocks(&mut file)) {
+                    let _ = fs::remove_file(&to);
+                    return Err(error);
+                }
                 self.done += size;
             }
         }
@@ -326,6 +338,18 @@ mod tests {
 
     fn finish(mut job: Job) {
         while !job.work(Duration::from_secs(1)).unwrap() {}
+    }
+
+    #[test]
+    fn a_job_that_fails_leaves_nothing_half_made() {
+        let roots = roots("failed-jobs");
+        let target = roots.shared.join("half");
+        let mut job = Job::new();
+        // Opens, and cannot be read from the start.
+        job.steps
+            .push_back(Step::Copy("/proc/self/mem".into(), target.clone()));
+        assert!(job.work(Duration::from_secs(1)).is_err());
+        assert!(!target.exists());
     }
 
     #[test]
