@@ -39,6 +39,8 @@ jobs:
         run: docker compose run --rm -T dev scripts/test-qemu.sh shutdown
       - name: Boot test (persist)
         run: docker compose run --rm -T dev scripts/test-qemu.sh persist
+      - name: Boot test (flash)
+        run: docker compose run --rm -T dev scripts/flash-test.sh
       # Slow: they drive the screens. Run for a pull request into main, or by hand from the Actions
       # page or with `gh workflow run CI`.
       - name: Boot test (hardware)

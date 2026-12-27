@@ -5,11 +5,11 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-KERNEL=dist/rustdroid-kernel
+KERNEL=${RD_KERNEL:-dist/rustdroid-kernel}
 INITRAMFS=${RD_INITRAMFS:-dist/rustdroid-initramfs.cpio.gz}
 [[ -s $KERNEL && -s $INITRAMFS ]] || { echo "Image missing: run scripts/build.sh"; exit 1; }
 
-CMDLINE="console=ttyS0 rdinit=/usr/bin/rd-init panic=1"
+CMDLINE=${RD_CMDLINE:-console=ttyS0 rdinit=/usr/bin/rd-init panic=1}
 (($#)) && CMDLINE+=" -- $*"
 
 # The data partition keeps its contents between boots; delete the file to reset it.

@@ -21,6 +21,7 @@ rd-settings-storage = { path = "crates/rd-settings-storage" }
 rd-settings-time = { path = "crates/rd-settings-time" }
 rd-package = { path = "crates/rd-package" }
 rd-rom = { path = "crates/rd-rom" }
+rd-vm = { path = "crates/rd-vm" }
 rd-common = { path = "crates/rd-common" }
 rd-platform-api = { path = "crates/rd-platform-api" }
 rd-platform-linux = { path = "crates/rd-platform-linux" }

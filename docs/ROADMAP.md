@@ -30,9 +30,9 @@ ARM64 stays step 2 of v0.6.
 |---|---|
 | 1 | Done: `rd-health` reports a successful boot to the host over `virtio-serial`, once everything has started and stayed up |
 | 2 | Done: a `.rdrom` file: manifest, kernel and initramfs. The manifest holds the SHA-256 of each file and is signed with Ed25519, as packages are |
-| 3 | `rdvm create` and `flash`: two slots, and a device state written atomically |
-| 4 | `rdvm boot` and `rollback`: a new slot is kept only after a successful boot, and dropped after two failed attempts |
-| 5 | The data disk is copied before the first boot of a new slot, so that rollback can restore what the old system can read |
+| 3 | Done: `rdvm create` and `flash`: two slots, and a device state written atomically |
+| 4 | Done: `rdvm boot` and `rollback`: a new slot is kept only after a successful boot, and dropped after two failed attempts |
+| 5 | Done: the data disk is copied before the first boot of a new slot, so that rollback can restore what the old system can read |
 
 - Flashing keeps the data disk. It overwrites the inactive slot, so after a successful upgrade the
   next flash replaces the older system, and the running one is what there is to fall back to.

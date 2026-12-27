@@ -973,6 +973,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "rd-vm"
+version = "0.5.0"
+dependencies = [
+ "rd-interfaces",
+ "rd-package",
+ "rd-rom",
+ "serde",
+ "toml",
+]
+
+[[package]]
 name = "rustc_version"
 version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
