@@ -10,8 +10,8 @@ pub const SETTINGS: &str = "settings";
 pub const THEMES: &str = "themes";
 /// The web browser, listed only where it has been put on the device.
 pub const BROWSER: &str = "browser";
-/// Where it is put: it needs shared libraries, which the image does not have.
-pub const BROWSER_PROGRAM: &str = "/data/browser/browser";
+/// Where it is put: a disk of its own, as it needs shared libraries the image does not have.
+pub const BROWSER_PROGRAM: &str = "/opt/browser/browser";
 
 /// The most an application may keep of what it was showing.
 pub const STATE: usize = 16 * 1024;

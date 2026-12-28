@@ -21,6 +21,8 @@ const SERVICES: &str = "/etc/rustdroid/services";
 const DATA_DEVICE: &str = "/dev/vda";
 /// The second, standing in for a memory card.
 const CARD_DEVICE: &str = "/dev/vdb";
+/// The serial number of the disk holding the web browser, wherever it is among the disks.
+const BROWSER_DISK: &str = "rd-browser";
 
 pub fn banner() {
     println!("\n=================================");
@@ -112,8 +114,37 @@ pub fn link_control_port() {
     }
 }
 
+/// The virtio disk with this serial number.
+fn disk(serial: &str) -> Option<String> {
+    let found = fs::read_dir("/sys/block").ok()?.flatten().find(|disk| {
+        fs::read_to_string(disk.path().join("serial")).is_ok_and(|found| found.trim() == serial)
+    })?;
+    Some(format!("/dev/{}", found.file_name().to_string_lossy()))
+}
+
+/// Mounts the web browser at `/opt/browser`, if the machine has it. Says whether it did.
+pub fn mount_browser() -> bool {
+    let Some(device) = disk(BROWSER_DISK) else {
+        return false;
+    };
+    match Linux.mount_system(&device, "/opt/browser") {
+        Ok(()) => {
+            println!("[BOOT] Browser mounted");
+            true
+        }
+        Err(e) => {
+            println!("[ERROR] Cannot mount the browser: {e}");
+            false
+        }
+    }
+}
+
 /// Mounts the SD card at `/sdcard`, if there is one. Says whether it did.
 pub fn mount_card() -> bool {
+    // Without a card, the next disk takes its name.
+    if disk(BROWSER_DISK).as_deref() == Some(CARD_DEVICE) {
+        return false;
+    }
     // Owned by the index service, which so reads it without being able to share it.
     match Linux.mount_card(CARD_DEVICE, "/sdcard", ids::INDEX, ids::SHARED_FILES) {
         Ok(mounted) => {

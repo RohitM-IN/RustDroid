@@ -51,6 +51,11 @@ pub trait Platform {
         Ok(false)
     }
 
+    /// Mounts a read-only part of the system kept on a disk of its own, which programs run from.
+    fn mount_system(&self, _device: &str, _target: &str) -> io::Result<()> {
+        Ok(())
+    }
+
     /// Lets programs run from a directory of a partition that otherwise allows none.
     fn allow_programs(&self, directory: &str) -> io::Result<()>;
 

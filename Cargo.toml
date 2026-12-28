@@ -1,6 +1,8 @@
 [workspace]
 resolver = "3"
 members = ["crates/*"]
+# Needs glibc and Mesa, where the rest is static; see crates/rd-browser.
+exclude = ["crates/rd-browser"]
 
 [workspace.package]
 version = "0.5.0"

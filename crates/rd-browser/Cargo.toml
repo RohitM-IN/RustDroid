@@ -1,0 +1,26 @@
+[package]
+name = "rd-browser"
+version = "0.5.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+# A workspace of its own: it builds for glibc, with C and C++ libraries, and takes a long while.
+[workspace]
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[profile.release]
+lto = "thin"
+panic = "abort"
+strip = true
+
+[dependencies]
+dpi = "0.1"
+euclid = "0.22"
+rd-sdk = { path = "../rd-sdk" }
+rd-ui = { path = "../rd-ui" }
+rustls = { version = "0.23", features = ["aws-lc-rs"] }
+servo = { version = "=0.9.0", default-features = false, features = ["aws-lc-rs", "bundled", "harfrust", "js_jit"] }
+url = "2"

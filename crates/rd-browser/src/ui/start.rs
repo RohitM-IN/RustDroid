@@ -1,24 +1,12 @@
 //! The start page: a search box, shortcuts to sites, and what was visited last. Drawn here
 //! rather than by the engine, so that it is there at once and looks like the rest of the system.
 
+use super::PAGE_AREA;
+use super::text::fitted;
+use crate::address::host;
+use crate::history::Site;
 use rd_sdk::{Rect, Screen, WIDTH};
-use std::fs;
-
-/// Where the sites last visited are kept.
-const KEPT: &str = "/data/browser/recent";
-const MOST: usize = 3;
-
-#[derive(Clone, PartialEq)]
-pub struct Site {
-    title: String,
-    url: String,
-}
-
-pub enum Choice {
-    /// The search box was tapped.
-    Search,
-    Open(String),
-}
+use rd_ui::Ink;
 
 /// The name of a shortcut, its address and its colour.
 const SHORTCUTS: [(&str, &str, u32); 8] = [
@@ -33,7 +21,14 @@ const SHORTCUTS: [(&str, &str, u32); 8] = [
 ];
 
 const SEARCH: Rect = Rect::new(40, 400, 640, 104);
-const SITES: u32 = 828;
+/// Where the list of recent sites begins.
+const RECENT: u32 = 828;
+
+pub enum Choice {
+    /// The search box was tapped.
+    Search,
+    Open(String),
+}
 
 fn shortcut(at: usize) -> Rect {
     let (column, row) = (at as u32 % 4, at as u32 / 4);
@@ -41,106 +36,65 @@ fn shortcut(at: usize) -> Rect {
 }
 
 fn visit(at: usize) -> Rect {
-    Rect::new(32, SITES + 84 + at as u32 * 112, 656, 100)
-}
-
-/// The site an address is at, without `www.`.
-pub fn host(url: &str) -> String {
-    let rest = url.split_once("://").map_or(url, |(_, rest)| rest);
-    let host = rest.split(['/', '?', '#']).next().unwrap_or(rest);
-    host.strip_prefix("www.").unwrap_or(host).to_owned()
-}
-
-pub fn read() -> Vec<Site> {
-    let kept = fs::read_to_string(KEPT).unwrap_or_default();
-    kept.lines()
-        .filter_map(|line| line.split_once('\t'))
-        .take(MOST)
-        .map(|(url, title)| Site {
-            url: url.into(),
-            title: title.into(),
-        })
-        .collect()
-}
-
-/// Puts a page at the head of the list, and keeps the list.
-pub fn remember(recent: &mut Vec<Site>, title: &str, url: &str) {
-    let title: String = title.chars().filter(|c| !c.is_control()).collect();
-    let title = if title.is_empty() { host(url) } else { title };
-    let site = Site {
-        title,
-        url: url.into(),
-    };
-    if recent.first() == Some(&site) {
-        return;
-    }
-    // One page may go by several addresses.
-    recent.retain(|o| o.url != url && (o.title != site.title || host(&o.url) != host(url)));
-    recent.insert(0, site);
-    recent.truncate(MOST);
-    let text: String = recent
-        .iter()
-        .map(|s| format!("{}\t{}\n", s.url, s.title))
-        .collect();
-    if let Err(error) = fs::write(KEPT, text) {
-        println!("[BROWSER] cannot keep the recent sites: {error}");
-    }
+    Rect::new(32, RECENT + 84 + at as u32 * 112, 656, 100)
 }
 
 pub fn hit(x: i32, y: i32, recent: &[Site]) -> Option<Choice> {
     if SEARCH.contains(x, y) {
         return Some(Choice::Search);
     }
-    let shortcut = (0..SHORTCUTS.len()).find(|&at| shortcut(at).contains(x, y));
-    if let Some(at) = shortcut {
+    if let Some(at) = (0..SHORTCUTS.len()).find(|&at| shortcut(at).contains(x, y)) {
         return Some(Choice::Open(SHORTCUTS[at].1.into()));
     }
     let visited = (0..recent.len()).find(|&at| visit(at).contains(x, y));
     visited.map(|at| Choice::Open(recent[at].url.clone()))
 }
 
-fn fitted(font: &rd_sdk::Font, text: &str, size: f32, width: u32) -> String {
-    let mut short = text.to_owned();
-    while font.width(&short, size) > width && short.pop().is_some() {}
-    short
+pub fn draw(screen: &mut Screen, recent: &[Site], ink: &mut Ink) {
+    screen.canvas.fill(PAGE_AREA, screen.theme.bottom);
+    draw_heading(screen);
+    draw_search(screen, ink);
+    draw_shortcuts(screen);
+    draw_recent(screen, recent);
 }
 
-pub fn draw(screen: &mut Screen, recent: &[Site]) {
+fn draw_heading(screen: &mut Screen) {
     let theme = screen.theme;
-    let fonts = screen.fonts;
+    screen.canvas.glow((360, 264), 190, theme.accent, 70);
     screen
         .canvas
-        .fill(Rect::new(0, 144, WIDTH, 1120), theme.bottom);
-
-    let mark = (WIDTH / 2, 264);
-    screen.canvas.glow((360, 264), 190, theme.accent, 70);
-    screen.canvas.monogram(mark, theme.text, theme.accent);
+        .monogram((WIDTH / 2, 264), theme.text, theme.accent);
     screen.centred("RustDroid", 340, 40.0);
+}
 
+fn draw_search(screen: &mut Screen, ink: &mut Ink) {
+    let theme = screen.theme;
     screen
         .canvas
         .round(SEARCH, 52.0, theme.card, theme.card_alpha);
+
+    // A magnifying glass.
     let glass = (SEARCH.x + 56, SEARCH.y + 48);
     screen.canvas.circle(glass.0, glass.1, 17, theme.muted);
     screen.canvas.circle(glass.0, glass.1, 11, theme.bottom);
-    let mut ink = rd_ui::Ink::new(WIDTH, rd_sdk::HEIGHT);
     let handle = (glass.0 as i32 + 12, glass.1 as i32 + 12);
-    screen.canvas.line(
-        &mut ink,
-        handle,
-        (handle.0 + 11, handle.1 + 11),
-        3,
-        theme.muted,
-    );
+    let end = (handle.0 + 11, handle.1 + 11);
+    ink.clear();
+    screen.canvas.line(ink, handle, end, 3, theme.muted);
+
     screen.canvas.text(
-        &fonts.regular,
+        &screen.fonts.regular,
         "Search or enter address",
         SEARCH.x + 108,
         SEARCH.y + 34,
         30.0,
         theme.muted,
     );
+}
 
+fn draw_shortcuts(screen: &mut Screen) {
+    let theme = screen.theme;
+    let fonts = screen.fonts;
     for (at, (name, _, colour)) in SHORTCUTS.iter().enumerate() {
         let area = shortcut(at);
         let middle = area.x + area.width / 2;
@@ -156,13 +110,17 @@ pub fn draw(screen: &mut Screen, recent: &[Site]) {
             .canvas
             .text(&fonts.regular, &name, x, area.y + 110, 22.0, theme.text);
     }
+}
 
+fn draw_recent(screen: &mut Screen, recent: &[Site]) {
+    let theme = screen.theme;
+    let fonts = screen.fonts;
     if !recent.is_empty() {
         screen.canvas.text(
             &fonts.semibold,
             "Recently visited",
             44,
-            SITES + 40,
+            RECENT + 40,
             26.0,
             theme.muted,
         );

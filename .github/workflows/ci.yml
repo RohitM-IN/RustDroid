@@ -51,6 +51,9 @@ jobs:
       - name: Boot test (music)
         if: github.event_name == 'workflow_dispatch' || github.base_ref == 'main'
         run: docker compose run --rm -T dev scripts/test-qemu.sh music
+      - name: Boot test (browser)
+        if: github.event_name == 'workflow_dispatch' || github.base_ref == 'main'
+        run: docker compose run --rm -T dev scripts/test-qemu.sh browser
       - name: Boot test (sdk)
         if: github.event_name == 'workflow_dispatch' || github.base_ref == 'main'
         run: docker compose run --rm -T dev scripts/test-qemu.sh sdk

@@ -14,14 +14,18 @@ case $MODE in
     sdk)      DURATION=300; ARGS=(); EXPECTED=0 ;;
     music)    DURATION=150; ARGS=(); EXPECTED=0 ;;
     touch)    DURATION=150; ARGS=(); EXPECTED=0 ;;
+    browser)  DURATION=200; ARGS=(); EXPECTED=0 ;;
     audio)    DURATION=90;  ARGS=(--test audio); EXPECTED=0 ;;
-    *) echo "usage: $0 [restart|shutdown|persist|hardware|sdk|audio|music|touch|soak]"; exit 2 ;;
+    *) echo "usage: $0 [restart|shutdown|persist|hardware|sdk|audio|browser|music|touch|soak]"; exit 2 ;;
 esac
 LOG="dist/qemu-$MODE.log"
 export RD_CONTROL="dist/qemu-$MODE.control"
 
 # Tests depend on nothing outside the machine.
 export RD_RESTRICT=on
+export RD_BROWSER_DISK=none
+[[ $MODE == browser ]] && RD_BROWSER_DISK=dist/rustdroid-browser.img
+[[ $MODE != browser || -f $RD_BROWSER_DISK ]] || { echo "[FAIL] No browser: run scripts/build.sh"; exit 1; }
 
 # Each test starts from an empty data partition of its own.
 export RD_DATA_DISK="dist/test-$MODE.img"
@@ -67,7 +71,7 @@ fi
 
 echo "[TEST] $MODE: running QEMU for up to ${DURATION}s"
 STATUS=0
-if [[ $MODE == hardware || $MODE == sdk || $MODE == music || $MODE == touch ]]; then
+if [[ $MODE == hardware || $MODE == sdk || $MODE == music || $MODE == touch || $MODE == browser ]]; then
     export RD_QMP="unix:/tmp/rd-qmp,server,nowait"
     rm -f "$LOG"
     BOOT=(scripts/qemu.sh)
@@ -104,7 +108,7 @@ fi
 (($(count "uid 901)") >= 1)) || fail "services not unprivileged"
 
 # These run long enough for the boot to be judged; the others power off first.
-if [[ $MODE == restart || $MODE == hardware || $MODE == sdk || $MODE == music || $MODE == touch || $MODE == soak ]]; then
+if [[ $MODE == restart || $MODE == hardware || $MODE == sdk || $MODE == music || $MODE == touch || $MODE == browser || $MODE == soak ]]; then
     (($(count "[BOOT] Successful") == 1)) || fail "the boot did not succeed"
     grep -Fq '"event":"boot_success"' "$RD_CONTROL" || fail "the host was not told"
 fi

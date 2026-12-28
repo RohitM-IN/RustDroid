@@ -173,6 +173,13 @@ application has been off screen for a minute, or the device restarts. After one 
 application may ask again; after two, only Settings can change it. Lasting decisions are kept by
 user ID on the data partition.
 
+## Browser
+
+`rd-browser` is the one program that is not static: Servo needs glibc and Mesa. It and its
+libraries are on a disk of its own, found by its serial number and mounted read only at
+`/opt/browser`. It runs as a system application with its own user, **outside the sandbox**, and
+saves to `/data/rd-browser`. Without the disk the launcher does not list it.
+
 ## Network
 
 `rd-netd` asks the network for an address for `eth0` over DHCP, sets it and the route, and renews

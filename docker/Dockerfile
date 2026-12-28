@@ -7,6 +7,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     bash bc binutils build-essential bzip2 ca-certificates cmake cpio curl diffutils dosfstools file \
     findutils fonts-inter git gzip libncurses-dev mtools patch perl python3 qemu-system-x86 rsync sed tar \
     unzip wget which xz-utils \
+    clang libclang-dev llvm-dev m4 gperf pkg-config \
+    libegl1-mesa-dev libgles2-mesa-dev libgl1-mesa-dri libfontconfig1-dev libfreetype-dev \
+    libssl-dev libdbus-1-dev libudev-dev libunwind-dev liblzma-dev fonts-dejavu-core \
     && rm -rf /var/lib/apt/lists/*
 
 ENV RUSTUP_HOME=/usr/local/rustup CARGO_HOME=/usr/local/cargo PATH=/usr/local/cargo/bin:$PATH

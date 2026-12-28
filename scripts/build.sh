@@ -36,3 +36,12 @@ mkdir -p dist
 cp "$OUT/images/bzImage" dist/rustdroid-kernel
 cp "$OUT/images/rootfs.cpio.gz" dist/rustdroid-initramfs.cpio.gz
 echo "Built dist/rustdroid-kernel and dist/rustdroid-initramfs.cpio.gz"
+
+# An image built before the browser was added lacks its compiler and libraries.
+if [[ ${RD_BROWSER:-1} == 0 ]]; then
+    echo "Browser left out (RD_BROWSER=0)"
+elif command -v clang >/dev/null; then
+    scripts/build-browser.sh
+else
+    echo "[WARN] Browser left out: rebuild the image with docker compose build"
+fi

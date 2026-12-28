@@ -104,6 +104,13 @@ impl Platform for Linux {
         Ok(true)
     }
 
+    fn mount_system(&self, device: &str, target: &str) -> io::Result<()> {
+        fs::create_dir_all(target)?;
+        let flags = MsFlags::MS_RDONLY | MsFlags::MS_NOSUID | MsFlags::MS_NODEV;
+        mount(Some(device), target, Some("ext4"), flags, None::<&str>)?;
+        Ok(())
+    }
+
     fn allow_programs(&self, directory: &str) -> io::Result<()> {
         let none = None::<&str>;
         // A mount of its own, which can then be given flags of its own.

@@ -59,6 +59,9 @@ pub fn run() -> ! {
     if boot::mount_card() {
         mounted.push("/sdcard".into());
     }
+    if boot::mount_browser() {
+        mounted.push("/opt/browser".into());
+    }
     let calls = control::listen(&Linux)
         .inspect_err(|e| println!("[ERROR] Cannot listen for the application manager: {e}"))
         .ok();

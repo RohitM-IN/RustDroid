@@ -5,4 +5,6 @@
 FROM rustdroid-dev
 COPY --chown=ubuntu:ubuntu . /src
 # Downloads and Rust output are not needed to reuse the tree, and are large.
-RUN scripts/build.sh && rm -rf /work/dl/* /work/target/* /work/ccache /src/dist
+# The browser's build is kept: it is what takes longest after Linux.
+RUN scripts/build.sh && rm -rf /work/dl/* /work/ccache /src/dist \
+    && find /work/target -mindepth 1 -maxdepth 1 ! -name browser -exec rm -rf {} +

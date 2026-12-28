@@ -30,5 +30,6 @@
 | 26 | A package is a tar archive with an Ed25519 signature appended | The signature is checked before anything parses the archive |
 | 27 | Own ALSA code in `rd-alsa`, the one crate that may use `unsafe` | `libasound` is C and does not fit a static userspace. Playback needs four `ioctl` calls on a fixed structure; data goes through an ordinary `write`. Each call says why it is sound, and tests check the structure against the kernel's |
 | 28 | Sound files are decoded in the audio service with `symphonia` and `symphonia-opus` (MPL-2.0) | Written in Rust, so hostile files meet no C decoder, and the service runs unprivileged. Rates above 48 kHz are averaged down |
+| 29 | The browser, `rd-browser`, is built on Servo for glibc and kept on a read-only disk of its own | Servo needs C and C++ libraries and Mesa, which the static userspace of decision 4 cannot hold. It is the one exception |
 
 Open: target ARM64 device.

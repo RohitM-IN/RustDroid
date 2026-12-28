@@ -22,6 +22,7 @@ Prefix each with `docker compose run --rm dev`.
 | `scripts/test-qemu.sh persist` | Two boots: configuration and an installed package survive |
 | `scripts/test-qemu.sh hardware` | Uses the launcher, settings, applications, permission dialog, notifications, lock screen, clipboard, saved state and sandbox through QMP; saves screenshots to `dist/screens/` |
 | `scripts/test-qemu.sh sdk` | Builds [examples/tally](../examples/tally/), boots with it installed and uses it |
+| `scripts/test-qemu.sh browser` | Opens the browser, loads a page of its own, and opens and closes a tab |
 | `scripts/rom.sh` | Packs the built system into a signed `dist/rustdroid.rdrom` ([rd-rom](../crates/rd-rom/README.md)) |
 | `scripts/rdvm.sh` | Flashes and boots virtual devices with two slots ([rd-vm](../crates/rd-vm/README.md)) |
 | `scripts/flash-test.sh` | Flashes good and broken systems and checks what the device falls back to |
@@ -97,6 +98,7 @@ keeping most compiled objects.
 
 - `dist/rustdroid-kernel`
 - `dist/rustdroid-initramfs.cpio.gz`
+- `dist/rustdroid-browser.img`, the web browser; `RD_BROWSER=0` leaves it out of a build
 - `dist/qemu-*.log`
 
 ## Clean rebuild

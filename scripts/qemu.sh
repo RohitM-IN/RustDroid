@@ -58,6 +58,17 @@ fi
 # What the system reports to the host, such as that the boot succeeded. Written afresh each boot.
 CONTROL="${RD_CONTROL:-dist/rustdroid-control.log}"
 
+# The web browser, on a disk of its own that the system reads only. It is found by its serial
+# number, and placed after the other disks so that theirs do not move. `RD_BROWSER_DISK=none`
+# boots without it.
+BROWSER="${RD_BROWSER_DISK:-dist/rustdroid-browser.img}"
+BROWSER_DRIVE=() MEMORY=1024
+if [[ -f $BROWSER ]]; then
+    BROWSER_DRIVE=(-drive "file=$BROWSER,if=none,id=browser,format=raw,readonly=on"
+        -device virtio-blk-pci,drive=browser,serial=rd-browser,addr=0x10)
+    MEMORY=2048
+fi
+
 # Sound goes nowhere, or with `RD_AUDIO_OUT` into that WAV file.
 AUDIO="none,id=audio"
 [[ -n ${RD_AUDIO_OUT:-} ]] && AUDIO="wav,id=audio,path=$RD_AUDIO_OUT"
@@ -76,9 +87,10 @@ for accel in ${RD_ACCEL:-kvm tcg}; do ACCEL+=(-accel "$accel"); done
 
 # The touch screen comes before the tablet: button presses go to whichever started last, and
 # those of a mouse belong to the tablet.
-ARGS=(-machine q35 "${ACCEL[@]}" -cpu max -smp 2 -m "${RD_MEMORY:-1024}"
+ARGS=(-machine q35 "${ACCEL[@]}" -cpu max -smp 2 -m "${RD_MEMORY:-$MEMORY}"
     -kernel "$KERNEL" -initrd "$INITRAMFS" -append "$CMDLINE"
     -drive "file=$DATA,if=virtio,format=raw" ${CARD_DRIVE[@]+"${CARD_DRIVE[@]}"}
+    ${BROWSER_DRIVE[@]+"${BROWSER_DRIVE[@]}"}
     -device virtio-multitouch-pci -device virtio-tablet-pci
     -audiodev "$AUDIO" -device virtio-sound-pci,audiodev=audio
     -device virtio-serial-pci -chardev "file,id=control,path=$CONTROL"
