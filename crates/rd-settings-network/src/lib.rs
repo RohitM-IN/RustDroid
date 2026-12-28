@@ -26,7 +26,7 @@ fn interfaces() -> Result<Vec<Interface>, Error> {
 
 pub fn summary() -> String {
     match interfaces() {
-        Ok(found) if found.iter().any(|i| i.up) => "Connected".into(),
+        Ok(found) if found.iter().any(|i| i.up && i.address.is_some()) => "Connected".into(),
         Ok(_) => "Offline".into(),
         Err(_) => "Unknown".into(),
     }
@@ -60,8 +60,13 @@ impl Panel for Network {
             .interfaces
             .iter()
             .map(|i| {
-                let state = if i.up { "Connected" } else { "Off" };
-                Row::new(&i.name, format!("{state} · {}", i.mac)).found_by("ethernet mac address")
+                let state = match (&i.address, i.up) {
+                    (Some(address), true) => address.as_str(),
+                    (None, true) => "No address",
+                    _ => "Off",
+                };
+                Row::new(&i.name, format!("{state} · {}", i.mac))
+                    .found_by("ethernet mac ip address")
             })
             .collect();
         vec![Section::new("Interfaces", rows)]

@@ -5,6 +5,7 @@
 mod audio;
 mod input;
 mod kms;
+pub mod netlink;
 
 pub use audio::AlsaAudio;
 pub use input::Evdev;
@@ -74,6 +75,8 @@ impl NetworkHal for SysfsNetwork {
                 mac,
                 mtu: mtu.parse().map_err(|_| invalid("mtu"))?,
                 up: flags & UP != 0,
+                // Known to whoever configured it.
+                address: None,
             });
         }
         interfaces.sort_by(|a, b| a.name.cmp(&b.name));

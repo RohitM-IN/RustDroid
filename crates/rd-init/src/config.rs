@@ -12,6 +12,10 @@ pub struct ServiceSpec {
     pub exec: String,
     /// The user it runs as. Required, so that running as root is always written down.
     pub uid: u32,
+    /// Starts it as root, told to become `uid`, so that it can keep the right to configure
+    /// the network. Only for a program that does that before anything else.
+    #[serde(default)]
+    pub network_admin: bool,
     /// Device nodes, or directories of them, handed to the service before it starts.
     #[serde(default)]
     pub devices: Vec<String>,

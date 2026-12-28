@@ -105,7 +105,7 @@ do not use them, except that `rd-probe` runs BusyBox `poweroff` in the shutdown 
 | `DisplayHal` | DRM/KMS, two buffers with page flips | One screen at its preferred mode; software drawing; the whole screen is redrawn for each change |
 | `InputHal` | `/dev/input/event*` through `evdev` | Keys, buttons, absolute pointers and multi-touch screens (ten fingers); no relative mice; devices are found at start |
 | `StorageHal` | `statvfs` | Space only |
-| `NetworkHal` | `/sys/class/net` | Read only; nothing is configured |
+| `NetworkHal` | `/sys/class/net`, DHCP and netlink | Wired `eth0` only; IPv4; nothing resolves names with the DNS servers yet; applications have no network |
 
 Only the compositor reaches the screen and input devices. It gives each event to one window: the
 one pressed, or for keys the focused one.
@@ -142,6 +142,13 @@ The dialog offers Allow always, Allow one time and Don't allow. One time lasts u
 application has been off screen for a minute, or the device restarts. After one refusal the
 application may ask again; after two, only Settings can change it. Lasting decisions are kept by
 user ID on the data partition.
+
+## Network
+
+`rd-netd` asks the network for an address for `eth0` over DHCP, sets it and the route, and renews
+it halfway through the lease. Init starts it as root (`network_admin = true` in its service file)
+and it at once becomes its own user, keeping only the capabilities to change network settings, use
+the DHCP port and choose the interface. The DNS servers are logged and not yet used.
 
 ## Sandbox
 
@@ -204,6 +211,7 @@ args = []                        # optional
 after = ["rd-servicemanager"]    # optional: start order only, not readiness
 uid = 901                        # required; 0 is root
 devices = []                     # optional: device nodes handed to this user
+network_admin = false            # optional: start as root to keep the right to configure the network
 data = false                     # optional: private directory /data/<name>
 shared_data = "apps"             # optional: /data/apps, owned by this user, readable by all
 ```

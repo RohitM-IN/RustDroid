@@ -136,12 +136,16 @@ impl<P: Platform> Supervisor<P> {
                     println!("[SUPERVISOR] {}: cannot grant {device}: {e}", spec.name);
                 }
             }
-            let launch = Launch {
+            let mut launch = Launch {
                 program: spec.exec.clone(),
                 args: spec.args.clone(),
                 uid: spec.uid,
                 gid,
             };
+            if spec.network_admin {
+                launch.args.extend([spec.uid.to_string(), gid.to_string()]);
+                (launch.uid, launch.gid) = (0, 0);
+            }
             match self.platform.spawn(&launch) {
                 Ok(pid) => {
                     println!(

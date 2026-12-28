@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Boots RustDroid on the serial console. Extra arguments are passed to rd-init.
 # Exit QEMU with Ctrl+A, then X.
+# The machine reaches this computer's network; RD_RESTRICT=on cuts it off from all but the
+# addresses it is given.
 # With RD_VNC=1 the screen is served over VNC on container port 5900; see docs/BUILDING.md.
 # With RD_ARGS=FILE the disks are made ready and QEMU's arguments are written to FILE, a line
 # each, for QEMU to be run elsewhere (scripts/run.py --native). RD_ACCEL, RD_SCREEN and
@@ -81,7 +83,7 @@ ARGS=(-machine q35 "${ACCEL[@]}" -cpu max -smp 2 -m 1024
     -audiodev "$AUDIO" -device virtio-sound-pci,audiodev=audio
     -device virtio-serial-pci -chardev "file,id=control,path=$CONTROL"
     -device virtserialport,chardev=control,name=org.rustdroid.control
-    -vga none -device virtio-gpu-pci,xres=720,yres=1440 -nic user,model=virtio-net-pci,restrict=on
+    -vga none -device virtio-gpu-pci,xres=720,yres=1440 -nic "user,model=virtio-net-pci,restrict=${RD_RESTRICT:-off}"
     "${SCREEN[@]}" -serial stdio -monitor none -no-reboot)
 
 if [[ -n ${RD_ARGS:-} ]]; then

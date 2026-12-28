@@ -1,4 +1,5 @@
 name = "rd-netd"
 exec = "/usr/bin/rd-netd"
 uid = 909
+network_admin = true
 after = ["rd-logd"]

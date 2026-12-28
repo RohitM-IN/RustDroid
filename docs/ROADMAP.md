@@ -62,7 +62,7 @@ the intended ones; none has been tried yet.
 |---|---|---|
 | 1 | Done: an audio service and a Music app, for the common sound formats | `virtio-sound`; VNC clients mostly carry no sound, so tests record to a WAV file |
 | 2 | Done: display and multi-touch, pinch to zoom pictures in Files | `virtio-gpu` and `virtio-multitouch` |
-| 3 | Wi-Fi | The kernel's `mac80211_hwsim` radios |
+| 3 | Wi-Fi. Done first: the wired interface gets online over DHCP | The kernel's `mac80211_hwsim` radios |
 | 4 | Power and battery | The kernel's `test_power` supply |
 | 5 | Sensors | The kernel's IIO dummy driver, or a service that replays recorded values |
 | 6 | ARM64 build and boot | `qemu-system-aarch64 -machine virt`, emulated on an x86-64 host and so slower |

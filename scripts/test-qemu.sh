@@ -20,6 +20,9 @@ esac
 LOG="dist/qemu-$MODE.log"
 export RD_CONTROL="dist/qemu-$MODE.control"
 
+# Tests depend on nothing outside the machine.
+export RD_RESTRICT=on
+
 # Each test starts from an empty data partition of its own.
 export RD_DATA_DISK="dist/test-$MODE.img"
 rm -f "$RD_DATA_DISK"
@@ -97,6 +100,7 @@ fi
 (($(count "[APP-PROBE] allowed [], surfaces 2, connections 8") >= 1)) || fail "an application was not held back"
 (($(count "[BOOT] Data partition mounted") == 1)) || fail "data partition not mounted"
 (($(count "[BOOT] SD card mounted") == 1)) || fail "SD card not mounted"
+(($(count "[NETD] eth0: 10.0.2.15/24") >= 1)) || fail "no address from the network"
 (($(count "uid 901)") >= 1)) || fail "services not unprivileged"
 
 # These run long enough for the boot to be judged; the others power off first.

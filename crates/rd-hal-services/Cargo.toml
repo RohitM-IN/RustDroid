@@ -17,3 +17,5 @@ rd-service.workspace = true
 rd-hal-linux.workspace = true
 symphonia.workspace = true
 symphonia-opus.workspace = true
+nix = { workspace = true, features = ["user", "socket"] }
+rustix = { workspace = true, features = ["thread"] }

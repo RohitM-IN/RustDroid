@@ -70,6 +70,12 @@ it, QEMU emulates the processor and the system is about ten times slower.
 - If QEMU warns that `/dev/kvm` is not usable, set `RD_KVM_GID` to the group that owns it:
   `stat -c %g /dev/kvm`.
 
+## Network
+
+The machine gets an address from QEMU and reaches the internet through this computer. It can also
+reach this computer (`10.0.2.2`) and the local network; `RD_RESTRICT=on` prevents both, and the
+boot tests set it.
+
 ## Seeing the screen
 
 ```sh

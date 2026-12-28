@@ -1,11 +1,20 @@
-//! Error mapping of the hardware services.
+//! What the hardware services share, and what they do beyond their hardware traits.
 
+#[cfg(target_os = "linux")]
+mod connect;
+pub mod dhcp;
 #[cfg(target_os = "linux")]
 mod player;
 #[cfg(target_os = "linux")]
+mod privilege;
+#[cfg(target_os = "linux")]
 mod sound;
 #[cfg(target_os = "linux")]
+pub use connect::{Current, keep_connected};
+#[cfg(target_os = "linux")]
 pub use player::Player;
+#[cfg(target_os = "linux")]
+pub use privilege::keep_network;
 #[cfg(target_os = "linux")]
 pub use sound::Sound;
 
