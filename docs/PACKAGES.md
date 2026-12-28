@@ -77,8 +77,11 @@ An application is an ordinary static program that depends on `crates/rd-sdk`: im
 Home bar, follows the theme, redraws only when the application's state changes and asks for
 permissions.
 
-For typing, `App::keyboard` shows the keyboard and `App::typed` receives what is typed; `Screen::field`
-draws a line of text. `Device::storage` keeps named files between runs, `App::drag` receives
+For typing, `App::keyboard` asks for the system's keyboard and `App::typed` receives what is typed;
+`Screen::field` draws a line of text. Pasting arrives through `App::typed` too: `App::multiline` says
+whether it may break lines, `App::copy` gives what the copy key takes and `Device::copy` puts any
+text on the clipboard. `Device::notify` posts a notification and `Device::cancel_notification` takes
+it back. `Device::storage` keeps named files between runs, `App::drag` receives
 scrolling, `Device::shared` gives the shared folder to an application whose manifest says
 `shared_files = true`, `App::every` asks for regular updates and `Device::system` describes the device.
 

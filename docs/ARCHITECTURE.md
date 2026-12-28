@@ -115,8 +115,8 @@ Only the compositor reaches the screen and input devices. It gives each event to
 one pressed, or for keys the focused one.
 
 **Fingers:** the first finger down acts as the pointer, and no pointer is drawn for it. Further
-fingers go to the window it pressed. Applications built on `rd-sdk` can type with two thumbs, and
-ask for pinches; the launcher and Settings follow the first finger alone.
+fingers go to the window it pressed. The keyboard takes two thumbs, and applications built on
+`rd-sdk` can ask for pinches; the launcher and Settings follow the first finger alone.
 
 **Motion:** the compositor grows an application into place as it opens and shrinks it away as it
 closes, at up to 60 frames a second. A system window can also be slid, which is how the panel
@@ -124,6 +124,28 @@ follows a finger. Drags in `rd-sdk` applications carry on after the finger lifts
 
 **Gestures:** swiping up on the Home bar goes home. Swiping in from either side sends the window
 under the finger `Back`; the compositor holds a press at a side until it knows which it is.
+Swiping down from the status bar pulls out the panel, and swiping up unlocks the lock screen.
+
+## The system's screens
+
+**Order:** from the bottom: home screen, applications, keyboard, dialog, system bars, lock screen.
+
+**Lock screen:** `rd-lockscreen` covers the screen at start and when asked through
+`rustdroid.lock`. It takes the keyboard focus as it appears. It has no PIN or password.
+
+**Keyboard:** `rd-keyboard` draws the only one. A window asks the compositor for it, and the
+compositor shows it and passes what it types to that window alone. Pressing a key does not move
+the focus. The strip above the keys, where the pressed letter is shown, is seen through, and
+presses there go to what is beneath.
+
+**Clipboard:** the compositor keeps one piece of text, up to 4,096 characters, until restart. Only
+the window being typed into or pressed last may read or write it, and none while locked. The
+keyboard's copy and paste keys are on its symbols page. There is no text selection, so copy takes
+the whole field.
+
+**Notifications:** an application posts to `rd-notifyd`, which takes its ID and name from what is
+installed. The panel and the lock screen list them and the status bar shows a dot. Settings turns
+them off for each application. They are not kept across a restart.
 
 ## Applications
 
@@ -143,8 +165,8 @@ while the application is on screen; the network and storage services check the a
 call.
 
 The question is a card over the dimmed application, which can be neither seen clearly nor touched
-until it is answered. The compositor blends this one window with what is beneath; applications'
-windows are always opaque.
+until it is answered. The compositor blends this window and the keyboard with what is beneath;
+applications' windows are always opaque.
 
 The dialog offers Allow always, Allow one time and Don't allow. One time lasts until the
 application has been off screen for a minute, or the device restarts. After one refusal the

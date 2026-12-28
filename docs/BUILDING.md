@@ -84,7 +84,7 @@ docker compose run --rm -e RD_VNC=1 --publish 127.0.0.1:5999:5900 dev scripts/qe
 
 Then point a VNC viewer at `localhost:5999`. A mouse reaches the system as a pointer: VNC and
 QEMU's window carry one, so two-finger gestures can only be tried through QMP, as the touch test
-does. The home screen offers Settings and Sketch, with a Home bar along the bottom. There is no password, so keep the port bound to
+does. It starts locked: drag upwards to unlock. The home screen offers Settings and Sketch, with a Home bar along the bottom. There is no password, so keep the port bound to
 `127.0.0.1`.
 
 ## Build time

@@ -12,7 +12,7 @@ its drivers, firmware, and probably a browser engine.
 | Feature | Status |
 |---|---|
 | Boot, supervision, orderly shutdown | Done |
-| Services and messages between processes | Partly: the file index and settings push changes; the rest are asked |
+| Services and messages between processes | Partly: the file index, settings and notifications push changes; the rest are asked |
 | Settings and configuration | Partly: few settings |
 | Updates with two system slots and rollback | Partly: in the virtual machine only; real device 0.10 |
 | Verified boot | 0.10 |
@@ -41,11 +41,11 @@ its drivers, firmware, and probably a browser engine.
 
 | Feature | Status |
 |---|---|
-| Windows, system bars, dialogs | Partly: one application at a time and a Home bar |
-| Touch | Partly: one finger; several 0.6 |
-| Gestures | Partly: home and back |
+| Windows, system bars, dialogs | Partly: one application at a time |
+| Touch | Done: several fingers |
+| Gestures | Partly: home, back, the panel and unlock |
 | Recent applications | 0.9 |
-| Status bar and quick settings | 0.9 |
+| Status bar and quick settings | Partly: time, network and a few settings |
 | Keyboard | Partly: one for the system; English only, no suggestions or moving the cursor |
 | Clipboard | Partly: text only; copy takes the whole field, as there is no selection |
 | Themes | Done |

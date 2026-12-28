@@ -63,18 +63,24 @@ in `/run/rd`, and clients look names up there.
 |---|---|
 | `rustdroid.manager` | `Register`, `Lookup`, `List` |
 | `rustdroid.log` | `Write` |
-| `rustdroid.config` | `Get`, `Set` |
+| `rustdroid.config` | `Get`, `Set`, `Watch` |
 | `rustdroid.events` | `Publish`, `Since` |
 | `rustdroid.hello` | `Greet` |
-| `rustdroid.window` | `Info`, `Create`, `Commit` (a changed area), `Destroy`, `NextEvents`, `SetForeground`, `Poll` (without waiting) |
+| `rustdroid.window` | `Info`, `Create`, `Commit` (a changed area), `Destroy`, `NextEvents`, `SetForeground`, `Poll` (without waiting), `Restyle`, `Ready`, `Shift`, `Typing`, `Type` (keyboard), `Copy`, `Paste` |
 | `rustdroid.storage` | `Volumes` |
 | `rustdroid.network` | `Interfaces` |
-| `rustdroid.apps` | `Open`, `Home`, `List`, `Current`, `Stop` |
+| `rustdroid.apps` | `Open`, `Home`, `List`, `Current`, `Stop`, `Size`, `OpenFile`, `TakeFile` |
+| `rustdroid.audio` | `Play`, `Pause`, `Stop`, `Seek`, `SetVolume`, `Status`, `Probe` |
+| `rustdroid.index` | `Watch`, `List` |
+| `rustdroid.time` | `Set`, `Cancel`, `List`, `TakeFired`, `CancelAll` |
+| `rustdroid.lock` | `Lock` |
+| `rustdroid.notifications` | `Post`, `Cancel`, `List`, `Dismiss`, `Block`, `Blocked`, `Watch` |
 | `rustdroid.permissions` | `Request`, `Status`, `Check`, `Set` (Settings), `Wait`, `Decide` (dialog), `List` |
 | `rustdroid.init` (socket `init.sock`) | `Start`, `Stop`, `Running` |
 | `rustdroid.packages` | `Install` (with the package file), `Remove`, `List` |
 
-Definitions are in `crates/rd-interfaces`; `window` is at version 4, `events` and `apps` at 3, `permissions` and `packages` at 2, the rest at 1.
+Definitions are in `crates/rd-interfaces`; `window` is at version 11, `apps` at 6, `packages` at 4, `events` and `permissions` at 3, `network` and
+`init` at 2, the rest at 1.
 
-`NextEvent` holds the call for up to a second until there is an event. A surface belongs to the
+`NextEvents` holds the call for up to a second until there is an event. A surface belongs to the
 process that created it and goes away when that process exits.
