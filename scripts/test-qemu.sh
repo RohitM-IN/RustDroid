@@ -9,7 +9,7 @@ case $MODE in
     restart)  DURATION=60;  ARGS=(--test restart) ;;
     shutdown) DURATION=90;  ARGS=(--test shutdown); EXPECTED=0 ;;
     soak)     DURATION=600; ARGS=() ;;
-    hardware) DURATION=480; ARGS=(--test hardware); EXPECTED=0 ;;
+    hardware) DURATION=900; ARGS=(--test hardware); EXPECTED=0 ;;
     persist)  DURATION=90;  ARGS=(--test persist); EXPECTED=0 ;;
     sdk)      DURATION=300; ARGS=(); EXPECTED=0 ;;
     music)    DURATION=150; ARGS=(); EXPECTED=0 ;;

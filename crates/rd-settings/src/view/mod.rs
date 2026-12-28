@@ -14,7 +14,7 @@ mod layout;
 
 use blocks::draw_block;
 use colours::Colours;
-use rd_interfaces::window::BAR_HEIGHT;
+use rd_interfaces::window::{BAR_HEIGHT, STATUS_HEIGHT};
 use rd_ui::SCREEN;
 use rd_ui::theme::Theme;
 use rd_ui::{Canvas, Font, Fonts, Rect};
@@ -27,9 +27,9 @@ pub use rd_ui::keyboard::Typed;
 pub const HEIGHT: u32 = SCREEN.1 - BAR_HEIGHT;
 /// The bar at the top, which stays; the list scrolls beneath it.
 pub const BAR: u32 = 112;
-pub const BACK: Rect = Rect::new(24, 16, 80, 80);
+pub const BACK: Rect = Rect::new(24, STATUS_HEIGHT, 64, 64);
 /// The search box in the bar of the search page.
-const FIELD: Rect = Rect::new(120, 16, 576, 80);
+const FIELD: Rect = Rect::new(120, STATUS_HEIGHT, 576, 64);
 /// Where the system's keyboard begins.
 const KEYBOARD: u32 = HEIGHT - rd_ui::keyboard::HEIGHT;
 /// Left and right of the list.
@@ -109,22 +109,29 @@ impl Frame<'_> {
         }
 
         if self.back {
-            canvas.round(BACK, 40.0, colours.card, 255);
+            canvas.round(BACK, 32.0, colours.card, 255);
             canvas.chevron_left(BACK, theme.text);
         }
         if let Some(query) = self.query {
-            canvas.round(FIELD, 40.0, colours.card, 255);
+            canvas.round(FIELD, 32.0, colours.card, 255);
             let (text, colour) = if query.is_empty() {
                 ("Search settings", theme.muted)
             } else {
                 (query, theme.text)
             };
             let text = fit(&fonts.regular, text, 32.0, FIELD.width - 64);
-            canvas.text(&fonts.regular, &text, FIELD.x + 32, 38, 32.0, colour);
+            canvas.text(
+                &fonts.regular,
+                &text,
+                FIELD.x + 32,
+                FIELD.y + 14,
+                32.0,
+                colour,
+            );
         } else if self.scroll > 80 {
             // The large title has gone under the bar.
             let title = fit(&fonts.semibold, self.title, 34.0, 520);
-            canvas.text(&fonts.semibold, &title, 128, 36, 34.0, theme.text);
+            canvas.text(&fonts.semibold, &title, 112, BACK.y + 12, 34.0, theme.text);
         }
     }
 }

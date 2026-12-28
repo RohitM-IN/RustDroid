@@ -8,6 +8,54 @@ by its own compositor. It has notifications, a system keyboard and a clipboard, 
 ask for permissions. A small SDK builds them outside the workspace
 ([Application packages](docs/PACKAGES.md#writing-one)). It runs only in the emulator.
 
+## Screenshots
+
+Taken from the system running in QEMU.
+
+### Home, lock and notifications
+
+<table>
+<tr>
+<td align="center"><img src="docs/assets/home.png" width="200" alt="Home"><br>Home</td>
+<td align="center"><img src="docs/assets/app-drawer.png" width="200" alt="App drawer"><br>App drawer</td>
+<td align="center"><img src="docs/assets/lock-screen.png" width="200" alt="Lock screen"><br>Lock screen</td>
+<td align="center"><img src="docs/assets/quick-settings.png" width="200" alt="Quick settings"><br>Quick settings</td>
+</tr>
+</table>
+
+### Home styles and themes
+
+<table>
+<tr>
+<td align="center"><img src="docs/assets/home-horizon.png" width="200" alt="Horizon"><br>Horizon</td>
+<td align="center"><img src="docs/assets/home-split.png" width="200" alt="Split"><br>Split</td>
+<td align="center"><img src="docs/assets/home-light.png" width="200" alt="Light, mono icons"><br>Light, mono icons</td>
+<td align="center"><img src="docs/assets/themes.png" width="200" alt="Themes"><br>Themes</td>
+</tr>
+</table>
+
+### Apps
+
+<table>
+<tr>
+<td align="center"><img src="docs/assets/music.png" width="200" alt="Music"><br>Music</td>
+<td align="center"><img src="docs/assets/files.png" width="200" alt="Files"><br>Files</td>
+<td align="center"><img src="docs/assets/sketch.png" width="200" alt="Sketch"><br>Sketch</td>
+<td align="center"><img src="docs/assets/calculator.png" width="200" alt="Calculator"><br>Calculator</td>
+</tr>
+</table>
+
+### Keyboard, settings and permissions
+
+<table>
+<tr>
+<td align="center"><img src="docs/assets/keyboard.png" width="200" alt="Notes and the keyboard"><br>Notes and the keyboard</td>
+<td align="center"><img src="docs/assets/settings.png" width="200" alt="Settings"><br>Settings</td>
+<td align="center"><img src="docs/assets/settings-search.png" width="200" alt="Search in Settings"><br>Search in Settings</td>
+<td align="center"><img src="docs/assets/permission.png" width="200" alt="Permission prompt"><br>Permission prompt</td>
+</tr>
+</table>
+
 ## Quick start
 
 Requires Docker (Docker Desktop on Windows or macOS). Nothing else is needed on the host.

@@ -136,12 +136,12 @@ Rules for every such service:
 |---|---|---|
 | 1 | Done: messages pushed from services to applications, replacing polling | Broadcasts, content observers |
 | 2 | Done: alarms and timers that ring although the application is stopped. Fixes Clock, whose timer is lost after five minutes in the background | `AlarmManager` |
-| 3 | Done, not yet tried on screen: notifications, which the user can turn off for each application | `NotificationManager` |
-| 4 | Done, not yet tried on screen: an application saves its state on leaving, and is given it on return | Saved instance state |
+| 3 | Done: notifications, which the user can turn off for each application | `NotificationManager` |
+| 4 | Done: an application saves its state on leaving, and is given it on return | Saved instance state |
 | 5 | Media library on the file index: track details and thumbnails | `MediaStore` |
 | 6 | File picker, "Save to" and "Share": the user's choice gives access to one file | Storage Access Framework, intents |
-| 7 | Done, not yet tried on screen: clipboard, read only by the application on screen | `ClipboardManager` |
-| 8 | Done, not yet tried on screen: one system keyboard | Input method service |
+| 7 | Done: clipboard, read only by the application on screen | `ClipboardManager` |
+| 8 | Done: one system keyboard | Input method service |
 | 9 | Audio focus: one application's sound pauses or lowers another's | `AudioManager` |
 | 10 | Background work the system schedules, and keeping the device awake for it | `WorkManager`, wake locks |
 

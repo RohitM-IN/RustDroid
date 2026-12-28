@@ -17,7 +17,7 @@ pub const MINI: Rect = Rect::new(20, 1208, 680, 140);
 pub const MINI_PLAY: Rect = Rect::new(500, 1230, 96, 96);
 pub const MINI_NEXT: Rect = Rect::new(596, 1230, 96, 96);
 
-pub const CLOSE: Rect = Rect::new(20, 24, 112, 112);
+pub const CLOSE: Rect = Rect::new(20, 44, 112, 112);
 const COVER: Rect = Rect::new(80, 156, 560, 560);
 pub const SEEK: Rect = Rect::new(56, 894, 608, 12);
 pub const SEEK_TOUCH: Rect = Rect::new(24, 858, 672, 84);
@@ -333,13 +333,13 @@ fn backdrop(look: &Look, canvas: &mut Canvas, fonts: &Fonts) {
     canvas.glow((360, 360), 640, tint, 110);
     canvas.glow((720, 960), 400, shade, 110);
 
-    canvas.circle(76, 80, 40, shade);
-    art::down(canvas, (76, 80), 0x00FF_FFFF);
+    canvas.circle(76, 96, 40, shade);
+    art::down(canvas, (76, 96), 0x00FF_FFFF);
     centred(
         canvas,
         &fonts.semibold,
         "NOW PLAYING",
-        68,
+        84,
         24.0,
         theme.muted,
     );

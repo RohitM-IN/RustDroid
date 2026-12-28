@@ -247,7 +247,7 @@ at(552, "[SETTINGS] page: Apps")
 save("settings-apps")
 at(644, "[SETTINGS] page: Device info")
 save("settings-app")
-at(720, "[SETTINGS] page: Storage space")
+at(836, "[SETTINGS] page: Storage space")
 at(296, "[SETTINGS] storage-info = Allow")
 save("settings-choice")
 back("[SETTINGS] page: Device info")
@@ -442,5 +442,118 @@ wait_for("the page before", lambda: count("[SETTINGS] page: Settings") > before)
 drag([(715, 700), (400, 700)])
 wait_for("home", logged("[SETTINGS] closed"))
 
-print(f"[PASS] launcher, settings, permissions and sandbox on {width}x{height}")
+# Notifications, the lock screen, the keyboard, the clipboard and saved state.
+def panel():
+    time.sleep(1)
+    before = count("[BAR] panel opened")
+    drag([(360, 20), (360, 700)])
+    wait_for("the panel", lambda: count("[BAR] panel opened") > before)
+    time.sleep(1)
+
+
+def card(y):
+    """Whether something lies on the plain background at that height: a notification's card."""
+    pixels = screenshot()[2]
+    return pixel(pixels, 50, y) != pixel(pixels, 10, y)
+
+
+def ring_timer():
+    """Sets the clock's timer for ten seconds, leaves, and waits for it to ring."""
+    launch(279, "clock")
+    tap(577, 96, "[CLOCK] Timer")
+    # Reset, ten seconds more, start.
+    for at_key in ((210, 696), (160, 848), (510, 696)):
+        time.sleep(0.7)
+        click(*at_key)
+    rung = count("[CLOCK] time is up")
+    time.sleep(1)
+    tap(*HANDLE, "[APPS] home")
+    wait_for("the timer to ring", lambda: count("[CLOCK] time is up") > rung)
+    time.sleep(3)
+    tap(*HANDLE, "[APPS] home")
+
+
+def unlock_again():
+    before = count("[LOCK] unlocked")
+    time.sleep(1)
+    drag([(360, 1200), (360, 300)])
+    wait_for("the screen to unlock", lambda: count("[LOCK] unlocked") > before)
+    time.sleep(1.5)
+
+
+# The panel's first card, and its cross, which takes it away.
+CARD_ROW, CROSS = 784, (636, 784)
+panel()
+if card(CARD_ROW):
+    click(*CROSS)
+    wait_for("the old notification to go", lambda: not card(CARD_ROW))
+tap(*HANDLE, "[APPS] home")
+
+posted = count("[NOTIFY] posted")
+ring_timer()
+wait_for("a notification", lambda: count("[NOTIFY] posted") > posted)
+panel()
+if not card(CARD_ROW):
+    fail("the notification is not in the panel")
+save("panel-notification")
+tap(360, 628, "[LOCK] locked")
+time.sleep(2)
+if not card(624):
+    fail("the notification is not on the lock screen")
+save("lock-notification")
+unlock_again()
+panel()
+tap(300, CARD_ROW, "[APPS] opened com.rustdroid.clock")
+time.sleep(1.5)
+tap(*HANDLE, "[APPS] home")
+panel()
+if card(CARD_ROW):
+    fail("a tapped notification stayed")
+tap(*HANDLE, "[APPS] home")
+
+# Three letters, then copied and pasted with the keys on the symbols page.
+launch(603, "notes")
+# A note opened earlier is still open. On the list, this is only the title.
+click(116, 96)
+time.sleep(1)
+tap(590, 96, "[NOTES] new")
+time.sleep(1)
+for at_key in ((431, 1124), (184, 1028), (640, 1124)):
+    tap(*at_key, "[NOTES] typed")
+click(68, 1316)
+time.sleep(1)
+click(175, 1316)
+time.sleep(1)
+# Pasting nothing types nothing, so this also shows that copy worked.
+tap(546, 1316, "[NOTES] typed")
+save("notes-pasted")
+tap(*HANDLE, "[APPS] home")
+
+# Longer than an application is kept in the background.
+time.sleep(320)
+loaded = count("[NOTES] loaded")
+launch(603, "notes")
+if count("[NOTES] loaded") == loaded:
+    fail("notes was not stopped in the background")
+# Only an open note takes what is typed. The keyboard starts on letters again.
+tap(431, 1124, "[NOTES] typed")
+save("notes-restored")
+tap(*HANDLE, "[APPS] home")
+
+# Notifications turned off for the clock, on its page in Settings.
+hold(279, 764, "clock")
+tap(360, 708, "[SETTINGS] page: Clock")
+time.sleep(1)
+click(360, 528)
+time.sleep(1.5)
+save("notifications-off")
+tap(*HANDLE, "[SETTINGS] closed")
+posted = count("[NOTIFY] posted")
+ring_timer()
+panel()
+if count("[NOTIFY] posted") != posted or card(CARD_ROW):
+    fail("a notification although they are turned off")
+tap(*HANDLE, "[APPS] home")
+
+print(f"[PASS] launcher, settings, permissions, notifications and sandbox on {width}x{height}")
 command("quit")
