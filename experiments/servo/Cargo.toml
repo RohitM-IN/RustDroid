@@ -1,0 +1,17 @@
+[package]
+name = "browser"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# Kept out of the system's workspace: it builds for glibc and takes a long while.
+[workspace]
+
+[dependencies]
+dpi = "0.1"
+euclid = "0.22"
+rd-sdk = { path = "../../crates/rd-sdk" }
+rd-ui = { path = "../../crates/rd-ui" }
+rustls = { version = "0.23", features = ["aws-lc-rs"] }
+servo = { version = "=0.9.0", default-features = false, features = ["aws-lc-rs", "bundled", "harfrust", "js_jit"] }
+url = "2"

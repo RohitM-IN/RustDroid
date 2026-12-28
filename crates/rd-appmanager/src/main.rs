@@ -15,8 +15,8 @@ fn main() {}
 mod linux {
     use crate::apps::Apps;
     use rd_interfaces::apps::{
-        App, Current, Home, List, NAME, Open, OpenFile, SETTINGS, STATE, SaveState, Size, Stop,
-        THEMES, TakeFile, TakeState, system_uid,
+        App, BROWSER, BROWSER_PROGRAM, Current, Home, List, NAME, Open, OpenFile, SETTINGS, STATE,
+        SaveState, Size, Stop, THEMES, TakeFile, TakeState, system_uid,
     };
     use rd_interfaces::window::SetForeground;
     use rd_interfaces::{init, packages, time, window};
@@ -211,7 +211,13 @@ mod linux {
                     later.sort_by_key(|a| LATER.iter().position(|&id| id == a.id));
                     // The dock takes the first few. Those in `LATER` stay out of it.
                     let all = std::iter::once(settings).chain(others);
-                    Ok(all.chain([themes]).chain(later).collect())
+                    let browser = std::path::Path::new(BROWSER_PROGRAM).exists().then(|| App {
+                        id: BROWSER.into(),
+                        name: "Browser".into(),
+                        icon: "browser".into(),
+                        removable: false,
+                    });
+                    Ok(all.chain([themes]).chain(later).chain(browser).collect())
                 }),
             }
         })

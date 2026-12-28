@@ -76,7 +76,7 @@ for accel in ${RD_ACCEL:-kvm tcg}; do ACCEL+=(-accel "$accel"); done
 
 # The touch screen comes before the tablet: button presses go to whichever started last, and
 # those of a mouse belong to the tablet.
-ARGS=(-machine q35 "${ACCEL[@]}" -cpu max -smp 2 -m 1024
+ARGS=(-machine q35 "${ACCEL[@]}" -cpu max -smp 2 -m "${RD_MEMORY:-1024}"
     -kernel "$KERNEL" -initrd "$INITRAMFS" -append "$CMDLINE"
     -drive "file=$DATA,if=virtio,format=raw" ${CARD_DRIVE[@]+"${CARD_DRIVE[@]}"}
     -device virtio-multitouch-pci -device virtio-tablet-pci

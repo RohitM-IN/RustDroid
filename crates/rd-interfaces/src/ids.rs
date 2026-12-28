@@ -26,10 +26,11 @@ pub const TIME: u32 = 921;
 pub const LOCK: u32 = 922;
 pub const NOTIFICATIONS: u32 = 923;
 pub const KEYBOARD: u32 = 924;
+pub const BROWSER: u32 = 925;
 /// The group of the folder applications share.
 pub const SHARED_FILES: u32 = 950;
 /// Applications that are part of the system: always running, and only shown or hidden.
-pub const SYSTEM_APPS: [u32; 2] = [SETTINGS, THEMES];
+pub const SYSTEM_APPS: [u32; 3] = [SETTINGS, THEMES, BROWSER];
 pub const FIRST_APP: u32 = 10_000;
 /// Installed applications start here; those below are shipped with the system.
 pub const FIRST_INSTALLED: u32 = 10_100;

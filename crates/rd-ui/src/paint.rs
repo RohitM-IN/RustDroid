@@ -183,6 +183,23 @@ impl Canvas {
         });
     }
 
+    /// Puts an RGBA picture, `width` pixels across, with its top left corner at `x`, `y`.
+    pub fn copy_rgba(&mut self, x: u32, y: u32, width: u32, rgba: &[u8]) {
+        let (across, down) = self.size();
+        if width == 0 || x >= across {
+            return;
+        }
+        let shown = width.min(across - x) as usize;
+        let rows = rgba.chunks_exact(width as usize * 4);
+        for (row, line) in (y..down).zip(rows) {
+            let at = (row as usize * across as usize + x as usize) * 4;
+            let target = &mut self.pixels[at..at + shown * 4];
+            for (to, from) in target.chunks_exact_mut(4).zip(line.chunks_exact(4)) {
+                to[..3].copy_from_slice(&[from[2], from[1], from[0]]);
+            }
+        }
+    }
+
     /// The system's mark, an R of round strokes, about `centre`.
     pub fn monogram(&mut self, centre: (u32, u32), colour: u32, accent: u32) {
         let (x, y) = (centre.0 as i32, centre.1 as i32);

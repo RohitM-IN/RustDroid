@@ -8,6 +8,10 @@ pub const NAME: &str = "rustdroid.apps";
 /// Settings, which is part of the system and listed with the installed applications.
 pub const SETTINGS: &str = "settings";
 pub const THEMES: &str = "themes";
+/// The web browser, listed only where it has been put on the device.
+pub const BROWSER: &str = "browser";
+/// Where it is put: it needs shared libraries, which the image does not have.
+pub const BROWSER_PROGRAM: &str = "/data/browser/browser";
 
 /// The most an application may keep of what it was showing.
 pub const STATE: usize = 16 * 1024;
@@ -17,6 +21,7 @@ pub fn system_uid(id: &str) -> Option<u32> {
     match id {
         SETTINGS => Some(ids::SETTINGS),
         THEMES => Some(ids::THEMES),
+        BROWSER => Some(ids::BROWSER),
         _ => None,
     }
 }

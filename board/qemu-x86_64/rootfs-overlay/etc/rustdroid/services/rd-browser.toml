@@ -1,0 +1,6 @@
+name = "rd-browser"
+exec = "/bin/sh"
+args = ["/etc/rustdroid/browser.sh"]
+uid = 925
+after = ["rd-appmanager", "rd-configd"]
+shared_data = "browser"
