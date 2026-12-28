@@ -26,7 +26,7 @@ its drivers, firmware, and probably a browser engine.
 | Signed packages: install, update, remove | Done |
 | A screen to install packages | 0.9 |
 | Lifecycle: foreground, background, stopped | Done |
-| Saved state | 0.7 |
+| Saved state | Partly: Calculator, Notes and Files; kept until restart |
 | Permissions, asked when first used | Partly: network list and storage figures only |
 | A user and a sandbox for each application | Done |
 | Intents, share and "Open with" | 0.7 and 0.9 |

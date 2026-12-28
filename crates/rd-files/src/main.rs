@@ -261,6 +261,33 @@ impl App for Files {
         self.reload();
     }
 
+    /// The folder that is open and how far down it: the place among `Root::ALL`, the scroll,
+    /// then the way there.
+    fn save(&self) -> Option<Vec<u8>> {
+        let At::Folder(root, rest) = &self.at else {
+            return None;
+        };
+        let place = Root::ALL.iter().position(|r| r == root)?;
+        Some(format!("{place} {} {}", self.scroll, rest.to_str()?).into_bytes())
+    }
+
+    fn restore(&mut self, saved: &[u8]) {
+        let saved = String::from_utf8_lossy(saved);
+        let mut parts = saved.splitn(3, ' ');
+        let place = parts.next().and_then(|p| p.parse::<usize>().ok());
+        let scroll = parts.next().and_then(|s| s.parse().ok()).unwrap_or(0);
+        let (Some(&root), Some(rest)) = (place.and_then(|p| Root::ALL.get(p)), parts.next()) else {
+            return;
+        };
+        // It may have gone meanwhile.
+        if !self.roots.dir(root).join(rest).is_dir() {
+            return;
+        }
+        self.go(At::Folder(root, PathBuf::from(rest)));
+        self.scroll = scroll.min(self.most());
+        self.load_previews();
+    }
+
     fn tap(&mut self, x: i32, y: i32, device: &mut Device) {
         self.note.clear();
         if let Some(job) = &self.job {

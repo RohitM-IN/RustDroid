@@ -18,6 +18,9 @@ struct App {
 pub struct Apps {
     running: BTreeMap<String, App>,
     foreground: Option<String>,
+    /// What each was showing when it left the screen. Outlives the program, not a restart of
+    /// the device.
+    saved: BTreeMap<String, Vec<u8>>,
 }
 
 impl Apps {
@@ -50,6 +53,25 @@ impl Apps {
         }
     }
 
+    /// The application running as `uid`.
+    pub fn running_as(&self, uid: u32) -> Option<String> {
+        let found = self.running.iter().find(|(_, app)| app.uid == uid);
+        found.map(|(id, _)| id.clone())
+    }
+
+    /// Keeps what an application was showing; nothing forgets it.
+    pub fn save(&mut self, id: &str, state: Vec<u8>) {
+        if state.is_empty() {
+            self.saved.remove(id);
+        } else {
+            self.saved.insert(id.into(), state);
+        }
+    }
+
+    pub fn take(&mut self, id: &str) -> Option<Vec<u8>> {
+        self.saved.remove(id)
+    }
+
     /// Takes in what is really running and installed, and returns what should be stopped.
     pub fn reconcile(
         &mut self,
@@ -59,6 +81,7 @@ impl Apps {
     ) -> Vec<String> {
         // Those that exited by themselves.
         self.running.retain(|id, _| running.contains(id));
+        self.saved.retain(|id, _| installed.contains(id));
         let expired = |app: &App| {
             app.left
                 .is_some_and(|left| now.duration_since(left) >= BACKGROUND_LIMIT)
@@ -104,6 +127,21 @@ mod tests {
         assert!(apps.reconcile(&both, &both, now).is_empty());
         let later = now + BACKGROUND_LIMIT;
         assert_eq!(apps.reconcile(&both, &both, later), both);
+    }
+
+    #[test]
+    fn what_was_showing_outlives_the_program_and_is_given_once() {
+        let now = Instant::now();
+        let mut apps = Apps::default();
+        apps.open("a.a", 10_100, now);
+        let id = apps.running_as(10_100).unwrap();
+        apps.save(&id, vec![1]);
+        assert!(apps.reconcile(&[], &ids_of(&["a.a"]), now).is_empty());
+        assert_eq!(apps.take(&id), Some(vec![1]));
+        assert_eq!(apps.take(&id), None);
+        apps.save(&id, vec![1]);
+        apps.reconcile(&[], &[], now);
+        assert_eq!(apps.take(&id), None);
     }
 
     #[test]

@@ -176,6 +176,24 @@ impl App for Notes {
         println!("[NOTES] loaded: {}", self.notes.len());
     }
 
+    /// How far the list is scrolled, and the number of the open note. The text is stored
+    /// already.
+    fn save(&self) -> Option<Vec<u8>> {
+        let open = self.open.and_then(|at| self.notes.get(at));
+        let number = open.map_or(0, |note| note.number);
+        Some(format!("{} {number}", self.scroll).into_bytes())
+    }
+
+    fn restore(&mut self, saved: &[u8]) {
+        let saved = String::from_utf8_lossy(saved);
+        let Some((scroll, number)) = saved.split_once(' ') else {
+            return;
+        };
+        self.scroll = scroll.parse().unwrap_or(0).min(self.most());
+        let number = number.parse().ok();
+        self.open = self.notes.iter().position(|n| Some(n.number) == number);
+    }
+
     fn draw(&self, screen: &mut Screen) {
         let theme = screen.theme;
         let font = &screen.fonts.regular;

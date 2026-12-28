@@ -141,6 +141,19 @@ impl Calculator {
 }
 
 impl App for Calculator {
+    /// A mark for a finished sum, then the sum.
+    fn save(&self) -> Option<Vec<u8>> {
+        let mark = if self.done { '=' } else { ' ' };
+        Some(format!("{mark}{}", self.sum).into_bytes())
+    }
+
+    fn restore(&mut self, saved: &[u8]) {
+        let saved = String::from_utf8_lossy(saved);
+        let mut characters = saved.chars();
+        self.done = characters.next() == Some('=');
+        self.sum = characters.take(LONGEST).collect();
+    }
+
     fn draw(&self, screen: &mut Screen) {
         let theme = screen.theme;
         screen.title("Calculator");

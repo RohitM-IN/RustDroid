@@ -157,6 +157,19 @@ fn go_home() {
     }
 }
 
+/// Hands the application manager what to give back after the next start.
+fn keep_state(state: Vec<u8>) {
+    let kept = connect(apps::NAME).and_then(|mut apps| Ok(apps.invoke::<apps::SaveState>(&state)?));
+    if let Err(error) = kept {
+        println!("[APP] cannot keep its state: {error}");
+    }
+}
+
+fn kept_state() -> Option<Vec<u8>> {
+    let mut apps = connect(apps::NAME).ok()?;
+    apps.invoke::<apps::TakeState>(&()).ok()?
+}
+
 /// The system's theme, or the default if it cannot be asked.
 fn chosen_theme() -> Theme {
     theme::current().unwrap_or(theme::DARK)
@@ -253,6 +266,9 @@ impl<A: App> Session<'_, A> {
             Event::Visible { visible, .. } => {
                 self.visible = visible;
                 self.app.visibility(visible, &mut self.device);
+                if !visible {
+                    keep_state(self.app.save().unwrap_or_default());
+                }
                 // It may have been changed while away.
                 if visible {
                     self.look = chosen_theme();
@@ -523,6 +539,9 @@ pub fn run(mut app: impl App) -> ! {
         let fonts = Fonts::load()?;
         if !started {
             app.start(&mut Device);
+            if let Some(saved) = kept_state() {
+                app.restore(&saved);
+            }
             started = true;
         }
         session(&mut app, &fonts)

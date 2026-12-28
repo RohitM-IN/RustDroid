@@ -61,6 +61,16 @@ pub trait App: Clone + PartialEq {
     /// Called once, before the first picture: the place to read what was saved.
     fn start(&mut self, _device: &mut Device) {}
 
+    /// What is showing, as the application leaves the screen: where the user is, not what is
+    /// already kept in storage. It may be at most 16 KiB.
+    fn save(&self) -> Option<Vec<u8>> {
+        None
+    }
+
+    /// Given after [`App::start`] what [`App::save`] returned, if the system stopped the
+    /// application in between. Not after the user force stops it, or a restart of the device.
+    fn restore(&mut self, _saved: &[u8]) {}
+
     /// A finger came down at `x`, `y`. `true` to keep hold of it, as a slider does: it is then
     /// reported to [`App::slide`] and [`App::release`], and is not a tap or a drag.
     fn grab(&mut self, _x: i32, _y: i32) -> bool {

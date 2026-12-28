@@ -81,7 +81,11 @@ For typing, `App::keyboard` asks for the system's keyboard and `App::typed` rece
 `Screen::field` draws a line of text. Pasting arrives through `App::typed` too: `App::multiline` says
 whether it may break lines, `App::copy` gives what the copy key takes and `Device::copy` puts any
 text on the clipboard. `Device::notify` posts a notification and `Device::cancel_notification` takes
-it back. `Device::storage` keeps named files between runs, `App::drag` receives
+it back.
+
+The system stops an application left in the background. `App::save` returns what was showing, at most
+16 KiB, and `App::restore` is given it after the next start. It is dropped when the user force stops
+the application or the device restarts. What must last belongs in `Device::storage`. `Device::storage` keeps named files between runs, `App::drag` receives
 scrolling, `Device::shared` gives the shared folder to an application whose manifest says
 `shared_files = true`, `App::every` asks for regular updates and `Device::system` describes the device.
 

@@ -15,8 +15,8 @@ fn main() {}
 mod linux {
     use crate::apps::Apps;
     use rd_interfaces::apps::{
-        App, Current, Home, List, NAME, Open, OpenFile, SETTINGS, Size, Stop, THEMES, TakeFile,
-        system_uid,
+        App, Current, Home, List, NAME, Open, OpenFile, SETTINGS, STATE, SaveState, Size, Stop,
+        THEMES, TakeFile, TakeState, system_uid,
     };
     use rd_interfaces::window::SetForeground;
     use rd_interfaces::{init, packages, time, window};
@@ -114,7 +114,12 @@ mod linux {
             let handing = front
                 && ((request.method == OpenFile::ID && apps.foreground() == Some(FILES))
                     || request.method == TakeFile::ID);
-            if !rd_service::is_system(peer.uid) && !leaving && !handing {
+            // Its own state, saved as it leaves the screen and so from the background.
+            let own = [SaveState::ID, TakeState::ID]
+                .contains(&request.method)
+                .then(|| apps.running_as(peer.uid))
+                .flatten();
+            if !rd_service::is_system(peer.uid) && !leaving && !handing && own.is_none() {
                 return Err(CallError::PermissionDenied);
             }
             match request.method {
@@ -157,11 +162,25 @@ mod linux {
                         None
                     })
                 }),
+                SaveState::ID => dispatch::<SaveState>(request, |state| {
+                    let id = own.as_deref().ok_or(CallError::PermissionDenied)?;
+                    if state.len() > STATE {
+                        return Err(CallError::InvalidArguments);
+                    }
+                    apps.save(id, state);
+                    Ok(())
+                }),
+                TakeState::ID => dispatch::<TakeState>(request, |()| {
+                    let id = own.as_deref().ok_or(CallError::PermissionDenied)?;
+                    Ok(apps.take(id))
+                }),
                 Stop::ID => dispatch::<Stop>(request, |id| {
                     init_process()
                         .and_then(|mut i| Ok(i.invoke::<init::Stop>(&id)?))
                         .map_err(failed)?;
                     cancel_alarms(&id);
+                    // Stopped by the user, it starts afresh.
+                    apps.save(&id, Vec::new());
                     println!("[APPS] stopped {id}");
                     Ok(())
                 }),

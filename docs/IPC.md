@@ -69,7 +69,7 @@ in `/run/rd`, and clients look names up there.
 | `rustdroid.window` | `Info`, `Create`, `Commit` (a changed area), `Destroy`, `NextEvents`, `SetForeground`, `Poll` (without waiting), `Restyle`, `Ready`, `Shift`, `Typing`, `Type` (keyboard), `Copy`, `Paste` |
 | `rustdroid.storage` | `Volumes` |
 | `rustdroid.network` | `Interfaces` |
-| `rustdroid.apps` | `Open`, `Home`, `List`, `Current`, `Stop`, `Size`, `OpenFile`, `TakeFile` |
+| `rustdroid.apps` | `Open`, `Home`, `List`, `Current`, `Stop`, `Size`, `OpenFile`, `TakeFile`, `SaveState`, `TakeState` |
 | `rustdroid.audio` | `Play`, `Pause`, `Stop`, `Seek`, `SetVolume`, `Status`, `Probe` |
 | `rustdroid.index` | `Watch`, `List` |
 | `rustdroid.time` | `Set`, `Cancel`, `List`, `TakeFired`, `CancelAll` |
@@ -79,7 +79,7 @@ in `/run/rd`, and clients look names up there.
 | `rustdroid.init` (socket `init.sock`) | `Start`, `Stop`, `Running` |
 | `rustdroid.packages` | `Install` (with the package file), `Remove`, `List` |
 
-Definitions are in `crates/rd-interfaces`; `window` is at version 11, `apps` at 6, `packages` at 4, `events` and `permissions` at 3, `network` and
+Definitions are in `crates/rd-interfaces`; `window` is at version 11, `apps` at 7, `packages` at 4, `events` and `permissions` at 3, `network` and
 `init` at 2, the rest at 1.
 
 `NextEvents` holds the call for up to a second until there is an event. A surface belongs to the

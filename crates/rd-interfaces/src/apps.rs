@@ -9,6 +9,9 @@ pub const NAME: &str = "rustdroid.apps";
 pub const SETTINGS: &str = "settings";
 pub const THEMES: &str = "themes";
 
+/// The most an application may keep of what it was showing.
+pub const STATE: usize = 16 * 1024;
+
 /// The user of an application that is part of the system.
 pub fn system_uid(id: &str) -> Option<u32> {
     match id {
@@ -28,7 +31,7 @@ pub struct App {
     pub removable: bool,
 }
 
-methods!("rustdroid.apps" version 6 {
+methods!("rustdroid.apps" version 7 {
     Open = 0 (String) -> ();
     Home = 1 (()) -> ();
     List = 2 (()) -> Vec<App>;
@@ -42,4 +45,9 @@ methods!("rustdroid.apps" version 6 {
     OpenFile = 6 ((String, String)) -> ();
     // The file the application on screen was opened on, once.
     TakeFile = 7 (()) -> Option<String>;
+    // Keeps what the calling application was showing, until it is next started. Empty keeps
+    // nothing.
+    SaveState = 8 (Vec<u8>) -> ();
+    // What the calling application last kept, once.
+    TakeState = 9 (()) -> Option<Vec<u8>>;
 });
