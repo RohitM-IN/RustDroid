@@ -48,5 +48,13 @@ wait_for("the picture to be zoomed by two fingers", shows({BESIDE: RED}))
 save("touch-zoomed")
 pinch(480, 80)
 wait_for("the picture to fit again", shows({(360, 696): RED, BESIDE: BLUE}))
+# The status bar is pulled down for the panel, which is pushed back up.
+qmp.drag([(360, 20), (360, 400)])
+wait_for("the panel", logged("[BAR] panel opened"))
+time.sleep(1)
+save("panel")
+qmp.drag([(360, 900), (360, 300)])
+wait_for("the panel to close", logged("[BAR] panel closed"))
+
 print("[PASS] touch")
 qmp.command("quit")

@@ -87,10 +87,14 @@ pub enum Event {
     },
 }
 
+/// The status bar lies over the top of whatever is on screen; nothing to be read or tapped may
+/// be that high.
+pub const STATUS_HEIGHT: u32 = 44;
+
 /// The bottom of the screen belongs to the system bar, which covers whatever is there.
 pub const BAR_HEIGHT: u32 = 72;
 
-methods!("rustdroid.window" version 8 {
+methods!("rustdroid.window" version 9 {
     // Screen width and height.
     Info = 0 (()) -> (u32, u32);
     Create = 1 (Placement) -> u32;
@@ -108,4 +112,6 @@ methods!("rustdroid.window" version 8 {
     // Whether everything has started and the home screen and bar are drawn. Only a system
     // program may ask.
     Ready = 8 (()) -> bool;
+    // Draws a surface this many pixels below its place. Only a system program may.
+    Shift = 9 ((u32, i32)) -> ();
 });

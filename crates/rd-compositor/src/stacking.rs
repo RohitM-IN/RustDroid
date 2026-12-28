@@ -67,6 +67,7 @@ impl Manager {
                 self.grab = self.grab.filter(|&g| g != surface);
             }
             self.send(surface, Event::Visible { surface, visible });
+            self.transition(surface, !visible);
         }
         self.restack();
         // The home screen is told when applications cover it and when they leave.

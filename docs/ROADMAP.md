@@ -67,6 +67,25 @@ the intended ones; none has been tried yet.
 | 5 | Sensors | The kernel's IIO dummy driver, or a service that replays recorded values |
 | 6 | ARM64 build and boot | `qemu-system-aarch64 -machine virt`, emulated on an x86-64 host and so slower |
 
+## Look and feel: brought forward
+
+Done: a status bar with a pull-down panel of quick settings, apps animating as they open and
+close, the panel following the finger, and lists in applications carrying on after a flick.
+How it feels has not been judged by eye yet.
+
+Next, to feel closer to Android, in this order:
+
+1. A press highlight or ripple on whatever is tapped.
+2. Pages sliding in and out within Settings and Files.
+3. Applications opening out of the icon that was tapped.
+4. A stretch at the end of a list.
+5. Swiping up to go home, following the finger.
+
+Notifications (v0.7 step 3) and a battery figure (v0.6 step 4) will join the status bar.
+
+After these, v0.6 continues with step 3, Wi-Fi: `mac80211_hwsim` radios, one of them a virtual
+access point that forwards to the wired interface.
+
 ## Internal services first
 
 Most features rest on services applications never see. Each is built before the first feature

@@ -386,3 +386,22 @@ fn a_second_finger_belongs_to_the_window_of_the_first() {
     assert!(drain(&mut m, B).is_empty());
     assert_eq!(m.frame().pointer, None);
 }
+
+#[test]
+fn applications_grow_into_place_and_shrink_away() {
+    let mut m = Manager::new(100, 100, 0).with_apps().with_transitions();
+    let _a = window(&mut m, A, 0);
+    assert!(!m.animating());
+    m.set_foreground(Some(A.uid));
+    let opening = m.frame().layers[0].effect.unwrap();
+    assert_eq!((opening.opacity, opening.scale), (0, 860));
+    m.step(1.0);
+    assert!(!m.animating());
+    assert_eq!(m.frame().layers[0].effect, None);
+    // Still drawn while it leaves.
+    m.set_foreground(None);
+    m.step(0.1);
+    assert!(m.frame().layers[0].effect.unwrap().scale < 1000);
+    m.step(1.0);
+    assert!(m.frame().layers.is_empty());
+}

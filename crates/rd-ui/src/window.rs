@@ -3,7 +3,9 @@
 use crate::{Canvas, changes};
 use rd_buffer::Buffer;
 use rd_interfaces::window;
-use rd_interfaces::window::{Commit, Create, Destroy, Event, NAME, NextEvents, Placement, Poll};
+use rd_interfaces::window::{
+    Commit, Create, Destroy, Event, NAME, NextEvents, Placement, Poll, Shift,
+};
 use rd_service::{Error, connect};
 use std::os::fd::AsFd;
 
@@ -31,6 +33,16 @@ impl Window {
             events,
             commits: connect(window::NAME)?,
         })
+    }
+
+    /// The surface that events name.
+    pub fn id(&self) -> u32 {
+        self.surface
+    }
+
+    /// Draws it this far below its place, or above if negative. For the system's windows.
+    pub fn shift(&mut self, down: i32) -> Result<(), Error> {
+        Ok(self.commits.invoke::<Shift>(&(self.surface, down))?)
     }
 
     /// Shows a canvas of the window's size. Only the areas that changed are copied.

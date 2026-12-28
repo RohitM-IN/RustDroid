@@ -1,7 +1,7 @@
 //! Surfaces: creating them, filling them, taking them away and composing the screen.
 
 use crate::{APP_SURFACES, Manager, Owner, SURFACES, SURFACES_PER_APP, SURFACES_PER_USER, Surface};
-use rd_hal::{Frame, Layer};
+use rd_hal::{Effect, Frame, Layer};
 use rd_interfaces::ids;
 use rd_interfaces::window::Placement;
 use rd_ipc_core::CallError;
@@ -40,6 +40,7 @@ impl Manager {
             owner,
             at,
             pixels: None,
+            shift: 0,
         };
         self.surfaces.push(surface);
         self.restack();
@@ -76,6 +77,8 @@ impl Manager {
         if area.intersect(&whole) != Some(area) || pixels.len() as u64 != length {
             return Err(CallError::InvalidArguments);
         }
+        let first = surface.pixels.is_none();
+        let uid = surface.owner.uid;
         if area == whole {
             surface.pixels = Some(Arc::new(pixels));
         } else {
@@ -96,6 +99,9 @@ impl Manager {
             y: at.y.saturating_add(area.y),
             ..area
         });
+        if first && self.shown(uid) {
+            self.transition(id, false);
+        }
         Ok(())
     }
 
@@ -131,9 +137,21 @@ impl Manager {
             layers: self
                 .surfaces
                 .iter()
-                .filter(|s| self.shown(s.owner.uid))
+                // What is closing is still seen, though nothing reaches it.
+                .filter(|s| {
+                    self.shown(s.owner.uid) || self.transitions.iter().any(|t| t.surface == s.id)
+                })
                 .filter_map(|s| {
+                    let moving = self.transitions.iter().find(|t| t.surface == s.id);
+                    let effect = moving
+                        .map(|t| t.effect())
+                        .or((s.shift != 0).then_some(Effect {
+                            opacity: 255,
+                            scale: 1000,
+                            down: s.shift,
+                        }));
                     s.pixels.as_ref().map(|pixels| Layer {
+                        effect,
                         x: s.at.x,
                         y: s.at.y,
                         width: s.at.width,

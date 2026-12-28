@@ -24,6 +24,18 @@ pub struct Layer {
     pub pixels: Arc<Vec<u8>>,
     /// The fourth byte of each pixel says how much it hides what is beneath.
     pub blend: bool,
+    /// Drawn some other way than as it is, as while it moves.
+    pub effect: Option<Effect>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Effect {
+    /// How much of it is seen, out of 255.
+    pub opacity: u8,
+    /// Its size about its centre, in thousandths.
+    pub scale: u16,
+    /// Pixels below its place, or above if negative.
+    pub down: i32,
 }
 
 /// The room the drawn pointer takes to the right of and below its position.

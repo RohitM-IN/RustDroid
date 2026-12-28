@@ -1,0 +1,108 @@
+//! What the status bar, the Home bar and the panel pulled down from the top look like.
+
+use rd_interfaces::window::{BAR_HEIGHT, STATUS_HEIGHT};
+use rd_ui::theme::Theme;
+use rd_ui::{Canvas, Fonts, Rect, SCREEN, centred};
+
+/// What the status bar and the panel report.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Status {
+    pub time: String,
+    pub date: String,
+    /// The address of the wired network, if it has one.
+    pub address: Option<String>,
+}
+
+/// The panel covers everything above the Home bar.
+pub const PANEL: (u32, u32) = (SCREEN.0, SCREEN.1 - BAR_HEIGHT);
+pub const NETWORK: Rect = Rect::new(36, 260, 312, 152);
+pub const DARK: Rect = Rect::new(372, 260, 312, 152);
+pub const SETTINGS: Rect = Rect::new(36, 436, 648, 112);
+
+/// A wired network: one box above two, joined.
+fn network_icon(canvas: &mut Canvas, x: u32, y: u32, colour: u32) {
+    canvas.round(Rect::new(x + 8, y, 10, 9), 2.0, colour, 255);
+    canvas.fill(Rect::new(x + 12, y + 9, 2, 5), colour);
+    canvas.fill(Rect::new(x + 4, y + 13, 18, 2), colour);
+    for left in [x, x + 16] {
+        canvas.fill(Rect::new(left + 4, y + 14, 2, 4), colour);
+        canvas.round(Rect::new(left, y + 17, 10, 9), 2.0, colour, 255);
+    }
+}
+
+pub fn status(canvas: &mut Canvas, fonts: &Fonts, theme: &Theme, status: &Status) {
+    canvas.fill(Rect::new(0, 0, SCREEN.0, STATUS_HEIGHT), theme.top);
+    canvas.text(&fonts.semibold, &status.time, 32, 8, 24.0, theme.text);
+    let colour = if status.address.is_some() {
+        theme.text
+    } else {
+        theme.muted
+    };
+    let x = SCREEN.0 - 58;
+    network_icon(canvas, x, 9, colour);
+    if status.address.is_none() {
+        canvas.text(&fonts.semibold, "!", x + 32, 8, 24.0, colour);
+    }
+}
+
+pub fn home_bar(canvas: &mut Canvas, theme: &Theme, pressed: bool) {
+    let (width, height) = canvas.size();
+    canvas.fill(Rect::new(0, 0, width, height), theme.bottom);
+    let pill = Rect::new((width - 220) / 2, height / 2 - 6, 220, 12);
+    let colour = if pressed { theme.accent } else { theme.text };
+    canvas.round(pill, 6.0, colour, 255);
+}
+
+/// A rounded tile, filled with the accent when what it stands for is on.
+fn tile(
+    canvas: &mut Canvas,
+    fonts: &Fonts,
+    theme: &Theme,
+    area: Rect,
+    on: bool,
+    (title, detail): (&str, &str),
+) {
+    let (ink, faint) = if on {
+        canvas.round(area, 44.0, theme.accent, 255);
+        (theme.on_accent, theme.on_accent)
+    } else {
+        canvas.round(area, 44.0, theme.card, theme.card_alpha);
+        (theme.text, theme.muted)
+    };
+    let x = area.x + 36;
+    canvas.text(&fonts.semibold, title, x, area.y + 40, 30.0, ink);
+    canvas.text(&fonts.regular, detail, x, area.y + 86, 24.0, faint);
+}
+
+pub fn panel(canvas: &mut Canvas, fonts: &Fonts, theme: &Theme, status: &Status) {
+    canvas.gradient(theme.top, theme.bottom);
+    canvas.text(&fonts.semibold, &status.time, 40, 56, 96.0, theme.text);
+    canvas.text(&fonts.regular, &status.date, 44, 180, 28.0, theme.muted);
+    let network = status.address.as_deref();
+    tile(
+        canvas,
+        fonts,
+        theme,
+        NETWORK,
+        network.is_some(),
+        ("Ethernet", network.unwrap_or("Not connected")),
+    );
+    let dark = !theme.is_light();
+    let detail = if dark { "On" } else { "Off" };
+    tile(canvas, fonts, theme, DARK, dark, ("Dark theme", detail));
+    canvas.round(SETTINGS, 56.0, theme.card, theme.card_alpha);
+    let middle = SCREEN.0 / 2;
+    let y = SETTINGS.y + 38;
+    centred(
+        canvas,
+        &fonts.semibold,
+        "Settings",
+        middle,
+        y,
+        30.0,
+        theme.text,
+    );
+    // The handle that says it is pushed back up.
+    let handle = Rect::new(middle - 60, PANEL.1 - 40, 120, 8);
+    canvas.round(handle, 4.0, theme.muted, 255);
+}

@@ -4,7 +4,7 @@ use drm::Device as BasicDevice;
 use drm::buffer::{Buffer, DrmFourcc};
 use drm::control::dumbbuffer::DumbBuffer;
 use drm::control::{Device, Event, ModeTypeFlags, PageFlipFlags, connector, crtc, framebuffer};
-use rd_hal::{DisplayHal, DisplayInfo, Frame, Layer};
+use rd_hal::{DisplayHal, DisplayInfo, Effect, Frame, Layer};
 use rd_interfaces::window::Placement;
 use std::fs::{File, OpenOptions};
 use std::io;
@@ -178,6 +178,49 @@ fn blit(frame: &mut [u8], info: DisplayInfo, area: Placement, layer: &Layer) {
     }
 }
 
+/// Draws a layer resized about its centre, moved and faded, within `area`.
+fn blit_moved(frame: &mut [u8], info: DisplayInfo, area: Placement, layer: &Layer, effect: Effect) {
+    let scale = i64::from(effect.scale.max(1));
+    let size = |full: u32| i64::from(full) * scale / 1000;
+    let (width, height) = (size(layer.width), size(layer.height));
+    let left = i64::from(layer.x) + (i64::from(layer.width) - width) / 2;
+    let top = i64::from(layer.y) + (i64::from(layer.height) - height) / 2 + i64::from(effect.down);
+    let Some(area) = area.intersect(&screen(info)) else {
+        return;
+    };
+    let from_x = left.max(i64::from(area.x));
+    let to_x = (left + width).min(i64::from(area.x + area.width));
+    let from_y = top.max(i64::from(area.y));
+    let to_y = (top + height).min(i64::from(area.y + area.height));
+    if from_x >= to_x || from_y >= to_y {
+        return;
+    }
+    // Steps through the source in 1/65536 of a pixel: no division for each pixel.
+    let step = (1000 << 16) / scale;
+    let alpha = u32::from(effect.opacity);
+    for y in from_y..to_y {
+        let row = (((y - top) * step) >> 16).min(i64::from(layer.height) - 1) as usize;
+        let source = &layer.pixels[row * layer.width as usize * 4..][..layer.width as usize * 4];
+        let start = y as usize * info.stride as usize + from_x as usize * 4;
+        let target = &mut frame[start..start + (to_x - from_x) as usize * 4];
+        if scale == 1000 && alpha == 255 {
+            target.copy_from_slice(&source[(from_x - left) as usize * 4..][..target.len()]);
+            continue;
+        }
+        let mut at = (from_x - left) * step;
+        for pixel in target.chunks_exact_mut(4) {
+            let column = ((at >> 16) as usize).min(layer.width as usize - 1) * 4;
+            let over = &source[column..column + 3];
+            for (t, &p) in pixel.iter_mut().zip(over) {
+                // Divides by 255, near enough, without dividing.
+                let mixed = u32::from(p) * alpha + u32::from(*t) * (255 - alpha) + 127;
+                *t = ((mixed + (mixed >> 8)) >> 8) as u8;
+            }
+            at += step;
+        }
+    }
+}
+
 /// Lays translucent pixels over opaque ones.
 fn mix(under: &mut [u8], over: &[u8]) {
     for (target, pixel) in under.chunks_exact_mut(4).zip(over.chunks_exact(4)) {
@@ -247,14 +290,22 @@ impl DisplayHal for Kms {
             let before = state.previous.iter().filter(|a| !frame.damage.contains(a));
             for &area in before.chain(&frame.damage) {
                 // The background is not seen under a layer that hides the whole area.
-                let hidden = frame.layers.iter().any(|l| !l.blend && covers(l, area));
+                let hidden = frame
+                    .layers
+                    .iter()
+                    .any(|l| !l.blend && l.effect.is_none() && covers(l, area));
                 if !hidden {
                     paint(&mut pixels, self.info, area, frame.background);
                 }
                 for layer in &frame.layers {
                     let length = u64::from(layer.width) * u64::from(layer.height) * 4;
                     if layer.pixels.len() as u64 == length {
-                        blit(&mut pixels, self.info, area, layer);
+                        match layer.effect {
+                            Some(effect) => {
+                                blit_moved(&mut pixels, self.info, area, layer, effect);
+                            }
+                            None => blit(&mut pixels, self.info, area, layer),
+                        }
                     }
                 }
             }
@@ -324,6 +375,7 @@ mod tests {
             height: 2,
             pixels: vec![1; 16].into(),
             blend: false,
+            effect: None,
         };
         let mut frame = [0; 16];
         blit(&mut frame, info, screen(info), &layer(1, 1));
@@ -343,6 +395,41 @@ mod tests {
         blit(&mut frame, info, corner, &layer(0, 0));
         assert_eq!(frame[4..8], [1; 4]);
         assert_eq!(frame.iter().filter(|&&b| b != 0).count(), 4);
+    }
+
+    #[test]
+    fn a_moving_layer_is_resized_about_its_centre_and_faded() {
+        let info = DisplayInfo {
+            width: 4,
+            height: 4,
+            stride: 16,
+        };
+        let layer = Layer {
+            x: 0,
+            y: 0,
+            width: 4,
+            height: 4,
+            pixels: vec![200; 64].into(),
+            blend: false,
+            effect: None,
+        };
+        let effect = |opacity, scale, down| Effect {
+            opacity,
+            scale,
+            down,
+        };
+        let drawn = |effect| {
+            let mut frame = [0; 64];
+            blit_moved(&mut frame, info, screen(info), &layer, effect);
+            frame.chunks(4).map(|p| p[0]).collect::<Vec<_>>()
+        };
+        let middle = [0, 0, 0, 0, 0, 100, 100, 0, 0, 100, 100, 0, 0, 0, 0, 0];
+        assert_eq!(drawn(effect(128, 500, 0)), middle);
+        // Slid mostly off the top, its last row is left.
+        let mut row = [0; 16];
+        row[..4].fill(200);
+        assert_eq!(drawn(effect(255, 1000, -3)), row);
+        assert_eq!(drawn(effect(255, 1000, -9)), [0; 16]);
     }
 
     #[test]

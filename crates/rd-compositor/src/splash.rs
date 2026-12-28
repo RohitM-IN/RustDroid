@@ -221,6 +221,7 @@ impl Splash {
                 height: SIZE.1,
                 pixels: Arc::new(self.logo(1.0 - left).pixels().to_vec()),
                 blend: true,
+                effect: None,
             });
             // Where it was the frame before, as it moves.
             frame.damage.push(if self.waiting() { at } else { whole });
@@ -238,6 +239,7 @@ impl Splash {
                 height,
                 pixels: Arc::new(veil.pixels().to_vec()),
                 blend: true,
+                effect: None,
             });
             frame.damage.push(whole);
         }

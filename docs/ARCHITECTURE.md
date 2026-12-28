@@ -42,7 +42,7 @@ QEMU x86-64
             ├── rd-netd            network interface list
             ├── rd-packaged        installs, updates and removes packages
             ├── rd-appmanager      opens applications and keeps one on screen
-            ├── rd-bar             the Home bar, above everything
+            ├── rd-bar             status bar, quick settings and Home bar
             ├── rd-permissiond     what each application may see
             ├── rd-dialog          asks the user, above the application
             ├── rd-health          tells the host whether the boot succeeded
@@ -113,6 +113,10 @@ one pressed, or for keys the focused one.
 **Fingers:** the first finger down acts as the pointer, and no pointer is drawn for it. Further
 fingers go to the window it pressed. Applications built on `rd-sdk` can type with two thumbs, and
 ask for pinches; the launcher and Settings follow the first finger alone.
+
+**Motion:** the compositor grows an application into place as it opens and shrinks it away as it
+closes, at up to 60 frames a second. A system window can also be slid, which is how the panel
+follows a finger. Drags in `rd-sdk` applications carry on after the finger lifts.
 
 **Gestures:** swiping up on the Home bar goes home. Swiping in from either side sends the window
 under the finger `Back`; the compositor holds a press at a side until it knows which it is.

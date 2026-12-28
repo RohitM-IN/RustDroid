@@ -21,14 +21,17 @@ mod linux {
     use rd_interfaces::manager::Lookup;
     use rd_interfaces::window::{
         Commit, Create, Destroy, Event, Info, NAME, NextEvents, Placement, Poll, Ready, Restyle,
-        SetForeground,
+        SetForeground, Shift,
     };
     use rd_interfaces::{apps, config, ids, log, network, packages, permissions, storage};
     use rd_ipc_core::{CallError, Method, dispatch};
     use std::io;
     use std::os::fd::OwnedFd;
     use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
-    use std::time::Duration;
+    use std::time::{Duration, Instant};
+
+    /// The screen's refresh. Not every display holds a page flip back until then.
+    const REFRESH: Duration = Duration::from_millis(16);
 
     const BACKGROUND: u32 = 0x0B_0B_12;
 
@@ -120,11 +123,18 @@ mod linux {
     /// changes made while one frame is drawn are combined into the next.
     /// Until the home screen is up it draws the boot logo over, or instead of, the windows.
     fn draw(shared: &Shared, screen: &impl DisplayHal, mut splash: Option<Splash>) {
+        // When the last moving frame was made.
+        let mut moved: Option<Instant> = None;
+        // Frames of the movement under way, and when it began, to report how smooth it was.
+        let mut run: Option<(Instant, u32)> = None;
         loop {
             // The next picture of the logo is due. Opening, they come as fast as the screen
             // takes them.
             if splash.as_ref().is_some_and(Splash::waiting) {
                 std::thread::sleep(splash::FRAME);
+            }
+            if let Some(last) = moved {
+                std::thread::sleep(REFRESH.saturating_sub(last.elapsed()));
             }
             let mut state = shared.lock();
             while splash.is_none() && !state.dirty {
@@ -134,6 +144,18 @@ mod linux {
                     .unwrap_or_else(PoisonError::into_inner);
             }
             state.dirty = false;
+            // Frames follow as fast as the screen takes them while anything moves.
+            let now = Instant::now();
+            let passed = moved.map_or(0.0, |then| now.duration_since(then).as_secs_f32());
+            state.manager.step(passed);
+            moved = state.manager.animating().then_some(now);
+            state.dirty |= moved.is_some();
+            if moved.is_some() {
+                run.get_or_insert((now, 0)).1 += 1;
+            } else if let Some((began, frames)) = run.take() {
+                let ms = now.duration_since(began).as_millis();
+                println!("[COMPOSITOR] moved: {frames} frames in {ms} ms");
+            }
             let mut frame = state.manager.frame();
             let loading = splash.as_ref().map(|_| steps(&state));
             // Not held while drawing, which takes a while.
@@ -213,7 +235,8 @@ mod linux {
                     .with_bar(ids::BAR)
                     .with_dialog(ids::DIALOG)
                     .with_back_gesture()
-                    .with_apps(),
+                    .with_apps()
+                    .with_transitions(),
                 dirty: true,
                 covered: true,
                 registered: [false; SERVICES.len()],
@@ -284,6 +307,16 @@ mod linux {
                         state.dirty = true;
                         shared.changed.notify_all();
                     }
+                    Ok(())
+                }),
+                Shift::ID => dispatch::<Shift>(request, |(id, down)| {
+                    if !ids::is_system(owner.uid) {
+                        return Err(CallError::PermissionDenied);
+                    }
+                    let mut state = shared.lock();
+                    state.manager.shift(owner, id, down)?;
+                    state.dirty = true;
+                    shared.changed.notify_all();
                     Ok(())
                 }),
                 _ => dispatch::<Info>(request, |()| Ok(shared.lock().manager.screen())),

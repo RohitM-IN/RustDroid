@@ -22,6 +22,7 @@ const EDGE: u32 = 24;
 const BACK_AFTER: u32 = 80;
 
 mod input;
+mod motion;
 mod stacking;
 mod surfaces;
 
@@ -38,6 +39,8 @@ struct Surface {
     at: Placement,
     /// Empty until the first commit, and until then neither drawn nor clickable.
     pixels: Option<Arc<Vec<u8>>>,
+    /// How far below its place it is drawn.
+    shift: i32,
 }
 
 pub struct Manager {
@@ -72,6 +75,9 @@ pub struct Manager {
     foreground: Option<u32>,
     /// Areas of the screen changed since the last frame.
     damage: Vec<Placement>,
+    /// Whether applications animate as they come and go.
+    animated: bool,
+    transitions: Vec<motion::Transition>,
 }
 
 impl Manager {
@@ -95,6 +101,8 @@ impl Manager {
             dialog: None,
             managed: false,
             foreground: None,
+            animated: false,
+            transitions: Vec::new(),
             damage: vec![Placement {
                 x: 0,
                 y: 0,
