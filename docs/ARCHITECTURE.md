@@ -109,7 +109,7 @@ do not use them, except that `rd-probe` runs BusyBox `poweroff` in the shutdown 
 | `DisplayHal` | DRM/KMS, two buffers with page flips | One screen at its preferred mode; software drawing; the whole screen is redrawn for each change |
 | `InputHal` | `/dev/input/event*` through `evdev` | Keys, buttons, absolute pointers and multi-touch screens (ten fingers); no relative mice; devices are found at start |
 | `StorageHal` | `statvfs` | Space only |
-| `NetworkHal` | `/sys/class/net`, DHCP and netlink | Wired `eth0` only; IPv4; nothing resolves names with the DNS servers yet; applications have no network |
+| `NetworkHal` | `/sys/class/net`, DHCP and netlink | Wired `eth0` only; IPv4; applications have no network |
 
 Only the compositor reaches the screen and input devices. It gives each event to one window: the
 one pressed, or for keys the focused one.
@@ -178,7 +178,8 @@ user ID on the data partition.
 `rd-netd` asks the network for an address for `eth0` over DHCP, sets it and the route, and renews
 it halfway through the lease. Init starts it as root (`network_admin = true` in its service file)
 and it at once becomes its own user, keeping only the capabilities to change network settings, use
-the DHCP port and choose the interface. The DNS servers are logged and not yet used.
+the DHCP port and choose the interface. The DNS servers are written to
+`/run/rd/resolv.conf`, which `/etc/resolv.conf` points to.
 
 ## Sandbox
 

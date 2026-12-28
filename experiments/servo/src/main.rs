@@ -2,6 +2,7 @@
 //! in reach of a thumb. Servo does the rest; see `engine`.
 
 mod engine;
+mod start;
 
 use engine::{Engine, PAGE, View};
 use rd_sdk::{App, Canvas, Device, Rect, Screen, Typed, WIDTH};
@@ -48,6 +49,8 @@ struct Browser {
     view: View,
     mode: Mode,
     typed: String,
+    /// The sites last visited, newest first.
+    recent: Vec<start::Site>,
 }
 
 impl PartialEq for Browser {
@@ -57,6 +60,7 @@ impl PartialEq for Browser {
             && self.view == other.view
             && self.mode == other.mode
             && self.typed == other.typed
+            && self.recent == other.recent
     }
 }
 
@@ -100,12 +104,33 @@ const AGAIN: &[&[(i32, i32)]] = &[
 const CROSS: &[&[(i32, i32)]] = &[&[(-9, -9), (9, 9)], &[(9, -9), (-9, 9)]];
 
 impl Browser {
+    /// Whether the page in front is the browser's own start page.
+    fn at_start(&self) -> bool {
+        self.view.url.ends_with("/pages/home.html")
+    }
+
     /// What the address shows while it is not being typed in.
-    fn named(&self) -> &str {
-        if self.view.path.ends_with("/home.html") {
-            ""
+    fn named(&self) -> String {
+        if self.at_start() {
+            String::new()
+        } else if self.view.url.starts_with("http") {
+            start::host(&self.view.url)
         } else {
-            &self.view.title
+            self.view.title.clone()
+        }
+    }
+
+    fn typing_address(&mut self) {
+        self.mode = Mode::Typing;
+        self.typed.clear();
+        println!("[BROWSER] typing");
+    }
+
+    /// Opens what was typed or chosen.
+    fn go(&mut self, to: &str) {
+        self.mode = Mode::Page;
+        if let Some(engine) = &self.engine {
+            engine.borrow_mut().load(engine::address(to));
         }
     }
 
@@ -155,6 +180,7 @@ impl App for Browser {
             .canvas
             .fill(Rect::new(0, BOTTOM, WIDTH, 104), theme.bottom);
         match &self.engine {
+            Some(_) if self.at_start() => start::draw(screen, &self.recent),
             Some(engine) => {
                 let picture = engine.borrow().picture();
                 screen.canvas.blit(&picture, 0, TOP as i32, TOP, BOTTOM);
@@ -176,7 +202,7 @@ impl App for Browser {
         } else {
             screen.card(ADDRESS);
             let font = &screen.fonts.regular;
-            let mut name = self.named().to_owned();
+            let mut name = self.named();
             let hint = name.is_empty();
             if hint {
                 name = "Search or type a page".into();
@@ -213,6 +239,14 @@ impl App for Browser {
         let Some(engine) = self.engine.clone() else {
             return;
         };
+        if self.mode != Mode::Tabs && self.at_start() && (TOP..BOTTOM).contains(&(y as u32)) {
+            match start::hit(x, y, &self.recent) {
+                Some(start::Choice::Search) => self.typing_address(),
+                Some(start::Choice::Open(url)) => self.go(&url),
+                None => self.mode = Mode::Page,
+            }
+            return;
+        }
         let mut engine = engine.borrow_mut();
         if self.mode == Mode::Tabs {
             for at in 0..self.view.tabs.min(MOST) {
@@ -251,9 +285,8 @@ impl App for Browser {
             if RELOAD.contains(x, y) {
                 engine.reload();
             } else {
-                self.mode = Mode::Typing;
-                self.typed.clear();
-                println!("[BROWSER] typing");
+                drop(engine);
+                self.typing_address();
             }
         } else if (TOP..BOTTOM).contains(&(y as u32)) {
             self.mode = Mode::Page;
@@ -263,6 +296,7 @@ impl App for Browser {
 
     fn drag(&mut self, dy: i32) {
         if self.mode == Mode::Page
+            && !self.at_start()
             && let Some(engine) = &self.engine
         {
             engine.borrow_mut().scroll(dy);
@@ -284,22 +318,33 @@ impl App for Browser {
     }
 
     fn keyboard(&self) -> bool {
-        self.mode == Mode::Typing
+        self.mode == Mode::Typing || (self.mode == Mode::Page && self.view.field)
     }
 
     fn typed(&mut self, typed: Typed, _device: &mut Device) {
-        match typed {
-            Typed::Char(c) if self.typed.len() < 200 => self.typed.push(c),
-            Typed::Delete => {
-                self.typed.pop();
-            }
-            Typed::Enter => {
-                self.mode = Mode::Page;
-                if let Some(engine) = &self.engine {
-                    engine.borrow_mut().load(engine::address(&self.typed));
+        if self.mode == Mode::Typing {
+            match typed {
+                Typed::Char(c) if self.typed.len() < 200 => self.typed.push(c),
+                Typed::Delete => {
+                    self.typed.pop();
                 }
+                Typed::Enter => {
+                    let to = self.typed.clone();
+                    self.go(&to);
+                }
+                _ => {}
             }
-            _ => {}
+        } else if let Some(engine) = &self.engine {
+            let mut engine = engine.borrow_mut();
+            match typed {
+                Typed::Char(c) => engine.character(c),
+                Typed::Delete => engine.delete(),
+                Typed::Enter => {
+                    engine.enter();
+                    engine.leave_field();
+                }
+                _ => {}
+            }
         }
     }
 
@@ -314,6 +359,9 @@ impl App for Browser {
     fn update(&mut self, _device: &mut Device) {
         if let Some(engine) = &self.engine {
             self.view = engine.borrow_mut().spin();
+            if !self.view.loading && self.view.url.starts_with("http") {
+                start::remember(&mut self.recent, &self.view.title, &self.view.url);
+            }
         }
     }
 
@@ -338,5 +386,6 @@ fn main() {
         view: View::default(),
         mode: Mode::Page,
         typed: String::new(),
+        recent: start::read(),
     })
 }

@@ -15,6 +15,9 @@ done
 rm -rf "$TARGET_DIR/etc/rustdroid"
 cp -r "$OVERLAY/etc/rustdroid" "$TARGET_DIR/etc/rustdroid"
 
+# The network service writes which servers translate names.
+ln -sfn /run/rd/resolv.conf "$TARGET_DIR/etc/resolv.conf"
+
 # Applications that come with the system, as packages. Their key is made for this image.
 BUNDLED="$TARGET_DIR/usr/share/rustdroid/apps"
 rm -rf "$BUNDLED" "$TARGET_DIR/usr/bin/rd-sketch" "$TARGET_DIR/usr/bin/rd-demo"

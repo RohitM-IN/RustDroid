@@ -3,9 +3,10 @@
 use crate::dhcp::{self, Kind, Lease};
 use nix::sys::socket::{setsockopt, sockopt};
 use rd_hal_linux::netlink;
-use std::fs;
+use std::fs::{self, Permissions};
 use std::io;
 use std::net::{Ipv4Addr, UdpSocket};
+use std::os::unix::fs::PermissionsExt;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -16,6 +17,21 @@ const PATIENCE: Duration = Duration::from_secs(3);
 const RESEND: Duration = Duration::from_millis(500);
 /// Between attempts that failed.
 const RETRY: Duration = Duration::from_secs(5);
+
+/// Where programs look up which servers translate names: `/etc/resolv.conf` points here.
+const RESOLVER: &str = "/run/rd/resolv.conf";
+
+/// Replaces the list of name servers in one step, so that it is never read half written.
+fn write_resolver(servers: &[Ipv4Addr]) -> io::Result<()> {
+    let text: String = servers
+        .iter()
+        .map(|server| format!("nameserver {server}\n"))
+        .collect();
+    let new = format!("{RESOLVER}.new");
+    fs::write(&new, text)?;
+    fs::set_permissions(&new, Permissions::from_mode(0o644))?;
+    fs::rename(new, RESOLVER)
+}
 
 /// The address an interface has now, for the service to report.
 pub type Current = Arc<Mutex<Option<Lease>>>;
@@ -100,6 +116,10 @@ fn connect(interface: &str, id: u32, current: &Current) -> io::Result<Duration> 
             "[NETD] {interface}: {}/{} gateway {gateway} dns {:?}",
             lease.address, lease.prefix, lease.dns
         );
+    }
+    // Every time, as the file does not outlive whatever cleared the runtime directory.
+    if let Err(error) = write_resolver(&lease.dns) {
+        println!("[NETD] cannot write {RESOLVER}: {error}");
     }
     // Renewed halfway through, and no more often than once a minute.
     let good = Duration::from_secs(u64::from(lease.seconds / 2).max(60));

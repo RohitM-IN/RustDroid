@@ -3,9 +3,10 @@
 use dpi::PhysicalSize;
 use rd_sdk::Canvas;
 use servo::{
-    DeviceIntRect, DevicePoint, DeviceVector2D, EventLoopWaker, InputEvent, LoadStatus,
-    MouseButton, MouseButtonAction, MouseButtonEvent, MouseMoveEvent, NavigationRequest,
-    RenderingContext, Scroll, Servo, ServoBuilder, SoftwareRenderingContext, WebView,
+    DeviceIntRect, DevicePoint, DeviceVector2D, EmbedderControl, EmbedderControlId, EventLoopWaker,
+    InputEvent, Key, KeyState, KeyboardEvent, LoadStatus, MouseButton, MouseButtonAction,
+    MouseButtonEvent, MouseMoveEvent, NamedKey, NavigationRequest, Preferences, RenderingContext,
+    Scroll, Servo, ServoBuilder, SoftwareRenderingContext, UserAgentPlatform, WebView,
     WebViewBuilder, WebViewDelegate, WebViewPoint, WebViewVector,
 };
 use std::cell::{Cell, RefCell};
@@ -16,7 +17,7 @@ use url::Url;
 pub const PAGE: (u32, u32) = (720, 1120);
 /// Device pixels to a CSS pixel, so that pages lay out for a phone 360 wide.
 const SCALE: f32 = 2.0;
-/// The pages that come with the browser, and all it can show until the system has a network.
+/// The pages that come with the browser.
 const PAGES: &str = "file:///data/browser/pages/";
 
 #[derive(Clone)]
@@ -36,6 +37,8 @@ impl EventLoopWaker for Waker {
 struct News {
     frame: Cell<bool>,
     loading: Cell<bool>,
+    /// The field of the page that is being typed in.
+    field: RefCell<Option<EmbedderControlId>>,
 }
 
 impl WebViewDelegate for News {
@@ -52,11 +55,25 @@ impl WebViewDelegate for News {
     }
 
     fn request_navigation(&self, webview: WebView, request: NavigationRequest) {
-        if request.url.scheme() == "file" {
-            request.allow();
-        } else {
-            request.deny();
-            webview.load(page("offline"));
+        // A page from the web may not lead to the device's files.
+        let local = webview.url().is_none_or(|url| url.scheme() == "file");
+        match request.url.scheme() {
+            "file" if local && request.url.as_str().starts_with(PAGES) => request.allow(),
+            "http" | "https" | "about" | "data" => request.allow(),
+            _ => request.deny(),
+        }
+    }
+
+    fn show_embedder_control(&self, _: WebView, control: EmbedderControl) {
+        if let EmbedderControl::InputMethod(field) = control {
+            *self.field.borrow_mut() = Some(field.id());
+        }
+    }
+
+    fn hide_embedder_control(&self, _: WebView, id: EmbedderControlId) {
+        let mut field = self.field.borrow_mut();
+        if *field == Some(id) {
+            *field = None;
         }
     }
 }
@@ -65,16 +82,25 @@ fn page(name: &str) -> Url {
     Url::parse(&format!("{PAGES}{name}.html")).expect("a fixed address")
 }
 
-/// Where what was typed leads.
+/// Where what was typed leads: a page that comes with the browser, a site, or a search.
 pub fn address(typed: &str) -> Url {
-    let typed = typed.trim().to_ascii_lowercase();
-    if typed.is_empty() || typed == "home" {
-        page("home")
-    } else if ["demo", "about"].contains(&typed.as_str()) {
-        page(&typed)
-    } else {
-        page("offline")
+    let typed = typed.trim();
+    if typed.is_empty() || typed.eq_ignore_ascii_case("home") {
+        return page("home");
     }
+    if typed.eq_ignore_ascii_case("demo") {
+        return page("demo");
+    }
+    let whole = if typed.starts_with("http://") || typed.starts_with("https://") {
+        Url::parse(typed).ok()
+    } else if typed.contains('.') && !typed.contains(' ') {
+        Url::parse(&format!("https://{typed}")).ok()
+    } else {
+        None
+    };
+    whole.unwrap_or_else(|| {
+        Url::parse_with_params("https://duckduckgo.com/", [("q", typed)]).expect("a fixed address")
+    })
 }
 
 struct Tab {
@@ -98,7 +124,10 @@ pub struct Engine {
 #[derive(Clone, PartialEq, Default)]
 pub struct View {
     pub title: String,
-    pub path: String,
+    /// The whole address.
+    pub url: String,
+    /// The page wants to be typed into.
+    pub field: bool,
     pub loading: bool,
     pub back: bool,
     pub forward: bool,
@@ -120,8 +149,15 @@ impl Engine {
         context
             .make_current()
             .map_err(|e| format!("cannot use the context: {e:?}"))?;
+        // Sites are to treat this as the phone it is.
+        let preferences = Preferences {
+            user_agent: UserAgentPlatform::Android.to_user_agent_string(),
+            viewport_meta_enabled: true,
+            ..Preferences::default()
+        };
         let mut engine = Self {
             servo: ServoBuilder::default()
+                .preferences(preferences)
                 .event_loop_waker(Box::new(Waker))
                 .build(),
             context,
@@ -229,10 +265,11 @@ impl Engine {
             self.context.present();
         }
         let tab = self.tab();
-        let path = tab.webview.url().map(|u| u.path().to_owned());
+        let url = tab.webview.url().map(String::from);
         View {
             title: tab.webview.page_title().unwrap_or_default(),
-            path: path.unwrap_or_default(),
+            url: url.unwrap_or_default(),
+            field: tab.news.field.borrow().is_some(),
             loading: tab.news.loading.get(),
             back: tab.webview.can_go_back(),
             forward: tab.webview.can_go_forward(),
@@ -263,6 +300,33 @@ impl Engine {
         if self.tab().webview.can_go_forward() {
             self.tab().webview.go_forward(1);
         }
+    }
+
+    fn press(&self, key: Key) {
+        for state in [KeyState::Down, KeyState::Up] {
+            let event = KeyboardEvent::from_state_and_key(state, key.clone());
+            self.tab()
+                .webview
+                .notify_input_event(InputEvent::Keyboard(event));
+        }
+    }
+
+    /// Types into the field of the page.
+    pub fn character(&mut self, c: char) {
+        self.press(Key::Character(c.to_string()));
+    }
+
+    pub fn delete(&mut self) {
+        self.press(Key::Named(NamedKey::Backspace));
+    }
+
+    pub fn enter(&mut self) {
+        self.press(Key::Named(NamedKey::Enter));
+    }
+
+    /// Stops typing into the page.
+    pub fn leave_field(&mut self) {
+        self.tab().news.field.borrow_mut().take();
     }
 
     pub fn tap(&mut self, x: i32, y: i32) {

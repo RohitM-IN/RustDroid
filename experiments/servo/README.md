@@ -1,7 +1,7 @@
 # Browser (experiment)
 
-A phone-style web browser on [Servo](https://servo.org/) 0.9.0. It shows only the pages in
-[pages/](pages/); applications have no network yet.
+A phone-style web browser on [Servo](https://servo.org/) 0.9.0, with tabs, a start page of
+shortcuts and recent sites, and search through DuckDuckGo.
 
 It is not part of the normal build. It needs glibc and Mesa, so it is built in its own image and
 put, with its libraries (about 340 MB), on a data partition of its own.
@@ -20,7 +20,8 @@ Then point a VNC viewer at `localhost:5999`.
 
 Short of being a real application:
 
-- It runs outside the application sandbox, as a system application, and can write to its own
-  program directory. It must not be given the web like this.
+- **It browses the web unprotected.** It runs outside the application sandbox, as a system
+  application, and can write to its own program directory. Use it in the emulator only.
 - It starts with the system and waits; the engine is only loaded when it is first opened.
-- Typing into a page's own fields does not work yet.
+- Some sites do not draw: github.com stays blank below its header.
+- The keyboard can cover the field being typed in.
