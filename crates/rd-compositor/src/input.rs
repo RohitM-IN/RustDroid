@@ -109,14 +109,15 @@ impl Manager {
         self.send(id, event);
     }
 
-    /// Whether a swipe from the side means going back there: not on the bar or a dialog.
+    /// Whether a swipe from the side means going back there: not on the bar, a dialog or the
+    /// lock screen.
     fn goes_back(&self, id: u32) -> bool {
         let uid = self
             .surfaces
             .iter()
             .find(|s| s.id == id)
             .map(|s| s.owner.uid);
-        uid.is_some() && uid != self.bar && uid != self.dialog
+        uid.is_some() && ![self.bar, self.dialog, self.lock].contains(&uid)
     }
 
     /// The press kept back was not a swipe after all: it is passed on as it happened.

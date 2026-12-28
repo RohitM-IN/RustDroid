@@ -75,11 +75,15 @@ How it feels has not been judged by eye yet.
 
 Next, to feel closer to Android, in this order:
 
-1. A press highlight or ripple on whatever is tapped.
+1. A press highlight or ripple on whatever is tapped. Settings and the launcher highlight what is
+   pressed.
 2. Pages sliding in and out within Settings and Files.
 3. Applications opening out of the icon that was tapped.
 4. A stretch at the end of a list.
 5. Swiping up to go home, following the finger.
+
+Done, brought forward from v0.10: a basic lock screen, shown at start and from the panel, swiped
+up to unlock, with a ripple under the finger. It has no PIN or password yet.
 
 Notifications (v0.7 step 3) and a battery figure (v0.6 step 4) will join the status bar.
 

@@ -3,8 +3,6 @@
 //! is always a way home that nothing can cover or imitate.
 
 #[cfg(target_os = "linux")]
-mod sheet;
-#[cfg(target_os = "linux")]
 mod view;
 
 #[cfg(target_os = "linux")]
@@ -17,11 +15,11 @@ fn main() {}
 
 #[cfg(target_os = "linux")]
 mod linux {
-    use crate::sheet::Sheet;
     use crate::view::{self, Status};
     use rd_interfaces::window::{BAR_HEIGHT, Event, Placement, STATUS_HEIGHT};
-    use rd_interfaces::{apps, network};
+    use rd_interfaces::{apps, lock, network};
     use rd_service::{Error, connect};
+    use rd_ui::sheet::Sheet;
     use rd_ui::theme::{self, Theme};
     use rd_ui::{Canvas, Fonts, SCREEN, Window, time};
     use std::convert::Infallible;
@@ -140,6 +138,9 @@ mod linux {
         fn choose(&mut self, x: i32, y: i32) -> Result<(), Box<dyn std::error::Error>> {
             if view::DARK.contains(x, y) {
                 theme::choose(self.theme.with_light(!self.theme.is_light()))?;
+            } else if view::LOCK.contains(x, y) {
+                connect(lock::NAME)?.invoke::<lock::Lock>(&())?;
+                self.close_panel();
             } else if view::SETTINGS.contains(x, y) || view::NETWORK.contains(x, y) {
                 self.close_panel();
                 connect(apps::NAME)?.invoke::<apps::Open>(&apps::SETTINGS.into())?;

@@ -18,6 +18,7 @@ pub const PANEL: (u32, u32) = (SCREEN.0, SCREEN.1 - BAR_HEIGHT);
 pub const NETWORK: Rect = Rect::new(36, 260, 312, 152);
 pub const DARK: Rect = Rect::new(372, 260, 312, 152);
 pub const SETTINGS: Rect = Rect::new(36, 436, 648, 112);
+pub const LOCK: Rect = Rect::new(36, 572, 648, 112);
 
 /// A wired network: one box above two, joined.
 fn network_icon(canvas: &mut Canvas, x: u32, y: u32, colour: u32) {
@@ -90,18 +91,12 @@ pub fn panel(canvas: &mut Canvas, fonts: &Fonts, theme: &Theme, status: &Status)
     let dark = !theme.is_light();
     let detail = if dark { "On" } else { "Off" };
     tile(canvas, fonts, theme, DARK, dark, ("Dark theme", detail));
-    canvas.round(SETTINGS, 56.0, theme.card, theme.card_alpha);
     let middle = SCREEN.0 / 2;
-    let y = SETTINGS.y + 38;
-    centred(
-        canvas,
-        &fonts.semibold,
-        "Settings",
-        middle,
-        y,
-        30.0,
-        theme.text,
-    );
+    for (area, label) in [(SETTINGS, "Settings"), (LOCK, "Lock screen")] {
+        canvas.round(area, 56.0, theme.card, theme.card_alpha);
+        let y = area.y + 38;
+        centred(canvas, &fonts.semibold, label, middle, y, 30.0, theme.text);
+    }
     // The handle that says it is pushed back up.
     let handle = Rect::new(middle - 60, PANEL.1 - 40, 120, 8);
     canvas.round(handle, 4.0, theme.muted, 255);

@@ -42,7 +42,8 @@ QEMU x86-64
             ├── rd-netd            network interface list
             ├── rd-packaged        installs, updates and removes packages
             ├── rd-appmanager      opens applications and keeps one on screen
-            ├── rd-bar             status bar, quick settings and Home bar
+            ├── rd-system-bars     status bar, quick settings and Home bar
+            ├── rd-lockscreen      covers the screen until swiped up
             ├── rd-permissiond     what each application may see
             ├── rd-dialog          asks the user, above the application
             ├── rd-health          tells the host whether the boot succeeded
@@ -91,7 +92,7 @@ Each crate has a `README.md` saying what is in it.
 | `rd-sdk` | What an application is written against |
 | `rd-ui` | Text, rectangles and windows for applications |
 | `rd-settings-*` | The sections of Settings ([STRUCTURE-PLAN.md](STRUCTURE-PLAN.md)) |
-| `rd-launcher`, `rd-bar`, `rd-dialog`, `rd-settings` | The system's screens, one crate and process each |
+| `rd-launcher`, `rd-system-bars`, `rd-lockscreen`, `rd-dialog`, `rd-settings` | The system's screens, one crate and process each |
 | `rd-hello-service` | Example service |
 | `rd-probe` | Programs the boot tests use |
 

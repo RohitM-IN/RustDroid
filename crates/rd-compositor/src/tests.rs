@@ -295,11 +295,11 @@ fn home_and_bar_are_reported_once_they_have_drawn() {
     let mut m = Manager::new(100, 100, 0).with_home(A.uid).with_bar(B.uid);
     let at = area(0, 0, 100, 100);
     let home = m.create(A, at).unwrap();
-    assert_eq!(m.drawn(), (false, false));
+    assert_eq!(m.drawn(), (false, false, false));
     m.commit(A, home, at, vec![0; 100 * 100 * 4]).unwrap();
-    assert_eq!(m.drawn(), (true, false));
+    assert_eq!(m.drawn(), (true, false, false));
     window(&mut m, B, 0);
-    assert_eq!(m.drawn(), (true, true));
+    assert_eq!(m.drawn(), (true, true, false));
 }
 
 #[test]
@@ -404,4 +404,17 @@ fn applications_grow_into_place_and_shrink_away() {
     assert!(m.frame().layers[0].effect.unwrap().scale < 1000);
     m.step(1.0);
     assert!(m.frame().layers.is_empty());
+}
+
+#[test]
+fn the_lock_screen_covers_the_bar_and_takes_the_keyboard() {
+    let system = |uid| Owner { pid: 9, uid };
+    let lock = system(ids::LOCK);
+    let mut m = Manager::new(100, 100, 0)
+        .with_bar(ids::BAR)
+        .with_lock(ids::LOCK);
+    let covering = window(&mut m, lock, 0);
+    window(&mut m, system(ids::BAR), 0);
+    assert_eq!(m.surface_at(0, 0), Some(covering));
+    assert_eq!(m.focus, Some(covering));
 }

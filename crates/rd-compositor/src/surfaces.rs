@@ -45,6 +45,11 @@ impl Manager {
         self.surfaces.push(surface);
         self.restack();
         self.events.entry(owner).or_default();
+        // Nothing typed or held reaches what the lock screen covers.
+        if Some(owner.uid) == self.lock {
+            self.focus_on(Some(self.last_id));
+            (self.grab, self.edge) = (None, None);
+        }
         Ok(self.last_id)
     }
 

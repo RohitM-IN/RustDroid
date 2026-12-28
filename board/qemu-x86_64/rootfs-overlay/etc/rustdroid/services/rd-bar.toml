@@ -1,4 +1,0 @@
-name = "rd-bar"
-exec = "/usr/bin/rd-bar"
-uid = 914
-after = ["rd-appmanager", "rd-configd"]

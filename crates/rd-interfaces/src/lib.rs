@@ -29,6 +29,7 @@ pub mod hello;
 pub mod ids;
 pub mod index;
 pub mod init;
+pub mod lock;
 pub mod log;
 pub mod manager;
 pub mod network;

@@ -1,5 +1,5 @@
 [package]
-name = "rd-bar"
+name = "rd-lockscreen"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,5 +9,6 @@ workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 rd-interfaces.workspace = true
+rd-ipc-core.workspace = true
 rd-service.workspace = true
 rd-ui.workspace = true

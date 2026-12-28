@@ -74,13 +74,14 @@ mod linux {
 
     /// Everything the boot logo waits for, in the order it comes up.
     fn steps(state: &State) -> Vec<(&'static str, bool)> {
-        let (home, bar) = state.manager.drawn();
+        let (home, bar, lock) = state.manager.drawn();
         SERVICES
             .iter()
             .zip(state.registered)
             .map(|(&(_, label), there)| (label, there))
             .chain([
                 ("Drawing the home bar", bar),
+                ("Locking the screen", lock),
                 ("Preparing home screen", home),
             ])
             .collect()
@@ -233,6 +234,7 @@ mod linux {
                 manager: Manager::new(info.width, info.height, BACKGROUND)
                     .with_home(ids::LAUNCHER)
                     .with_bar(ids::BAR)
+                    .with_lock(ids::LOCK)
                     .with_dialog(ids::DIALOG)
                     .with_back_gesture()
                     .with_apps()

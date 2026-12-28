@@ -1,0 +1,4 @@
+name = "rd-system-bars"
+exec = "/usr/bin/rd-system-bars"
+uid = 914
+after = ["rd-appmanager", "rd-configd"]

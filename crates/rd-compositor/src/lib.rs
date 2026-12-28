@@ -68,6 +68,8 @@ pub struct Manager {
     events: HashMap<Owner, VecDeque<Event>>,
     /// Surfaces of this user stay above all others.
     bar: Option<u32>,
+    /// Surfaces of this user cover everything, the bar too, and take the keyboard.
+    lock: Option<u32>,
     /// Surfaces of this user stay above every application.
     dialog: Option<u32>,
     /// Whether applications are shown only while in the foreground.
@@ -98,6 +100,7 @@ impl Manager {
             edge: None,
             events: HashMap::new(),
             bar: None,
+            lock: None,
             dialog: None,
             managed: false,
             foreground: None,
@@ -127,6 +130,12 @@ impl Manager {
     /// Keeps the surfaces of the system bar's user on top.
     pub fn with_bar(mut self, uid: u32) -> Self {
         self.bar = Some(uid);
+        self
+    }
+
+    /// Keeps the surfaces of the lock screen's user above everything.
+    pub fn with_lock(mut self, uid: u32) -> Self {
+        self.lock = Some(uid);
         self
     }
 

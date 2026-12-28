@@ -38,6 +38,15 @@ impl Sheet {
         }
     }
 
+    /// One that starts out showing all of itself.
+    pub fn covering(height: f32) -> Self {
+        Self {
+            shown: height,
+            at: height as i32,
+            ..Self::new(height)
+        }
+    }
+
     pub fn hold(&mut self, y: i32) {
         self.finger = Some((y, Instant::now()));
         (self.speed, self.target) = (0.0, None);

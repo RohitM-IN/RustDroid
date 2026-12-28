@@ -10,11 +10,14 @@ impl Manager {
         !self.managed || !application || self.foreground == Some(uid)
     }
 
-    /// Home at the bottom, then others, the foreground application, the dialog and the bar.
+    /// Home at the bottom, then others, the foreground application, the dialog, the bar and
+    /// the lock screen.
     pub(crate) fn restack(&mut self) {
         let (home, bar, dialog, foreground) = (self.home, self.bar, self.dialog, self.foreground);
+        let lock = self.lock;
         self.surfaces.sort_by_key(|s| match Some(s.owner.uid) {
             uid if uid == home => 0,
+            uid if uid == lock => 5,
             uid if uid == bar => 4,
             uid if uid == dialog => 3,
             uid if uid == foreground => 2,
@@ -22,14 +25,14 @@ impl Manager {
         });
     }
 
-    /// Whether the home screen and the bar have pictures to show.
-    pub fn drawn(&self) -> (bool, bool) {
+    /// Whether the home screen, the bar and the lock screen have pictures to show.
+    pub fn drawn(&self) -> (bool, bool, bool) {
         let drawn = |user: Option<u32>| {
             self.surfaces
                 .iter()
                 .any(|s| Some(s.owner.uid) == user && s.pixels.is_some())
         };
-        (drawn(self.home), drawn(self.bar))
+        (drawn(self.home), drawn(self.bar), drawn(self.lock))
     }
 
     /// Tells every window that the theme changed.

@@ -74,7 +74,7 @@ def fingers(phase, at):
 
 
 def connect(log_path, qmp_path):
-    """Waits for the launcher, then takes control of the machine."""
+    """Waits for the launcher, takes control of the machine and unlocks it."""
     global log, stream, width, height
     log = pathlib.Path(log_path)
     wait_for("the launcher", logged("[LAUNCHER] shown"))
@@ -84,6 +84,16 @@ def connect(log_path, qmp_path):
     stream.readline()
     command("qmp_capabilities")
     width, height, _ = screenshot()
+    unlock()
+
+
+def unlock():
+    """Swipes the lock screen away, once the logo has left."""
+    wait_for("the system to be ready", logged("[BOOT] Successful"))
+    time.sleep(2)
+    save("lock")
+    drag([(360, 1200), (360, 300)])
+    wait_for("the screen to unlock", logged("[LOCK] unlocked"))
 
 
 def pixel(pixels, column, row):

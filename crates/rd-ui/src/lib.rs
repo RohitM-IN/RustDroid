@@ -7,6 +7,7 @@ pub mod icons;
 pub mod keyboard;
 mod paint;
 pub mod scroll;
+pub mod sheet;
 mod sprite;
 pub use paint::Ink;
 pub use sprite::Sprite;

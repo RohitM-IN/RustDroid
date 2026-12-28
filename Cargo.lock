@@ -609,15 +609,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "rd-bar"
-version = "0.5.0"
-dependencies = [
- "rd-interfaces",
- "rd-service",
- "rd-ui",
-]
-
-[[package]]
 name = "rd-buffer"
 version = "0.5.0"
 dependencies = [
@@ -791,6 +782,16 @@ name = "rd-launcher"
 version = "0.5.0"
 dependencies = [
  "rd-interfaces",
+ "rd-service",
+ "rd-ui",
+]
+
+[[package]]
+name = "rd-lockscreen"
+version = "0.5.0"
+dependencies = [
+ "rd-interfaces",
+ "rd-ipc-core",
  "rd-service",
  "rd-ui",
 ]
@@ -1000,6 +1001,15 @@ version = "0.5.0"
 dependencies = [
  "rd-interfaces",
  "rd-sdk",
+ "rd-service",
+ "rd-ui",
+]
+
+[[package]]
+name = "rd-system-bars"
+version = "0.5.0"
+dependencies = [
+ "rd-interfaces",
  "rd-service",
  "rd-ui",
 ]
