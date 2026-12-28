@@ -1,11 +1,11 @@
 # Added to Buildroot's qemu x86_64 kernel configuration.
-# Display: QEMU's standard VGA through DRM/KMS. No fbdev console, which would draw over us.
+# Display: the virtio GPU through DRM/KMS. No fbdev console, which would draw over us.
 CONFIG_DRM=y
-CONFIG_DRM_BOCHS=y
+CONFIG_DRM_VIRTIO_GPU=y
 # CONFIG_DRM_FBDEV_EMULATION is not set
 # Input: /dev/input/event*
 CONFIG_INPUT_EVDEV=y
-# The QEMU tablet, an absolute pointer.
+# QEMU's touch screen, and its tablet, an absolute pointer for mice.
 CONFIG_VIRTIO_INPUT=y
 # The serial port on which the system tells the host how the boot went.
 CONFIG_VIRTIO_CONSOLE=y

@@ -145,7 +145,7 @@ impl Manager {
                     })
                 })
                 .collect(),
-            pointer: self.pointer,
+            pointer: self.pointer.filter(|_| !self.touching),
         }
     }
 }

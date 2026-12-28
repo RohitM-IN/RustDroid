@@ -171,11 +171,11 @@ impl Picture {
         })
     }
 
-    /// Draws it in `area` at `zoom` times the size that fits, moved by `pan` from the middle.
+    /// Draws it in `area` at `zoom` percent of the size that fits, moved by `pan` from the middle.
     pub fn draw_zoomed(&self, canvas: &mut Canvas, area: Rect, zoom: u32, pan: (i32, i32)) {
         let fits = (f64::from(area.width) / f64::from(self.width))
             .min(f64::from(area.height) / f64::from(self.height));
-        let scale = fits * f64::from(zoom.max(1));
+        let scale = fits * f64::from(zoom.max(1)) / 100.0;
         let origin = |room: u32, length: u32, pan: i32| {
             (f64::from(room) - f64::from(length) * scale) / 2.0 + f64::from(pan)
         };

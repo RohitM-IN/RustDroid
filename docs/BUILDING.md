@@ -25,6 +25,7 @@ Prefix each with `docker compose run --rm dev`.
 | `scripts/rom.sh` | Packs the built system into a signed `dist/rustdroid.rdrom` ([rd-rom](../crates/rd-rom/README.md)) |
 | `scripts/rdvm.sh` | Flashes and boots virtual devices with two slots ([rd-vm](../crates/rd-vm/README.md)) |
 | `scripts/flash-test.sh` | Flashes good and broken systems and checks what the device falls back to |
+| `scripts/test-qemu.sh touch` | Pinches a picture in Files on the simulated touch screen |
 | `scripts/test-qemu.sh audio` | Plays a tone inside the system and checks the recording of the sound card |
 | `scripts/test-qemu.sh music` | Uses the Music application on screen |
 | `scripts/app.sh DIR [run]` | Builds and packs an application, and boots with it ([PACKAGES.md](PACKAGES.md#writing-one)) |
@@ -75,7 +76,9 @@ it, QEMU emulates the processor and the system is about ten times slower.
 docker compose run --rm -e RD_VNC=1 --publish 127.0.0.1:5999:5900 dev scripts/qemu.sh
 ```
 
-Then point a VNC viewer at `localhost:5999`. The home screen offers Settings and Sketch, with a Home bar along the bottom. There is no password, so keep the port bound to
+Then point a VNC viewer at `localhost:5999`. A mouse reaches the system as a pointer: VNC and
+QEMU's window carry one, so two-finger gestures can only be tried through QMP, as the touch test
+does. The home screen offers Settings and Sketch, with a Home bar along the bottom. There is no password, so keep the port bound to
 `127.0.0.1`.
 
 ## Build time

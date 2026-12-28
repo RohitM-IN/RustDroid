@@ -320,6 +320,16 @@ impl App for Files {
         }
     }
 
+    fn pinches(&self) -> bool {
+        self.dialog.is_none() && self.job.is_none() && matches!(self.open, Some(Opened::Picture(_)))
+    }
+
+    fn pinch(&mut self, scale: f32, x: i32, y: i32) {
+        if let Some(Opened::Picture(viewer)) = &mut self.open {
+            viewer.pinch(scale, (x, y));
+        }
+    }
+
     fn swiped(&mut self, dx: i32, dy: i32) {
         if let Some(Opened::Picture(viewer)) = &mut self.open
             && dx.abs() > 120

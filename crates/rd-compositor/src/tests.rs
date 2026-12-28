@@ -3,6 +3,7 @@
 use super::*;
 use rd_hal::InputEvent;
 use rd_interfaces::ids;
+use rd_interfaces::window::Phase;
 
 const A: Owner = Owner {
     pid: 1,
@@ -336,4 +337,52 @@ fn a_swipe_in_from_a_side_goes_back_and_a_tap_there_is_still_a_tap() {
     let tapped = drain(&mut m, A);
     assert_eq!(presses(&tapped), 2);
     assert!(!tapped.contains(&Event::Back { surface: id }));
+}
+
+fn touch(manager: &mut Manager, finger: u8, x: u32, phase: Phase) {
+    let x = (x * u32::from(u16::MAX) / 99) as u16;
+    manager.input(InputEvent::Touch {
+        finger,
+        x,
+        y: 0,
+        phase,
+    });
+}
+
+#[test]
+fn a_second_finger_belongs_to_the_window_of_the_first() {
+    let mut m = Manager::new(100, 100, 0);
+    let a = window(&mut m, A, 0);
+    let _b = window(&mut m, B, 60);
+    touch(&mut m, 0, 10, Phase::Down);
+    drain(&mut m, A);
+    touch(&mut m, 1, 80, Phase::Down);
+    // The first lifts before the second.
+    touch(&mut m, 0, 10, Phase::Up);
+    touch(&mut m, 1, 70, Phase::Move);
+    touch(&mut m, 1, 70, Phase::Up);
+    let finger = |x, phase| Event::Finger {
+        surface: a,
+        finger: 1,
+        x,
+        y: 0,
+        phase,
+    };
+    let release = Event::Button {
+        surface: a,
+        x: 10,
+        y: 0,
+        pressed: false,
+    };
+    assert_eq!(
+        drain(&mut m, A),
+        [
+            finger(80, Phase::Down),
+            release,
+            finger(70, Phase::Move),
+            finger(70, Phase::Up)
+        ]
+    );
+    assert!(drain(&mut m, B).is_empty());
+    assert_eq!(m.frame().pointer, None);
 }

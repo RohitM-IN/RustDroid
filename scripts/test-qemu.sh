@@ -13,8 +13,9 @@ case $MODE in
     persist)  DURATION=90;  ARGS=(--test persist); EXPECTED=0 ;;
     sdk)      DURATION=300; ARGS=(); EXPECTED=0 ;;
     music)    DURATION=150; ARGS=(); EXPECTED=0 ;;
+    touch)    DURATION=150; ARGS=(); EXPECTED=0 ;;
     audio)    DURATION=90;  ARGS=(--test audio); EXPECTED=0 ;;
-    *) echo "usage: $0 [restart|shutdown|persist|hardware|sdk|audio|music|soak]"; exit 2 ;;
+    *) echo "usage: $0 [restart|shutdown|persist|hardware|sdk|audio|music|touch|soak]"; exit 2 ;;
 esac
 LOG="dist/qemu-$MODE.log"
 export RD_CONTROL="dist/qemu-$MODE.control"
@@ -48,9 +49,22 @@ fail() { echo "[FAIL] $1"; tail -n 60 "$LOG"; exit 1; }
 count() { grep -Fc -- "$1" "$LOG" || true; }
 starts() { count "[SUPERVISOR] Started $1 "; }
 
+# A card holding only a blue picture with a red square in its middle.
+if [[ $MODE == touch ]]; then
+    export RD_SD_FILES=dist/test-card-touch
+    mkdir -p "$RD_SD_FILES"
+    python3 -c 'import struct, sys, zlib
+chunk = lambda kind, data: struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+pixel = lambda x, y: b"\xff\0\0" if 50 <= x < 150 and 50 <= y < 150 else b"\0\0\xff"
+rows = b"".join(b"\0" + b"".join(pixel(x, y) for x in range(200)) for y in range(200))
+open(sys.argv[1], "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 200, 200, 8, 2, 0, 0, 0))
+    + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+' "$RD_SD_FILES/picture.png"
+fi
+
 echo "[TEST] $MODE: running QEMU for up to ${DURATION}s"
 STATUS=0
-if [[ $MODE == hardware || $MODE == sdk || $MODE == music ]]; then
+if [[ $MODE == hardware || $MODE == sdk || $MODE == music || $MODE == touch ]]; then
     export RD_QMP="unix:/tmp/rd-qmp,server,nowait"
     rm -f "$LOG"
     BOOT=(scripts/qemu.sh)
@@ -86,7 +100,7 @@ fi
 (($(count "uid 901)") >= 1)) || fail "services not unprivileged"
 
 # These run long enough for the boot to be judged; the others power off first.
-if [[ $MODE == restart || $MODE == hardware || $MODE == sdk || $MODE == music || $MODE == soak ]]; then
+if [[ $MODE == restart || $MODE == hardware || $MODE == sdk || $MODE == music || $MODE == touch || $MODE == soak ]]; then
     (($(count "[BOOT] Successful") == 1)) || fail "the boot did not succeed"
     grep -Fq '"event":"boot_success"' "$RD_CONTROL" || fail "the host was not told"
 fi

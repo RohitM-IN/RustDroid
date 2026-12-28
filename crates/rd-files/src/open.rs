@@ -36,12 +36,19 @@ impl Opened {
     }
 }
 
+/// The zoom at which a picture just fits, and the most it can be.
+const FITTED: u32 = 100;
+const CLOSEST: u32 = 800;
+/// The middle of where the picture is drawn.
+const MIDDLE: (i32, i32) = (360, 696);
+
 /// The pictures of a list, one at a time.
 #[derive(Clone, PartialEq)]
 pub struct Viewer {
     pictures: Rc<Vec<PathBuf>>,
     pub at: usize,
     pub picture: Option<Same<Picture>>,
+    /// Percent of the size that fits.
     pub zoom: u32,
     /// How far the picture is moved from the middle.
     pub moved: (i32, i32),
@@ -54,7 +61,7 @@ impl Viewer {
             pictures: Rc::new(pictures),
             at,
             picture: None,
-            zoom: 1,
+            zoom: FITTED,
             moved: (0, 0),
         };
         viewer.load();
@@ -72,33 +79,51 @@ impl Viewer {
     fn load(&mut self) {
         let item = Item::at(self.path());
         self.picture = item.as_ref().and_then(picture).map(Same::new);
-        self.zoom = 1;
+        self.zoom = FITTED;
         self.moved = (0, 0);
     }
 
     /// Moves to the next picture, or the one before, unless zoomed in, when a swipe pans.
     pub fn swiped(&mut self, by: isize) {
         let to = self.at.checked_add_signed(by);
-        if let Some(to) = to.filter(|&to| to < self.pictures.len() && self.zoom == 1) {
+        if let Some(to) = to.filter(|&to| to < self.pictures.len() && self.zoom == FITTED) {
             self.at = to;
             self.load();
         }
     }
 
     pub fn zoom_by(&mut self, closer: bool) {
-        self.zoom = if closer {
-            (self.zoom * 2).min(8)
-        } else {
-            (self.zoom / 2).max(1)
+        let to = if closer { self.zoom * 2 } else { self.zoom / 2 };
+        self.zoom_to(to, MIDDLE);
+    }
+
+    /// Two fingers around `at` moved apart or together.
+    pub fn pinch(&mut self, scale: f32, at: (i32, i32)) {
+        self.zoom_to((self.zoom as f32 * scale).round() as u32, at);
+    }
+
+    /// Zooms so that what is at `at` stays there.
+    fn zoom_to(&mut self, zoom: u32, at: (i32, i32)) {
+        let zoom = zoom.clamp(FITTED, CLOSEST);
+        let grown = f64::from(zoom) / f64::from(self.zoom);
+        let follow = |moved: i32, at: i32, middle: i32| {
+            let from = f64::from(at - middle);
+            (from + (f64::from(moved) - from) * grown).round() as i32
         };
-        if self.zoom == 1 {
+        self.moved = (
+            follow(self.moved.0, at.0, MIDDLE.0),
+            follow(self.moved.1, at.1, MIDDLE.1),
+        );
+        self.zoom = zoom;
+        if zoom == FITTED {
             self.moved = (0, 0);
         }
+        self.pan(0, 0);
     }
 
     pub fn pan(&mut self, dx: i32, dy: i32) {
-        if self.zoom > 1 {
-            let most = 360 * self.zoom as i32;
+        if self.zoom > FITTED {
+            let most = 360 * self.zoom as i32 / FITTED as i32;
             self.moved.0 = (self.moved.0 + dx).clamp(-most, most);
             self.moved.1 = (self.moved.1 + dy).clamp(-most, most);
         }

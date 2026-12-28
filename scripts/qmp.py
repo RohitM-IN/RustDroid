@@ -59,6 +59,20 @@ def move(x, y):
             events=[{"type": "abs", "data": {"axis": a, "value": v}} for a, v in axes])
 
 
+def fingers(phase, at):
+    """Puts down, moves or lifts fingers on the touch screen: `at` maps each slot to pixels."""
+    events = []
+    for slot, position in at.items():
+        event = {"type": phase, "slot": slot, "tracking-id": -1 if phase == "end" else slot + 1,
+                 "axis": "x", "value": 0}
+        events.append({"type": "mtt", "data": event})
+        if phase != "end":
+            for axis, value, size in zip("xy", position, (width, height)):
+                data = dict(event, type="data", axis=axis, value=round(value * 32767 / (size - 1)))
+                events.append({"type": "mtt", "data": data})
+    command("input-send-event", events=events)
+
+
 def connect(log_path, qmp_path):
     """Waits for the launcher, then takes control of the machine."""
     global log, stream, width, height

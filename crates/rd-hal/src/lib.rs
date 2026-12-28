@@ -2,7 +2,7 @@
 
 use rd_interfaces::network::Interface;
 use rd_interfaces::storage::Volume;
-use rd_interfaces::window::Placement;
+use rd_interfaces::window::{Phase, Placement};
 use std::io;
 use std::sync::Arc;
 
@@ -55,6 +55,14 @@ pub enum InputEvent {
     Key { code: u16, value: i32 },
     /// An absolute pointer, scaled to the full `u16` range in each direction.
     Pointer { x: u16, y: u16 },
+    /// A finger on a touch screen, scaled like a pointer. `finger` tells fingers that are down
+    /// at once apart.
+    Touch {
+        finger: u8,
+        x: u16,
+        y: u16,
+        phase: Phase,
+    },
 }
 
 pub trait InputSource: Send {

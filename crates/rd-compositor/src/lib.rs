@@ -1,7 +1,7 @@
 //! Window management: surfaces, stacking, focus and input routing. No I/O, so it can be tested.
 
 use rd_interfaces::window::{Event, Placement};
-use std::collections::{HashMap, VecDeque};
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::sync::Arc;
 
 /// `BTN_LEFT`; a finger on a touch screen will report the same way.
@@ -52,6 +52,12 @@ pub struct Manager {
     /// The surface that was pressed keeps the pointer until release.
     grab: Option<u32>,
     pointer: Option<(u16, u16)>,
+    /// The position is a finger's, so no pointer is drawn.
+    touching: bool,
+    /// The fingers that are down, and the surface each began on.
+    fingers: BTreeMap<u8, Option<u32>>,
+    /// The finger that acts as the pointer: the one that came down first.
+    primary: Option<u8>,
     /// Whether swiping in from a side goes back.
     back_gesture: bool,
     /// Where a finger landed at a side, while its press is kept back.
@@ -79,6 +85,9 @@ impl Manager {
             focus: None,
             grab: None,
             pointer: None,
+            touching: false,
+            fingers: BTreeMap::new(),
+            primary: None,
             back_gesture: false,
             edge: None,
             events: HashMap::new(),

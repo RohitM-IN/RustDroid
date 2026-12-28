@@ -3,7 +3,7 @@
 use crate::{Access, App, HEIGHT, KEYBOARD, Permission, Screen, Storage, System, WIDTH};
 use rd_common::{OS_NAME, OS_VERSION};
 use rd_interfaces::permissions::{NETWORK_STATE, Request, STORAGE_INFO, State, Status};
-use rd_interfaces::window::{Event, Placement};
+use rd_interfaces::window::{Event, Phase, Placement};
 use rd_interfaces::{apps, network, permissions, storage};
 use rd_service::{Error, connect};
 use rd_ui::keyboard::{self, Keyboard};
@@ -160,6 +160,23 @@ struct Finger {
     resting: Option<Instant>,
 }
 
+/// A further finger on the screen.
+#[derive(Clone, Copy)]
+struct Second {
+    id: u8,
+    from: (i32, i32),
+    at: (i32, i32),
+    /// The two are moving a picture, rather than tapping each for itself.
+    pinching: bool,
+}
+
+/// How far apart two fingers are, and the point half way between them.
+fn spread(a: (i32, i32), b: (i32, i32)) -> (f32, (i32, i32)) {
+    let apart = ((a.0 - b.0) as f32).hypot((a.1 - b.1) as f32);
+    // Fingers nearly on top of each other would make any movement a huge zoom.
+    (apart.max(48.0), ((a.0 + b.0) / 2, (a.1 + b.1) / 2))
+}
+
 /// One application on screen: its window, and what the user is doing to it.
 struct Session<'a, A: App> {
     app: &'a mut A,
@@ -171,6 +188,9 @@ struct Session<'a, A: App> {
     visible: bool,
     keys: Keyboard,
     finger: Option<Finger>,
+    /// Where the first finger is, for a gesture with a second.
+    first: (i32, i32),
+    second: Option<Second>,
     /// The application has taken hold of the finger, as for a slider.
     grabbed: bool,
     updated: Instant,
@@ -230,8 +250,26 @@ impl<A: App> Session<'_, A> {
                 y,
                 pressed: true,
                 ..
-            } => return self.landed(x, y),
-            Event::Motion { x, y, .. } => self.moved(x, y),
+            } => {
+                self.first = (x, y);
+                return self.landed(x, y);
+            }
+            Event::Motion { x, y, .. } => {
+                if let Some(second) = self.second.filter(|s| s.pinching) {
+                    self.pinched((x, y), second.at);
+                    self.first = (x, y);
+                } else {
+                    self.first = (x, y);
+                    self.moved(x, y);
+                }
+            }
+            Event::Finger {
+                finger,
+                x,
+                y,
+                phase,
+                ..
+            } => return self.other(finger, (x, y), phase),
             Event::Button {
                 x,
                 y,
@@ -239,6 +277,70 @@ impl<A: App> Session<'_, A> {
                 ..
             } => return self.lifted(x, y),
             _ => {}
+        }
+        false
+    }
+
+    /// The two fingers are now here.
+    fn pinched(&mut self, first: (i32, i32), second: (i32, i32)) {
+        let Some(before) = self.second else { return };
+        let (was, from) = spread(self.first, before.at);
+        let (now, to) = spread(first, second);
+        self.app.pinch(now / was, to.0, to.1);
+        self.app.drag_across(to.0 - from.0);
+        self.app.drag(to.1 - from.1);
+    }
+
+    /// A finger other than the first. It types on the keyboard, pinches where the application
+    /// takes that, and otherwise taps. `true` if the picture changed.
+    fn other(&mut self, id: u8, at: (i32, i32), phase: Phase) -> bool {
+        let ours = self.second.filter(|s| s.id == id);
+        match phase {
+            Phase::Down if self.second.is_none() => {
+                let on_keyboard = self.app.keyboard() && at.1 >= KEYBOARD as i32;
+                let pinching = !on_keyboard && self.app.pinches();
+                if on_keyboard {
+                    // Typing with two thumbs: the next key comes down before the last is up.
+                    self.keys.release();
+                    self.landed(at.0, at.1);
+                } else if pinching {
+                    // What the first finger was doing is over.
+                    if std::mem::take(&mut self.grabbed) {
+                        self.app
+                            .release(self.first.0, self.first.1, &mut self.device);
+                    }
+                    self.finger = None;
+                }
+                self.second = Some(Second {
+                    id,
+                    from: at,
+                    at,
+                    pinching,
+                });
+                return true;
+            }
+            Phase::Move => {
+                if let Some(second) = ours {
+                    if second.pinching {
+                        self.pinched(self.first, at);
+                    }
+                    self.second = Some(Second { at, ..second });
+                }
+            }
+            Phase::Up => {
+                if let Some(second) = ours {
+                    self.second = None;
+                    let (dx, dy) = (at.0 - second.from.0, at.1 - second.from.1);
+                    let still = dx.abs() <= SLOP && dy.abs() <= SLOP;
+                    if self.app.keyboard() && second.from.1 >= KEYBOARD as i32 {
+                        self.keys.release();
+                        return true;
+                    } else if !second.pinching && still {
+                        self.app.tap(at.0, at.1, &mut self.device);
+                    }
+                }
+            }
+            Phase::Down => {}
         }
         false
     }
@@ -364,6 +466,8 @@ fn session(app: &mut impl App, fonts: &Fonts) -> Result<Infallible, Error> {
         visible: true,
         keys: Keyboard::default(),
         finger: None,
+        first: (0, 0),
+        second: None,
         grabbed: false,
         updated: Instant::now(),
     }

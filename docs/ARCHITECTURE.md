@@ -103,12 +103,16 @@ do not use them, except that `rd-probe` runs BusyBox `poweroff` in the shutdown 
 | Trait | Linux implementation | Limits |
 |---|---|---|
 | `DisplayHal` | DRM/KMS, two buffers with page flips | One screen at its preferred mode; software drawing; the whole screen is redrawn for each change |
-| `InputHal` | `/dev/input/event*` through `evdev` | Keys, buttons and absolute pointers; no multi-touch or relative mice; devices are found at start |
+| `InputHal` | `/dev/input/event*` through `evdev` | Keys, buttons, absolute pointers and multi-touch screens (ten fingers); no relative mice; devices are found at start |
 | `StorageHal` | `statvfs` | Space only |
 | `NetworkHal` | `/sys/class/net` | Read only; nothing is configured |
 
 Only the compositor reaches the screen and input devices. It gives each event to one window: the
 one pressed, or for keys the focused one.
+
+**Fingers:** the first finger down acts as the pointer, and no pointer is drawn for it. Further
+fingers go to the window it pressed. Applications built on `rd-sdk` can type with two thumbs, and
+ask for pinches; the launcher and Settings follow the first finger alone.
 
 **Gestures:** swiping up on the Home bar goes home. Swiping in from either side sends the window
 under the finger `Back`; the compositor holds a press at a side until it knows which it is.

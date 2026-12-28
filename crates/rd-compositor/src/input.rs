@@ -2,7 +2,7 @@
 
 use crate::{BACK_AFTER, BACKLOG, BUTTON, EDGE, FIRST_BUTTON, Manager, Owner, QUEUE, Surface};
 use rd_hal::{InputEvent, POINTER_SIZE};
-use rd_interfaces::window::{Event, Placement};
+use rd_interfaces::window::{Event, Phase, Placement};
 
 impl Manager {
     pub(crate) fn send(&mut self, id: u32, event: Event) {
@@ -185,12 +185,80 @@ impl Manager {
         self.send(id, event);
     }
 
+    /// The first finger down is the pointer. Others go to the surface it pressed, so that two
+    /// fingers are always one window's gesture.
+    fn touch(&mut self, finger: u8, (x, y): (u16, u16), phase: Phase) {
+        if phase == Phase::Down && self.fingers.is_empty() {
+            self.damage_pointer();
+            (self.pointer, self.touching) = (Some((x, y)), true);
+            self.primary = Some(finger);
+            self.button(true);
+            self.fingers.insert(finger, self.grab);
+            return;
+        }
+        if self.primary == Some(finger) {
+            self.pointer = Some((x, y));
+            match phase {
+                Phase::Move => self.drag(),
+                Phase::Up => {
+                    self.button(false);
+                    self.primary = None;
+                    self.fingers.remove(&finger);
+                }
+                Phase::Down => {}
+            }
+            return;
+        }
+        let target = match phase {
+            Phase::Down => {
+                // Two fingers are not a swipe from the side.
+                self.give_up_edge();
+                self.edge = None;
+                let under = self.fingers.values().flatten().next().copied();
+                self.fingers.insert(finger, under);
+                under
+            }
+            Phase::Move => self.fingers.get(&finger).copied().flatten(),
+            Phase::Up => self.fingers.remove(&finger).flatten(),
+        };
+        let Some(surface) = target else { return };
+        let Some(s) = self.surfaces.iter().find(|s| s.id == surface) else {
+            return;
+        };
+        let max = u64::from(u16::MAX);
+        let pixel = |position: u16, size: u32| {
+            ((u64::from(position) * u64::from(size - 1) + max / 2) / max) as i32
+        };
+        let event = Event::Finger {
+            surface,
+            finger,
+            x: pixel(x, self.screen.0) - s.at.x as i32,
+            y: pixel(y, self.screen.1) - s.at.y as i32,
+            phase,
+        };
+        let queue = self.events.entry(s.owner).or_default();
+        let stale = |e: &Event| matches!(e, Event::Finger { finger: f, phase: Phase::Move, .. } if *f == finger);
+        if phase == Phase::Move && queue.len() >= BACKLOG && queue.back().is_some_and(stale) {
+            queue.pop_back();
+        }
+        self.send(surface, event);
+    }
+
     /// Routes input. Returns whether the screen changed.
     pub fn input(&mut self, event: InputEvent) -> bool {
         match event {
+            InputEvent::Touch {
+                finger,
+                x,
+                y,
+                phase,
+            } => {
+                self.touch(finger, (x, y), phase);
+                true
+            }
             InputEvent::Pointer { x, y } => {
                 self.damage_pointer();
-                self.pointer = Some((x, y));
+                (self.pointer, self.touching) = (Some((x, y)), false);
                 self.damage_pointer();
                 self.drag();
                 true

@@ -29,6 +29,14 @@ impl Placement {
     }
 }
 
+/// What a finger on a touch screen just did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Phase {
+    Down,
+    Move,
+    Up,
+}
+
 /// Input reaches only the surface it is meant for. Variant order is part of the wire format.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Event {
@@ -68,12 +76,21 @@ pub enum Event {
     Back {
         surface: u32,
     },
+    /// A further finger on a touch screen, while or after another was down. The first is
+    /// reported as `Button` and `Motion`.
+    Finger {
+        surface: u32,
+        finger: u8,
+        x: i32,
+        y: i32,
+        phase: Phase,
+    },
 }
 
 /// The bottom of the screen belongs to the system bar, which covers whatever is there.
 pub const BAR_HEIGHT: u32 = 72;
 
-methods!("rustdroid.window" version 7 {
+methods!("rustdroid.window" version 8 {
     // Screen width and height.
     Info = 0 (()) -> (u32, u32);
     Create = 1 (Placement) -> u32;

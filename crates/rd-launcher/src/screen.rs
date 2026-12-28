@@ -294,7 +294,8 @@ impl Screen {
                 }
             }
             Event::Restyle { .. } => self.art.update(&self.fonts, read()?),
-            Event::Focus { .. } | Event::Key { .. } => {}
+            // The home screen is used with one finger.
+            Event::Focus { .. } | Event::Key { .. } | Event::Finger { .. } => {}
         }
         Ok(())
     }

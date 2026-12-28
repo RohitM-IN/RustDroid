@@ -82,6 +82,15 @@ pub trait App: Clone + PartialEq {
     /// A drag ended, having moved this far from where it began.
     fn swiped(&mut self, _dx: i32, _dy: i32) {}
 
+    /// Whether two fingers zoom what is now shown. Without this each finger taps for itself.
+    fn pinches(&self) -> bool {
+        false
+    }
+
+    /// Two fingers moved apart or together: their distance is `scale` times what it was, and
+    /// `x`, `y` is now half way between them. Moving both also drags.
+    fn pinch(&mut self, _scale: f32, _x: i32, _y: i32) {}
+
     /// Whether the keyboard is showing. It covers the screen from [`KEYBOARD`] down, and what is
     /// typed on it is given to [`App::typed`].
     fn keyboard(&self) -> bool {
