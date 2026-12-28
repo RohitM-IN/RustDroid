@@ -9,7 +9,7 @@ The Settings application: the shell around the section crates. A section is load
 | `src/about.rs` | About phone |
 | `src/search.rs` | Finding a setting by name |
 | `src/scroll.rs` | Momentum after a flick |
-| `src/view/` | How pages look: layout, rows, icons, keyboard and colours |
+| `src/view/` | How pages look: layout, rows, icons and colours |
 | `src/main.rs` | The program's entry |
 | `src/screen.rs` | The window and moving between pages |
 | `src/input.rs` | Taps, drags, flicks and keys |

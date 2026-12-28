@@ -5,13 +5,10 @@ use rd_interfaces::{apps, config};
 use rd_service::Error;
 use rd_settings::search::Index;
 use rd_settings::sections::{self, ROOT};
-use rd_settings::view::{
-    BACK, Block, Drawn, Frame, HEIGHT, KEYBOARD, Keyboard, Placed, Typed, block_at, layout,
-};
+use rd_settings::view::{BACK, Block, Drawn, Frame, HEIGHT, Placed, Typed, block_at, layout};
 use rd_settings_kit::{Action, Outcome, Panel};
 use rd_ui::theme::Theme;
 use rd_ui::{Canvas, Fonts, SCREEN, Window};
-use std::time::Instant;
 
 /// What is showing: a page of a section, or the search page.
 enum Page {
@@ -54,7 +51,6 @@ pub struct Screen {
     placed: Vec<Placed>,
     title: String,
     query: String,
-    keyboard: Keyboard,
     /// How far down the list is.
     pub scroll: u32,
     /// The block lit up under a finger.
@@ -73,7 +69,6 @@ macro_rules! frame {
             title: &$screen.title,
             back: $screen.path.len() > 1,
             query: searching.then_some($screen.query.as_str()),
-            keyboard: &$screen.keyboard,
         }
     }};
 }
@@ -95,7 +90,6 @@ impl Screen {
             placed: Vec::new(),
             title: String::new(),
             query: String::new(),
-            keyboard: Keyboard::default(),
             scroll: 0,
             pressed: None,
         };
@@ -143,7 +137,9 @@ impl Screen {
         let theme = self.theme;
         let frame = frame!(self);
         frame.draw(&mut self.canvas, &self.fonts, theme, &mut self.drawn);
-        self.window.show(&self.canvas)
+        self.window.show(&self.canvas)?;
+        let searching = self.searching();
+        self.window.typing(searching)
     }
 
     pub fn scroll_to(&mut self, to: u32) -> Result<(), Error> {
@@ -168,7 +164,6 @@ impl Screen {
 
     fn search(&mut self) -> Result<(), Error> {
         self.query.clear();
-        self.keyboard = Keyboard::default();
         self.push(Page::Search(Index::build(ROOT, sections::open)))
     }
 
@@ -209,7 +204,6 @@ impl Screen {
         self.path.clear();
         self.path.push((open(ROOT)?, 0));
         self.query.clear();
-        self.keyboard = Keyboard::default();
         self.scroll = 0;
         self.arrange()
     }
@@ -239,40 +233,6 @@ impl Screen {
         let results = self.placed.len();
         println!("[SETTINGS] search: {} ({results})", self.query);
         Ok(())
-    }
-
-    /// A finger landed. True if it is on the keyboard, which then has it until it lifts.
-    pub fn press_key(&mut self, x: i32, y: i32) -> Result<bool, Error> {
-        if !self.searching() || y < KEYBOARD as i32 {
-            return Ok(false);
-        }
-        if let Some(typed) = self.keyboard.press(KEYBOARD, x, y, Instant::now()) {
-            self.key(typed)?;
-        }
-        self.show()?;
-        Ok(true)
-    }
-
-    /// A finger lifted. True if it was the keyboard's.
-    pub fn release_key(&mut self) -> Result<bool, Error> {
-        if !self.keyboard.touched() {
-            return Ok(false);
-        }
-        self.keyboard.release();
-        self.show()?;
-        Ok(true)
-    }
-
-    /// Whether a key is being held, to type again.
-    pub fn repeating(&self) -> bool {
-        self.keyboard.repeating()
-    }
-
-    pub fn repeat(&mut self) -> Result<(), Error> {
-        match self.keyboard.repeat(Instant::now()) {
-            Some(typed) => self.key(typed),
-            None => Ok(()),
-        }
     }
 
     /// Does what choosing a row says.

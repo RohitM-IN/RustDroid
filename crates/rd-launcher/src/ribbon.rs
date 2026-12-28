@@ -24,8 +24,6 @@ pub struct Home {
 #[derive(Default, Clone, PartialEq)]
 pub struct Search {
     pub typing: bool,
-    /// Which keys the keyboard shows.
-    pub look: keyboard::Look,
     pub query: String,
 }
 
@@ -195,7 +193,7 @@ impl Art {
         }
     }
 
-    /// The drawer's panel, with its field and keyboard, and the grid that scrolls in it.
+    /// The drawer's panel, with its field, and the grid that scrolls in it.
     fn draw_drawer(&mut self, fonts: &Fonts) {
         let theme = self.home.theme;
         let height = SCREEN.1 - layout::DRAWER_TOP;
@@ -218,11 +216,6 @@ impl Art {
             30.0,
             colour,
         );
-        if self.searched.typing {
-            let top = height - rd_interfaces::window::BAR_HEIGHT - keyboard::HEIGHT;
-            let card = (theme.card, theme.card_alpha);
-            keyboard::draw(&mut panel, fonts, top, self.searched.look, card, theme);
-        }
         self.drawer = panel;
 
         let found = listed(&self.home.apps, query);

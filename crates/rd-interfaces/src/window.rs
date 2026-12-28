@@ -37,6 +37,14 @@ pub enum Phase {
     Up,
 }
 
+/// What the on-screen keyboard types.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Typed {
+    Char(char),
+    Delete,
+    Enter,
+}
+
 /// Input reaches only the surface it is meant for. Variant order is part of the wire format.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Event {
@@ -85,6 +93,11 @@ pub enum Event {
         y: i32,
         phase: Phase,
     },
+    /// A key of the on-screen keyboard, for the surface that asked for it.
+    Typed {
+        surface: u32,
+        typed: Typed,
+    },
 }
 
 /// The status bar lies over the top of whatever is on screen; nothing to be read or tapped may
@@ -94,7 +107,14 @@ pub const STATUS_HEIGHT: u32 = 44;
 /// The bottom of the screen belongs to the system bar, which covers whatever is there.
 pub const BAR_HEIGHT: u32 = 72;
 
-methods!("rustdroid.window" version 9 {
+/// The on-screen keyboard lies just above the system bar and is this tall.
+pub const KEYBOARD_HEIGHT: u32 = 400;
+
+/// The keyboard's surface reaches this far above its keys, to show the one under a finger. It
+/// is seen through there, and what is pressed there goes to what is beneath.
+pub const KEYBOARD_HEADROOM: u32 = 96;
+
+methods!("rustdroid.window" version 10 {
     // Screen width and height.
     Info = 0 (()) -> (u32, u32);
     Create = 1 (Placement) -> u32;
@@ -114,4 +134,8 @@ methods!("rustdroid.window" version 9 {
     Ready = 8 (()) -> bool;
     // Draws a surface this many pixels below its place. Only a system program may.
     Shift = 9 ((u32, i32)) -> ();
+    // Asks for the keyboard to type into a surface of the caller's, or lets it go.
+    Typing = 10 ((u32, bool)) -> ();
+    // Types into the surface that asked. Only the keyboard may.
+    Type = 11 (Typed) -> ();
 });

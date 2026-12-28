@@ -1,7 +1,7 @@
 //! Window management: surfaces, stacking, focus and input routing. No I/O, so it can be tested.
 
 use rd_interfaces::window::{Event, Placement};
-use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::sync::Arc;
 
 /// `BTN_LEFT`; a finger on a touch screen will report the same way.
@@ -25,6 +25,7 @@ mod input;
 mod motion;
 mod stacking;
 mod surfaces;
+mod typing;
 
 /// The process that created a surface, as the kernel reports it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -70,6 +71,12 @@ pub struct Manager {
     bar: Option<u32>,
     /// Surfaces of this user cover everything, the bar too, and take the keyboard.
     lock: Option<u32>,
+    /// Surfaces of this user are the on-screen keyboard, shown while one is asked for.
+    keyboard: Option<u32>,
+    /// The surfaces that have asked for the keyboard.
+    wanting: BTreeSet<u32>,
+    /// Whether the keyboard is on screen.
+    keyboard_up: bool,
     /// Surfaces of this user stay above every application.
     dialog: Option<u32>,
     /// Whether applications are shown only while in the foreground.
@@ -101,6 +108,9 @@ impl Manager {
             events: HashMap::new(),
             bar: None,
             lock: None,
+            keyboard: None,
+            wanting: BTreeSet::new(),
+            keyboard_up: false,
             dialog: None,
             managed: false,
             foreground: None,
@@ -136,6 +146,12 @@ impl Manager {
     /// Keeps the surfaces of the lock screen's user above everything.
     pub fn with_lock(mut self, uid: u32) -> Self {
         self.lock = Some(uid);
+        self
+    }
+
+    /// Shows the surfaces of the keyboard's user while a surface asks to be typed into.
+    pub fn with_keyboard(mut self, uid: u32) -> Self {
+        self.keyboard = Some(uid);
         self
     }
 

@@ -124,7 +124,9 @@ impl Manager {
         let exists = |id: &u32| self.surfaces.iter().any(|s| s.id == *id);
         self.focus = self.focus.filter(exists);
         self.grab = self.grab.filter(exists);
-        self.surfaces.len() != before
+        self.wanting.retain(exists);
+        let keys = self.update_keyboard();
+        keys || self.surfaces.len() != before
     }
 
     /// Forgets clients that have exited. Returns whether the screen changed.
@@ -162,9 +164,9 @@ impl Manager {
                         width: s.at.width,
                         height: s.at.height,
                         pixels: Arc::clone(pixels),
-                        // Only the system's dialog may be seen through: an application
+                        // Only the system's dialog and keyboard may be seen through: an application
                         // could otherwise pass its own picture off as part of another.
-                        blend: Some(s.owner.uid) == self.dialog,
+                        blend: [self.dialog, self.keyboard].contains(&Some(s.owner.uid)),
                     })
                 })
                 .collect(),

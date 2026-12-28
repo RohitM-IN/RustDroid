@@ -4,6 +4,7 @@ use super::*;
 use rd_hal::InputEvent;
 use rd_interfaces::ids;
 use rd_interfaces::window::Phase;
+use rd_interfaces::window::Typed;
 
 const A: Owner = Owner {
     pid: 1,
@@ -417,4 +418,27 @@ fn the_lock_screen_covers_the_bar_and_takes_the_keyboard() {
     window(&mut m, system(ids::BAR), 0);
     assert_eq!(m.surface_at(0, 0), Some(covering));
     assert_eq!(m.focus, Some(covering));
+}
+
+#[test]
+fn the_keyboard_is_up_while_asked_for_and_leaves_the_focus_alone() {
+    let keys = Owner {
+        pid: 9,
+        uid: ids::KEYBOARD,
+    };
+    let mut m = Manager::new(100, 200, 0).with_keyboard(ids::KEYBOARD);
+    let a = window(&mut m, A, 0);
+    let board = window(&mut m, keys, 0);
+    assert_eq!(m.frame().layers.len(), 1);
+    assert!(m.typing(B, a, true).is_err());
+    m.typing(A, a, true).unwrap();
+    assert_eq!(m.frame().layers.len(), 2);
+    drain(&mut m, A);
+    assert!(m.type_key(A, Typed::Enter).is_err());
+    m.type_key(keys, Typed::Enter).unwrap();
+    let typed = Typed::Enter;
+    assert_eq!(drain(&mut m, A), [Event::Typed { surface: a, typed }]);
+    m.typing(A, a, false).unwrap();
+    assert_eq!(m.frame().layers.len(), 1);
+    assert_ne!(m.focus, Some(board));
 }

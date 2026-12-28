@@ -4,13 +4,12 @@
 //!
 //! - `layout`: where the blocks go.
 //! - `blocks`: what each block looks like.
-//! - `icons`, `keyboard`, `colours`: parts of that.
+//! - `icons`, `colours`: parts of that.
 //! - Here: the whole screen, put together from them.
 
 mod blocks;
 mod colours;
 mod icons;
-mod keyboard;
 mod layout;
 
 use blocks::draw_block;
@@ -18,11 +17,11 @@ use colours::Colours;
 use rd_interfaces::window::BAR_HEIGHT;
 use rd_ui::SCREEN;
 use rd_ui::theme::Theme;
-use rd_ui::{Canvas, Font, Fonts, Rect, keyboard as keys};
+use rd_ui::{Canvas, Font, Fonts, Rect};
 use std::collections::HashMap;
 
-pub use keyboard::{KEYBOARD, Keyboard, Typed};
 pub use layout::{Block, Placed, block_at, height, layout, visible};
+pub use rd_ui::keyboard::Typed;
 
 /// The window's height.
 pub const HEIGHT: u32 = SCREEN.1 - BAR_HEIGHT;
@@ -31,8 +30,8 @@ pub const BAR: u32 = 112;
 pub const BACK: Rect = Rect::new(24, 16, 80, 80);
 /// The search box in the bar of the search page.
 const FIELD: Rect = Rect::new(120, 16, 576, 80);
-/// Four rows of keys and the space under them.
-const KEYBOARD_HEIGHT: u32 = 4 * 96 + 16;
+/// Where the system's keyboard begins.
+const KEYBOARD: u32 = HEIGHT - rd_ui::keyboard::HEIGHT;
 /// Left and right of the list.
 const MARGIN: u32 = 24;
 const WIDTH: u32 = SCREEN.0 - 2 * MARGIN;
@@ -67,8 +66,6 @@ pub struct Frame<'a> {
     pub back: bool,
     /// What has been typed, on the search page.
     pub query: Option<&'a str>,
-    /// The keyboard of the search page.
-    pub keyboard: &'a Keyboard,
 }
 
 impl Frame<'_> {
@@ -124,10 +121,6 @@ impl Frame<'_> {
             };
             let text = fit(&fonts.regular, text, 32.0, FIELD.width - 64);
             canvas.text(&fonts.regular, &text, FIELD.x + 32, 38, 32.0, colour);
-            let card = (colours.card, 255);
-            let look = self.keyboard.look();
-            keys::draw(canvas, fonts, KEYBOARD, look, card, theme);
-            self.keyboard.draw_touched(canvas, fonts, theme);
         } else if self.scroll > 80 {
             // The large title has gone under the bar.
             let title = fit(&fonts.semibold, self.title, 34.0, 520);

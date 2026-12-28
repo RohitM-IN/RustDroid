@@ -21,7 +21,7 @@ mod linux {
     use rd_interfaces::manager::Lookup;
     use rd_interfaces::window::{
         Commit, Create, Destroy, Event, Info, NAME, NextEvents, Placement, Poll, Ready, Restyle,
-        SetForeground, Shift,
+        SetForeground, Shift, Type, Typing,
     };
     use rd_interfaces::{apps, config, ids, log, network, packages, permissions, storage};
     use rd_ipc_core::{CallError, Method, dispatch};
@@ -235,6 +235,7 @@ mod linux {
                     .with_home(ids::LAUNCHER)
                     .with_bar(ids::BAR)
                     .with_lock(ids::LOCK)
+                    .with_keyboard(ids::KEYBOARD)
                     .with_dialog(ids::DIALOG)
                     .with_back_gesture()
                     .with_apps()
@@ -318,6 +319,18 @@ mod linux {
                     let mut state = shared.lock();
                     state.manager.shift(owner, id, down)?;
                     state.dirty = true;
+                    shared.changed.notify_all();
+                    Ok(())
+                }),
+                Typing::ID => dispatch::<Typing>(request, |(id, on)| {
+                    let mut state = shared.lock();
+                    state.manager.typing(owner, id, on)?;
+                    state.dirty = true;
+                    shared.changed.notify_all();
+                    Ok(())
+                }),
+                Type::ID => dispatch::<Type>(request, |typed| {
+                    shared.lock().manager.type_key(owner, typed)?;
                     shared.changed.notify_all();
                     Ok(())
                 }),

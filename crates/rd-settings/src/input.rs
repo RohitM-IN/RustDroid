@@ -39,12 +39,7 @@ impl Touch {
     /// waiting.
     fn events(&mut self, screen: &mut Screen) -> Result<Vec<Event>, Error> {
         let Some((fling, at)) = &mut self.fling else {
-            if !screen.repeating() {
-                return screen.window.next_events();
-            }
-            std::thread::sleep(FRAME);
-            screen.repeat()?;
-            return screen.window.poll_events();
+            return screen.window.next_events();
         };
         std::thread::sleep(FRAME);
         let now = Instant::now();
@@ -61,9 +56,6 @@ impl Touch {
     fn landed(&mut self, screen: &mut Screen, x: i32, y: i32) -> Result<(), Error> {
         // Touching a moving list stops it, and chooses nothing.
         let stopped = self.fling.take().is_some();
-        if screen.press_key(x, y)? {
-            return Ok(());
-        }
         self.press = Some(Press {
             x,
             y,
@@ -100,9 +92,6 @@ impl Touch {
     }
 
     fn lifted(&mut self, screen: &mut Screen, x: i32, y: i32) -> Result<(), Error> {
-        if screen.release_key()? {
-            return Ok(());
-        }
         let Some(press) = self.press.take() else {
             return Ok(());
         };
@@ -168,9 +157,13 @@ fn handle(screen: &mut Screen, touch: &mut Touch, event: Event) -> Result<(), Er
                 screen.key(key)?;
             }
         }
+        Event::Typed { typed, .. } if screen.searching() => {
+            screen.key(typed)?;
+            screen.show()?;
+        }
         Event::Restyle { .. } => screen.refresh()?,
         Event::Back { .. } => screen.go_back()?,
-        Event::Focus { .. } | Event::Finger { .. } => {}
+        Event::Focus { .. } | Event::Finger { .. } | Event::Typed { .. } => {}
     }
     Ok(())
 }

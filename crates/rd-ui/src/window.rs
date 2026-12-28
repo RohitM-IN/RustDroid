@@ -4,7 +4,7 @@ use crate::{Canvas, changes};
 use rd_buffer::Buffer;
 use rd_interfaces::window;
 use rd_interfaces::window::{
-    Commit, Create, Destroy, Event, NAME, NextEvents, Placement, Poll, Shift,
+    Commit, Create, Destroy, Event, NAME, NextEvents, Placement, Poll, Shift, Type, Typed, Typing,
 };
 use rd_service::{Error, connect};
 use std::os::fd::AsFd;
@@ -18,6 +18,8 @@ pub struct Window {
     /// What the compositor has, to send only what differs.
     shown: Vec<u8>,
     events: rd_service::Client,
+    /// Whether the keyboard has been asked for.
+    typing: bool,
     commits: rd_service::Client,
 }
 
@@ -31,6 +33,7 @@ impl Window {
             size: (at.width, at.height),
             shown: Vec::new(),
             events,
+            typing: false,
             commits: connect(window::NAME)?,
         })
     }
@@ -43,6 +46,27 @@ impl Window {
     /// Draws it this far below its place, or above if negative. For the system's windows.
     pub fn shift(&mut self, down: i32) -> Result<(), Error> {
         Ok(self.commits.invoke::<Shift>(&(self.surface, down))?)
+    }
+
+    /// Asks for the keyboard, or lets it go. Its keys arrive as [`Event::Typed`]. Cheap to
+    /// call again with what is already so.
+    pub fn typing(&mut self, on: bool) -> Result<(), Error> {
+        if on != self.typing {
+            self.commits = connect(NAME)?;
+            self.commits.invoke::<Typing>(&(self.surface, on))?;
+            self.typing = on;
+        }
+        Ok(())
+    }
+
+    /// Types into whatever asked for the keyboard. For the keyboard itself.
+    pub fn type_key(&mut self, typed: Typed) -> Result<(), Error> {
+        // The compositor closes idle connections.
+        if self.commits.invoke::<Type>(&typed).is_err() {
+            self.commits = connect(NAME)?;
+            self.commits.invoke::<Type>(&typed)?;
+        }
+        Ok(())
     }
 
     /// Shows a canvas of the window's size. Only the areas that changed are copied.

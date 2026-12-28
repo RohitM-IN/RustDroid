@@ -778,6 +778,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "rd-keyboard"
+version = "0.5.0"
+dependencies = [
+ "rd-interfaces",
+ "rd-service",
+ "rd-ui",
+]
+
+[[package]]
 name = "rd-launcher"
 version = "0.5.0"
 dependencies = [

@@ -6,20 +6,24 @@ use rd_interfaces::window::Event;
 
 impl Manager {
     pub(crate) fn shown(&self, uid: u32) -> bool {
+        if Some(uid) == self.keyboard {
+            return self.keyboard_up;
+        }
         let application = uid >= ids::FIRST_APP || ids::SYSTEM_APPS.contains(&uid);
         !self.managed || !application || self.foreground == Some(uid)
     }
 
-    /// Home at the bottom, then others, the foreground application, the dialog, the bar and
-    /// the lock screen.
+    /// Home at the bottom, then others, the foreground application, the keyboard, the dialog,
+    /// the bar and the lock screen.
     pub(crate) fn restack(&mut self) {
         let (home, bar, dialog, foreground) = (self.home, self.bar, self.dialog, self.foreground);
-        let lock = self.lock;
+        let (lock, keyboard) = (self.lock, self.keyboard);
         self.surfaces.sort_by_key(|s| match Some(s.owner.uid) {
             uid if uid == home => 0,
-            uid if uid == lock => 5,
-            uid if uid == bar => 4,
-            uid if uid == dialog => 3,
+            uid if uid == lock => 6,
+            uid if uid == bar => 5,
+            uid if uid == dialog => 4,
+            uid if uid == keyboard => 3,
             uid if uid == foreground => 2,
             _ => 1,
         });
@@ -87,6 +91,7 @@ impl Manager {
                 self.send(surface, Event::Visible { surface, visible });
             }
         }
-        !changed.is_empty()
+        let keys = self.update_keyboard();
+        keys || !changed.is_empty()
     }
 }

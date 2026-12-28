@@ -20,7 +20,7 @@ const HELD: Duration = Duration::from_millis(450);
 const AGAIN: Duration = Duration::from_millis(60);
 
 /// How much room the keyboard takes.
-pub const HEIGHT: u32 = 4 * KEY_HEIGHT + 16;
+pub const HEIGHT: u32 = rd_interfaces::window::KEYBOARD_HEIGHT;
 
 /// A key on the keyboard.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -35,13 +35,7 @@ pub enum Key {
     Layer,
 }
 
-/// What the keyboard types.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Typed {
-    Char(char),
-    Delete,
-    Enter,
-}
+pub use rd_interfaces::window::Typed;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 enum Shift {
@@ -228,6 +222,14 @@ impl Keyboard {
         Some(Typed::Delete)
     }
 
+    /// Where the key under the finger is also shown, above it, if it types a character.
+    pub fn bubble(&self) -> Option<Rect> {
+        let (area, key) = self.touch.as_ref().and_then(|t| t.key)?;
+        let width = area.width + 24;
+        let x = (area.x.saturating_sub(12)).min(SCREEN.0 - width);
+        matches!(key, Key::Char(_)).then(|| Rect::new(x, area.y.saturating_sub(108), width, 100))
+    }
+
     /// Draws the key under the finger lit up, over the keyboard. A character is also shown above
     /// it, where the finger does not hide it.
     pub fn draw_touched(&self, canvas: &mut Canvas, fonts: &Fonts, theme: Theme) {
@@ -238,10 +240,8 @@ impl Keyboard {
         // From the look as it is now, as shift's label changes when it is touched.
         let text = label(self.look, key);
         write(canvas, fonts, area, &text, theme.on_accent);
-        if let Key::Char(c) = key {
-            let width = area.width + 24;
-            let x = (area.x.saturating_sub(12)).min(SCREEN.0 - width);
-            let bubble = Rect::new(x, area.y.saturating_sub(108), width, 100);
+        if let Some((Key::Char(c), bubble)) = self.bubble().map(|bubble| (key, bubble)) {
+            let (x, width) = (bubble.x, bubble.width);
             canvas.round(bubble, 24.0, theme.accent, 255);
             let text = c.to_string();
             let left = x + width.saturating_sub(fonts.semibold.width(&text, 52.0)) / 2;

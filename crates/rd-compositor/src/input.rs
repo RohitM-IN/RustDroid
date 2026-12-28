@@ -2,7 +2,7 @@
 
 use crate::{BACK_AFTER, BACKLOG, BUTTON, EDGE, FIRST_BUTTON, Manager, Owner, QUEUE, Surface};
 use rd_hal::{InputEvent, POINTER_SIZE};
-use rd_interfaces::window::{Event, Phase, Placement};
+use rd_interfaces::window::{Event, KEYBOARD_HEADROOM, Phase, Placement};
 
 impl Manager {
     pub(crate) fn send(&mut self, id: u32, event: Event) {
@@ -48,6 +48,8 @@ impl Manager {
                     && y >= s.at.y
                     && x - s.at.x < s.at.width
                     && y - s.at.y < s.at.height
+                    // Only the keys themselves take what is pressed.
+                    && (Some(s.owner.uid) != self.keyboard || y - s.at.y >= KEYBOARD_HEADROOM)
             })
             .map(|s| s.id)
     }
@@ -78,7 +80,10 @@ impl Manager {
         let Some((x, y)) = self.cursor() else { return };
         let target = if pressed {
             let under = self.surface_at(x, y);
-            self.focus_on(under);
+            // Typing leaves the focus where it is.
+            if !under.is_some_and(|id| self.is_keyboard(id)) {
+                self.focus_on(under);
+            }
             self.grab = under;
             // A press at a side is kept back until it is clear whether it goes back.
             let side = x < EDGE || x >= self.screen.0.saturating_sub(EDGE);
@@ -109,6 +114,11 @@ impl Manager {
         self.send(id, event);
     }
 
+    fn is_keyboard(&self, id: u32) -> bool {
+        let mut surfaces = self.surfaces.iter();
+        surfaces.any(|s| s.id == id && Some(s.owner.uid) == self.keyboard)
+    }
+
     /// Whether a swipe from the side means going back there: not on the bar, a dialog or the
     /// lock screen.
     fn goes_back(&self, id: u32) -> bool {
@@ -117,7 +127,7 @@ impl Manager {
             .iter()
             .find(|s| s.id == id)
             .map(|s| s.owner.uid);
-        uid.is_some() && ![self.bar, self.dialog, self.lock].contains(&uid)
+        uid.is_some() && ![self.bar, self.dialog, self.lock, self.keyboard].contains(&uid)
     }
 
     /// The press kept back was not a swipe after all: it is passed on as it happened.

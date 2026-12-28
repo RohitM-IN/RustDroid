@@ -46,7 +46,7 @@ its drivers, firmware, and probably a browser engine.
 | Gestures | Partly: home and back |
 | Recent applications | 0.9 |
 | Status bar and quick settings | 0.9 |
-| Keyboard | Partly: drawn by each application; one for the system 0.7 |
+| Keyboard | Partly: one for the system; English only, no suggestions or moving the cursor |
 | Clipboard | 0.7 |
 | Themes | Done |
 | GPU drawing | 0.10 |

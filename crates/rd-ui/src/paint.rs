@@ -130,6 +130,22 @@ impl Canvas {
         });
     }
 
+    /// For a window seen through: keeps these rounded rectangles opaque and clears the rest.
+    pub fn keep_only(&mut self, solid: &[(Rect, f32)]) {
+        let (width, height) = self.size();
+        self.each(Rect::new(0, 0, width, height), |canvas, x, y| {
+            let (cx, cy) = (x as f32 + 0.5, y as f32 + 0.5);
+            let inside = |&(area, radius): &(Rect, f32)| 0.5 - distance(area, radius, cx, cy);
+            let cover = solid.iter().map(inside).fold(0.0, f32::max);
+            let at = (y as usize * width as usize + x as usize) * 4;
+            if cover <= 0.0 {
+                canvas.pixels[at..at + 4].fill(0);
+            } else {
+                canvas.pixels[at + 3] = level(cover.min(1.0));
+            }
+        });
+    }
+
     pub fn circle(&mut self, x: u32, y: u32, radius: u32, rgb: u32) {
         let side = radius * 2;
         let square = Rect::new(

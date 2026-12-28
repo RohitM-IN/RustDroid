@@ -1,15 +1,14 @@
 //! What `run` does: the window, events and redrawing.
 
-use crate::{Access, App, HEIGHT, KEYBOARD, Permission, Screen, Storage, System, WIDTH};
+use crate::{Access, App, HEIGHT, Permission, Screen, Storage, System, WIDTH};
 use rd_common::{OS_NAME, OS_VERSION};
 use rd_interfaces::permissions::{NETWORK_STATE, Request, STORAGE_INFO, State, Status};
 use rd_interfaces::window::{Event, Phase, Placement};
 use rd_interfaces::{apps, network, permissions, storage};
 use rd_service::{Error, connect};
-use rd_ui::keyboard::{self, Keyboard};
 use rd_ui::scroll::Fling;
 use rd_ui::theme::{self, Theme};
-use rd_ui::{Canvas, Fonts, Rect, Window};
+use rd_ui::{Canvas, Fonts, Window};
 use std::convert::Infallible;
 use std::time::{Duration, Instant};
 
@@ -202,7 +201,6 @@ struct Session<'a, A: App> {
     device: Device,
     look: Theme,
     visible: bool,
-    keys: Keyboard,
     finger: Option<Finger>,
     /// Where the first finger is, for a gesture with a second.
     first: (i32, i32),
@@ -222,23 +220,15 @@ impl<A: App> Session<'_, A> {
             fonts: self.fonts,
             theme: look,
         });
-        if self.app.keyboard() {
-            canvas.fill(Rect::new(0, KEYBOARD, WIDTH, keyboard::HEIGHT), look.bottom);
-            let card = (look.card, look.card_alpha);
-            keyboard::draw(canvas, self.fonts, KEYBOARD, self.keys.look(), card, look);
-            self.keys.draw_touched(canvas, self.fonts, look);
-        }
-        self.window.show(canvas)
+        self.window.show(canvas)?;
+        self.window.typing(self.app.keyboard())
     }
 
     /// The events since the last time round, waiting for one if nothing is moving.
     fn events(&mut self) -> Result<Vec<Event>, Error> {
         let resting = self.finger.is_some_and(|f| f.resting.is_some());
-        let moving = self.visible
-            && (self.app.every().is_some()
-                || self.keys.repeating()
-                || self.momentum.is_some()
-                || resting);
+        let moving =
+            self.visible && (self.app.every().is_some() || self.momentum.is_some() || resting);
         if moving {
             std::thread::sleep(FRAME);
             self.window.poll_events()
@@ -296,6 +286,7 @@ impl<A: App> Session<'_, A> {
                 pressed: false,
                 ..
             } => return self.lifted(x, y),
+            Event::Typed { typed, .. } => self.app.typed(typed, &mut self.device),
             _ => {}
         }
         false
@@ -317,13 +308,8 @@ impl<A: App> Session<'_, A> {
         let ours = self.second.filter(|s| s.id == id);
         match phase {
             Phase::Down if self.second.is_none() => {
-                let on_keyboard = self.app.keyboard() && at.1 >= KEYBOARD as i32;
-                let pinching = !on_keyboard && self.app.pinches();
-                if on_keyboard {
-                    // Typing with two thumbs: the next key comes down before the last is up.
-                    self.keys.release();
-                    self.landed(at.0, at.1);
-                } else if pinching {
+                let pinching = self.app.pinches();
+                if pinching {
                     // What the first finger was doing is over.
                     if std::mem::take(&mut self.grabbed) {
                         self.app
@@ -352,10 +338,7 @@ impl<A: App> Session<'_, A> {
                     self.second = None;
                     let (dx, dy) = (at.0 - second.from.0, at.1 - second.from.1);
                     let still = dx.abs() <= SLOP && dy.abs() <= SLOP;
-                    if self.app.keyboard() && second.from.1 >= KEYBOARD as i32 {
-                        self.keys.release();
-                        return true;
-                    } else if !second.pinching && still {
+                    if !second.pinching && still {
                         self.app.tap(at.0, at.1, &mut self.device);
                     }
                 }
@@ -366,12 +349,6 @@ impl<A: App> Session<'_, A> {
     }
 
     fn landed(&mut self, x: i32, y: i32) -> bool {
-        if self.app.keyboard() && y >= KEYBOARD as i32 {
-            if let Some(typed) = self.keys.press(KEYBOARD, x, y, Instant::now()) {
-                self.app.typed(typed, &mut self.device);
-            }
-            return true;
-        }
         if self.app.grab(x, y) {
             self.grabbed = true;
         } else {
@@ -414,9 +391,6 @@ impl<A: App> Session<'_, A> {
     fn lifted(&mut self, x: i32, y: i32) -> bool {
         if std::mem::take(&mut self.grabbed) {
             self.app.release(x, y, &mut self.device);
-        } else if self.keys.touched() {
-            self.keys.release();
-            return true;
         } else if let Some(finger) = self.finger.take() {
             if finger.dragging {
                 if finger.seen.elapsed() < RESTED {
@@ -459,9 +433,6 @@ impl<A: App> Session<'_, A> {
                 self.finger = None;
             }
         }
-        if let Some(typed) = self.keys.repeat(Instant::now()) {
-            self.app.typed(typed, &mut self.device);
-        }
         held
     }
 
@@ -487,10 +458,6 @@ impl<A: App> Session<'_, A> {
                 self.app.update(&mut self.device);
                 self.updated = Instant::now();
             }
-            if !self.app.keyboard() {
-                self.keys = Keyboard::default();
-            }
-            // A key lighting up or going out is a change of picture too.
             redraw = touched || before != (self.app.clone(), self.look);
         }
     }
@@ -511,7 +478,6 @@ fn session(app: &mut impl App, fonts: &Fonts) -> Result<Infallible, Error> {
         device: Device,
         look: chosen_theme(),
         visible: true,
-        keys: Keyboard::default(),
         finger: None,
         first: (0, 0),
         second: None,

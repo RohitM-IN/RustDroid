@@ -25,6 +25,7 @@ pub const INDEX: u32 = 920;
 pub const TIME: u32 = 921;
 pub const LOCK: u32 = 922;
 pub const NOTIFICATIONS: u32 = 923;
+pub const KEYBOARD: u32 = 924;
 /// The group of the folder applications share.
 pub const SHARED_FILES: u32 = 950;
 /// Applications that are part of the system: always running, and only shown or hidden.

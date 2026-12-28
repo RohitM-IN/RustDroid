@@ -8,7 +8,7 @@ use rd_launcher::menu::{Item, Menu, moved};
 use rd_launcher::motion::Motion;
 use rd_launcher::ribbon::{Art, Search, listed};
 use rd_service::{Error, Watch, connect};
-use rd_ui::keyboard::{self, Keyboard, Typed};
+use rd_ui::keyboard::{self, Typed};
 use rd_ui::{Canvas, Fonts, Rect, SCREEN, Window};
 use std::convert::Infallible;
 use std::time::{Duration, Instant};
@@ -33,7 +33,6 @@ struct Screen {
     art: Art,
     motion: Motion,
     search: Search,
-    keyboard: Keyboard,
     menu: Option<Menu>,
     /// Since when a finger has rested on an application.
     held: Option<Instant>,
@@ -112,11 +111,6 @@ impl Screen {
         println!("[LAUNCHER] search: {}", self.search.query);
     }
 
-    /// Where the keyboard begins, when it is showing.
-    fn keyboard_top() -> u32 {
-        SCREEN.1 - rd_interfaces::window::BAR_HEIGHT - keyboard::HEIGHT
-    }
-
     fn tap(&mut self, x: i32, y: i32) {
         if self.motion.open() {
             // Positions from here are measured from the top of the drawer.
@@ -153,7 +147,6 @@ impl Screen {
         }
         self.motion.reset();
         self.search = Search::default();
-        self.keyboard = Keyboard::default();
         self.pressed = None;
         self.menu = None;
         self.held = None;
@@ -232,23 +225,6 @@ impl Screen {
                 }
             }
             Event::Motion { .. } if self.menu.is_some() => {}
-            // The keyboard has a finger on it from landing to lifting: none of it scrolls
-            // or closes the drawer.
-            Event::Button { x, y, pressed, .. }
-                if pressed
-                    && self.search.typing
-                    && self.motion.open()
-                    && y >= Self::keyboard_top() as i32 =>
-            {
-                let top = Self::keyboard_top();
-                if let Some(typed) = self.keyboard.press(top, x, y, Instant::now()) {
-                    self.key(typed);
-                }
-            }
-            Event::Button { pressed, .. } if !pressed && self.keyboard.touched() => {
-                self.keyboard.release();
-            }
-            Event::Motion { .. } if self.keyboard.touched() => {}
             Event::Button { x, y, pressed, .. } if pressed => {
                 let still = !self.motion.animating();
                 self.motion.press(x, y, self.now());
@@ -281,7 +257,6 @@ impl Screen {
                 if self.motion.drawer > 0.0 && !self.motion.touching() {
                     self.motion.settle(false);
                     self.search = Search::default();
-                    self.keyboard = Keyboard::default();
                 }
             }
             Event::Visible { visible, .. } => {
@@ -294,6 +269,7 @@ impl Screen {
                 }
             }
             Event::Restyle { .. } => self.art.update(&self.fonts, read()?),
+            Event::Typed { typed, .. } => self.key(typed),
             // The home screen is used with one finger.
             Event::Focus { .. } | Event::Key { .. } | Event::Finger { .. } => {}
         }
@@ -317,15 +293,11 @@ impl Screen {
         };
         let found = listed(apps, &self.search.query).len();
         self.motion.most = layout::most_scroll(found, layout::grid_height(keys)) as f32;
-        self.search.look = self.keyboard.look();
         self.art.search(&self.fonts, &self.search);
         let pressed = self.pressed.and_then(|p| p.0);
         self.art
             .compose(canvas, &self.motion, intro.min(1.0), pressed);
         let theme = self.art.home().theme;
-        if self.search.typing {
-            self.keyboard.draw_touched(canvas, &self.fonts, theme);
-        }
         if let Some(menu) = &self.menu {
             menu.draw(canvas, &self.fonts, theme);
         }
@@ -358,7 +330,6 @@ pub fn session() -> Result<Infallible, Error> {
         fonts,
         motion: Motion::new(),
         search: Search::default(),
-        keyboard: Keyboard::default(),
         menu: None,
         held: None,
         lifting: false,
@@ -380,10 +351,7 @@ pub fn session() -> Result<Infallible, Error> {
     let mut offset = rd_ui::time::offset();
     loop {
         // A held key types as time goes by, so is waited on like something moving.
-        let moving = screen.motion.animating()
-            || screen.intro.is_some()
-            || screen.keyboard.repeating()
-            || screen.holding();
+        let moving = screen.motion.animating() || screen.intro.is_some() || screen.holding();
         let events = if moving {
             std::thread::sleep(FRAME.saturating_sub(frame.elapsed()));
             window.poll_events()?
@@ -420,13 +388,9 @@ pub fn session() -> Result<Infallible, Error> {
         for event in events {
             screen.event(event)?;
         }
-        if let Some(typed) = screen.keyboard.repeat(Instant::now()) {
-            screen.key(typed);
-        }
         screen.hold();
         if screen.motion.drawer <= 0.0 && !screen.motion.touching() {
             screen.search = Search::default();
-            screen.keyboard = Keyboard::default();
         }
         let open = screen.motion.open();
         if open && !was_open {
@@ -435,5 +399,6 @@ pub fn session() -> Result<Infallible, Error> {
         was_open = open;
         screen.draw(&mut canvas);
         window.show(&canvas)?;
+        window.typing(screen.search.typing && open)?;
     }
 }

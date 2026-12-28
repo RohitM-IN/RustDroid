@@ -1,0 +1,4 @@
+name = "rd-keyboard"
+exec = "/usr/bin/rd-keyboard"
+uid = 924
+after = ["rd-compositor", "rd-configd"]

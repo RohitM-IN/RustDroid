@@ -141,7 +141,7 @@ Rules for every such service:
 | 5 | Media library on the file index: track details and thumbnails | `MediaStore` |
 | 6 | File picker, "Save to" and "Share": the user's choice gives access to one file | Storage Access Framework, intents |
 | 7 | Clipboard, read only by the application on screen | `ClipboardManager` |
-| 8 | One system keyboard | Input method service |
+| 8 | Done, not yet tried on screen: one system keyboard | Input method service |
 | 9 | Audio focus: one application's sound pauses or lowers another's | `AudioManager` |
 | 10 | Background work the system schedules, and keeping the device awake for it | `WorkManager`, wake locks |
 
