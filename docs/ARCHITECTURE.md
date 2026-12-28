@@ -49,6 +49,7 @@ QEMU x86-64
             ├── rd-health          tells the host whether the boot succeeded
             ├── rd-indexd            indexes the shared folder and SD card
             ├── rd-timed             opens applications at the times they asked for
+            ├── rd-notifyd           keeps what applications have to tell the user
             ├── rd-audiod          plays sound files
             ├── rd-hello-service   example service
             ├── rd-launcher        home screen
@@ -86,6 +87,7 @@ Each crate has a `README.md` saying what is in it.
 | `rd-music` | Music player, shipped as a package |
 | `rd-indexd` | Index of the shared files, kept up to date with inotify |
 | `rd-timed` | Alarms: opens an application at the time it asked for, even if it was stopped |
+| `rd-notifyd` | Notifications, which the user can turn off for each application |
 | `rd-package` | Application package format and `rd-pack` ([PACKAGES.md](PACKAGES.md)) |
 | `rd-rom` | The `.rdrom` format and `rd-rom` |
 | `rd-vm` | Virtual devices with two system slots, and `rdvm` |

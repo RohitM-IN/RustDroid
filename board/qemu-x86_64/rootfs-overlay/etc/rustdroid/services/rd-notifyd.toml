@@ -1,0 +1,5 @@
+name = "rd-notifyd"
+exec = "/usr/bin/rd-notifyd"
+uid = 923
+data = true
+after = ["rd-packaged"]

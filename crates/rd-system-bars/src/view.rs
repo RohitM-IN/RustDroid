@@ -1,6 +1,8 @@
 //! What the status bar, the Home bar and the panel pulled down from the top look like.
 
+use rd_interfaces::notifications::Notification;
 use rd_interfaces::window::{BAR_HEIGHT, STATUS_HEIGHT};
+use rd_ui::notices;
 use rd_ui::theme::Theme;
 use rd_ui::{Canvas, Fonts, Rect, SCREEN, centred};
 
@@ -11,6 +13,8 @@ pub struct Status {
     pub date: String,
     /// The address of the wired network, if it has one.
     pub address: Option<String>,
+    /// Whether there is any notification.
+    pub notified: bool,
 }
 
 /// The panel covers everything above the Home bar.
@@ -19,6 +23,15 @@ pub const NETWORK: Rect = Rect::new(36, 260, 312, 152);
 pub const DARK: Rect = Rect::new(372, 260, 312, 152);
 pub const SETTINGS: Rect = Rect::new(36, 436, 648, 112);
 pub const LOCK: Rect = Rect::new(36, 572, 648, 112);
+/// How many notifications the panel has room for.
+pub const CARDS: usize = 4;
+/// The part of a card's right end that takes it away.
+pub const CROSS: u32 = 96;
+
+/// Where the notification at this place in the list is shown.
+pub fn card(at: usize) -> Rect {
+    Rect::new(36, 720 + at as u32 * notices::STEP, 648, notices::CARD)
+}
 
 /// A wired network: one box above two, joined.
 fn network_icon(canvas: &mut Canvas, x: u32, y: u32, colour: u32) {
@@ -39,6 +52,10 @@ pub fn status(canvas: &mut Canvas, fonts: &Fonts, theme: &Theme, status: &Status
     } else {
         theme.muted
     };
+    if status.notified {
+        let after = 32 + fonts.semibold.width(&status.time, 24.0);
+        canvas.circle(after + 24, STATUS_HEIGHT / 2, 6, theme.accent);
+    }
     let x = SCREEN.0 - 58;
     network_icon(canvas, x, 9, colour);
     if status.address.is_none() {
@@ -75,7 +92,13 @@ fn tile(
     canvas.text(&fonts.regular, detail, x, area.y + 86, 24.0, faint);
 }
 
-pub fn panel(canvas: &mut Canvas, fonts: &Fonts, theme: &Theme, status: &Status) {
+pub fn panel(
+    canvas: &mut Canvas,
+    fonts: &Fonts,
+    theme: &Theme,
+    status: &Status,
+    shown: &[Notification],
+) {
     canvas.gradient(theme.top, theme.bottom);
     canvas.text(&fonts.semibold, &status.time, 40, 56, 96.0, theme.text);
     canvas.text(&fonts.regular, &status.date, 44, 180, 28.0, theme.muted);
@@ -96,6 +119,13 @@ pub fn panel(canvas: &mut Canvas, fonts: &Fonts, theme: &Theme, status: &Status)
         canvas.round(area, 56.0, theme.card, theme.card_alpha);
         let y = area.y + 38;
         centred(canvas, &fonts.semibold, label, middle, y, 30.0, theme.text);
+    }
+    for (at, notice) in shown.iter().take(CARDS).enumerate() {
+        let area = card(at);
+        notices::card(canvas, fonts, theme, area, CROSS, notice);
+        let x = area.x + area.width - CROSS / 2;
+        let (y, ink) = (area.y + 44, theme.muted);
+        centred(canvas, &fonts.regular, "\u{d7}", x, y, 36.0, ink);
     }
     // The handle that says it is pushed back up.
     let handle = Rect::new(middle - 60, PANEL.1 - 40, 120, 8);

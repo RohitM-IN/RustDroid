@@ -3,7 +3,7 @@
 use rd_interfaces::packages::Installed;
 use rd_interfaces::permissions::{AppPermissions, State};
 use rd_settings_kit::{
-    Entry, Error, Icon, Outcome, Panel, Row, Section, count, group, permission_name,
+    Control, Entry, Error, Icon, Outcome, Panel, Row, Section, count, group, permission_name,
     permission_state,
 };
 use rd_ui::icons::AppIcon;
@@ -18,7 +18,7 @@ pub const ENTRY: Entry = Entry {
 #[cfg(target_os = "linux")]
 mod system {
     use super::*;
-    use rd_interfaces::{apps, packages, permissions};
+    use rd_interfaces::{apps, notifications, packages, permissions};
     use rd_service::connect;
 
     pub fn installed() -> Result<Vec<Installed>, Error> {
@@ -32,6 +32,20 @@ mod system {
     pub fn size(id: &str) -> Option<(u64, u64)> {
         let mut apps = connect(apps::NAME).ok()?;
         apps.invoke::<apps::Size>(&id.to_owned()).ok()
+    }
+
+    /// Whether its notifications are turned off.
+    pub fn blocked(id: &str) -> bool {
+        let asked = connect(notifications::NAME)
+            .and_then(|mut n| Ok(n.invoke::<notifications::Blocked>(&id.to_owned())?));
+        asked.unwrap_or(false)
+    }
+
+    pub fn block(id: &str, blocked: bool) -> Result<(), Error> {
+        let args = (id.to_owned(), blocked);
+        connect(notifications::NAME)?.invoke::<notifications::Block>(&args)?;
+        println!("[SETTINGS] notifications of {id} blocked: {blocked}");
+        Ok(())
     }
 
     pub fn stop(id: &str) -> Result<(), Error> {
@@ -61,6 +75,14 @@ mod system {
 
     pub fn size(_id: &str) -> Option<(u64, u64)> {
         None
+    }
+
+    pub fn blocked(_id: &str) -> bool {
+        false
+    }
+
+    pub fn block(_id: &str, _blocked: bool) -> Result<(), Error> {
+        Ok(())
     }
 
     pub fn stop(_id: &str) -> Result<(), Error> {
@@ -121,6 +143,8 @@ struct App {
     permissions: Vec<(String, State)>,
     /// The bytes it takes: itself, and what it has saved.
     size: Option<(u64, u64)>,
+    /// Its notifications are turned off.
+    blocked: bool,
 }
 
 /// A number of bytes, in the unit that suits it.
@@ -143,6 +167,7 @@ impl Panel for App {
         let found = system::permissions()?.into_iter().find(|a| a.id == self.id);
         self.permissions = found.map_or_else(Vec::new, |a| a.permissions);
         self.size = system::size(&self.id);
+        self.blocked = system::blocked(&self.id);
         Ok(())
     }
 
@@ -156,7 +181,11 @@ impl Panel for App {
         } else {
             Row::new("Uninstall", "").does("uninstall")
         };
-        let mut sections = group(vec![Row::new("Force stop", "").does("stop"), remove]);
+        let notify = Row::new("Notifications", if self.blocked { "Off" } else { "On" })
+            .control(Control::Switch(!self.blocked))
+            .does("notify");
+        let stop = Row::new("Force stop", "").does("stop");
+        let mut sections = group(vec![stop, remove, notify]);
         // The choice itself is the privacy section's page.
         let permissions: Vec<_> = self
             .permissions
@@ -188,6 +217,10 @@ impl Panel for App {
     fn act(&mut self, command: &str) -> Result<Outcome, Error> {
         match command {
             "stop" => system::stop(&self.id)?,
+            "notify" => {
+                system::block(&self.id, !self.blocked)?;
+                self.blocked = !self.blocked;
+            }
             "uninstall" => {
                 system::uninstall(&self.id)?;
                 return Ok(Outcome::Leave);
@@ -220,15 +253,22 @@ mod tests {
             }),
             permissions: vec![(STORAGE_INFO.into(), State::Denied)],
             size: None,
+            blocked: false,
         };
         let rows: Vec<_> = app.sections().into_iter().flat_map(|s| s.rows).collect();
         let titles: Vec<_> = rows.iter().map(|r| r.title.as_str()).collect();
         assert_eq!(
             titles,
-            ["Force stop", "Uninstall", "Storage space", "Version"]
+            [
+                "Force stop",
+                "Uninstall",
+                "Notifications",
+                "Storage space",
+                "Version"
+            ]
         );
         assert_eq!(
-            rows[2].action,
+            rows[3].action,
             Some(Action::Open("privacy/storage-info/a.a".into()))
         );
     }

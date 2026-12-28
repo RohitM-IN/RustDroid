@@ -33,6 +33,7 @@ pub mod lock;
 pub mod log;
 pub mod manager;
 pub mod network;
+pub mod notifications;
 pub mod packages;
 pub mod permissions;
 pub mod storage;

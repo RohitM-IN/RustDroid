@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 pub mod icons;
 pub mod keyboard;
+pub mod notices;
 mod paint;
 pub mod scroll;
 pub mod sheet;

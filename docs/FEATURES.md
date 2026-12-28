@@ -32,7 +32,7 @@ its drivers, firmware, and probably a browser engine.
 | Intents, share and "Open with" | 0.7 and 0.9 |
 | Alarms | Done: they ring although the application is stopped |
 | Background work, wake locks | 0.7 |
-| Notifications | 0.7 |
+| Notifications | Partly: a title and a line of text, in the panel and on the lock screen; turned off per application. No sound, buttons or pop-up |
 | SDK for developers | Partly: native Rust only, few controls |
 | Store and automatic updates | Not scheduled |
 | Running Android applications | Later |

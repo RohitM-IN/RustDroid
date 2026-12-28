@@ -13,6 +13,7 @@ Changing the shape of a method's types requires a new interface version.
 | `src/hello.rs` | The `hello` interface |
 | `src/window.rs` | The `window` interface |
 | `src/lock.rs` | The `lock` interface |
+| `src/notifications.rs` | The `notifications` interface |
 | `src/storage.rs` | The `storage` interface |
 | `src/network.rs` | The `network` interface |
 | `src/packages.rs` | The `packages` interface |

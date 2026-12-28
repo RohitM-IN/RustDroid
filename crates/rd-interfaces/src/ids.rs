@@ -24,6 +24,7 @@ pub const AUDIO: u32 = 919;
 pub const INDEX: u32 = 920;
 pub const TIME: u32 = 921;
 pub const LOCK: u32 = 922;
+pub const NOTIFICATIONS: u32 = 923;
 /// The group of the folder applications share.
 pub const SHARED_FILES: u32 = 950;
 /// Applications that are part of the system: always running, and only shown or hidden.
@@ -52,6 +53,7 @@ pub fn owner(name: &str) -> Option<u32> {
         super::apps::NAME => Some(APPS),
         super::time::NAME => Some(TIME),
         super::lock::NAME => Some(LOCK),
+        super::notifications::NAME => Some(NOTIFICATIONS),
         super::permissions::NAME => Some(PERMISSIONS),
         _ => None,
     }

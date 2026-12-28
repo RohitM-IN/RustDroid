@@ -245,6 +245,8 @@ fn beeps() -> Vec<u8> {
 }
 
 fn ring(device: &mut Device) {
+    // Seen on the lock screen and in the panel, should the sound be missed.
+    device.notify(ALARM, "Timer", "Time is up");
     // Kept in the directory only this application can write to.
     let storage = device.storage();
     if storage.write("ring.wav", &beeps()).is_ok() {

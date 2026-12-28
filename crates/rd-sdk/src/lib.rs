@@ -219,6 +219,8 @@ mod index;
 #[cfg(target_os = "linux")]
 mod kept;
 #[cfg(target_os = "linux")]
+mod notifications;
+#[cfg(target_os = "linux")]
 mod runtime;
 #[cfg(target_os = "linux")]
 pub use runtime::{Device, run};
@@ -231,6 +233,14 @@ mod elsewhere {
     pub struct Device;
 
     impl Device {
+        pub fn notify(&mut self, _id: u32, _title: &str, _text: &str) -> bool {
+            false
+        }
+
+        pub fn cancel_notification(&mut self, _id: u32) -> bool {
+            false
+        }
+
         pub fn access(&mut self, _permission: Permission) -> Access {
             Access::Refused
         }

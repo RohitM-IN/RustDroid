@@ -17,8 +17,9 @@ fn main() {}
 mod linux {
     use crate::view::{self, Status};
     use rd_interfaces::window::{BAR_HEIGHT, Event, Placement, STATUS_HEIGHT};
-    use rd_interfaces::{apps, lock, network};
+    use rd_interfaces::{apps, lock, network, notifications};
     use rd_service::{Error, connect};
+    use rd_ui::notices::Notices;
     use rd_ui::sheet::Sheet;
     use rd_ui::theme::{self, Theme};
     use rd_ui::{Canvas, Fonts, SCREEN, Window, time};
@@ -51,6 +52,7 @@ mod linux {
         /// Where the finger now down began.
         from: i32,
         pressed: bool,
+        notices: Notices,
     }
 
     fn open(x: u32, y: u32, width: u32, height: u32) -> Result<Window, Error> {
@@ -74,6 +76,7 @@ mod linux {
                     time: now,
                     date,
                     address: address(),
+                    notified: false,
                 },
                 looked: Instant::now(),
                 top: open(0, 0, SCREEN.0, STATUS_HEIGHT)?,
@@ -81,6 +84,7 @@ mod linux {
                 panel: None,
                 from: 0,
                 pressed: false,
+                notices: Notices::default(),
             })
         }
 
@@ -94,7 +98,8 @@ mod linux {
             self.bottom.show(&canvas)?;
             if let Some((panel, _)) = &mut self.panel {
                 let mut canvas = Canvas::new(view::PANEL.0, view::PANEL.1);
-                view::panel(&mut canvas, &self.fonts, &self.theme, &self.status);
+                let list = &self.notices.list;
+                view::panel(&mut canvas, &self.fonts, &self.theme, &self.status, list);
                 panel.show(&canvas)?;
             }
             Ok(())
@@ -144,7 +149,28 @@ mod linux {
             } else if view::SETTINGS.contains(x, y) || view::NETWORK.contains(x, y) {
                 self.close_panel();
                 connect(apps::NAME)?.invoke::<apps::Open>(&apps::SETTINGS.into())?;
+            } else {
+                self.choose_notice(x, y)?;
             }
+            Ok(())
+        }
+
+        /// A tap on a notification opens its application, or on its cross only takes it away.
+        fn choose_notice(&mut self, x: i32, y: i32) -> Result<(), Box<dyn std::error::Error>> {
+            let shown = self.notices.list.iter().take(view::CARDS);
+            let found = shown
+                .enumerate()
+                .find(|(at, _)| view::card(*at).contains(x, y));
+            let Some((at, notice)) = found else {
+                return Ok(());
+            };
+            let (uid, id, app) = (notice.uid, notice.id, notice.app.clone());
+            let area = view::card(at);
+            if x < (area.x + area.width - view::CROSS) as i32 {
+                self.close_panel();
+                connect(apps::NAME)?.invoke::<apps::Open>(&app)?;
+            }
+            connect(notifications::NAME)?.invoke::<notifications::Dismiss>(&(uid, id))?;
             Ok(())
         }
 
@@ -221,6 +247,8 @@ mod linux {
                 }
                 self.slide()?;
                 (self.status.time, self.status.date) = time::now(self.offset);
+                self.notices.refresh();
+                self.status.notified = !self.notices.list.is_empty();
                 if self.looked.elapsed() >= LOOK {
                     self.status.address = address();
                     self.looked = Instant::now();
