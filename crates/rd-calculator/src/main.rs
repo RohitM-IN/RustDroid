@@ -182,6 +182,18 @@ impl App for Calculator {
         }
     }
 
+    /// Holding the figures copies the answer.
+    fn hold(&mut self, x: i32, y: i32, device: &mut Device) -> bool {
+        if !Rect::new(36, 180, WIDTH - 72, 296).contains(x, y) || self.sum.is_empty() {
+            return false;
+        }
+        let answer = work_out(&self.sum).map_or_else(|| self.sum.clone(), show);
+        if device.copy(&answer) {
+            println!("[CALCULATOR] copied {answer}");
+        }
+        true
+    }
+
     fn tap(&mut self, x: i32, y: i32, _device: &mut Device) {
         for (row, keys) in KEYS.iter().enumerate() {
             for (column, key) in keys.iter().enumerate() {

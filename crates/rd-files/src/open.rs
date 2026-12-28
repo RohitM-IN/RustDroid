@@ -227,6 +227,7 @@ impl Editor {
             }
             Typed::Char(c) => c.encode_utf8(&mut buffer).as_bytes(),
             Typed::Enter => b"\n",
+            Typed::Copy | Typed::Paste => return,
         };
         doc.insert(self.cursor, added);
         self.cursor += added.len() as u64;

@@ -350,6 +350,19 @@ impl App for Files {
         self.typing
     }
 
+    /// A name or search being typed. A whole file is not copied.
+    fn copy(&self) -> Option<String> {
+        match &self.dialog {
+            Some(Dialog::Name(_, name)) => Some(name.clone()),
+            Some(_) => None,
+            None => self.query.clone(),
+        }
+    }
+
+    fn multiline(&self) -> bool {
+        self.dialog.is_none() && matches!(self.open, Some(Opened::Text(_)))
+    }
+
     fn typed(&mut self, typed: Typed, _device: &mut Device) {
         let text = match &mut self.dialog {
             Some(Dialog::Name(_, name)) => name,
@@ -373,6 +386,8 @@ impl App for Files {
             }
             Typed::Enter if self.dialog.is_some() => self.confirm(),
             Typed::Enter => self.typing = false,
+            // The framework's.
+            Typed::Copy | Typed::Paste => {}
         }
         if self.dialog.is_none() && self.query.is_some() {
             self.scroll = 0;

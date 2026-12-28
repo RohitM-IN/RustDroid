@@ -4,7 +4,8 @@ use crate::{Canvas, changes};
 use rd_buffer::Buffer;
 use rd_interfaces::window;
 use rd_interfaces::window::{
-    Commit, Create, Destroy, Event, NAME, NextEvents, Placement, Poll, Shift, Type, Typed, Typing,
+    Commit, Copy, Create, Destroy, Event, NAME, NextEvents, Paste, Placement, Poll, Shift, Type,
+    Typed, Typing,
 };
 use rd_service::{Error, connect};
 use std::os::fd::AsFd;
@@ -67,6 +68,18 @@ impl Window {
             self.commits.invoke::<Type>(&typed)?;
         }
         Ok(())
+    }
+
+    /// Puts text on the clipboard. `false` if the system refused.
+    pub fn copy(&mut self, text: &str) -> bool {
+        let fresh = connect(NAME).map(|commits| self.commits = commits);
+        fresh.is_ok() && self.commits.invoke::<Copy>(&text.to_owned()).is_ok()
+    }
+
+    /// What is on the clipboard, if anything and if this window is the one in use.
+    pub fn paste(&mut self) -> Option<String> {
+        self.commits = connect(NAME).ok()?;
+        self.commits.invoke::<Paste>(&()).ok()?
     }
 
     /// Shows a canvas of the window's size. Only the areas that changed are copied.

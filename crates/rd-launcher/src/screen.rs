@@ -106,6 +106,8 @@ impl Screen {
             }
             Typed::Char(_) if self.search.query.chars().count() >= LONGEST_QUERY => return,
             Typed::Char(c) => self.search.query.push(c),
+            // Seen to where the window is.
+            Typed::Copy | Typed::Paste => return,
         }
         self.motion.scroll = 0.0;
         println!("[LAUNCHER] search: {}", self.search.query);
@@ -386,7 +388,21 @@ pub fn session() -> Result<Infallible, Error> {
             continue;
         }
         for event in events {
-            screen.event(event)?;
+            match event {
+                Event::Typed {
+                    typed: Typed::Copy, ..
+                } => {
+                    window.copy(&screen.search.query);
+                }
+                Event::Typed {
+                    typed: Typed::Paste,
+                    ..
+                } => {
+                    let text = window.paste().unwrap_or_default();
+                    keyboard::pasted(&text, false).for_each(|typed| screen.key(typed));
+                }
+                event => screen.event(event)?,
+            }
         }
         screen.hold();
         if screen.motion.drawer <= 0.0 && !screen.motion.touching() {

@@ -20,8 +20,8 @@ mod linux {
     use rd_hal_linux::{Evdev, Kms};
     use rd_interfaces::manager::Lookup;
     use rd_interfaces::window::{
-        Commit, Create, Destroy, Event, Info, NAME, NextEvents, Placement, Poll, Ready, Restyle,
-        SetForeground, Shift, Type, Typing,
+        Commit, Copy, Create, Destroy, Event, Info, NAME, NextEvents, Paste, Placement, Poll,
+        Ready, Restyle, SetForeground, Shift, Type, Typing,
     };
     use rd_interfaces::{apps, config, ids, log, network, packages, permissions, storage};
     use rd_ipc_core::{CallError, Method, dispatch};
@@ -334,6 +334,10 @@ mod linux {
                     shared.changed.notify_all();
                     Ok(())
                 }),
+                Copy::ID => {
+                    dispatch::<Copy>(request, |text| shared.lock().manager.copy(owner, &text))
+                }
+                Paste::ID => dispatch::<Paste>(request, |()| shared.lock().manager.paste(owner)),
                 _ => dispatch::<Info>(request, |()| Ok(shared.lock().manager.screen())),
             }
         })

@@ -99,6 +99,16 @@ pub trait App: Clone + PartialEq {
 
     fn typed(&mut self, _typed: Typed, _device: &mut Device) {}
 
+    /// The text the keyboard's copy key takes: what is being typed into.
+    fn copy(&self) -> Option<String> {
+        None
+    }
+
+    /// Whether what is pasted may break lines. Where not, breaks become spaces.
+    fn multiline(&self) -> bool {
+        false
+    }
+
     /// For what moves by itself, such as a stopwatch: how often to call [`App::update`].
     fn every(&self) -> Option<Duration> {
         None
@@ -233,6 +243,10 @@ mod elsewhere {
     pub struct Device;
 
     impl Device {
+        pub fn copy(&mut self, _text: &str) -> bool {
+            false
+        }
+
         pub fn notify(&mut self, _id: u32, _title: &str, _text: &str) -> bool {
             false
         }

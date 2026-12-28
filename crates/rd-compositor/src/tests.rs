@@ -442,3 +442,16 @@ fn the_keyboard_is_up_while_asked_for_and_leaves_the_focus_alone() {
     assert_eq!(m.frame().layers.len(), 1);
     assert_ne!(m.focus, Some(board));
 }
+
+#[test]
+fn only_what_is_in_use_reaches_the_clipboard() {
+    let mut m = Manager::new(100, 100, 0);
+    let a = window(&mut m, A, 0);
+    window(&mut m, B, 0);
+    m.focus_on(Some(a));
+    assert!(m.copy(B, "no").is_err());
+    m.copy(A, "yes").unwrap();
+    m.copy(A, "").unwrap();
+    assert!(m.paste(B).is_err());
+    assert_eq!(m.paste(A).unwrap(), Some("yes".into()));
+}

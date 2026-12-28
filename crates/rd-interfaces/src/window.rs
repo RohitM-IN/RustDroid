@@ -43,6 +43,10 @@ pub enum Typed {
     Char(char),
     Delete,
     Enter,
+    /// Put the text being typed on the clipboard.
+    Copy,
+    /// Type what is on the clipboard.
+    Paste,
 }
 
 /// Input reaches only the surface it is meant for. Variant order is part of the wire format.
@@ -114,7 +118,10 @@ pub const KEYBOARD_HEIGHT: u32 = 400;
 /// is seen through there, and what is pressed there goes to what is beneath.
 pub const KEYBOARD_HEADROOM: u32 = 96;
 
-methods!("rustdroid.window" version 10 {
+/// The most characters the clipboard keeps.
+pub const CLIPBOARD: usize = 4096;
+
+methods!("rustdroid.window" version 11 {
     // Screen width and height.
     Info = 0 (()) -> (u32, u32);
     Create = 1 (Placement) -> u32;
@@ -138,4 +145,8 @@ methods!("rustdroid.window" version 10 {
     Typing = 10 ((u32, bool)) -> ();
     // Types into the surface that asked. Only the keyboard may.
     Type = 11 (Typed) -> ();
+    // Puts text on the clipboard. Only what is on screen and in use may.
+    Copy = 12 (String) -> ();
+    // What is on the clipboard, if anything. As for `Copy`.
+    Paste = 13 (()) -> Option<String>;
 });

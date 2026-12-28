@@ -33,6 +33,8 @@ pub enum Key {
     Shift,
     /// Between letters and symbols.
     Layer,
+    Copy,
+    Paste,
 }
 
 pub use rd_interfaces::window::Typed;
@@ -70,6 +72,16 @@ pub struct Keyboard {
     touch: Option<Touch>,
 }
 
+/// What pasting `text` types. Where only one line can be, `lines` is false.
+pub fn pasted(text: &str, lines: bool) -> impl Iterator<Item = Typed> {
+    text.chars().filter_map(move |c| match c {
+        '\n' if lines => Some(Typed::Enter),
+        '\n' => Some(Typed::Char(' ')),
+        c if c.is_control() => None,
+        c => Some(Typed::Char(c)),
+    })
+}
+
 /// Where each key is and what it is, for a keyboard whose top is at `top`.
 pub fn keys(top: u32, look: Look) -> impl Iterator<Item = (Rect, Key)> {
     let row = move |at: u32| top + 8 + at * KEY_HEIGHT + 4;
@@ -92,9 +104,28 @@ pub fn keys(top: u32, look: Look) -> impl Iterator<Item = (Rect, Key)> {
         wide(8, 2, 96, Key::Shift),
         wide(616, 2, 96, Key::Delete),
         wide(8, 3, 120, Key::Layer),
-        wide(136, 3, PITCH, Key::Char(',')),
+        // Among the symbols the clipboard's keys take the place of the punctuation.
+        wide(
+            136,
+            3,
+            PITCH,
+            if look.symbols {
+                Key::Copy
+            } else {
+                Key::Char(',')
+            },
+        ),
         wide(214, 3, 292, Key::Space),
-        wide(514, 3, PITCH, Key::Char('.')),
+        wide(
+            514,
+            3,
+            PITCH,
+            if look.symbols {
+                Key::Paste
+            } else {
+                Key::Char('.')
+            },
+        ),
         wide(592, 3, 120, Key::Enter),
     ])
 }
@@ -112,6 +143,8 @@ fn label(look: Look, key: Key) -> String {
         Key::Space => "space".into(),
         Key::Delete => "delete".into(),
         Key::Enter => "enter".into(),
+        Key::Copy => "copy".into(),
+        Key::Paste => "paste".into(),
         Key::Shift => match (look.symbols, look.shift) {
             (false, Shift::Locked) => "caps",
             (false, _) => "shift",
@@ -186,6 +219,8 @@ impl Keyboard {
             Key::Space => Some(Typed::Char(' ')),
             Key::Delete => Some(Typed::Delete),
             Key::Enter => Some(Typed::Enter),
+            Key::Copy => Some(Typed::Copy),
+            Key::Paste => Some(Typed::Paste),
             Key::Shift => {
                 let twice = self.shifted.is_some_and(|at| now - at < DOUBLE);
                 self.look.shift = match self.look.shift {

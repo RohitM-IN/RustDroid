@@ -77,6 +77,8 @@ pub struct Manager {
     wanting: BTreeSet<u32>,
     /// Whether the keyboard is on screen.
     keyboard_up: bool,
+    /// What was last copied. Not kept across a restart.
+    clipboard: String,
     /// Surfaces of this user stay above every application.
     dialog: Option<u32>,
     /// Whether applications are shown only while in the foreground.
@@ -111,6 +113,7 @@ impl Manager {
             keyboard: None,
             wanting: BTreeSet::new(),
             keyboard_up: false,
+            clipboard: String::new(),
             dialog: None,
             managed: false,
             foreground: None,

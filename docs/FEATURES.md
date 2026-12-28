@@ -47,7 +47,7 @@ its drivers, firmware, and probably a browser engine.
 | Recent applications | 0.9 |
 | Status bar and quick settings | 0.9 |
 | Keyboard | Partly: one for the system; English only, no suggestions or moving the cursor |
-| Clipboard | 0.7 |
+| Clipboard | Partly: text only; copy takes the whole field, as there is no selection |
 | Themes | Done |
 | GPU drawing | 0.10 |
 | Rotation, other screen sizes, several screens | Not scheduled |

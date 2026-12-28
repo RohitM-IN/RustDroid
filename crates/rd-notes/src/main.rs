@@ -137,6 +137,7 @@ impl Notes {
             Typed::Delete => {
                 note.text.pop();
             }
+            Typed::Copy | Typed::Paste => return,
             _ if note.text.chars().count() >= LONGEST => return,
             Typed::Char(c) => note.text.push(c),
             Typed::Enter => note.text.push('\n'),
@@ -280,6 +281,15 @@ impl App for Notes {
 
     fn keyboard(&self) -> bool {
         self.open.is_some()
+    }
+
+    fn copy(&self) -> Option<String> {
+        let note = self.open.and_then(|at| self.notes.get(at));
+        note.map(|note| note.text.clone())
+    }
+
+    fn multiline(&self) -> bool {
+        true
     }
 
     fn typed(&mut self, typed: Typed, _device: &mut Device) {

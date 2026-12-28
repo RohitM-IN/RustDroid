@@ -227,6 +227,15 @@ impl Screen {
             }
             Typed::Char(_) if self.query.chars().count() >= LONGEST_QUERY => return Ok(()),
             Typed::Char(c) => self.query.push(c),
+            Typed::Copy => {
+                self.window.copy(&self.query);
+                return Ok(());
+            }
+            Typed::Paste => {
+                let text = self.window.paste().unwrap_or_default();
+                let mut typed = rd_ui::keyboard::pasted(&text, false);
+                return typed.try_for_each(|typed| self.key(typed));
+            }
         }
         self.scroll = 0;
         self.arrange()?;

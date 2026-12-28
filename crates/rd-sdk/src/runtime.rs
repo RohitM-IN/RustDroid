@@ -6,6 +6,7 @@ use rd_interfaces::permissions::{NETWORK_STATE, Request, STORAGE_INFO, State, St
 use rd_interfaces::window::{Event, Phase, Placement};
 use rd_interfaces::{apps, network, permissions, storage};
 use rd_service::{Error, connect};
+use rd_ui::keyboard::{self, Typed};
 use rd_ui::scroll::Fling;
 use rd_ui::theme::{self, Theme};
 use rd_ui::{Canvas, Fonts, Window};
@@ -102,6 +103,15 @@ impl Device {
             .and_then(|mut apps| Ok(apps.invoke::<apps::TakeFile>(&())?))
             .ok()??;
         Some(found.into())
+    }
+
+    /// Puts text on the clipboard, as when the user asks for something to be copied. Only
+    /// works while this application is the one in use.
+    pub fn copy(&mut self, text: &str) -> bool {
+        use rd_interfaces::window;
+        let copied =
+            connect(window::NAME).and_then(|mut w| Ok(w.invoke::<window::Copy>(&text.to_owned())?));
+        copied.is_ok()
     }
 
     /// Every volume and the bytes free on it. `None` without [`Permission::StorageInfo`].
@@ -286,10 +296,28 @@ impl<A: App> Session<'_, A> {
                 pressed: false,
                 ..
             } => return self.lifted(x, y),
-            Event::Typed { typed, .. } => self.app.typed(typed, &mut self.device),
+            Event::Typed { typed, .. } => self.typed(typed),
             _ => {}
         }
         false
+    }
+
+    /// A key of the keyboard. The clipboard's two are seen to here.
+    fn typed(&mut self, typed: Typed) {
+        match typed {
+            Typed::Copy => {
+                if let Some(text) = self.app.copy() {
+                    self.window.copy(&text);
+                }
+            }
+            Typed::Paste => {
+                let text = self.window.paste().unwrap_or_default();
+                for typed in keyboard::pasted(&text, self.app.multiline()) {
+                    self.app.typed(typed, &mut self.device);
+                }
+            }
+            typed => self.app.typed(typed, &mut self.device),
+        }
     }
 
     /// The two fingers are now here.
