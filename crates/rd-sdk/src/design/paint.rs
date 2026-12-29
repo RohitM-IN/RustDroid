@@ -1,6 +1,7 @@
 //! What a page looks like. Every control is painted by the theme's look.
 
-use super::{Accessory, Block, Item, Layout, TextStyle, Tone, Units};
+use super::cache::Seen;
+use super::{Accessory, Block, Cache, Item, Layout, TextStyle, Tone, Units};
 use crate::{Canvas, Font, Rect, Screen, wrap};
 use rd_ui::skin::{Brush, Skin};
 
@@ -147,32 +148,38 @@ fn block<M>(brush: &mut Brush, units: Units, area: Rect, part: &Block<M>, focuse
 
 impl<M: Clone> Layout<'_, M> {
     /// Draws the page, with `focus` the block being typed into.
-    pub fn draw(&self, screen: &mut Screen, focus: Option<usize>) {
+    pub fn draw(&self, screen: &mut Screen, focus: Option<usize>, cache: &mut Cache) {
         let theme = screen.theme;
         let fonts = screen.fonts;
         let units = self.units;
         let view = self.view;
         screen.canvas.fill(units.area, theme.bottom);
 
-        // Each block is drawn by itself and copied in, cut off where the scrolling part ends.
+        // Each block is drawn by itself, once, and copied in, cut off where the scrolling part
+        // ends.
+        cache.ready(theme, self);
         let tops = self.blocks.iter().zip(&self.page.blocks);
         for (at, (area, part)) in tops.enumerate() {
             let y = view.y as i32 + area.y as i32 - self.scroll as i32;
             if y + area.height as i32 <= view.y as i32 || y >= (view.y + view.height) as i32 {
                 continue;
             }
-            let mut own = Canvas::new(area.width, area.height);
-            own.fill(Rect::new(0, 0, area.width, area.height), theme.bottom);
-            let mut brush = Brush {
-                canvas: &mut own,
-                fonts,
-                theme,
-            };
-            let whole = Rect::new(0, 0, area.width, area.height);
-            block(&mut brush, units, whole, part, focus == Some(at));
-            screen
-                .canvas
-                .blit(&own, area.x, y, view.y, view.y + view.height);
+            let focused = focus == Some(at);
+            let seen = Seen::of(part, (area.width, area.height), focused);
+            let picture = cache.picture(seen, || {
+                let mut own = Canvas::new(area.width, area.height);
+                let whole = Rect::new(0, 0, area.width, area.height);
+                own.fill(whole, theme.bottom);
+                let mut brush = Brush {
+                    canvas: &mut own,
+                    fonts,
+                    theme,
+                };
+                block(&mut brush, units, whole, part, focused);
+                own
+            });
+            let canvas = &mut screen.canvas;
+            canvas.blit(picture, area.x, y, view.y, view.y + view.height);
         }
 
         let mut brush = screen.brush();

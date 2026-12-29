@@ -2,7 +2,7 @@
 
 use rd_interfaces::window::Placement;
 use rd_interfaces::{apps, config};
-use rd_sdk::design::{Hit, Layout};
+use rd_sdk::design::{Cache, Hit, Layout};
 use rd_service::Error;
 use rd_settings::search::Index;
 use rd_settings::sections::{self, ROOT};
@@ -62,6 +62,7 @@ pub struct Screen {
     theme: Theme,
     /// The page showing, if it is written with the design system.
     designed: Option<Designed>,
+    pictures: Cache,
     /// The pages gone through to get here, each with how far it was scrolled. The last is
     /// showing; the first is always the home page.
     path: Vec<(Page, u32)>,
@@ -111,6 +112,7 @@ impl Screen {
             drawn: Drawn::default(),
             theme: rd_ui::theme::DARK,
             designed: None,
+            pictures: Cache::default(),
             path: Vec::new(),
             placed: Vec::new(),
             title: String::new(),
@@ -192,7 +194,7 @@ impl Screen {
                 fonts: &self.fonts,
                 theme,
             };
-            lay(page, self.scroll).draw(&mut screen, None);
+            lay(page, self.scroll).draw(&mut screen, None, &mut self.pictures);
         } else {
             let frame = frame!(self);
             frame.draw(&mut self.canvas, &self.fonts, theme, &mut self.drawn);

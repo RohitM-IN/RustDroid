@@ -1,8 +1,10 @@
 //! Running an application written with the design system: the host looks after scrolling, what
 //! is typed into, the keyboard and back, so that the application only changes its state.
 
-use super::{Block, Hit, Layout, Page};
+use super::{Block, Cache, Hit, Layout, Page};
 use crate::{Device, Screen, Typed};
+use std::cell::RefCell;
+use std::rc::Rc;
 use std::time::Duration;
 
 /// An application: its state, the page that shows it and what a message does to it.
@@ -36,8 +38,20 @@ pub trait App: Clone + PartialEq {
     fn visibility(&mut self, _visible: bool, _device: &mut Device) {}
 }
 
+/// Pictures kept from one frame to the next. They are no part of the application's state, so they
+/// never make two states differ.
+#[derive(Clone, Default)]
+struct Pictures(Rc<RefCell<Cache>>);
+
+impl PartialEq for Pictures {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+
 #[derive(Clone, PartialEq)]
 struct Host<A: App> {
+    pictures: Pictures,
     app: A,
     scroll: u32,
     /// The block chosen to be typed into.
@@ -89,7 +103,9 @@ impl<A: App> Host<A> {
 impl<A: App> crate::App for Host<A> {
     fn draw(&self, screen: &mut Screen) {
         let page = self.app.page();
-        self.lay(&page).draw(screen, self.focused(&page));
+        let mut cache = self.pictures.0.borrow_mut();
+        self.lay(&page)
+            .draw(screen, self.focused(&page), &mut cache);
     }
 
     fn tap(&mut self, x: i32, y: i32, device: &mut Device) {
@@ -196,6 +212,7 @@ impl<A: App> crate::App for Host<A> {
 pub fn run(app: impl App) -> ! {
     crate::run(Host {
         app,
+        pictures: Pictures::default(),
         scroll: 0,
         focus: None,
         showing: Default::default(),

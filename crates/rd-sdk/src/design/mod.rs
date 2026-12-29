@@ -29,12 +29,14 @@
 //! - `paint`: what it looks like, through the theme's look.
 //! - `host`: running an application written this way.
 
+mod cache;
 mod host;
 mod layout;
 mod paint;
 mod units;
 
 pub use crate::ui::{TextStyle, Tone};
+pub use cache::Cache;
 pub use host::{App, run};
 pub use layout::{Hit, Layout};
 pub use units::Units;
