@@ -15,7 +15,7 @@ fn preview(item: &Item) -> Preview {
             let Some(full) = picture(item) else {
                 return Preview::None;
             };
-            let area = Rect::new(0, 0, 256, 148);
+            let area = Rect::new(0, 0, rd_sdk::sized(256), rd_sdk::sized(148));
             let mut canvas = Canvas::new(area.width, area.height);
             canvas.fill(area, view::WHITE);
             full.draw(&mut canvas, area);

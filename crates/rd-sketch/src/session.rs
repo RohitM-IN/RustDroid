@@ -1,8 +1,8 @@
 //! The drawing window and what fingers do in it.
 
 use crate::sketch::{
-    Action, Drawing, EXPORT, HEIGHT, NEW, PAPER, WIDTH, action_at, decode, draw, draw_gallery,
-    draw_segment, encode, most_scroll, on_its_own, thumbnail,
+    Action, Drawing, action_at, decode, draw, draw_gallery, draw_segment, encode, export,
+    most_scroll, new, on_its_own, paper, thumbnail,
 };
 use rd_interfaces::apps;
 use rd_interfaces::window::{Event, Placement};
@@ -65,7 +65,7 @@ impl Book {
         let Some(shared) = Device.shared() else {
             return;
         };
-        let picture = Picture::of(&on_its_own(&self.drawing.strokes), PAPER);
+        let picture = Picture::of(&on_its_own(&self.drawing.strokes), paper());
         let name = shared.unused(&format!("Drawing {}", self.number), "bmp");
         match shared.write(&name, &picture.encode()) {
             Ok(()) => println!("[SKETCH] exported {name}"),
@@ -191,7 +191,7 @@ impl Page<'_> {
                 let Some((from, last, dragging)) = &mut gallery.finger else {
                     return false;
                 };
-                *dragging |= (y - *from).abs() > 16;
+                *dragging |= (y - *from).abs() > rd_sdk::sized(16) as i32;
                 if *dragging {
                     let to = i64::from(gallery.scroll) + i64::from(*last - y);
                     let most = i64::from(most_scroll(gallery.numbers.len()));
@@ -212,10 +212,10 @@ impl Page<'_> {
                 };
                 let chosen = (0..gallery.numbers.len())
                     .find(|&i| thumbnail(i, gallery.scroll).is_some_and(|a| a.contains(x, y)));
-                if EXPORT.contains(x, y) && gallery.scroll == 0 {
+                if export().contains(x, y) && gallery.scroll == 0 {
                     self.book.export();
                     return false;
-                } else if NEW.contains(x, y) {
+                } else if new().contains(x, y) {
                     self.book.another();
                 } else if let Some(at) = chosen {
                     let number = gallery.numbers[at];
@@ -274,7 +274,7 @@ impl Page<'_> {
                 y,
                 pressed: true,
                 ..
-            } if PAPER.contains(x, y) => {
+            } if paper().contains(x, y) => {
                 self.book.drawing.begin((x, y));
                 self.in_stroke = true;
                 self.ink.clear();
@@ -307,20 +307,21 @@ impl Page<'_> {
 }
 
 pub fn session(book: &mut Book) -> Result<Infallible, Box<dyn std::error::Error>> {
+    let (width, height) = rd_ui::screen_size();
     let mut page = Page {
         book,
         gallery: None,
         fonts: Fonts::load()?,
-        canvas: Canvas::new(WIDTH, HEIGHT),
-        ink: Ink::new(WIDTH, HEIGHT),
+        canvas: Canvas::new(width, height),
+        ink: Ink::new(width, height),
         theme: chosen_theme(),
         in_stroke: false,
     };
     let mut window = Window::open(Placement {
         x: 0,
         y: 0,
-        width: WIDTH,
-        height: HEIGHT,
+        width,
+        height,
     })?;
     page.redraw();
     window.show(&page.canvas)?;
