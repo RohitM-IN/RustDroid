@@ -3,6 +3,7 @@
 //! be seen. It shows how far starting has got, and stays until everything has started.
 
 use rd_hal::{Frame, Layer};
+use rd_interfaces::device::{sized, sizedf};
 use rd_interfaces::window::Placement;
 use rd_ui::theme::DARK;
 use rd_ui::{Canvas, Fonts, Rect, centred};
@@ -22,11 +23,18 @@ const FILL: f32 = 1.0;
 /// When the logo is held for `MINIMUM` with everything loaded, it says so for this long at the
 /// end of it, and something else until then.
 const READY: Duration = Duration::from_millis(500);
-const BAR: Rect = Rect::new(80, 540, 320, 8);
+fn bar() -> Rect {
+    Rect::new(sized(80), sized(540), sized(320), sized(8))
+}
 
-const SIZE: (u32, u32) = (480, 610);
+/// The size of the logo's picture.
+fn picture() -> (u32, u32) {
+    (sized(480), sized(610))
+}
 /// The middle of the monogram within the logo's picture.
-const CENTRE: (u32, u32) = (240, 200);
+fn middle() -> (u32, u32) {
+    (sized(240), sized(200))
+}
 const ORBIT: f32 = 150.0;
 const WHITE: u32 = 0xFF_FFFF;
 
@@ -87,9 +95,14 @@ fn ease_out(t: f32) -> f32 {
 
 impl Splash {
     pub fn new(screen: (u32, u32)) -> Self {
-        let mut still = Canvas::new(SIZE.0, SIZE.1);
-        still.glow((CENTRE.0 as i32, CENTRE.1 as i32), 190, DARK.cool, 70);
-        still.monogram(CENTRE, WHITE, DARK.accent);
+        let mut still = Canvas::new(picture().0, picture().1);
+        still.glow(
+            (middle().0 as i32, middle().1 as i32),
+            sized(190),
+            DARK.cool,
+            70,
+        );
+        still.monogram(middle(), WHITE, DARK.accent);
         // The logo does without its words rather than keep the screen from starting.
         let fonts = Fonts::load()
             .inspect_err(|e| println!("[COMPOSITOR] No font for the boot logo: {e}"))
@@ -99,9 +112,9 @@ impl Splash {
                 &mut still,
                 &fonts.semibold,
                 "RustDroid",
-                CENTRE.0,
-                420,
-                54.0,
+                middle().0,
+                sized(420),
+                sizedf(54.0),
                 DARK.text,
             );
         }
@@ -126,12 +139,13 @@ impl Splash {
     fn logo(&self, opacity: f32) -> Canvas {
         let mut canvas = self.still.clone();
         let turn = self.started.elapsed().as_secs_f32() * 0.8;
+        let orbit = sizedf(ORBIT);
         for (head, radius, colour) in [
-            (turn, ORBIT, DARK.warm),
-            (turn + 0.5, ORBIT, DARK.cool),
-            (-turn * 1.6, ORBIT - 22.0, 0x8A_7CFF),
+            (turn, orbit, DARK.warm),
+            (turn + 0.5, orbit, DARK.cool),
+            (-turn * 1.6, orbit - sizedf(22.0), 0x8A_7CFF),
         ] {
-            canvas.comet(CENTRE, radius, 3.5, head, 0.38, colour);
+            canvas.comet(middle(), radius, sizedf(3.5), head, 0.38, colour);
         }
         self.draw_progress(&mut canvas);
         canvas.key_out((opacity * 255.0) as u8);
@@ -141,11 +155,12 @@ impl Splash {
     /// The percentage, the bar and the name of what is being loaded.
     fn draw_progress(&self, canvas: &mut Canvas) {
         let done = self.progress.shown.clamp(0.0, 1.0);
-        canvas.round(BAR, 4.0, WHITE, 36);
-        let filled = (BAR.width as f32 * done) as u32;
+        let bar = bar();
+        canvas.round(bar, sizedf(4.0), WHITE, 36);
+        let filled = (bar.width as f32 * done) as u32;
         if filled > 0 {
-            let part = Rect::new(BAR.x, BAR.y, filled.max(BAR.height), BAR.height);
-            canvas.round(part, 4.0, DARK.accent, 255);
+            let part = Rect::new(bar.x, bar.y, filled.max(bar.height), bar.height);
+            canvas.round(part, sizedf(4.0), DARK.accent, 255);
         }
         let Some(fonts) = &self.fonts else {
             return;
@@ -155,18 +170,18 @@ impl Splash {
             canvas,
             &fonts.semibold,
             &percent,
-            CENTRE.0,
-            494,
-            28.0,
+            middle().0,
+            sized(494),
+            sizedf(28.0),
             DARK.text,
         );
         centred(
             canvas,
             &fonts.regular,
             self.label,
-            CENTRE.0,
-            564,
-            22.0,
+            middle().0,
+            sized(564),
+            sizedf(22.0),
             DARK.muted,
         );
     }
@@ -206,19 +221,19 @@ impl Splash {
         frame.pointer = None;
 
         if since < FADE {
-            let rise = (left * left * 40.0) as u32;
+            let rise = (left * left * sizedf(40.0)) as u32;
             let at = Placement {
-                x: width.saturating_sub(SIZE.0) / 2,
-                y: (height / 2).saturating_sub(CENTRE.1 + 60 + rise),
-                width: SIZE.0,
-                height: SIZE.1,
+                x: width.saturating_sub(picture().0) / 2,
+                y: (height / 2).saturating_sub(middle().1 + sized(60) + rise),
+                width: picture().0,
+                height: picture().1,
             };
             frame.layers.clear();
             frame.layers.push(Layer {
                 x: at.x,
                 y: at.y,
-                width: SIZE.0,
-                height: SIZE.1,
+                width: picture().0,
+                height: picture().1,
                 pixels: Arc::new(self.logo(1.0 - left).pixels().to_vec()),
                 blend: true,
                 effect: None,
@@ -227,11 +242,11 @@ impl Splash {
             frame.damage.push(if self.waiting() { at } else { whole });
         } else {
             // A circle opening from where the monogram was, onto the windows beneath.
-            let centre = (width / 2, (height / 2).saturating_sub(60));
+            let centre = (width / 2, (height / 2).saturating_sub(sized(60)));
             let far = (width as f32 / 2.0).hypot(height as f32 - centre.1 as f32);
             let mut veil = Canvas::new(width, height);
-            let radius = ease_out(t) * (far + 160.0) - 80.0;
-            veil.iris(centre, radius, 80.0, frame.background, DARK.accent);
+            let radius = ease_out(t) * (far + sizedf(160.0)) - sizedf(80.0);
+            veil.iris(centre, radius, sizedf(80.0), frame.background, DARK.accent);
             frame.layers.push(Layer {
                 x: 0,
                 y: 0,
