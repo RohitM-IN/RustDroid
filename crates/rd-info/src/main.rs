@@ -1,19 +1,16 @@
 //! Device info: an application that needs both permissions. It asks when the user first wants
 //! the figures, and copes with being told no, or with that changing later.
 
-use rd_sdk::{Access, App, Device, Permission, Rect, Screen, System};
+use rd_sdk::design::{App, Page, Tone, item};
+use rd_sdk::{Access, Device, Permission, System};
 
-/// What each card is about, and where it begins.
-const CARDS: [(Permission, &str, u32); 2] = [
-    (Permission::NetworkState, "Network", 180),
-    (Permission::StorageInfo, "Storage", 580),
+/// What each card is about.
+const CARDS: [(Permission, &str); 2] = [
+    (Permission::NetworkState, "Network"),
+    (Permission::StorageInfo, "Storage"),
 ];
 /// The most lines a card has room for.
 const LINES: usize = 3;
-
-const fn button(top: u32) -> Rect {
-    Rect::new(68, top + 240, 584, 88)
-}
 
 /// What one card says.
 #[derive(Clone, PartialEq, Default)]
@@ -75,7 +72,7 @@ fn figures(permission: Permission, device: &mut Device) -> Vec<String> {
 impl Info {
     /// Puts what was found on a card, and logs it if it is news or was asked for.
     fn set(&mut self, card: usize, access: Access, asked: bool, device: &mut Device) {
-        let (permission, title, _) = CARDS[card];
+        let (permission, title) = CARDS[card];
         let now = match access {
             Access::Granted => Shown::Figures(figures(permission, device)),
             Access::Asking => Shown::Asking,
@@ -103,15 +100,12 @@ impl Info {
 }
 
 impl App for Info {
-    fn draw(&self, screen: &mut Screen) {
-        screen.title("Device info");
-        for ((_, title, top), shown) in CARDS.into_iter().zip(&self.cards) {
-            screen.card(Rect::new(36, top, 648, 360));
-            let theme = screen.theme;
-            let fonts = screen.fonts;
-            screen
-                .canvas
-                .text(&fonts.semibold, title, 68, top + 32, 32.0, theme.accent);
+    /// The card whose figures are wanted.
+    type Msg = usize;
+
+    fn page(&self) -> Page<usize> {
+        let mut page = Page::new("Device info");
+        for (card, ((_, title), shown)) in CARDS.into_iter().zip(&self.cards).enumerate() {
             let lines = match shown {
                 Shown::NotAsked => vec!["Not shown yet".to_owned()],
                 Shown::Asking => vec!["Waiting for your answer".to_owned()],
@@ -125,44 +119,28 @@ impl App for Info {
                 ],
                 Shown::Figures(lines) => lines.clone(),
             };
-            for (at, line) in (top + 92..).step_by(44).zip(&lines) {
-                screen
-                    .canvas
-                    .text(&fonts.regular, line, 68, at, 28.0, theme.text);
-            }
-            screen.button(button(top), &format!("Show {}", title.to_lowercase()));
+            let label = format!("Show {}", title.to_lowercase());
+            page =
+                page.section(title, lines.into_iter().map(item))
+                    .button(label, card, Tone::Usual);
         }
-        screen.card(Rect::new(36, 980, 648, 340));
-        let theme = screen.theme;
-        let fonts = screen.fonts;
-        screen
-            .canvas
-            .text(&fonts.semibold, "This device", 68, 1012, 32.0, theme.accent);
-        for (at, line) in (1072..).step_by(44).zip(&self.device) {
-            screen
-                .canvas
-                .text(&fonts.regular, line, 68, at, 28.0, theme.text);
-        }
+        page.section("This device", self.device.iter().map(item))
+    }
+
+    fn update(&mut self, card: usize, device: &mut Device) {
+        self.wanted[card] = true;
+        let access = device.ask(CARDS[card].0);
+        self.set(card, access, true, device);
     }
 
     fn start(&mut self, device: &mut Device) {
         self.device = about(&device.system());
     }
 
-    fn tap(&mut self, x: i32, y: i32, device: &mut Device) {
-        for (card, (permission, _, top)) in CARDS.into_iter().enumerate() {
-            if button(top).contains(x, y) {
-                self.wanted[card] = true;
-                let access = device.ask(permission);
-                self.set(card, access, true, device);
-            }
-        }
-    }
-
     /// Permissions can be answered, expire or be changed in Settings at any time.
-    fn update(&mut self, device: &mut Device) {
+    fn tick(&mut self, device: &mut Device) {
         self.device = about(&device.system());
-        for (card, (permission, _, _)) in CARDS.into_iter().enumerate() {
+        for (card, (permission, _)) in CARDS.into_iter().enumerate() {
             if self.wanted[card] {
                 let access = device.access(permission);
                 self.set(card, access, false, device);
@@ -173,5 +151,5 @@ impl App for Info {
 
 fn main() {
     println!("[INFO] opened");
-    rd_sdk::run(Info::default())
+    rd_sdk::design::run(Info::default())
 }
