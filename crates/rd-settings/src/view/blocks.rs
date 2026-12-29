@@ -2,7 +2,7 @@
 
 use super::colours::Colours;
 use super::layout::{Block, ROW};
-use super::{WIDTH, fit, icons};
+use super::{fit, icons, view_width};
 use rd_settings_kit::{Control, Icon, Row};
 use rd_ui::theme::Theme;
 use rd_ui::{Canvas, Fonts, Rect};
@@ -37,7 +37,7 @@ fn draw_row(
         colours.card
     };
     let (_, height) = canvas.size();
-    let area = Rect::new(0, 0, WIDTH, height);
+    let area = Rect::new(0, 0, view_width(), height);
     grouped(canvas, area, first, last, card);
 
     let mut left = 32;
@@ -50,7 +50,7 @@ fn draw_row(
     } else {
         136
     };
-    let room = WIDTH - left - taken;
+    let room = view_width() - left - taken;
     let top = if row.subtitle.is_empty() { 36 } else { 18 };
     let title = fit(&fonts.regular, &row.title, 32.0, room);
     canvas.text(&fonts.regular, &title, left, top, 32.0, theme.text);
@@ -66,7 +66,7 @@ fn draw_row(
 /// The switch or radio button at the right end of a row, if it has one.
 fn draw_control(canvas: &mut Canvas, colours: Colours, control: Control, card: u32) {
     let theme = colours.theme;
-    let (right, middle) = (WIDTH - 64, ROW / 2);
+    let (right, middle) = (view_width() - 64, ROW / 2);
     match control {
         Control::None => {}
         Control::Radio(chosen) => {
@@ -94,7 +94,7 @@ fn draw_control(canvas: &mut Canvas, colours: Colours, control: Control, card: u
 
 /// How much of something is used.
 fn draw_bar(canvas: &mut Canvas, theme: Theme, (used, total): (u64, u64)) {
-    let width = WIDTH - 64;
+    let width = view_width() - 64;
     let filled = u128::from(used) * u128::from(width) / u128::from(total.max(1));
     let filled = (filled as u32).clamp(14, width);
     let track = Rect::new(32, 112, width, 14);
@@ -111,11 +111,11 @@ pub(super) fn draw_block(
     pressed: bool,
 ) -> Canvas {
     let theme = colours.theme;
-    let mut canvas = Canvas::new(WIDTH, height);
-    canvas.fill(Rect::new(0, 0, WIDTH, height), colours.page);
+    let mut canvas = Canvas::new(view_width(), height);
+    canvas.fill(Rect::new(0, 0, view_width(), height), colours.page);
     match block {
         Block::Title(title) => {
-            let title = fit(&fonts.semibold, title, 56.0, WIDTH - 32);
+            let title = fit(&fonts.semibold, title, 56.0, view_width() - 32);
             canvas.text(&fonts.semibold, &title, 16, 32, 56.0, theme.text);
         }
         Block::SearchBar => {
@@ -124,7 +124,7 @@ pub(super) fn draw_block(
             } else {
                 colours.card
             };
-            canvas.round(Rect::new(0, 0, WIDTH, height), 48.0, card, 255);
+            canvas.round(Rect::new(0, 0, view_width(), height), 48.0, card, 255);
             icons::magnifier(&mut canvas, 52, height / 2, theme.muted, card);
             canvas.text(&fonts.regular, "Search settings", 92, 30, 30.0, theme.muted);
         }

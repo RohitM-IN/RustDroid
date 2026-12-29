@@ -1,6 +1,6 @@
 //! Where each part of a page goes: a column of blocks, measured from the top of the list.
 
-use super::{BAR, MARGIN, WIDTH};
+use super::{BAR, MARGIN, view_width};
 use rd_settings_kit::{Row, Section};
 
 const ROW_WITH_BAR: u32 = 144;
@@ -85,7 +85,7 @@ pub fn visible(placed: &[Placed], from: u32, to: u32) -> &[Placed] {
 /// The block under a point of the screen, when scrolled this far.
 pub fn block_at(placed: &[Placed], x: i32, y: i32, scroll: u32, bottom: u32) -> Option<usize> {
     if !(BAR as i32..bottom as i32).contains(&y)
-        || !(MARGIN as i32..(MARGIN + WIDTH) as i32).contains(&x)
+        || !(MARGIN as i32..(MARGIN + view_width()) as i32).contains(&x)
     {
         return None;
     }
@@ -97,7 +97,7 @@ pub fn block_at(placed: &[Placed], x: i32, y: i32, scroll: u32, bottom: u32) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::view::HEIGHT;
+    use crate::view::view_height;
 
     fn long(rows: usize) -> Vec<Placed> {
         let rows = (0..rows)
@@ -125,7 +125,7 @@ mod tests {
     #[test]
     fn blocks_are_found_where_they_are_drawn() {
         let placed = long(20);
-        let at = |y, scroll| block_at(&placed, 360, y, scroll, HEIGHT);
+        let at = |y, scroll| block_at(&placed, 360, y, scroll, view_height());
         // The title, then rows from 240.
         assert_eq!(at(150, 0), Some(0));
         assert_eq!(at(296, 0), Some(1));

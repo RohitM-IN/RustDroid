@@ -6,10 +6,10 @@ use rd_sdk::design::{Hit, Layout};
 use rd_service::Error;
 use rd_settings::search::Index;
 use rd_settings::sections::{self, ROOT};
-use rd_settings::view::{BACK, Block, Drawn, Frame, HEIGHT, Placed, Typed, block_at, layout};
+use rd_settings::view::{BACK, Block, Drawn, Frame, Placed, Typed, block_at, layout, view_height};
 use rd_settings_kit::{Action, Outcome, Panel};
 use rd_ui::theme::Theme;
-use rd_ui::{Canvas, Fonts, Rect, SCREEN, Window};
+use rd_ui::{Canvas, Fonts, Rect, Window, screen_size};
 
 /// What is showing: a page of a section, or the search page.
 enum Page {
@@ -30,7 +30,12 @@ impl Page {
 type Designed = rd_sdk::design::Page<Option<Action>>;
 
 fn lay(page: &Designed, scroll: u32) -> Layout<'_, Option<Action>> {
-    Layout::new(page, Rect::new(0, 0, SCREEN.0, HEIGHT), scroll, 0)
+    Layout::new(
+        page,
+        Rect::new(0, 0, screen_size().0, view_height()),
+        scroll,
+        0,
+    )
 }
 
 /// A section's failure, as this program reports failures.
@@ -99,10 +104,10 @@ impl Screen {
             window: Window::open(Placement {
                 x: 0,
                 y: 0,
-                width: SCREEN.0,
-                height: HEIGHT,
+                width: screen_size().0,
+                height: view_height(),
             })?,
-            canvas: Canvas::new(SCREEN.0, HEIGHT),
+            canvas: Canvas::new(screen_size().0, view_height()),
             drawn: Drawn::default(),
             theme: rd_ui::theme::DARK,
             designed: None,

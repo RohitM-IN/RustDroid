@@ -3,10 +3,12 @@
 
 use rd_ui::icons::{AppIcon, Glyph, Pack};
 use rd_ui::theme::{HomeStyle, Theme};
-use rd_ui::{Canvas, Fonts, Rect, SCREEN, centred};
+use rd_ui::{Canvas, Fonts, Rect, centred, screen_size};
 
 /// The window's height: the screen above the Home bar.
-pub const HEIGHT: u32 = SCREEN.1 - rd_interfaces::window::BAR_HEIGHT;
+pub fn page_height() -> u32 {
+    screen_size().1 - rd_interfaces::window::BAR_HEIGHT
+}
 
 /// Ready-made themes: colours, icons and home screen together.
 const PRESETS: [(&str, bool, Pack, HomeStyle); 4] = [
@@ -65,15 +67,15 @@ pub fn draw_preview(canvas: &mut Canvas, fonts: &Fonts, look: Theme, home: &Canv
         canvas,
         &fonts.semibold,
         "Preview",
-        SCREEN.0 / 2,
+        screen_size().0 / 2,
         56,
         42.0,
         look.text,
     );
     let small = home.shrunk(540, 1080);
-    let left = (SCREEN.0 - 540) / 2;
+    let left = (screen_size().0 - 540) / 2;
     canvas.shadow(Rect::new(left, 140, 540, 1080), 8.0, 24, 120);
-    canvas.blit(&small, left, 140, 0, HEIGHT);
+    canvas.blit(&small, left, 140, 0, page_height());
     for (area, label, fill, alpha, ink) in [
         (CANCEL, "Cancel", look.card, look.card_alpha, look.text),
         (APPLY, "Apply", look.accent, 255, look.on_accent),
@@ -241,6 +243,10 @@ mod tests {
         assert_eq!(at(100, 850), Some(Theme::new(true, Pack::Mono)));
         assert_eq!(at(360, 1096), Some(now.with_style(HomeStyle::Horizon)));
         assert_eq!(at(100, 100), None);
-        assert!(choices(now).iter().all(|(a, _)| a.y + a.height <= HEIGHT));
+        assert!(
+            choices(now)
+                .iter()
+                .all(|(a, _)| a.y + a.height <= page_height())
+        );
     }
 }

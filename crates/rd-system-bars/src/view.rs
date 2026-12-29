@@ -5,7 +5,7 @@ use rd_interfaces::power::Battery;
 use rd_interfaces::window::{BAR_HEIGHT, STATUS_HEIGHT};
 use rd_ui::notices;
 use rd_ui::theme::Theme;
-use rd_ui::{Canvas, Fonts, Rect, SCREEN, centred};
+use rd_ui::{Canvas, Fonts, Rect, centred, screen_size};
 
 /// What the status bar and the panel report.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -22,7 +22,9 @@ pub struct Status {
 }
 
 /// The panel covers everything above the Home bar.
-pub const PANEL: (u32, u32) = (SCREEN.0, SCREEN.1 - BAR_HEIGHT);
+pub fn panel_size() -> (u32, u32) {
+    (screen_size().0, screen_size().1 - BAR_HEIGHT)
+}
 pub const NETWORK: Rect = Rect::new(36, 260, 312, 152);
 pub const DARK: Rect = Rect::new(372, 260, 312, 152);
 pub const SETTINGS: Rect = Rect::new(36, 436, 648, 112);
@@ -63,7 +65,7 @@ fn battery_level(canvas: &mut Canvas, fonts: &Fonts, theme: &Theme, battery: Bat
 }
 
 pub fn status(canvas: &mut Canvas, fonts: &Fonts, theme: &Theme, status: &Status) {
-    canvas.fill(Rect::new(0, 0, SCREEN.0, STATUS_HEIGHT), theme.top);
+    canvas.fill(Rect::new(0, 0, screen_size().0, STATUS_HEIGHT), theme.top);
     canvas.text(&fonts.semibold, &status.time, 32, 8, 24.0, theme.text);
     let colour = if status.address.is_some() {
         theme.text
@@ -75,10 +77,10 @@ pub fn status(canvas: &mut Canvas, fonts: &Fonts, theme: &Theme, status: &Status
         canvas.circle(after + 24, STATUS_HEIGHT / 2, 6, theme.accent);
     }
     if let Some(battery) = status.battery {
-        battery_level(canvas, fonts, theme, battery, SCREEN.0 - 24);
+        battery_level(canvas, fonts, theme, battery, screen_size().0 - 24);
     }
     // Left of the battery, where there is one.
-    let x = SCREEN.0 - if status.battery.is_some() { 180 } else { 58 };
+    let x = screen_size().0 - if status.battery.is_some() { 180 } else { 58 };
     network_icon(canvas, x, 9, colour);
     if status.address.is_none() {
         canvas.text(&fonts.semibold, "!", x + 32, 8, 24.0, colour);
@@ -139,7 +141,7 @@ pub fn panel(
     let dark = !theme.is_light();
     let detail = if dark { "On" } else { "Off" };
     tile(canvas, fonts, theme, DARK, dark, ("Dark theme", detail));
-    let middle = SCREEN.0 / 2;
+    let middle = screen_size().0 / 2;
     for (area, label) in [(SETTINGS, "Settings"), (LOCK, "Lock screen")] {
         canvas.round(area, 56.0, theme.card, theme.card_alpha);
         let y = area.y + 38;
@@ -153,6 +155,6 @@ pub fn panel(
         centred(canvas, &fonts.regular, "\u{d7}", x, y, 36.0, ink);
     }
     // The handle that says it is pushed back up.
-    let handle = Rect::new(middle - 60, PANEL.1 - 40, 120, 8);
+    let handle = Rect::new(middle - 60, panel_size().1 - 40, 120, 8);
     canvas.round(handle, 4.0, theme.muted, 255);
 }

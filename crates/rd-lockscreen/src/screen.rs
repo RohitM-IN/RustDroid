@@ -7,7 +7,7 @@ use rd_service::Error;
 use rd_ui::notices::Notices;
 use rd_ui::sheet::Sheet;
 use rd_ui::theme::{self, Theme};
-use rd_ui::{Canvas, Fonts, SCREEN, Window, time};
+use rd_ui::{Canvas, Fonts, Window, screen_size, time};
 use std::time::Duration;
 
 /// A finger that moves no further than this is still pressing.
@@ -44,7 +44,7 @@ impl Screen {
         if same && self.ripple.is_none() {
             return Ok(());
         }
-        let mut canvas = Canvas::new(SCREEN.0, SCREEN.1);
+        let mut canvas = Canvas::new(screen_size().0, screen_size().1);
         let when = (now.as_str(), date.as_str());
         let list = &self.notices.list;
         view::lock(&mut canvas, &self.fonts, &self.theme, when, list);
@@ -100,15 +100,15 @@ pub fn show() -> Result<(), Error> {
     let window = Window::open(Placement {
         x: 0,
         y: 0,
-        width: SCREEN.0,
-        height: SCREEN.1,
+        width: screen_size().0,
+        height: screen_size().1,
     })?;
     let mut screen = Screen {
         fonts,
         window,
         theme,
         offset: time::offset(),
-        sheet: Sheet::covering(SCREEN.1 as f32),
+        sheet: Sheet::covering(screen_size().1 as f32),
         from: (0, 0),
         ripple: None,
         notices: Notices::default(),
@@ -129,7 +129,7 @@ pub fn show() -> Result<(), Error> {
             screen.handle(event)?;
         }
         if let Some(shown) = screen.sheet.step() {
-            screen.window.shift(shown - SCREEN.1 as i32)?;
+            screen.window.shift(shown - screen_size().1 as i32)?;
         }
         if screen.notices.refresh() {
             screen.drawn = None;

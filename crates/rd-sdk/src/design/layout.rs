@@ -33,7 +33,11 @@ pub struct Layout<'a, M> {
 impl<'a, M: Clone> Layout<'a, M> {
     /// `keyboard` is how much of the bottom the keyboard covers.
     pub fn new(page: &'a Page<M>, area: Rect, scroll: u32, keyboard: u32) -> Self {
-        let units = Units::of(area);
+        Self::in_units(page, Units::of(area), scroll, keyboard)
+    }
+
+    fn in_units(page: &'a Page<M>, units: Units, scroll: u32, keyboard: u32) -> Self {
+        let area = units.area;
         let px = |u| units.px(u);
         let (left, width) = units.column();
         let top = area.y + px(28);
@@ -192,7 +196,11 @@ mod tests {
     #[test]
     fn parts_are_as_large_in_the_hand_on_a_denser_screen() {
         let page = list();
-        let dense = Layout::new(&page, Rect::new(0, 0, 1440, 2736), 0, 0);
+        let units = Units {
+            scale: 4.0,
+            area: Rect::new(0, 0, 1440, 2736),
+        };
+        let dense = Layout::in_units(&page, units, 0, 0);
         assert_eq!(dense.tapped(720, 340), Some(Hit::Message(0)));
     }
 

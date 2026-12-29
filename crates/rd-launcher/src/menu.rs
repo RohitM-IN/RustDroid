@@ -3,7 +3,7 @@
 use crate::layout::DOCK;
 use rd_interfaces::apps::App;
 use rd_ui::theme::Theme;
-use rd_ui::{Canvas, Fonts, Rect, SCREEN, centred};
+use rd_ui::{Canvas, Fonts, Rect, centred, screen_size};
 
 const WIDTH: u32 = 480;
 const ROW: u32 = 104;
@@ -80,7 +80,10 @@ impl Menu {
 
     fn area(&self) -> Rect {
         let height = HEADER + self.items.len() as u32 * ROW + 16;
-        let (x, y) = ((SCREEN.0 - WIDTH) / 2, (SCREEN.1 - height) / 2);
+        let (x, y) = (
+            (screen_size().0 - WIDTH) / 2,
+            (screen_size().1 - height) / 2,
+        );
         Rect::new(x, y, WIDTH, height)
     }
 
@@ -104,7 +107,7 @@ impl Menu {
         canvas.shadow(area, 40.0, 40, 140);
         canvas.round(area, 40.0, theme.top, 255);
         canvas.round(area, 40.0, theme.card, theme.card_alpha);
-        let centre = SCREEN.0 / 2;
+        let centre = screen_size().0 / 2;
         let y = area.y + 34;
         centred(
             canvas,

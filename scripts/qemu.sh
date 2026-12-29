@@ -88,6 +88,11 @@ SCREEN=(-display none)
 ACCEL=()
 for accel in ${RD_ACCEL:-kvm tcg}; do ACCEL+=(-accel "$accel"); done
 
+# The emulated screen is the one the model's profile describes.
+model() {
+    sed -n "s/^$1 *= *//p" "$(dirname "${BASH_SOURCE[0]}")/../board/qemu-x86_64/device.conf" | tr -d '\r'
+}
+
 # The touch screen comes before the tablet: button presses go to whichever started last, and
 # those of a mouse belong to the tablet.
 ARGS=(-machine q35 "${ACCEL[@]}" -cpu max -smp 2 -m "${RD_MEMORY:-$MEMORY}"
@@ -98,7 +103,7 @@ ARGS=(-machine q35 "${ACCEL[@]}" -cpu max -smp 2 -m "${RD_MEMORY:-$MEMORY}"
     -audiodev "$AUDIO" -device virtio-sound-pci,audiodev=audio
     -device virtio-serial-pci -chardev "file,id=control,path=$CONTROL"
     -device virtserialport,chardev=control,name=org.rustdroid.control
-    -vga none -device virtio-gpu-pci,xres=720,yres=1440 -nic "user,model=virtio-net-pci,restrict=${RD_RESTRICT:-off}"
+    -vga none -device virtio-gpu-pci,xres=$(model screen.width),yres=$(model screen.height) -nic "user,model=virtio-net-pci,restrict=${RD_RESTRICT:-off}"
     "${SCREEN[@]}" -serial stdio -monitor none -no-reboot)
 
 if [[ -n ${RD_ARGS:-} ]]; then

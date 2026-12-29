@@ -14,6 +14,8 @@ done
 # Replace, so that removed service files do not linger in the image.
 rm -rf "$TARGET_DIR/etc/rustdroid"
 cp -r "$OVERLAY/etc/rustdroid" "$TARGET_DIR/etc/rustdroid"
+# What this model's screen is like, where applications can read it too.
+install -D -m 0644 "$OVERLAY/../device.conf" "$TARGET_DIR/usr/share/rustdroid/device.conf"
 
 # The network service writes which servers translate names.
 ln -sfn /run/rd/resolv.conf "$TARGET_DIR/etc/resolv.conf"

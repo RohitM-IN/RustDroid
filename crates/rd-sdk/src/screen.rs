@@ -1,7 +1,7 @@
 //! What an application draws on.
 
 use crate::ui::{TextStyle, Tone};
-use crate::{Canvas, Fonts, Rect, Theme, WIDTH};
+use crate::{Canvas, Fonts, Rect, Theme};
 use rd_ui::skin::{Brush, Skin};
 
 /// What an application draws on. Call methods of `canvas` for anything not offered here.
@@ -37,7 +37,10 @@ impl Screen<'_> {
 
     /// One line in the text colour, centred across the screen.
     pub fn centred(&mut self, text: &str, y: u32, size: f32) {
-        let x = WIDTH.saturating_sub(self.fonts.semibold.width(text, size)) / 2;
+        let x = crate::area()
+            .width
+            .saturating_sub(self.fonts.semibold.width(text, size))
+            / 2;
         self.canvas
             .text(&self.fonts.semibold, text, x, y, size, self.theme.text);
     }

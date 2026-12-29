@@ -1,6 +1,6 @@
 //! Where things are on the home screen and in the app drawer. The screen test taps these.
 
-use rd_ui::{Rect, SCREEN};
+use rd_ui::{Rect, screen_size};
 
 /// Side of an application icon.
 pub const ICON: u32 = 112;
@@ -73,8 +73,8 @@ pub fn most_scroll(count: usize, height: u32) -> u32 {
 }
 
 /// The height of the drawer's grid on screen, above the bar or the keyboard.
-pub const fn grid_height(keyboard: u32) -> u32 {
-    SCREEN.1 - rd_interfaces::window::BAR_HEIGHT - keyboard - DRAWER_TOP - GRID_TOP
+pub fn grid_height(keyboard: u32) -> u32 {
+    screen_size().1 - rd_interfaces::window::BAR_HEIGHT - keyboard - DRAWER_TOP - GRID_TOP
 }
 
 #[cfg(test)]

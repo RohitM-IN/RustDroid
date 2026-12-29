@@ -15,7 +15,7 @@ mod layout;
 use blocks::draw_block;
 use colours::Colours;
 use rd_interfaces::window::{BAR_HEIGHT, STATUS_HEIGHT};
-use rd_ui::SCREEN;
+use rd_ui::screen_size;
 use rd_ui::theme::Theme;
 use rd_ui::{Canvas, Font, Fonts, Rect};
 use std::collections::HashMap;
@@ -24,17 +24,23 @@ pub use layout::{Block, Placed, block_at, height, layout, visible};
 pub use rd_ui::keyboard::Typed;
 
 /// The window's height.
-pub const HEIGHT: u32 = SCREEN.1 - BAR_HEIGHT;
+pub fn view_height() -> u32 {
+    screen_size().1 - BAR_HEIGHT
+}
 /// The bar at the top, which stays; the list scrolls beneath it.
 pub const BAR: u32 = 112;
 pub const BACK: Rect = Rect::new(24, STATUS_HEIGHT, 64, 64);
 /// The box typed into, in the bar.
 const FIELD: Rect = Rect::new(120, STATUS_HEIGHT, 576, 64);
 /// Where the system's keyboard begins.
-const KEYBOARD: u32 = HEIGHT - rd_ui::keyboard::HEIGHT;
+fn keyboard_top() -> u32 {
+    view_height() - rd_ui::keyboard::HEIGHT
+}
 /// Left and right of the list.
 const MARGIN: u32 = 24;
-const WIDTH: u32 = SCREEN.0 - 2 * MARGIN;
+fn view_width() -> u32 {
+    screen_size().0 - 2 * MARGIN
+}
 /// Blocks kept drawn: several screens' worth.
 const KEPT: usize = 48;
 
@@ -73,9 +79,9 @@ impl Frame<'_> {
     /// Where the list ends.
     pub fn bottom(&self) -> u32 {
         if self.query.is_some() {
-            KEYBOARD
+            keyboard_top()
         } else {
-            HEIGHT
+            view_height()
         }
     }
 
@@ -87,7 +93,10 @@ impl Frame<'_> {
     pub fn draw(&self, canvas: &mut Canvas, fonts: &Fonts, theme: Theme, drawn: &mut Drawn) {
         let colours = Colours::of(theme);
         let bottom = self.bottom();
-        canvas.fill(Rect::new(0, 0, SCREEN.0, HEIGHT), colours.page);
+        canvas.fill(
+            Rect::new(0, 0, screen_size().0, view_height()),
+            colours.page,
+        );
 
         let shown = visible(self.placed, self.scroll, self.scroll + bottom - BAR);
         if drawn.theme != Some(theme) || drawn.blocks.len() + shown.len() > KEPT {

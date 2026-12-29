@@ -6,7 +6,7 @@ use rd_interfaces::permissions::{Answer, Ask, Decide, NETWORK_STATE, Wait};
 use rd_interfaces::window::{BAR_HEIGHT, Event, Placement};
 use rd_service::{Error, connect};
 use rd_ui::theme::{self, Theme};
-use rd_ui::{Canvas, Fonts, Rect, SCREEN, Window, centred};
+use rd_ui::{Canvas, Fonts, Rect, Window, centred, screen_size};
 use std::convert::Infallible;
 use std::time::{Duration, Instant};
 
@@ -23,7 +23,7 @@ fn draw(canvas: &mut Canvas, fonts: &Fonts, theme: &Theme, ask: &Ask) {
     // The theme's card colour, made solid.
     canvas.gradient(theme.top, theme.top);
     canvas.round(dialog::CARD, 0.0, theme.card, theme.card_alpha);
-    let middle = SCREEN.0 / 2;
+    let middle = screen_size().0 / 2;
     let what = if ask.permission == NETWORK_STATE {
         "your network connections?"
     } else {
@@ -61,13 +61,13 @@ const ANSWERS: [(Rect, &str, Answer); 3] = [
 
 /// Shows one question until it is answered or withdrawn.
 fn put(fonts: &Fonts, ask: &Ask) -> Result<(), Box<dyn std::error::Error>> {
-    let height = SCREEN.1 - BAR_HEIGHT;
-    let mut canvas = Canvas::new(SCREEN.0, height);
+    let height = screen_size().1 - BAR_HEIGHT;
+    let mut canvas = Canvas::new(screen_size().0, height);
     draw(&mut canvas, fonts, &theme::current()?, ask);
     let mut window = Window::open(Placement {
         x: 0,
         y: 0,
-        width: SCREEN.0,
+        width: screen_size().0,
         height,
     })?;
     window.show(&canvas)?;

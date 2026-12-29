@@ -1,7 +1,7 @@
 //! What a finger does to the home screen: turning pages, pulling the drawer up and down and
 //! scrolling it. No drawing, so it can be tested.
 
-use rd_ui::SCREEN;
+use rd_ui::screen_size;
 use rd_ui::scroll::Fling;
 
 /// A finger that has moved less than this is still tapping.
@@ -11,7 +11,9 @@ const FLICK: f32 = 600.0;
 /// Seconds to settle.
 const SETTLE: f32 = 0.22;
 /// How far the drawer travels.
-const TRAVEL: f32 = (SCREEN.1 - crate::layout::DRAWER_TOP) as f32;
+fn travel() -> f32 {
+    (screen_size().1 - crate::layout::DRAWER_TOP) as f32
+}
 
 #[derive(Debug, Clone, Copy)]
 struct Tween {
@@ -151,7 +153,7 @@ impl Motion {
                     (dx > 0.0 && self.page == 0) || (dx < 0.0 && self.page + 1 >= self.pages);
                 self.slide = if past { dx / 4.0 } else { dx };
             }
-            Drag::Drawer { from } => self.drawer = (from - dy / TRAVEL).clamp(0.0, 1.0),
+            Drag::Drawer { from } => self.drawer = (from - dy / travel()).clamp(0.0, 1.0),
             Drag::Scroll { from } => self.scroll = (from - dy).clamp(0.0, self.most),
             Drag::None | Drag::Undecided => {}
         }
@@ -170,7 +172,7 @@ impl Motion {
             Drag::None => return false,
             Drag::Undecided => return true,
             Drag::Page => {
-                let width = SCREEN.0 as f32;
+                let width = screen_size().0 as f32;
                 let turn = self.slide.abs() > width / 4.0 || across.abs() > FLICK;
                 if turn && self.slide < 0.0 && self.page + 1 < self.pages {
                     self.page += 1;

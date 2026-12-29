@@ -3,7 +3,7 @@
 
 use crate::ribbon::Home;
 use rd_ui::theme::{HomeStyle, Theme};
-use rd_ui::{Canvas, Fonts, Rect, SCREEN, centred};
+use rd_ui::{Canvas, Fonts, Rect, centred, screen_size};
 
 /// The room above the first page's applications.
 pub const HEIGHT: u32 = 690;
@@ -72,7 +72,7 @@ fn pill(canvas: &mut Canvas, fonts: &Fonts, home: &Home, y: u32) {
     let theme = &home.theme;
     let line = format!("{}  ·  {} free", network(home.online), free(home.free_mib));
     let width = fonts.regular.width(&line, 26.0) + 88;
-    let left = (SCREEN.0 - width) / 2;
+    let left = (screen_size().0 - width) / 2;
     card(canvas, theme, Rect::new(left, y, width, 64), 32.0);
     canvas.circle(left + 32, y + 32, 8, theme.accent);
     canvas.text(&fonts.regular, &line, left + 54, y + 16, 26.0, theme.text);
@@ -96,7 +96,7 @@ fn pair(canvas: &mut Canvas, fonts: &Fonts, home: &Home, y: u32) {
 
 fn time_and_date(canvas: &mut Canvas, fonts: &Fonts, home: &Home, y: u32, size: f32) {
     let theme = &home.theme;
-    let middle = SCREEN.0 / 2;
+    let middle = screen_size().0 / 2;
     centred(
         canvas,
         &fonts.semibold,

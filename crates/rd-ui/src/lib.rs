@@ -296,8 +296,11 @@ impl Canvas {
     }
 }
 
-/// The screen these layouts are made for, in pixels.
-pub const SCREEN: (u32, u32) = (720, 1440);
+/// The screen of this device, in pixels, as its profile says.
+pub fn screen_size() -> (u32, u32) {
+    let profile = rd_interfaces::device::profile();
+    (profile.width, profile.height)
+}
 
 /// Text centred on `x`.
 pub fn centred(canvas: &mut Canvas, font: &Font, text: &str, x: u32, y: u32, size: f32, rgb: u32) {

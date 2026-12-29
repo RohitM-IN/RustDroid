@@ -215,6 +215,13 @@ pub fn run() -> io::Result<()> {
         return Err(io::Error::other("no readable input device"));
     }
     let info = screen.info()?;
+    let model = rd_interfaces::device::profile();
+    if (info.width, info.height) != (model.width, model.height) {
+        eprintln!(
+            "[COMPOSITOR] the screen is {}x{}, but the device profile says {}x{}",
+            info.width, info.height, model.width, model.height
+        );
+    }
     let shared = Arc::new(Shared {
         state: Mutex::new(State {
             manager: Manager::new(info.width, info.height, BACKGROUND)

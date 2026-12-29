@@ -4,7 +4,7 @@
 //! [`Keyboard::repeating`] is true also calls [`Keyboard::repeat`] as time goes by.
 
 use crate::theme::Theme;
-use crate::{Canvas, Fonts, Rect, SCREEN};
+use crate::{Canvas, Fonts, Rect, screen_size};
 use std::time::{Duration, Instant};
 
 const KEY_HEIGHT: u32 = 96;
@@ -92,7 +92,7 @@ pub fn keys(top: u32, look: Look) -> impl Iterator<Item = (Rect, Key)> {
     };
     let capitals = !look.symbols && look.shift != Shift::Off;
     let characters = (0..).zip(rows).flat_map(move |(line, characters)| {
-        let left = (SCREEN.0 - characters.chars().count() as u32 * PITCH) / 2;
+        let left = (screen_size().0 - characters.chars().count() as u32 * PITCH) / 2;
         (0..).zip(characters.chars()).map(move |(at, c)| {
             let area = Rect::new(left + at * PITCH + 4, row(line), PITCH - 8, KEY_HEIGHT - 8);
             let c = if capitals { c.to_ascii_uppercase() } else { c };
@@ -261,7 +261,7 @@ impl Keyboard {
     pub fn bubble(&self) -> Option<Rect> {
         let (area, key) = self.touch.as_ref().and_then(|t| t.key)?;
         let width = area.width + 24;
-        let x = (area.x.saturating_sub(12)).min(SCREEN.0 - width);
+        let x = (area.x.saturating_sub(12)).min(screen_size().0 - width);
         matches!(key, Key::Char(_)).then(|| Rect::new(x, area.y.saturating_sub(108), width, 100))
     }
 
@@ -374,7 +374,7 @@ mod tests {
             for shift in [Shift::Off, Shift::Once] {
                 let all: Vec<_> = keys(TOP, Look { symbols, shift }).collect();
                 for (at, (a, key)) in all.iter().enumerate() {
-                    assert!(a.x + a.width <= SCREEN.0, "{key:?}");
+                    assert!(a.x + a.width <= screen_size().0, "{key:?}");
                     assert!(a.y + a.height <= TOP + HEIGHT, "{key:?}");
                     for (b, other) in &all[at + 1..] {
                         let apart = a.x + a.width <= b.x

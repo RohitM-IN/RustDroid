@@ -1,11 +1,10 @@
-//! Sizes that do not depend on the screen. A phone is taken to be 360 units across its narrower
-//! side, so that a part is as large in the hand whatever the number of pixels.
+//! Sizes that do not depend on the screen. The device's profile says how many pixels a unit is, so
+//! that a part is as large in the hand whatever the number of pixels.
 
 use crate::Rect;
 
 /// The widest a column of content grows; wider screens have room either side of it.
 const COLUMN: u32 = 600;
-const NARROW: f32 = 360.0;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Units {
@@ -15,11 +14,10 @@ pub struct Units {
 }
 
 impl Units {
+    /// As this device's profile has it.
     pub fn of(area: Rect) -> Self {
-        Self {
-            scale: area.width.min(area.height) as f32 / NARROW,
-            area,
-        }
+        let scale = rd_interfaces::device::profile().scale;
+        Self { scale, area }
     }
 
     pub fn px(&self, units: u32) -> u32 {

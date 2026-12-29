@@ -6,7 +6,7 @@ use rd_interfaces::window::{
 use rd_service::Error;
 use rd_ui::keyboard::{self, Keyboard};
 use rd_ui::theme::{self, Theme};
-use rd_ui::{Canvas, Fonts, Rect, SCREEN, Window};
+use rd_ui::{Canvas, Fonts, Rect, Window, screen_size};
 use std::convert::Infallible;
 use std::time::{Duration, Instant};
 
@@ -25,8 +25,8 @@ struct Board {
 
 impl Board {
     fn draw(&mut self) -> Result<(), Error> {
-        let mut canvas = Canvas::new(SCREEN.0, TALL);
-        let under = Rect::new(0, KEYBOARD_HEADROOM, SCREEN.0, KEYBOARD_HEIGHT);
+        let mut canvas = Canvas::new(screen_size().0, TALL);
+        let under = Rect::new(0, KEYBOARD_HEADROOM, screen_size().0, KEYBOARD_HEIGHT);
         canvas.fill(under, self.theme.bottom);
         let card = (self.theme.card, self.theme.card_alpha);
         let look = self.keys.look();
@@ -88,8 +88,8 @@ pub fn session() -> Result<Infallible, Error> {
         theme: theme::current()?,
         window: Window::open(Placement {
             x: 0,
-            y: SCREEN.1 - BAR_HEIGHT - TALL,
-            width: SCREEN.0,
+            y: screen_size().1 - BAR_HEIGHT - TALL,
+            width: screen_size().0,
             height: TALL,
         })?,
         keys: Keyboard::default(),

@@ -9,7 +9,7 @@ use rd_launcher::motion::Motion;
 use rd_launcher::ribbon::{Art, Search, listed};
 use rd_service::{Error, Watch, connect};
 use rd_ui::keyboard::{self, Typed};
-use rd_ui::{Canvas, Fonts, Rect, SCREEN, Window};
+use rd_ui::{Canvas, Fonts, Rect, Window, screen_size};
 use std::convert::Infallible;
 use std::time::{Duration, Instant};
 
@@ -308,7 +308,7 @@ impl Screen {
 
 pub fn session() -> Result<Infallible, Error> {
     let fonts = Fonts::load()?;
-    let (width, height) = SCREEN;
+    let (width, height) = screen_size();
     let mut window = Window::open(Placement {
         x: 0,
         y: 0,

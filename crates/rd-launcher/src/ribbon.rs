@@ -7,7 +7,7 @@ use crate::styles;
 use rd_interfaces::apps::App;
 use rd_ui::icons::AppIcon;
 use rd_ui::theme::Theme;
-use rd_ui::{Canvas, Fonts, Rect, SCREEN, Sprite, centred, keyboard};
+use rd_ui::{Canvas, Fonts, Rect, Sprite, centred, keyboard, screen_size};
 
 /// What the screen says, apart from where the finger has put things.
 #[derive(Debug, Clone, PartialEq)]
@@ -71,7 +71,7 @@ fn tile(canvas: &mut Canvas, fonts: &Fonts, theme: &Theme, app: &App, at: (u32, 
 }
 
 fn wallpaper(theme: &Theme) -> Canvas {
-    let mut canvas = Canvas::new(SCREEN.0, SCREEN.1);
+    let mut canvas = Canvas::new(screen_size().0, screen_size().1);
     canvas.gradient(theme.top, theme.bottom);
     canvas.glow((660, 160), 520, theme.cool, theme.glow_alpha);
     canvas.glow((20, 900), 480, theme.warm, theme.glow_alpha);
@@ -82,7 +82,7 @@ fn wallpaper(theme: &Theme) -> Canvas {
 
 /// The first page above its applications: at rest, comets and all.
 fn header(fonts: &Fonts, home: &Home) -> Sprite {
-    Sprite::render(SCREEN.0, styles::HEIGHT, |canvas| {
+    Sprite::render(screen_size().0, styles::HEIGHT, |canvas| {
         styles::header(canvas, fonts, home);
         styles::comets(canvas, home, 0.0);
     })
@@ -90,7 +90,7 @@ fn header(fonts: &Fonts, home: &Home) -> Sprite {
 
 /// The same without the comets, to draw them under way.
 fn bare_header(fonts: &Fonts, home: &Home) -> Sprite {
-    Sprite::render(SCREEN.0, styles::HEIGHT, |canvas| {
+    Sprite::render(screen_size().0, styles::HEIGHT, |canvas| {
         styles::header(canvas, fonts, home);
     })
 }
@@ -143,13 +143,13 @@ impl Art {
             wallpaper: wallpaper(&theme),
             header: header(fonts, &home),
             bare: bare_header(fonts, &home),
-            hint: Sprite::render(SCREEN.0, 40, |canvas| {
+            hint: Sprite::render(screen_size().0, 40, |canvas| {
                 let text = "Swipe up for all apps";
                 centred(
                     canvas,
                     &fonts.regular,
                     text,
-                    SCREEN.0 / 2,
+                    screen_size().0 / 2,
                     4,
                     24.0,
                     theme.muted,
@@ -196,9 +196,9 @@ impl Art {
     /// The drawer's panel, with its field, and the grid that scrolls in it.
     fn draw_drawer(&mut self, fonts: &Fonts) {
         let theme = self.home.theme;
-        let height = SCREEN.1 - layout::DRAWER_TOP;
-        let mut panel = Canvas::new(SCREEN.0, height);
-        panel.fill(Rect::new(0, 0, SCREEN.0, height), theme.top);
+        let height = screen_size().1 - layout::DRAWER_TOP;
+        let mut panel = Canvas::new(screen_size().0, height);
+        panel.fill(Rect::new(0, 0, screen_size().0, height), theme.top);
         panel.round(Rect::new(320, 24, 80, 8), 4.0, theme.muted, 160);
         let field = layout::FIELD;
         panel.round(field, 44.0, theme.card, theme.card_alpha);
@@ -222,8 +222,8 @@ impl Art {
         let rows = found.len().div_ceil(layout::COLUMNS).max(1) as u32;
         // At least as tall as the window it shows through.
         let tall = (rows * layout::ROW).max(layout::grid_height(0));
-        let mut grid = Canvas::new(SCREEN.0, tall);
-        grid.fill(Rect::new(0, 0, SCREEN.0, tall), theme.top);
+        let mut grid = Canvas::new(screen_size().0, tall);
+        grid.fill(Rect::new(0, 0, screen_size().0, tall), theme.top);
         for (at, &app) in found.iter().enumerate() {
             let area = layout::tile(at, 0);
             tile(
@@ -251,8 +251,9 @@ impl Art {
         }
         let count = self.home.apps.len();
         for page in 0..motion.pages {
-            let across = (page as i32 - motion.page as i32) * SCREEN.0 as i32 + motion.slide as i32;
-            if across.unsigned_abs() >= SCREEN.0 {
+            let across =
+                (page as i32 - motion.page as i32) * screen_size().0 as i32 + motion.slide as i32;
+            if across.unsigned_abs() >= screen_size().0 {
                 continue;
             }
             if page == 0 {
@@ -285,7 +286,7 @@ impl Art {
         }
         if motion.pages > 1 {
             let width = motion.pages as u32 * 28 + 20;
-            let mut x = SCREEN.0.saturating_sub(width) / 2;
+            let mut x = screen_size().0.saturating_sub(width) / 2;
             for page in 0..motion.pages {
                 let (length, colour, alpha) = if page == motion.page {
                     (32, theme.accent, 255)
@@ -297,8 +298,8 @@ impl Art {
             }
         }
         if motion.drawer > 0.0 {
-            let travel = (SCREEN.1 - layout::DRAWER_TOP) as f32;
-            let top = SCREEN.1 - (motion.drawer * travel) as u32;
+            let travel = (screen_size().1 - layout::DRAWER_TOP) as f32;
+            let top = screen_size().1 - (motion.drawer * travel) as u32;
             self.compose_drawer(canvas, motion, top);
         }
     }
@@ -308,7 +309,7 @@ impl Art {
             // The strip above keeps the wallpaper.
             canvas.blit(&self.wallpaper, 0, 0, 0, top);
         }
-        canvas.blit(&self.drawer, 0, top as i32, top, SCREEN.1);
+        canvas.blit(&self.drawer, 0, top as i32, top, screen_size().1);
         let keys = if self.searched.typing {
             keyboard::HEIGHT
         } else {
@@ -367,7 +368,7 @@ mod tests {
             apps,
         };
         let art = Art::new(&fonts, home);
-        let mut canvas = Canvas::new(SCREEN.0, SCREEN.1);
+        let mut canvas = Canvas::new(screen_size().0, screen_size().1);
         let mut motion = Motion::new();
         motion.pages = layout::pages(32);
         for (name, slide, drawer) in [("page", -300.0, 0.0), ("drawer", 0.0, 0.5)] {

@@ -1,13 +1,13 @@
 //! The Themes window and what choosing does.
 
-use crate::page::{self, HEIGHT};
+use crate::page::{self, page_height};
 use rd_interfaces::apps;
 use rd_interfaces::window::{Event, Placement};
 use rd_launcher::motion::Motion;
 use rd_launcher::ribbon::Art;
 use rd_launcher::{data, layout};
 use rd_ui::theme::{self, Theme};
-use rd_ui::{Canvas, Fonts, Rect, SCREEN, Window};
+use rd_ui::{Canvas, Fonts, Rect, Window, screen_size};
 use std::convert::Infallible;
 
 /// The home screen as it would be in a look, at full size.
@@ -17,10 +17,10 @@ fn home(fonts: &Fonts, look: Theme) -> Result<Canvas, rd_service::Error> {
     let mut motion = Motion::new();
     motion.pages = layout::pages(found.apps.len());
     let art = Art::new(fonts, found);
-    let mut canvas = Canvas::new(SCREEN.0, SCREEN.1);
+    let mut canvas = Canvas::new(screen_size().0, screen_size().1);
     art.compose(&mut canvas, &motion, 1.0, None);
     // The Home bar, which belongs to another program.
-    let pill = Rect::new(250, SCREEN.1 - 42, 220, 12);
+    let pill = Rect::new(250, screen_size().1 - 42, 220, 12);
     canvas.round(pill, 6.0, look.text, 255);
     Ok(canvas)
 }
@@ -33,7 +33,7 @@ fn show(
     preview: Option<Theme>,
 ) -> Result<(), rd_service::Error> {
     // Kept only while drawing: this program waits out of sight nearly all the time.
-    let mut canvas = Canvas::new(SCREEN.0, HEIGHT);
+    let mut canvas = Canvas::new(screen_size().0, page_height());
     match preview {
         Some(look) => page::draw_preview(&mut canvas, fonts, look, &home(fonts, look)?),
         None => page::draw(&mut canvas, fonts, now),
@@ -65,8 +65,8 @@ pub fn session() -> Result<Infallible, Box<dyn std::error::Error>> {
     let mut window = Window::open(Placement {
         x: 0,
         y: 0,
-        width: SCREEN.0,
-        height: HEIGHT,
+        width: screen_size().0,
+        height: page_height(),
     })?;
     let mut look = theme::current()?;
     let mut preview = None;

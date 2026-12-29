@@ -7,7 +7,7 @@ use rd_service::{Error, connect};
 use rd_ui::notices::Notices;
 use rd_ui::sheet::Sheet;
 use rd_ui::theme::{self, Theme};
-use rd_ui::{Canvas, Fonts, SCREEN, Window, time};
+use rd_ui::{Canvas, Fonts, Window, screen_size, time};
 use std::convert::Infallible;
 use std::time::{Duration, Instant};
 
@@ -79,8 +79,8 @@ impl Bars {
                 notified: false,
             },
             looked: Instant::now(),
-            top: open(0, 0, SCREEN.0, STATUS_HEIGHT)?,
-            bottom: open(0, SCREEN.1 - BAR_HEIGHT, SCREEN.0, BAR_HEIGHT)?,
+            top: open(0, 0, screen_size().0, STATUS_HEIGHT)?,
+            bottom: open(0, screen_size().1 - BAR_HEIGHT, screen_size().0, BAR_HEIGHT)?,
             panel: None,
             from: 0,
             pressed: false,
@@ -90,14 +90,14 @@ impl Bars {
 
     /// Only what differs from what is shown is sent.
     fn draw(&mut self) -> Result<(), Error> {
-        let mut canvas = Canvas::new(SCREEN.0, STATUS_HEIGHT);
+        let mut canvas = Canvas::new(screen_size().0, STATUS_HEIGHT);
         view::status(&mut canvas, &self.fonts, &self.theme, &self.status);
         self.top.show(&canvas)?;
-        let mut canvas = Canvas::new(SCREEN.0, BAR_HEIGHT);
+        let mut canvas = Canvas::new(screen_size().0, BAR_HEIGHT);
         view::home_bar(&mut canvas, &self.theme, self.pressed);
         self.bottom.show(&canvas)?;
         if let Some((panel, _)) = &mut self.panel {
-            let mut canvas = Canvas::new(view::PANEL.0, view::PANEL.1);
+            let mut canvas = Canvas::new(view::panel_size().0, view::panel_size().1);
             let list = &self.notices.list;
             view::panel(&mut canvas, &self.fonts, &self.theme, &self.status, list);
             panel.show(&canvas)?;
@@ -107,9 +107,9 @@ impl Bars {
 
     /// Makes the panel, out of sight above the screen, for a finger to pull down.
     fn raise_panel(&mut self) -> Result<(), Error> {
-        let mut window = open(0, 0, view::PANEL.0, view::PANEL.1)?;
-        window.shift(-(view::PANEL.1 as i32))?;
-        self.panel = Some((window, Sheet::new(view::PANEL.1 as f32)));
+        let mut window = open(0, 0, view::panel_size().0, view::panel_size().1)?;
+        window.shift(-(view::panel_size().1 as i32))?;
+        self.panel = Some((window, Sheet::new(view::panel_size().1 as f32)));
         self.draw()
     }
 
@@ -125,7 +125,7 @@ impl Bars {
             return Ok(());
         };
         if let Some(down) = sheet.step() {
-            window.shift(down - view::PANEL.1 as i32)?;
+            window.shift(down - view::panel_size().1 as i32)?;
             if sheet.arrived() {
                 let state = if down == 0 { "closed" } else { "opened" };
                 println!("[BAR] panel {state}");
