@@ -2,7 +2,7 @@
 //! a file to hand on. The application only asks; the user chooses who gets it.
 
 use crate::Screen;
-use crate::ui::{Align, View, button, column, label, space, strong};
+use crate::ui::{Align, TextStyle, View, button, column, label, space, strong};
 use rd_interfaces::apps::{self, App};
 use rd_service::{Error, connect};
 use std::sync::{Mutex, PoisonError};
@@ -70,9 +70,9 @@ impl Sheet {
             Handed::Text(_) => "Share with",
             Handed::File(_) => "Open with",
         };
-        let mut parts = vec![strong(name, 36.0).height(64)];
+        let mut parts = vec![strong(name, TextStyle::Subtitle).height(64)];
         if self.targets.is_empty() {
-            parts.push(label("No app can take this", 30.0).align(Align::Middle));
+            parts.push(label("No app can take this", TextStyle::Action).align(Align::Middle));
         }
         for (at, app) in self.targets.iter().enumerate() {
             parts.push(button(app.name.as_str()).tap(Choice::To(at)).height(ROW));

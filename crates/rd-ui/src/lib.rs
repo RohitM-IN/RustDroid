@@ -9,6 +9,7 @@ pub mod notices;
 mod paint;
 pub mod scroll;
 pub mod sheet;
+pub mod skin;
 mod sprite;
 pub use paint::Ink;
 pub use sprite::Sprite;

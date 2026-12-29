@@ -2,7 +2,7 @@
 
 use rd_sdk::nav::Stack;
 use rd_sdk::ui::{
-    Align, View, button, column, editor, label, list, most_scroll, row, space, title,
+    Align, TextStyle, View, button, column, editor, label, list, most_scroll, row, space, title,
 };
 use rd_sdk::{App, Device, KEYBOARD, Screen, Storage, Typed};
 use std::time::{Duration, Instant};
@@ -11,7 +11,6 @@ use std::time::{Duration, Instant};
 const TOP: u32 = 180;
 const ROW: u32 = 112;
 const BETWEEN: u32 = 16;
-const SIZE: f32 = 32.0;
 const LONGEST: usize = 4000;
 /// How long after a key the note is written: typing is not to wait on storage.
 const PAUSE: Duration = Duration::from_millis(800);
@@ -201,7 +200,7 @@ impl Notes {
             space().height(56),
             controls.height(80),
             space().height(8),
-            label(word, 26.0).align(Align::Middle),
+            label(word, TextStyle::Caption).align(Align::Middle),
         ])
         .height(TOP)
     }
@@ -230,7 +229,7 @@ impl Notes {
         let notes = if self.notes.is_empty() {
             column(vec![
                 space().height(420),
-                label("No notes yet", 36.0).align(Align::Middle),
+                label("No notes yet", TextStyle::Subtitle).align(Align::Middle),
             ])
         } else {
             let items = self.notes.iter().enumerate();
@@ -238,7 +237,7 @@ impl Notes {
                 let first = note.text.lines().find(|l| !l.trim().is_empty());
                 column(vec![
                     space().height(36),
-                    label(first.unwrap_or("Empty note"), SIZE),
+                    label(first.unwrap_or("Empty note"), TextStyle::Body),
                 ])
                 .pad(32, 0)
                 .card()

@@ -18,13 +18,17 @@
 //!
 //! - Here: what a tree is made of.
 //! - `layout`: where each part goes in the room there is.
-//! - `draw`: what each part looks like.
+//! - `draw`: puts each part on the screen.
+//!
+//! Nothing here fixes a colour, a size of text or a corner: those are the theme's and its
+//! look's, so that a new one changes every application at once. See [`rd_ui::skin`].
 
 mod draw;
 mod layout;
 mod widgets;
 
 use crate::Picture;
+pub use rd_ui::skin::{TextStyle, Tone};
 use std::rc::Rc;
 pub use widgets::{along, slider_on};
 
@@ -41,16 +45,6 @@ pub enum Align {
     Start,
     Middle,
     End,
-}
-
-/// How much a control is meant to stand out.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Tone {
-    Usual,
-    /// Beside the main choice, as "Cancel" is.
-    Quiet,
-    /// It cannot be undone.
-    Danger,
 }
 
 /// What lies behind a part.
@@ -77,7 +71,7 @@ enum Kind<M> {
     },
     Label {
         text: String,
-        size: f32,
+        style: TextStyle,
         strong: bool,
         muted: bool,
         tone: Tone,
@@ -263,10 +257,10 @@ pub fn most_scroll(count: usize, height: u32, gap: u32, room: u32) -> u32 {
 }
 
 /// A line of text, cut short if it is too long for its room.
-pub fn label<M>(text: impl Into<String>, size: f32) -> View<M> {
+pub fn label<M>(text: impl Into<String>, style: TextStyle) -> View<M> {
     View::of(Kind::Label {
         text: text.into(),
-        size,
+        style,
         strong: false,
         muted: false,
         tone: Tone::Usual,
@@ -276,8 +270,8 @@ pub fn label<M>(text: impl Into<String>, size: f32) -> View<M> {
 }
 
 /// A heavier [`label`].
-pub fn strong<M>(text: impl Into<String>, size: f32) -> View<M> {
-    let mut view = label(text, size);
+pub fn strong<M>(text: impl Into<String>, style: TextStyle) -> View<M> {
+    let mut view = label(text, style);
     if let Kind::Label { strong, .. } = &mut view.kind {
         *strong = true;
     }
@@ -286,7 +280,7 @@ pub fn strong<M>(text: impl Into<String>, size: f32) -> View<M> {
 
 /// The name at the top of a screen.
 pub fn title<M>(text: impl Into<String>) -> View<M> {
-    strong(text, 48.0)
+    strong(text, TextStyle::Title)
 }
 
 pub fn button<M>(text: impl Into<String>) -> View<M> {

@@ -1,6 +1,6 @@
 //! Calculator: a sum is typed and worked out, multiplying and dividing first.
 
-use rd_sdk::ui::{Align, View, button, column, grid, key, row, space, strong, title};
+use rd_sdk::ui::{Align, TextStyle, View, button, column, grid, key, row, space, strong, title};
 use rd_sdk::{App, Device, Screen};
 
 const KEYS: [[&str; 4]; 5] = [
@@ -201,8 +201,14 @@ impl Calculator {
         };
         let figures = column(vec![
             space().height(60),
-            strong(sum, 72.0).shrink().align(Align::End).height(140),
-            strong(answer, 44.0).shrink().muted().align(Align::End),
+            strong(sum, TextStyle::Figure)
+                .shrink()
+                .align(Align::End)
+                .height(140),
+            strong(answer, TextStyle::Result)
+                .shrink()
+                .muted()
+                .align(Align::End),
         ])
         .pad(32, 0)
         .card()

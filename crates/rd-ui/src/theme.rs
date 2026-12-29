@@ -1,6 +1,8 @@
-//! The colours of the system. Applications take them from here, so that screens match.
+//! The colours of the system, and which look paints with them. Applications take them from here,
+//! so that screens match. Shapes and sizes are the look's: see [`crate::skin`].
 
 use crate::icons::Pack;
+use crate::skin::Look;
 
 /// `0xRRGGBB` values; `card_alpha` is out of 255.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -17,6 +19,11 @@ pub struct Theme {
     pub muted: u32,
     pub accent: u32,
     pub on_accent: u32,
+    /// What cannot be undone, and text on it.
+    pub danger: u32,
+    pub on_danger: u32,
+    /// How controls are shaped and painted.
+    pub look: Look,
     /// How icons look.
     pub pack: Pack,
     /// How the home screen is laid out.
@@ -81,6 +88,9 @@ pub const DARK: Theme = Theme {
     muted: 0xA9_A3B8,
     accent: 0xFF_8A5C,
     on_accent: 0x23_0F07,
+    danger: 0xE5_484D,
+    on_danger: 0xFF_FFFF,
+    look: Look::Standard,
     pack: Pack::Orbit,
     style: HomeStyle::Ribbon,
 };
@@ -97,6 +107,9 @@ pub const LIGHT: Theme = Theme {
     muted: 0x6A_6478,
     accent: 0xC2_4E20,
     on_accent: 0xFF_FFFF,
+    danger: 0xE5_484D,
+    on_danger: 0xFF_FFFF,
+    look: Look::Standard,
     pack: Pack::Orbit,
     style: HomeStyle::Ribbon,
 };
@@ -118,7 +131,11 @@ impl Theme {
 
     /// The same icons and home screen in the other colours.
     pub fn with_light(self, light: bool) -> Self {
-        Self::new(light, self.pack).with_style(self.style)
+        let other = Self::new(light, self.pack).with_style(self.style);
+        Self {
+            look: self.look,
+            ..other
+        }
     }
 
     /// The theme for a value of the `ui.theme` setting: `dark` or `light`, then optionally the

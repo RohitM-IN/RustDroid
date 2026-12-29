@@ -117,7 +117,7 @@ pub(super) fn player(music: &Music, screen: &mut Screen) {
     } else {
         15
     };
-    slider_on(canvas, theme, SEEK, done, theme.accent, knob);
+    slider_on(canvas, fonts, theme, SEEK, done, theme.accent, knob);
     let times = [span(position), span(heard.duration_ms)];
     canvas.text(&fonts.regular, &times[0], SEEK.x, 932, 25.0, theme.muted);
     let x = SEEK.x + SEEK.width - fonts.regular.width(&times[1], 25.0);
@@ -161,6 +161,7 @@ pub(super) fn player(music: &Music, screen: &mut Screen) {
     };
     slider_on(
         canvas,
+        fonts,
         theme,
         VOLUME,
         u32::from(volume) * 10,

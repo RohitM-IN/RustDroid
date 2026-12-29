@@ -127,6 +127,13 @@ with it.
 It also has raised and dimming panels, quiet and dangerous buttons, text fields, progress bars,
 sliders, pictures and grids of them. Files draws its menus and questions with it.
 
+## Looks
+
+An application says what a thing is, such as a heading or a dangerous button, not how it looks.
+Colours are the theme's (`rd_ui::theme`); corners and text sizes are a `Design`, and each control
+is painted by a `Skin` (`rd_ui::skin`). A new look implements `Skin`, overriding only what differs,
+and is listed in `Look`; applications do not change.
+
 ## Screens and sharing
 
 `rd_sdk::nav::Stack` holds the screens gone through, so that back behaves alike everywhere.

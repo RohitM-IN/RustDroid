@@ -2,7 +2,9 @@
 
 use super::*;
 use crate::{Dialog, Files, Sure, items};
-use rd_sdk::ui::{Tone, View, button, column, field, label as text, progress, row, space, strong};
+use rd_sdk::ui::{
+    TextStyle, Tone, View, button, column, field, label as text, progress, row, space, strong,
+};
 use rd_sdk::{KEYBOARD, Rect, Screen, WIDTH};
 
 /// What can be chosen on what comes up over a screen.
@@ -27,7 +29,7 @@ fn inset(left: u32, part: View<Chosen>) -> View<Chosen> {
 }
 
 fn heading_of(text: impl Into<String>) -> View<Chosen> {
-    column(vec![space().height(34), strong(text, 38.0)])
+    column(vec![space().height(34), strong(text, TextStyle::Heading)])
 }
 
 fn menu(options: &[&str]) -> View<Chosen> {
@@ -37,10 +39,13 @@ fn menu(options: &[&str]) -> View<Chosen> {
         } else {
             Tone::Usual
         };
-        column(vec![space().height(30), strong(name, 30.0).tone(tone)])
-            .pad(40, 0)
-            .tap(Chosen::Option(at))
-            .height(96)
+        column(vec![
+            space().height(30),
+            strong(name, TextStyle::Action).tone(tone),
+        ])
+        .pad(40, 0)
+        .tap(Chosen::Option(at))
+        .height(96)
     });
     let height = options.len() as u32 * 96 + 32;
     let panel = column(rows.collect()).pad(0, 16).raised().height(height);
@@ -52,8 +57,8 @@ fn details(rows: &[(&str, String)]) -> View<Chosen> {
     let mut parts = vec![heading_of("Details").height(110)];
     parts.extend(rows.iter().map(|(what, value)| {
         row(vec![
-            text(*what, 28.0).muted().width(160),
-            text(value.as_str(), 28.0),
+            text(*what, TextStyle::Detail).muted().width(160),
+            text(value.as_str(), TextStyle::Detail),
         ])
         .height(68)
     }));
@@ -100,7 +105,7 @@ pub fn dialog(dialog: &Dialog, typing: bool) -> View<Chosen> {
         _ => (
             column(vec![
                 space().height(16),
-                inset(8, text(warning, 28.0).muted()),
+                inset(8, text(warning, TextStyle::Detail).muted()),
             ]),
             24,
         ),
@@ -134,7 +139,9 @@ pub fn job(files: &Files) -> View<Chosen> {
     let stop = button("Cancel").tone(Tone::Quiet).tap(Chosen::Stop);
     let panel = column(vec![
         heading_of("Working").height(96),
-        text(format!("{}%", part / 10), 28.0).muted().height(50),
+        text(format!("{}%", part / 10), TextStyle::Detail)
+            .muted()
+            .height(50),
         progress(part).height(16),
         space().height(28),
         row(vec![space(), stop.width(300), space()]).height(100),

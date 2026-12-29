@@ -1,7 +1,7 @@
 //! What Clock looks like: the tabs, the large figures and what belongs to each tab.
 
 use super::*;
-use rd_sdk::ui::{Align, View, button, column, row, space, strong};
+use rd_sdk::ui::{Align, TextStyle, View, button, column, row, space, strong};
 use rd_ui::time::offset_name;
 
 /// The tab not chosen is a card, the chosen one a button.
@@ -10,7 +10,10 @@ fn tab(at: usize, chosen: usize) -> View<Message> {
     let tab = if at == chosen {
         button(name)
     } else {
-        strong(name, 30.0).align(Align::Middle).pad(0, 22).card()
+        strong(name, TextStyle::Action)
+            .align(Align::Middle)
+            .pad(0, 22)
+            .card()
     };
     tab.tap(Message::Tab(at))
 }
@@ -26,8 +29,8 @@ fn pair(left: &str, right: &str) -> View<Message> {
     .height(112)
 }
 
-fn centred(text: impl Into<String>, size: f32) -> View<Message> {
-    strong(text, size).shrink().align(Align::Middle)
+fn centred(text: impl Into<String>, style: TextStyle) -> View<Message> {
+    strong(text, style).shrink().align(Align::Middle)
 }
 
 impl Clock {
@@ -40,19 +43,19 @@ impl Clock {
             space().height(56),
             tabs.height(80),
             space().height(164),
-            centred(figures.as_str(), 140.0).height(200),
+            centred(figures.as_str(), TextStyle::Display).height(200),
         ];
-        let line = centred(line.as_str(), 36.0).height(60);
+        let line = centred(line.as_str(), TextStyle::Subtitle).height(60);
         parts.push(line);
         match self.tab {
-            0 => parts.push(centred(offset_name(self.zone), 28.0)),
+            0 => parts.push(centred(offset_name(self.zone), TextStyle::Detail)),
             1 => {
                 let running = self.stopwatch.since.is_some();
                 let left = if running { "Lap" } else { "Reset" };
                 let right = if running { "Stop" } else { "Start" };
                 parts.extend([space().height(80), pair(left, right), space().height(48)]);
                 let laps = self.laps.iter();
-                parts.extend(laps.map(|&lap| centred(exact(lap), 32.0).height(56)));
+                parts.extend(laps.map(|&lap| centred(exact(lap), TextStyle::Body).height(56)));
                 parts.push(space());
             }
             _ => {
