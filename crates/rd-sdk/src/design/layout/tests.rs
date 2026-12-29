@@ -1,6 +1,6 @@
 use super::*;
 use crate::design::Tone;
-use crate::design::{Height, Measure, TextStyle, dialog, item, menu};
+use crate::design::{Cell, Height, Measure, TextStyle, dialog, item, menu};
 
 const PHONE: Rect = Rect::new(0, 0, 720, 1368);
 
@@ -108,4 +108,71 @@ fn what_fills_takes_the_room_left() {
     let button = layout.blocks[2];
     // The room under it is the gap after a button and the margin of the page.
     assert_eq!(layout.view.y + button.y + button.height + 40, PHONE.height);
+}
+
+/// A point of a block, `across` and `down` its area in parts of a hundred.
+fn within(layout: &Layout<'_, u32>, block: usize, across: u32, down: u32) -> (i32, i32) {
+    let area = layout.blocks[block];
+    (
+        (area.x + area.width * across / 100) as i32,
+        (layout.view.y + area.y + area.height * down / 100) as i32,
+    )
+}
+
+#[test]
+fn the_parts_of_a_block_answer_where_they_are() {
+    let keys = (1..=4)
+        .map(|n| Cell::key(n.to_string(), n, false))
+        .collect();
+    let page: Page<u32> = Page::new("Parts")
+        .grid(2, Height::Units(100), keys)
+        .segmented(0, [("a", 10), ("b", 11)])
+        .stepper("Size", "3", 20, 21);
+    let layout = Layout::new(&page, &Fixed, PHONE, 0, 0);
+    let tapped = |block, across, down| {
+        let (x, y) = within(&layout, block, across, down);
+        layout.tapped(x, y)
+    };
+    assert_eq!(tapped(0, 25, 25), Some(Hit::Message(1)));
+    assert_eq!(tapped(0, 75, 75), Some(Hit::Message(4)));
+    assert_eq!(tapped(1, 75, 50), Some(Hit::Message(11)));
+    // The buttons at the end of a stepper, the one that adds last.
+    assert_eq!(tapped(2, 96, 50), Some(Hit::Message(21)));
+    assert_eq!(tapped(2, 60, 50), Some(Hit::Message(20)));
+    assert_eq!(tapped(2, 20, 50), None);
+}
+
+#[test]
+fn a_slider_takes_the_finger_that_lands_on_it() {
+    let page: Page<u32> = Page::new("Slide").slider(500, |done| done);
+    let layout = Layout::new(&page, &Fixed, PHONE, 0, 0);
+    let (x, y) = within(&layout, 0, 50, 50);
+    assert_eq!(layout.slider_at(x, y), Some(0));
+    assert_eq!(layout.slide(0, 0), Some(0));
+    assert_eq!(layout.slide(0, x), Some(500));
+    assert_eq!(layout.slide(0, 10_000), Some(1000));
+}
+
+#[test]
+fn leaving_a_question_need_not_be_its_cancel() {
+    let asked = dialog("Save?", "", ("Discard", 1), ("Save", 2, Tone::Usual)).dismiss(3);
+    let page: Page<u32> = Page::new("Edit").dialog(Some(asked));
+    let layout = Layout::new(&page, &Fixed, PHONE, 0, 0);
+    assert_eq!(layout.tapped(5, 5), Some(Hit::Message(3)));
+    let cancel = layout.dialog.as_ref().unwrap().cancel;
+    let on = (cancel.x as i32 + 1, cancel.y as i32 + 1);
+    assert_eq!(layout.tapped(on.0, on.1), Some(Hit::Message(1)));
+}
+
+#[test]
+fn a_bar_at_the_bottom_takes_room_from_the_page() {
+    let page: Page<u32> = Page::new("Tools")
+        .space(Height::Fill)
+        .tool("Copy", 1, Tone::Quiet)
+        .tool("Delete", 2, Tone::Danger);
+    let layout = Layout::new(&page, &Fixed, PHONE, 0, 0);
+    let second = layout.bar[1];
+    assert!(layout.view.y + layout.view.height <= second.y);
+    let on = (second.x as i32 + 1, second.y as i32 + 1);
+    assert_eq!(layout.tapped(on.0, on.1), Some(Hit::Message(2)));
 }

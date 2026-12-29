@@ -34,6 +34,11 @@ struct Host<A: App> {
     sliding: Option<usize>,
 }
 
+/// Whether there is a picture that fingers move about.
+fn has_viewer<M>(page: &Page<M>) -> bool {
+    !page.dialog_is_up() && page.blocks.iter().any(|b| matches!(b, Block::Viewer(_)))
+}
+
 fn typed_into<M>(page: &Page<M>, at: usize) -> Option<fn(Typed) -> M> {
     if at == DIALOG {
         return page.dialog.as_ref()?.input.as_ref().map(|input| input.2);
@@ -91,6 +96,9 @@ impl<A: App> Host<A> {
     /// `true` if the page shows a picture that took it.
     fn gesture(&mut self, gesture: Gesture) -> bool {
         let page = self.app.page();
+        if !has_viewer(&page) {
+            return false;
+        }
         let message = self.lay(&page).gesture(gesture);
         let taken = message.is_some();
         if let Some(message) = message {
@@ -152,8 +160,7 @@ impl<A: App> crate::App for Host<A> {
     }
 
     fn pinches(&self) -> bool {
-        let page = self.app.page();
-        self.lay(&page).gesture(Gesture::Pan(0, 0)).is_some()
+        has_viewer(&self.app.page())
     }
 
     fn pinch(&mut self, scale: f32, x: i32, y: i32) {

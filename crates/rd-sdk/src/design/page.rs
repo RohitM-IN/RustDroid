@@ -140,6 +140,10 @@ impl<M> Page<M> {
         self
     }
 
+    pub(crate) fn dialog_is_up(&self) -> bool {
+        self.dialog.is_some()
+    }
+
     pub fn dialog(mut self, dialog: Option<Dialog<M>>) -> Self {
         self.dialog = dialog;
         self
