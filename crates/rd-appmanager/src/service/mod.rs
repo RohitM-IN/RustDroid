@@ -1,0 +1,105 @@
+//! The `apps` service: opening applications and answering about them.
+//!
+//! - Here: who may ask what, and keeping up with what runs.
+//! - `handover`: files and text passed between applications.
+//! - `library`: what applications there are.
+//! - `system`: what is asked of other services.
+
+mod handover;
+mod library;
+mod system;
+
+use crate::apps::Apps;
+use handover::Waiting;
+use rd_interfaces::apps::{
+    Current, Home, List, NAME, Open, STATE, SaveState, Size, Stop, TakeState,
+};
+use rd_interfaces::init;
+use rd_ipc_core::{CallError, Method, dispatch};
+use rd_service::Error;
+use std::io;
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::{Duration, Instant};
+use system::{cancel_alarms, init_process, open, show, tick};
+
+fn failed(error: Error) -> CallError {
+    CallError::Failed(error.to_string())
+}
+
+pub fn run() -> io::Result<()> {
+    let apps = Arc::new(Mutex::new(Apps::default()));
+    let ticking = Arc::clone(&apps);
+    std::thread::spawn(move || {
+        loop {
+            std::thread::sleep(Duration::from_millis(500));
+            let mut apps = ticking.lock().unwrap_or_else(PoisonError::into_inner);
+            // Fails while another service is restarting; the next round tries again.
+            let _ = tick(&mut apps);
+        }
+    });
+
+    let waiting: Mutex<Waiting> = Mutex::default();
+    // Applications may make one call: the one on screen may leave it.
+    rd_service::publish_to_apps(NAME, move |peer, request, _| {
+        let mut apps = apps.lock().unwrap_or_else(PoisonError::into_inner);
+        let front = apps.foreground_uid() == Some(peer.uid);
+        let leaving = front && request.method == Home::ID;
+        let handing = front && handover::allowed(request.method, &apps);
+        // Its own state, saved as it leaves the screen and so from the background.
+        let own = [SaveState::ID, TakeState::ID]
+            .contains(&request.method)
+            .then(|| apps.running_as(peer.uid))
+            .flatten();
+        if !rd_service::is_system(peer.uid) && !leaving && !handing && own.is_none() {
+            return Err(CallError::PermissionDenied);
+        }
+        match request.method {
+            method if handover::handles(method) => {
+                let mut waiting = waiting.lock().unwrap_or_else(PoisonError::into_inner);
+                handover::call(&mut apps, &mut waiting, request)
+            }
+            Open::ID => dispatch::<Open>(request, |id| {
+                open(&mut apps, &id).map_err(failed)?;
+                println!("[APPS] opened {id}");
+                Ok(())
+            }),
+            Home::ID => dispatch::<Home>(request, |()| {
+                apps.home(Instant::now());
+                show(&apps).map_err(failed)?;
+                println!("[APPS] home");
+                Ok(())
+            }),
+            Current::ID => {
+                dispatch::<Current>(request, |()| Ok(apps.foreground().map(str::to_owned)))
+            }
+            Size::ID => dispatch::<Size>(request, |id| {
+                init_process()
+                    .and_then(|mut i| Ok(i.invoke::<init::Size>(&id)?))
+                    .map_err(failed)
+            }),
+            SaveState::ID => dispatch::<SaveState>(request, |state| {
+                let id = own.as_deref().ok_or(CallError::PermissionDenied)?;
+                if state.len() > STATE {
+                    return Err(CallError::InvalidArguments);
+                }
+                apps.save(id, state);
+                Ok(())
+            }),
+            TakeState::ID => dispatch::<TakeState>(request, |()| {
+                let id = own.as_deref().ok_or(CallError::PermissionDenied)?;
+                Ok(apps.take(id))
+            }),
+            Stop::ID => dispatch::<Stop>(request, |id| {
+                init_process()
+                    .and_then(|mut i| Ok(i.invoke::<init::Stop>(&id)?))
+                    .map_err(failed)?;
+                cancel_alarms(&id);
+                // Stopped by the user, it starts afresh.
+                apps.save(&id, Vec::new());
+                println!("[APPS] stopped {id}");
+                Ok(())
+            }),
+            _ => dispatch::<List>(request, |()| library::all().map_err(failed)),
+        }
+    })
+}

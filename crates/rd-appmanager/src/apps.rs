@@ -13,6 +13,26 @@ struct App {
     left: Option<Instant>,
 }
 
+/// Something left for one application until it is on screen and asks, given once.
+#[derive(Default)]
+pub struct Handover(Option<(String, String)>);
+
+impl Handover {
+    /// Replaces whatever was waiting.
+    pub fn put(&mut self, id: String, what: String) {
+        self.0 = Some((id, what));
+    }
+
+    /// What waits for the application on screen.
+    pub fn take(&mut self, front: Option<&str>) -> Option<String> {
+        let (id, _) = self.0.as_ref()?;
+        if front != Some(id.as_str()) {
+            return None;
+        }
+        self.0.take().map(|(_, what)| what)
+    }
+}
+
 /// The system's own applications are always running, so only ever shown or hidden.
 #[derive(Default)]
 pub struct Apps {
@@ -127,6 +147,16 @@ mod tests {
         assert!(apps.reconcile(&both, &both, now).is_empty());
         let later = now + BACKGROUND_LIMIT;
         assert_eq!(apps.reconcile(&both, &both, later), both);
+    }
+
+    #[test]
+    fn what_is_handed_over_goes_once_to_the_one_it_is_for() {
+        let mut waiting = Handover::default();
+        waiting.put("a.a".into(), "text".into());
+        assert_eq!(waiting.take(Some("b.b")), None);
+        assert_eq!(waiting.take(None), None);
+        assert_eq!(waiting.take(Some("a.a")), Some("text".into()));
+        assert_eq!(waiting.take(Some("a.a")), None);
     }
 
     #[test]
