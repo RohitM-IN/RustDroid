@@ -1,8 +1,8 @@
 //! The design system, shown. Nothing here has a coordinate or a size.
 
 use rd_sdk::design::{
-    App, Art, Cell, Drawing, Figures, Height, Page, Paint, Shows, TextStyle, Tile, Tone, dialog,
-    item, menu, run,
+    App, Art, Cell, Date, Drawing, Figures, Height, Page, Paint, Shows, TextStyle, Tile, Tone,
+    dialog, item, menu, run,
 };
 use rd_sdk::{Device, Typed};
 
@@ -27,9 +27,18 @@ struct Gallery {
     volume: u32,
     size: u32,
     way: usize,
+    /// Minutes from midnight.
+    alarm: u32,
+    date: Option<Date>,
     name: String,
     text: String,
 }
+
+const FIRST_DAY: Date = Date {
+    year: 2027,
+    month: 1,
+    day: 1,
+};
 
 #[derive(Clone, Copy)]
 enum Msg {
@@ -44,6 +53,8 @@ enum Msg {
     Volume(u32),
     Size(u32),
     Way(usize),
+    Alarm(u32),
+    Day(Date),
     Name(Typed),
     Text(Typed),
 }
@@ -139,6 +150,10 @@ impl Gallery {
                 .key(0)
                 .tap(|_| Msg::Press),
             )
+            .time(self.alarm, Msg::Alarm)
+            .date(self.date.unwrap_or(FIRST_DAY), Msg::Day)
+            .header("Waiting")
+            .spinner()
             .button("A list of choices", Msg::Choose, Tone::Quiet)
             .toast(if self.presses > 0 { "A toast" } else { "" })
     }
@@ -207,6 +222,8 @@ impl App for Gallery {
             Msg::Volume(volume) => self.volume = volume,
             Msg::Size(size) => self.size = size,
             Msg::Way(way) => self.way = way,
+            Msg::Alarm(minutes) => self.alarm = minutes,
+            Msg::Day(date) => self.date = Some(date),
             Msg::Reset => *self = Self::default(),
             Msg::Name(Typed::Enter) => {}
             Msg::Name(typed) => write(&mut self.name, typed),

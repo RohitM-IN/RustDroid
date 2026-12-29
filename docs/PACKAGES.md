@@ -167,6 +167,8 @@ fn main() {
 | `figures` | Large lines, as a clock's |
 | `segmented`, `slider`, `stepper` | One of a few ways, a value along a track, a number up and down |
 | `picture`, `viewer` | A picture on the page, or one to zoom and move about |
+| `time`, `date` | A time of day or a date, set by stepping each of its parts |
+| `spinner` | Something waited for, with no telling how long |
 | `crumbs` | The way to where this is |
 | `tool`, `nav` | A bar that stays at the bottom |
 | `toast` | A passing word over the bottom |
@@ -182,7 +184,7 @@ keyboard, so parts are as large on a denser screen. Content is one column, at mo
 
 [examples/gallery](../examples/gallery/) shows every part. Calculator, Clock, Notes, Files,
 Settings and Device info are written with it. Paragraphs, notes, a row's detail and a dialog's text
-wrap; titles are one line, cut short if long.
+wrap; titles are one line, cut short if long. A page with another title or `key` slides in by itself.
 
 A game or a drawing application implements `rd_sdk::App` instead and draws for itself.
 

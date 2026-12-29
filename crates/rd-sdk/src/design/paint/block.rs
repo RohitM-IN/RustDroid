@@ -114,7 +114,11 @@ pub(super) fn block<M>(
         }
         Block::Picture { picture, .. } => picture.0.draw(brush.canvas, area),
         // Drawn where they are, each frame.
-        Block::Drawing(_) | Block::Viewer(_) | Block::List(_) | Block::Tiles(_) => {}
+        Block::Spinner
+        | Block::Drawing(_)
+        | Block::Viewer(_)
+        | Block::List(_)
+        | Block::Tiles(_) => {}
         Block::Button { label, tone, .. } => {
             skin.button(brush, area, label, *tone);
             if pressed {

@@ -4,6 +4,7 @@ mod block;
 mod dialog;
 mod item;
 mod scroll;
+mod spinner;
 mod text;
 mod tile;
 

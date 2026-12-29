@@ -59,6 +59,8 @@ pub(crate) enum Block<M> {
     Note(String),
     /// Out of 1000.
     Progress(u32),
+    /// Turns while something is waited for.
+    Spinner,
     /// Said where there is nothing to list.
     Empty {
         title: String,

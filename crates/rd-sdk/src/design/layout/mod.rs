@@ -47,6 +47,8 @@ pub struct Layout<'a, M> {
     /// The part of the screen that scrolls.
     pub(super) view: Rect,
     pub(super) scroll: u32,
+    /// How far a spinner has turned.
+    pub(super) turn: u32,
     /// How far it can be scrolled.
     most: u32,
     pub(super) dialog: Option<DialogAt>,
@@ -156,9 +158,16 @@ impl<'a, M: Clone> Layout<'a, M> {
             words,
             view,
             scroll: scroll.min(most),
+            turn: 0,
             most,
             dialog,
         }
+    }
+
+    /// Draws a spinner as it is after `turn` steps.
+    pub(super) fn turned(mut self, turn: u32) -> Self {
+        self.turn = turn;
+        self
     }
 
     pub fn most(&self) -> u32 {

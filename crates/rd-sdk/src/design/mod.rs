@@ -43,6 +43,7 @@ mod measure;
 mod page;
 mod paint;
 mod parts;
+mod steps;
 mod units;
 
 pub use block::{Align, Height};
@@ -57,6 +58,7 @@ pub use page::Page;
 pub use parts::{Cell, Drawing, Gesture, Image, Paint, Point, Shows, Tile};
 pub use rd_ui::icons::{AppIcon, Glyph};
 pub use rd_ui::skin::{TextStyle, Tone};
+pub use steps::Date;
 pub use units::Units;
 
 pub(crate) use block::Block;

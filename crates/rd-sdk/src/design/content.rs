@@ -2,6 +2,7 @@
 
 use super::block::Figure;
 use super::parts::{Cell, Drawing, Gesture, Grid, Image, Rows, Tile, Tiles, Viewer};
+use super::steps::{self, Date};
 use super::{Align, Block, Height, Item, Page, TextStyle, Tone};
 use crate::Typed;
 use std::rc::Rc;
@@ -258,6 +259,30 @@ impl<M> Page<M> {
 
     pub fn progress(self, done: u32) -> Self {
         self.block(Block::Progress(done))
+    }
+
+    /// Something is being waited for, and how long it will be is not known. Where it is, use
+    /// [`Page::progress`].
+    pub fn spinner(self) -> Self {
+        self.block(Block::Spinner)
+    }
+
+    /// A time of day, its hours and minutes stepped apart. `minutes` count from midnight, and
+    /// `set` is given what a step makes of them.
+    pub fn time(mut self, minutes: u32, set: impl Fn(u32) -> M) -> Self {
+        for (title, value, less, more) in steps::time(minutes) {
+            self = self.stepper(title, value, set(less), set(more));
+        }
+        self
+    }
+
+    /// A date, its year, month and day stepped apart. A day the new month lacks becomes its
+    /// last.
+    pub fn date(mut self, date: Date, set: impl Fn(Date) -> M) -> Self {
+        for (title, value, less, more) in steps::date(date) {
+            self = self.stepper(title, value, set(less), set(more));
+        }
+        self
     }
 
     pub fn empty(self, title: &str, hint: &str) -> Self {

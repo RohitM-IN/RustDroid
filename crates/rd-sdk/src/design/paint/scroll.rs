@@ -3,6 +3,7 @@
 
 use super::block::{State, block};
 use super::item::{art, item};
+use super::spinner::spinner;
 use super::tile::tile;
 use crate::design::cache::Seen;
 use crate::design::{Art, Block, Cache, Layout, Paint};
@@ -97,6 +98,13 @@ impl<M: Clone> Layout<'_, M> {
                             let middle = (whole.width / 2, whole.height / 2);
                             art(brush, units, middle, &Art::Folder(theme.muted), "");
                         }
+                    });
+                    screen.canvas.blit(&shown, area.x, y, view.y, below);
+                }
+                Block::Spinner => {
+                    let turn = self.turn;
+                    let shown = own(*area, &mut |brush, whole| {
+                        spinner(brush, units, whole, turn);
                     });
                     screen.canvas.blit(&shown, area.x, y, view.y, below);
                 }

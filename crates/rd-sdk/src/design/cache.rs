@@ -110,7 +110,11 @@ impl Seen {
             Block::Drawing(drawing) => words(18, Vec::new(), drawing.key?),
             // Changes or moves too often to be worth keeping, as a stopwatch's figures do, or is
             // made of parts that are kept one by one.
-            Block::Figures { .. } | Block::Viewer(_) | Block::List(_) | Block::Tiles(_) => {
+            Block::Figures { .. }
+            | Block::Spinner
+            | Block::Viewer(_)
+            | Block::List(_)
+            | Block::Tiles(_) => {
                 return None;
             }
         })

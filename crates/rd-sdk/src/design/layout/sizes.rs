@@ -69,6 +69,7 @@ pub(super) fn of<M>(block: &Block<M>, units: Units, measure: &dyn Measure, inner
         Block::Input { .. } => (px(56), px(8)),
         Block::Editor { .. } => (tall(Height::Fill, 120), 0),
         Block::Progress(_) => (px(8), px(16)),
+        Block::Spinner => (px(48), px(8)),
         Block::Empty { hint, .. } => {
             words = lines(measure, hint, TextStyle::Caption, inner);
             (tall(Height::Fill, 120), 0)

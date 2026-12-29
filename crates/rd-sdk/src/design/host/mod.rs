@@ -2,12 +2,15 @@
 //! is typed into, the keyboard and back, so that the application only changes its state.
 
 mod app;
+mod motion;
 mod pictures;
 
 pub use app::App;
 
+use self::motion::Motion;
 use self::pictures::Pictures;
 use crate::Device;
+use crate::Rect;
 use crate::Screen;
 use crate::Typed;
 use crate::design::Block;
@@ -32,6 +35,13 @@ struct Host<A: App> {
     showing: (String, usize),
     /// The slider a finger has hold of.
     sliding: Option<usize>,
+    motion: Motion,
+    /// The first page is there already, and does not come in.
+    shown: bool,
+}
+
+fn spins<M>(page: &Page<M>) -> bool {
+    page.blocks.iter().any(|b| matches!(b, Block::Spinner))
 }
 
 /// Whether there is a picture that fingers move about.
@@ -69,13 +79,17 @@ impl<A: App> Host<A> {
     }
 
     fn lay<'a>(&self, page: &'a Page<A::Msg>) -> Layout<'a, A::Msg> {
+        self.lay_in(page, crate::area())
+    }
+
+    fn lay_in<'a>(&self, page: &'a Page<A::Msg>, area: Rect) -> Layout<'a, A::Msg> {
         let keyboard = self.focused(page).map_or(0, |_| rd_ui::keyboard::height());
         let fonts = crate::fonts();
         let ruler = Ruler {
             fonts: &fonts,
             look: Look::default(),
         };
-        Layout::new(page, &ruler, crate::area(), self.scroll, keyboard)
+        Layout::new(page, &ruler, area, self.scroll, keyboard)
     }
 
     /// Starts another page at its top, with nothing chosen to type into.
@@ -89,8 +103,13 @@ impl<A: App> Host<A> {
         };
         let showing = (name, page.tab);
         if showing != self.showing {
+            // Another tab is the same place, so it does not come in.
+            if self.shown && showing.0 != self.showing.0 {
+                self.motion.enter();
+            }
             (self.showing, self.scroll, self.focus) = (showing, 0, None);
         }
+        self.shown = true;
     }
 
     /// `true` if the page shows a picture that took it.
@@ -117,8 +136,19 @@ impl<A: App> crate::App for Host<A> {
     fn draw(&self, screen: &mut Screen) {
         let page = self.app.page();
         let mut cache = self.pictures.0.borrow_mut();
-        self.lay(&page)
-            .draw(screen, self.focused(&page), None, &mut cache);
+        let mut area = crate::area();
+        let offset = self.motion.offset(area.width);
+        if offset > 0 {
+            // What the page has not reached yet.
+            screen.canvas.fill(area, screen.theme.bottom);
+            area.x += offset;
+        }
+        self.lay_in(&page, area).turned(self.motion.turn).draw(
+            screen,
+            self.focused(&page),
+            None,
+            &mut cache,
+        );
     }
 
     fn tap(&mut self, x: i32, y: i32, device: &mut Device) {
@@ -264,10 +294,12 @@ impl<A: App> crate::App for Host<A> {
     }
 
     fn every(&self) -> Option<Duration> {
-        self.app.every()
+        let moving = self.motion.every(spins(&self.app.page()));
+        [moving, self.app.every()].into_iter().flatten().min()
     }
 
     fn update(&mut self, device: &mut Device) {
+        self.motion.step(spins(&self.app.page()));
         self.app.tick(device);
         self.follow();
     }
@@ -286,5 +318,7 @@ pub fn run(app: impl App) -> ! {
         focus: None,
         showing: Default::default(),
         sliding: None,
+        motion: Motion::default(),
+        shown: false,
     })
 }
