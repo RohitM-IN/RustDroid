@@ -1,18 +1,23 @@
 //! What a finger does to the home screen: turning pages, pulling the drawer up and down and
 //! scrolling it. No drawing, so it can be tested.
 
+use rd_interfaces::device::sizedf;
 use rd_ui::screen_size;
 use rd_ui::scroll::Fling;
 
 /// A finger that has moved less than this is still tapping.
-const SLOP: f32 = 16.0;
+fn slop() -> f32 {
+    sizedf(16.0)
+}
 /// Pixels a second that count as a flick.
-const FLICK: f32 = 600.0;
+fn flick() -> f32 {
+    sizedf(600.0)
+}
 /// Seconds to settle.
 const SETTLE: f32 = 0.22;
 /// How far the drawer travels.
 fn travel() -> f32 {
-    (screen_size().1 - crate::layout::DRAWER_TOP) as f32
+    (screen_size().1 - crate::layout::drawer_top()) as f32
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -118,7 +123,7 @@ impl Motion {
         self.velocity = (0.0, 0.0);
         self.drag = Drag::Undecided;
         if moving {
-            self.start.0 += SLOP * 2.0;
+            self.start.0 += slop() * 2.0;
             self.motion(x, y, time);
         }
     }
@@ -134,7 +139,7 @@ impl Motion {
             self.last = (x, y, time);
         }
         let (dx, dy) = (x - self.start.0, y - self.start.1);
-        if self.drag == Drag::Undecided && dx.hypot(dy) > SLOP {
+        if self.drag == Drag::Undecided && dx.hypot(dy) > slop() {
             self.drag = if self.drawer > 0.0 {
                 if self.drawer < 1.0 || (dy > 0.0 && self.scroll <= 0.0) {
                     Drag::Drawer { from: self.drawer }
@@ -173,7 +178,7 @@ impl Motion {
             Drag::Undecided => return true,
             Drag::Page => {
                 let width = screen_size().0 as f32;
-                let turn = self.slide.abs() > width / 4.0 || across.abs() > FLICK;
+                let turn = self.slide.abs() > width / 4.0 || across.abs() > flick();
                 if turn && self.slide < 0.0 && self.page + 1 < self.pages {
                     self.page += 1;
                     self.slide += width;
@@ -184,7 +189,7 @@ impl Motion {
                 self.slide_to = Some(Tween::new(self.slide, 0.0));
             }
             Drag::Drawer { from } => {
-                let open = if down.abs() > FLICK {
+                let open = if down.abs() > flick() {
                     down < 0.0
                 } else if from > 0.5 {
                     self.drawer > 0.8

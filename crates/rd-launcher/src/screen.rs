@@ -1,5 +1,6 @@
 //! The home screen's window: touches, typing and redrawing.
 
+use rd_interfaces::device::sized;
 use rd_interfaces::window::{Event, Placement};
 use rd_interfaces::{apps, config};
 use rd_launcher::data::{read, tick};
@@ -58,7 +59,7 @@ impl Screen {
     fn under(&self, x: i32, y: i32) -> Option<(Option<Rect>, usize)> {
         let apps = &self.art.home().apps;
         if self.motion.open() {
-            let top = (layout::DRAWER_TOP + layout::GRID_TOP) as i32;
+            let top = (layout::drawer_top() + layout::grid_top()) as i32;
             let keys = if self.search.typing {
                 keyboard::height()
             } else {
@@ -80,7 +81,14 @@ impl Screen {
         let app = layout::home_at(x, y, self.motion.page, apps.len())?;
         let area = if app < layout::DOCK {
             let icon = layout::dock(app);
-            Rect::new(icon.x - 10, icon.y - 10, icon.width + 20, icon.height + 20)
+            let by = sized(10);
+            let (width, height) = (icon.width + 2 * by, icon.height + 2 * by);
+            Rect::new(
+                icon.x.saturating_sub(by),
+                icon.y.saturating_sub(by),
+                width,
+                height,
+            )
         } else {
             let start = layout::on_page(self.motion.page, apps.len()).start;
             layout::tile(app - start, layout::page_top(self.motion.page))
@@ -116,12 +124,12 @@ impl Screen {
     fn tap(&mut self, x: i32, y: i32) {
         if self.motion.open() {
             // Positions from here are measured from the top of the drawer.
-            let down = y - layout::DRAWER_TOP as i32;
-            if down < layout::FIELD.y as i32 {
+            let down = y - layout::drawer_top() as i32;
+            if down < layout::field().y as i32 {
                 self.motion.settle(false);
                 return;
             }
-            if layout::FIELD.contains(x, down) {
+            if layout::field().contains(x, down) {
                 self.search.typing = true;
                 println!("[LAUNCHER] typing");
                 return;

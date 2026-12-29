@@ -1,9 +1,8 @@
 //! Where things are on the home screen and in the app drawer. The screen test taps these.
 
+use rd_interfaces::device::sized;
 use rd_ui::{Rect, screen_size};
 
-/// Side of an application icon.
-pub const ICON: u32 = 112;
 pub const COLUMNS: usize = 4;
 /// Applications in the dock, which every page shows.
 pub const DOCK: usize = 4;
@@ -11,29 +10,69 @@ pub const DOCK: usize = 4;
 const FIRST_PAGE: usize = 8;
 const PAGE: usize = 20;
 
-pub const TILE: (u32, u32) = (162, 180);
-pub const ROW: u32 = 190;
+/// The sizes here are of a screen 720 by 1440 at two pixels to a unit. Across, such a screen's
+/// width is kept in the middle; down, what belongs to the bottom stays there.
+pub fn x(across: u32) -> u32 {
+    screen_size().0.saturating_sub(sized(720)) / 2 + sized(across)
+}
+
+fn above_bottom(up: u32) -> u32 {
+    screen_size().1.saturating_sub(sized(up))
+}
+
+/// Side of an application icon.
+pub fn icon() -> u32 {
+    sized(112)
+}
+
+pub fn tile_size() -> (u32, u32) {
+    (sized(162), sized(180))
+}
+
+pub fn row_height() -> u32 {
+    sized(190)
+}
 
 /// The panel behind the dock.
-pub const DOCK_PANEL: Rect = Rect::new(24, 1180, 672, 156);
+pub fn dock_panel() -> Rect {
+    Rect::new(x(24), above_bottom(260), sized(672), sized(156))
+}
+
 /// Where the page dots are.
-pub const DOTS: u32 = 1140;
+pub fn dots() -> u32 {
+    above_bottom(300)
+}
 
 /// The drawer covers the screen below this when open.
-pub const DRAWER_TOP: u32 = 72;
-/// Measured from the top of the drawer.
-pub const FIELD: Rect = Rect::new(32, 68, 656, 88);
-pub const GRID_TOP: u32 = 188;
+pub fn drawer_top() -> u32 {
+    sized(72)
+}
+
+/// The search field, measured from the top of the drawer.
+pub fn field() -> Rect {
+    Rect::new(x(32), sized(68), sized(656), sized(88))
+}
+
+pub fn grid_top() -> u32 {
+    sized(188)
+}
 
 /// The icon of the application at `index` in the dock.
-pub const fn dock(index: usize) -> Rect {
-    Rect::new(58 + index as u32 * 164, 1202, ICON, ICON)
+pub fn dock(index: usize) -> Rect {
+    let across = x(58) + index as u32 * sized(164);
+    Rect::new(across, above_bottom(238), icon(), icon())
 }
 
 /// The tile at `index` of a grid whose first row is at `top`.
-pub const fn tile(index: usize, top: u32) -> Rect {
+pub fn tile(index: usize, top: u32) -> Rect {
     let (column, row) = ((index % COLUMNS) as u32, (index / COLUMNS) as u32);
-    Rect::new(36 + column * TILE.0, top + row * ROW, TILE.0, TILE.1)
+    let (width, height) = tile_size();
+    Rect::new(
+        x(36) + column * width,
+        top + row * row_height(),
+        width,
+        height,
+    )
 }
 
 /// How many pages hold `count` applications, not counting the dock's.
@@ -51,8 +90,8 @@ pub fn on_page(page: usize, count: usize) -> std::ops::Range<usize> {
 }
 
 /// The top of a page's first row.
-pub const fn page_top(page: usize) -> u32 {
-    if page == 0 { 700 } else { 120 }
+pub fn page_top(page: usize) -> u32 {
+    sized(if page == 0 { 700 } else { 120 })
 }
 
 /// Which application of the list is at a place on the home screen.
@@ -69,12 +108,12 @@ pub fn home_at(x: i32, y: i32, page: usize, count: usize) -> Option<usize> {
 
 /// How far a drawer grid of `count` can scroll when `height` of it shows.
 pub fn most_scroll(count: usize, height: u32) -> u32 {
-    (count.div_ceil(COLUMNS) as u32 * ROW).saturating_sub(height)
+    (count.div_ceil(COLUMNS) as u32 * row_height()).saturating_sub(height)
 }
 
 /// The height of the drawer's grid on screen, above the bar or the keyboard.
 pub fn grid_height(keyboard: u32) -> u32 {
-    screen_size().1 - rd_interfaces::window::bar_height() - keyboard - DRAWER_TOP - GRID_TOP
+    screen_size().1 - rd_interfaces::window::bar_height() - keyboard - drawer_top() - grid_top()
 }
 
 #[cfg(test)]

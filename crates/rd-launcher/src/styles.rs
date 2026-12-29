@@ -1,12 +1,25 @@
 //! The home styles: what the first page shows above its applications. Each is drawn once into
 //! a picture; the comets apart, as they sweep into place on returning home.
 
+use crate::layout::x;
 use crate::ribbon::Home;
+use rd_interfaces::device::{sized, sizedf};
 use rd_ui::theme::{HomeStyle, Theme};
 use rd_ui::{Canvas, Fonts, Rect, centred, screen_size};
 
 /// The room above the first page's applications.
-pub const HEIGHT: u32 = 690;
+pub fn height() -> u32 {
+    sized(690)
+}
+
+/// A place of the header, across and down.
+fn at((across, down): (u32, u32)) -> (u32, u32) {
+    (x(across), sized(down))
+}
+
+fn rect(across: u32, down: u32, width: u32, height: u32) -> Rect {
+    Rect::new(x(across), sized(down), sized(width), sized(height))
+}
 
 /// A comet: its centre, radius, where its head rests and its length in turns, and whether it
 /// takes the theme's cool colour rather than the accent.
@@ -46,7 +59,14 @@ pub fn comets(canvas: &mut Canvas, home: &Home, turned: f32) {
         } else {
             home.theme.accent
         };
-        canvas.comet(centre, radius, 3.5, head - turned, length, colour);
+        canvas.comet(
+            at(centre),
+            sizedf(radius),
+            sizedf(3.5),
+            head - turned,
+            length,
+            colour,
+        );
     }
 }
 
@@ -63,7 +83,7 @@ fn free(free_mib: Option<u64>) -> String {
 }
 
 fn card(canvas: &mut Canvas, theme: &Theme, area: Rect, radius: f32) {
-    canvas.shadow(area, radius, 20, 40);
+    canvas.shadow(area, radius, sized(20), 40);
     canvas.round(area, radius, theme.card, theme.card_alpha);
 }
 
@@ -71,11 +91,23 @@ fn card(canvas: &mut Canvas, theme: &Theme, area: Rect, radius: f32) {
 fn pill(canvas: &mut Canvas, fonts: &Fonts, home: &Home, y: u32) {
     let theme = &home.theme;
     let line = format!("{}  ·  {} free", network(home.online), free(home.free_mib));
-    let width = fonts.regular.width(&line, 26.0) + 88;
+    let width = fonts.regular.width(&line, sizedf(26.0)) + sized(88);
     let left = (screen_size().0 - width) / 2;
-    card(canvas, theme, Rect::new(left, y, width, 64), 32.0);
-    canvas.circle(left + 32, y + 32, 8, theme.accent);
-    canvas.text(&fonts.regular, &line, left + 54, y + 16, 26.0, theme.text);
+    card(
+        canvas,
+        theme,
+        Rect::new(left, y, width, sized(64)),
+        sizedf(32.0),
+    );
+    canvas.circle(left + sized(32), y + sized(32), sized(8), theme.accent);
+    canvas.text(
+        &fonts.regular,
+        &line,
+        left + sized(54),
+        y + sized(16),
+        sizedf(26.0),
+        theme.text,
+    );
 }
 
 /// Network and storage as two cards side by side, at height `y`.
@@ -86,11 +118,26 @@ fn pair(canvas: &mut Canvas, fonts: &Fonts, home: &Home, y: u32) {
         ("Free space", free(home.free_mib), theme.cool),
     ];
     for (column, (title, value, colour)) in (0..).zip(shown) {
-        let x = 36 + column * 336;
-        card(canvas, theme, Rect::new(x, y, 312, 150), 36.0);
-        canvas.circle(x + 40, y + 46, 8, colour);
-        canvas.text(&fonts.regular, title, x + 60, y + 30, 26.0, theme.muted);
-        canvas.text(&fonts.semibold, &value, x + 32, y + 80, 38.0, theme.text);
+        let left = x(36) + column * sized(336);
+        let area = Rect::new(left, y, sized(312), sized(150));
+        card(canvas, theme, area, sizedf(36.0));
+        canvas.circle(left + sized(40), y + sized(46), sized(8), colour);
+        canvas.text(
+            &fonts.regular,
+            title,
+            left + sized(60),
+            y + sized(30),
+            sizedf(26.0),
+            theme.muted,
+        );
+        canvas.text(
+            &fonts.semibold,
+            &value,
+            left + sized(32),
+            y + sized(80),
+            sizedf(38.0),
+            theme.text,
+        );
     }
 }
 
@@ -113,7 +160,7 @@ fn time_and_date(canvas: &mut Canvas, fonts: &Fonts, home: &Home, y: u32, size: 
         &home.date,
         middle,
         below,
-        28.0,
+        sizedf(28.0),
         theme.muted,
     );
 }
@@ -123,48 +170,66 @@ pub fn header(canvas: &mut Canvas, fonts: &Fonts, home: &Home) {
     let theme = &home.theme;
     match theme.style {
         HomeStyle::Ribbon => {
-            canvas.ring((360, 330), 236.0, 1.0, theme.muted, 40);
-            time_and_date(canvas, fonts, home, 250, 140.0);
-            pill(canvas, fonts, home, 600);
+            canvas.ring(at((360, 330)), sizedf(236.0), sizedf(1.0), theme.muted, 40);
+            time_and_date(canvas, fonts, home, sized(250), sizedf(140.0));
+            pill(canvas, fonts, home, sized(600));
         }
         HomeStyle::Horizon => {
-            let disc = Rect::new(150, 110, 420, 420);
-            canvas.shadow(disc, 210.0, 36, 60);
-            canvas.round(disc, 210.0, theme.card, theme.card_alpha);
-            time_and_date(canvas, fonts, home, 240, 124.0);
-            pill(canvas, fonts, home, 612);
+            let disc = rect(150, 110, 420, 420);
+            canvas.shadow(disc, sizedf(210.0), sized(36), 60);
+            canvas.round(disc, sizedf(210.0), theme.card, theme.card_alpha);
+            time_and_date(canvas, fonts, home, sized(240), sizedf(124.0));
+            pill(canvas, fonts, home, sized(612));
         }
         HomeStyle::Monogram => {
-            canvas.ring((360, 220), 160.0, 1.0, theme.muted, 40);
-            canvas.monogram((360, 220), theme.text, theme.accent);
-            time_and_date(canvas, fonts, home, 416, 104.0);
+            canvas.ring(at((360, 220)), sizedf(160.0), sizedf(1.0), theme.muted, 40);
+            canvas.monogram(at((360, 220)), theme.text, theme.accent);
+            time_and_date(canvas, fonts, home, sized(416), sizedf(104.0));
             let welcome = "Welcome to RustDroid";
             centred(
                 canvas,
                 &fonts.semibold,
                 welcome,
-                360,
-                616,
-                28.0,
+                x(360),
+                sized(616),
+                sizedf(28.0),
                 theme.accent,
             );
         }
         HomeStyle::Split => {
-            canvas.text(&fonts.semibold, &home.time, 44, 150, 130.0, theme.text);
-            canvas.text(&fonts.regular, &home.date, 52, 314, 28.0, theme.muted);
-            pair(canvas, fonts, home, 508);
+            canvas.text(
+                &fonts.semibold,
+                &home.time,
+                x(44),
+                sized(150),
+                sizedf(130.0),
+                theme.text,
+            );
+            canvas.text(
+                &fonts.regular,
+                &home.date,
+                x(52),
+                sized(314),
+                sizedf(28.0),
+                theme.muted,
+            );
+            pair(canvas, fonts, home, sized(508));
         }
         HomeStyle::Dial => {
-            canvas.ring((360, 330), 236.0, 1.0, theme.muted, 40);
+            canvas.ring(at((360, 330)), sizedf(236.0), sizedf(1.0), theme.muted, 40);
             for tick in 0u8..60 {
                 let (sin, cos) = (f32::from(tick) / 60.0 * std::f32::consts::TAU).sin_cos();
-                let at = |r: f32| ((360.0 + r * sin) as u32, (330.0 - r * cos) as u32);
-                let (x, y) = at(262.0);
+                let (cx, cy) = at((360, 330));
+                let out = |r: f32| {
+                    let (dx, dy) = (sizedf(r) * sin, sizedf(r) * cos);
+                    ((cx as f32 + dx) as u32, (cy as f32 - dy) as u32)
+                };
+                let (tick_x, tick_y) = out(262.0);
                 let size = if tick % 5 == 0 { 4 } else { 2 };
-                canvas.circle(x, y, size, theme.muted);
+                canvas.circle(tick_x, tick_y, sized(size), theme.muted);
             }
-            time_and_date(canvas, fonts, home, 244, 128.0);
-            pill(canvas, fonts, home, 612);
+            time_and_date(canvas, fonts, home, sized(244), sizedf(128.0));
+            pill(canvas, fonts, home, sized(612));
         }
     }
 }

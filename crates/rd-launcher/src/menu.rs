@@ -2,12 +2,19 @@
 
 use crate::layout::DOCK;
 use rd_interfaces::apps::App;
+use rd_interfaces::device::{sized, sizedf};
 use rd_ui::theme::Theme;
 use rd_ui::{Canvas, Fonts, Rect, centred, screen_size};
 
-const WIDTH: u32 = 480;
-const ROW: u32 = 104;
-const HEADER: u32 = 96;
+fn menu_width() -> u32 {
+    sized(480)
+}
+fn row_height() -> u32 {
+    sized(104)
+}
+fn header_height() -> u32 {
+    sized(96)
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Item {
@@ -79,18 +86,18 @@ impl Menu {
     }
 
     fn area(&self) -> Rect {
-        let height = HEADER + self.items.len() as u32 * ROW + 16;
+        let height = header_height() + self.items.len() as u32 * row_height() + sized(16);
         let (x, y) = (
-            (screen_size().0 - WIDTH) / 2,
+            (screen_size().0 - menu_width()) / 2,
             (screen_size().1 - height) / 2,
         );
-        Rect::new(x, y, WIDTH, height)
+        Rect::new(x, y, menu_width(), height)
     }
 
     fn row(&self, at: usize) -> Rect {
         let area = self.area();
-        let y = area.y + HEADER + at as u32 * ROW;
-        Rect::new(area.x, y, WIDTH, ROW)
+        let y = area.y + header_height() + at as u32 * row_height();
+        Rect::new(area.x, y, menu_width(), row_height())
     }
 
     /// What a tap chose; `Err` if it was outside the menu.
@@ -104,18 +111,18 @@ impl Menu {
 
     pub fn draw(&self, canvas: &mut Canvas, fonts: &Fonts, theme: Theme) {
         let area = self.area();
-        canvas.shadow(area, 40.0, 40, 140);
-        canvas.round(area, 40.0, theme.top, 255);
-        canvas.round(area, 40.0, theme.card, theme.card_alpha);
+        canvas.shadow(area, sizedf(40.0), sized(40), 140);
+        canvas.round(area, sizedf(40.0), theme.top, 255);
+        canvas.round(area, sizedf(40.0), theme.card, theme.card_alpha);
         let centre = screen_size().0 / 2;
-        let y = area.y + 34;
+        let y = area.y + sized(34);
         centred(
             canvas,
             &fonts.semibold,
             &self.name,
             centre,
             y,
-            32.0,
+            sizedf(32.0),
             theme.accent,
         );
         for (at, item) in self.items.iter().enumerate() {
@@ -125,8 +132,16 @@ impl Menu {
                 Item::FromDock => "Remove from dock",
                 Item::Uninstall => "Uninstall",
             };
-            let y = self.row(at).y + 36;
-            centred(canvas, &fonts.regular, label, centre, y, 30.0, theme.text);
+            let y = self.row(at).y + sized(36);
+            centred(
+                canvas,
+                &fonts.regular,
+                label,
+                centre,
+                y,
+                sizedf(30.0),
+                theme.text,
+            );
         }
     }
 }

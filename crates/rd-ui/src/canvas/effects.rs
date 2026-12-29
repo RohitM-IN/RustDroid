@@ -4,6 +4,7 @@ use super::Canvas;
 use super::Ink;
 use super::paint::{distance, dithered, level, mix};
 use crate::Rect;
+use rd_interfaces::device::{sized, sizedf};
 
 impl Canvas {
     /// For a window seen through: keeps `card` opaque and makes the rest a shade that hides
@@ -47,8 +48,11 @@ impl Canvas {
         let mut stroke = |canvas: &mut Self, points: &[(i32, i32)], colour| {
             ink.clear();
             for pair in points.windows(2) {
-                let at = |(dx, dy): (i32, i32)| (x + dx, y + dy);
-                canvas.line(&mut ink, at(pair[0]), at(pair[1]), 11, colour);
+                let at = |(dx, dy): (i32, i32)| {
+                    let scaled = |d: i32| sizedf(d as f32) as i32;
+                    (x + scaled(dx), y + scaled(dy))
+                };
+                canvas.line(&mut ink, at(pair[0]), at(pair[1]), sized(11), colour);
             }
         };
         stroke(self, &[(-36, -60), (-36, 60)], colour);
