@@ -1,0 +1,188 @@
+//! The full screen of the song playing.
+
+use super::*;
+use crate::art::{self, fitted};
+use crate::player::{Held, Music};
+use rd_sdk::{Canvas, Fonts, Rect, Screen, Theme, WIDTH};
+
+/// What the standing parts of the full screen depend on.
+#[derive(Clone, PartialEq)]
+pub struct Look {
+    pub(super) title: String,
+    pub(super) folder: String,
+    pub(super) refused: bool,
+    /// How wide the cover is, if it is at rest and so part of the picture.
+    pub(super) cover: Option<u32>,
+    pub(super) theme: Theme,
+}
+
+/// The square the cover takes when `side` pixels wide.
+pub(super) fn square(side: u32) -> Rect {
+    let in_from = (COVER.width - side) / 2;
+    Rect::new(COVER.x + in_from, COVER.y + in_from, side, side)
+}
+
+pub(super) fn cover_at(side: u32, canvas: &mut Canvas, title: &str) {
+    let area = square(side);
+    canvas.shadow(area, side as f32 * 0.16, 56, 170);
+    art::sleeve(canvas, area, title);
+}
+
+/// The wallpaper, names and, at rest, the cover: what stays as it is from picture to picture.
+pub(super) fn backdrop(look: &Look, canvas: &mut Canvas, fonts: &Fonts) {
+    let theme = look.theme;
+    let (tint, shade) = art::colours(&look.title);
+    canvas.glow((360, 360), 640, tint, 110);
+    canvas.glow((720, 960), 400, shade, 110);
+
+    canvas.circle(76, 96, 40, shade);
+    art::down(canvas, (76, 96), 0x00FF_FFFF);
+    centred(
+        canvas,
+        &fonts.semibold,
+        "NOW PLAYING",
+        84,
+        24.0,
+        theme.muted,
+    );
+
+    if let Some(side) = look.cover {
+        cover_at(side, canvas, &look.title);
+    }
+
+    let title = if look.refused {
+        "Cannot play this file".to_owned()
+    } else {
+        fitted(&fonts.semibold, &look.title, 48.0, SEEK.width)
+    };
+    canvas.text(&fonts.semibold, &title, SEEK.x, 752, 48.0, theme.text);
+    canvas.text(&fonts.regular, &look.folder, SEEK.x, 820, 30.0, theme.muted);
+}
+
+pub(super) fn player(music: &Music, screen: &mut Screen) {
+    let theme = screen.theme;
+    let fonts = screen.fonts;
+    let canvas = &mut *screen.canvas;
+    let heard = &music.heard;
+    let now = music.motion.now();
+
+    // Paused, the cover steps back; a new song's grows into place.
+    let grown = music.motion.grown.at(now);
+    let arrived = music.motion.arrived.at(now);
+    let side = 496.0 + 64.0 * grown - 130.0 * (1.0 - arrived);
+    let side = (side.max(200.0) as u32).min(COVER.width) / 2 * 2;
+    let resting = !music.motion.grown.moving(now) && !music.motion.arrived.moving(now);
+    let look = Look {
+        title: heard.title.clone(),
+        folder: music
+            .current
+            .and_then(|at| music.tracks.get(at))
+            .map_or_else(String::new, |t| t.folder.clone()),
+        refused: music.refused,
+        cover: resting.then_some(side),
+        theme,
+    };
+    let mut kept = music.backdrop.0.borrow_mut();
+    match &*kept {
+        Some((drawn, picture)) if *drawn == look => canvas.clone_from(picture),
+        _ => {
+            backdrop(&look, canvas, fonts);
+            *kept = Some((look, canvas.clone()));
+        }
+    }
+    drop(kept);
+    if !resting {
+        cover_at(side, canvas, &heard.title);
+    }
+    // The light goes round while the song plays.
+    let turn = if heard.playing {
+        music.motion.time() * 0.12
+    } else {
+        0.0
+    };
+    art::light(canvas, square(side), turn);
+    let (tint, _) = art::colours(&heard.title);
+
+    let (done, position) = match music.held {
+        Some(Held::Seek(at)) => (at, heard.duration_ms * u64::from(at) / 1000),
+        _ => {
+            let position = music.position();
+            let at = position * 1000 / heard.duration_ms.max(1);
+            (at as u32, position)
+        }
+    };
+    let knob = if matches!(music.held, Some(Held::Seek(_))) {
+        24
+    } else {
+        15
+    };
+    slider(canvas, theme, SEEK, done, theme.accent, knob);
+    let times = [span(position), span(heard.duration_ms)];
+    canvas.text(&fonts.regular, &times[0], SEEK.x, 932, 25.0, theme.muted);
+    let x = SEEK.x + SEEK.width - fonts.regular.width(&times[1], 25.0);
+    canvas.text(&fonts.regular, &times[1], x, 932, 25.0, theme.muted);
+
+    let lit = |on: bool| if on { theme.accent } else { theme.muted };
+    art::shuffle(canvas, (92, 1084), lit(music.shuffle));
+    art::repeat(canvas, (628, 1084), lit(music.repeat));
+    for (on, x) in [(music.shuffle, 92), (music.repeat, 628)] {
+        if on {
+            canvas.circle(x, 1128, 5, theme.accent);
+        }
+    }
+    art::skip(canvas, (224, 1084), 48, false, theme.text);
+    art::skip(canvas, (496, 1084), 48, true, theme.text);
+    // The glow behind the button breathes with the music.
+    let breath = if heard.playing {
+        (music.motion.time() * 2.4).sin() * 0.5 + 0.5
+    } else {
+        0.0
+    };
+    canvas.glow((360, 1084), 112 + (breath * 34.0) as u32, tint, 130);
+    canvas.circle(360, 1084, 74, 0x00FF_FFFF);
+    art::play_or_pause(canvas, (360, 1084), 56, heard.playing, 0x0016_1220);
+
+    // A small and a large speaker stand at the ends of the volume.
+    for (x, waves) in [(70, 1), (640, 2)] {
+        canvas.round(Rect::new(x, 1241, 10, 18), 2.0, theme.muted, 255);
+        for step in 0..12 {
+            let cone = Rect::new(x + 8 + step, 1244 - step, 1, 12 + step * 2);
+            canvas.fill(cone, theme.muted);
+        }
+        for wave in 0..waves {
+            let radius = 10.0 + wave as f32 * 8.0;
+            canvas.comet((x + 20, 1250), radius, 2.0, 0.14, 0.32, theme.muted);
+        }
+    }
+    let (volume, knob) = match music.held {
+        Some(Held::Volume(volume)) => (volume, 22),
+        _ => (heard.volume, 13),
+    };
+    slider(
+        canvas,
+        theme,
+        VOLUME,
+        u32::from(volume) * 10,
+        theme.text,
+        knob,
+    );
+    ripple(&music.motion, canvas, Rect::new(0, 960, WIDTH, 240));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_touch_finds_its_row_and_its_place_on_a_slider() {
+        assert_eq!(row_at(100, 440, 0, 3), Some(0));
+        assert_eq!(row_at(100, 440, 128, 3), Some(1));
+        assert_eq!(row_at(100, 400, 0, 3), None);
+        assert_eq!(row_at(100, 1000, 0, 3), None);
+        assert_eq!(along(SEEK, 0), 0);
+        assert_eq!(along(SEEK, 360), 500);
+        assert_eq!(along(SEEK, 9999), 1000);
+        assert_eq!(most_scroll(3, false), 0);
+        assert!(most_scroll(20, true) > most_scroll(20, false));
+    }
+}

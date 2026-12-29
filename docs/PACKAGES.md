@@ -121,7 +121,7 @@ needs it, and `Device::access` to look without asking. Expect it to be taken awa
 `rd_sdk::ui` describes a screen as a tree of rows, columns, grids, lists, labels and buttons, each
 with the message to give when tapped or held. `screen.show(&view)` draws it, and
 `view.tapped(rd_sdk::area(), x, y)` says what was chosen, so an application needs no coordinates.
-It is laid out in the room the system gives, `rd_sdk::area()`. Calculator and Notes are written
+It is laid out in the room the system gives, `rd_sdk::area()`. Calculator, Clock and Notes are written
 with it.
 
 ## Screens and sharing

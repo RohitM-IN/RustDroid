@@ -111,6 +111,14 @@ impl<M> View<M> {
         self
     }
 
+    /// The room between the parts of a row or column.
+    pub fn gap(mut self, pixels: u32) -> Self {
+        if let Kind::Column(_, gap) | Kind::Row(_, gap) = &mut self.kind {
+            *gap = pixels;
+        }
+        self
+    }
+
     pub fn card(mut self) -> Self {
         self.card = true;
         self
