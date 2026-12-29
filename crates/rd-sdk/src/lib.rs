@@ -29,6 +29,7 @@ pub const KEYBOARD: u32 = HEIGHT - rd_ui::keyboard::HEIGHT;
 
 mod storage;
 pub use storage::Storage;
+pub mod design;
 pub mod nav;
 mod picture;
 mod size;

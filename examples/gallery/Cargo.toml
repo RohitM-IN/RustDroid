@@ -1,0 +1,17 @@
+# Every part of the design system, with when to use it. Read it beside docs/PACKAGES.md.
+[workspace]
+
+[package]
+name = "gallery"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+
+[dependencies]
+rd-sdk = { path = "../../crates/rd-sdk" }
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

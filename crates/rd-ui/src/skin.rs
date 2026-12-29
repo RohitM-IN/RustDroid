@@ -210,6 +210,44 @@ pub trait Skin: Sync {
         }
     }
 
+    /// Something on or off.
+    fn switch(&self, brush: &mut Brush, area: Rect, on: bool) {
+        let theme = brush.theme;
+        let (fill, alpha) = if on {
+            (theme.accent, 255)
+        } else {
+            (theme.muted, 90)
+        };
+        let radius = area.height as f32 / 2.0;
+        brush.canvas.round(area, radius, fill, alpha);
+        let knob = area.height / 2;
+        let x = if on {
+            area.x + area.width - knob
+        } else {
+            area.x + knob
+        };
+        let ink = if on { theme.on_accent } else { theme.text };
+        let inner = knob.saturating_sub(4);
+        brush.canvas.circle(x, area.y + knob, inner, ink);
+    }
+
+    /// Something chosen or not, among others that may be.
+    fn checkbox(&self, brush: &mut Brush, area: Rect, on: bool) {
+        let theme = brush.theme;
+        if on {
+            brush.canvas.round(area, 8.0, theme.accent, 255);
+            let inner = Rect::new(
+                area.x + area.width / 4,
+                area.y + area.height / 4,
+                area.width / 2,
+                area.height / 2,
+            );
+            brush.canvas.round(inner, 4.0, theme.on_accent, 255);
+        } else {
+            brush.canvas.round(area, 8.0, theme.muted, 90);
+        }
+    }
+
     /// A track filled `done` out of 1000 in `colour`, with a knob of radius `knob`, if any.
     fn bar(&self, brush: &mut Brush, area: Rect, done: u32, colour: u32, knob: u32) {
         let text = brush.theme.text;

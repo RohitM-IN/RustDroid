@@ -116,6 +116,57 @@ is ended by a system call the sandbox does not allow. It gets no environment var
 A permission must be listed in the manifest. Call `Device::ask` when the user does something that
 needs it, and `Device::access` to look without asking. Expect it to be taken away later.
 
+## Design system
+
+`rd_sdk::design` is the way to make an application. You say what is on the screen; the system
+decides how large it is, where it goes, how it scrolls, when the keyboard shows and what the back
+gesture does. No coordinate or size is written.
+
+```rust,ignore
+use rd_sdk::design::{App, Page, item, run};
+use rd_sdk::Device;
+
+#[derive(Clone, PartialEq, Default)]
+struct Lamp { on: bool }
+
+#[derive(Clone)]
+enum Msg { Toggle }
+
+impl App for Lamp {
+    type Msg = Msg;
+    fn page(&self) -> Page<Msg> {
+        Page::new("Lamp").item(item("Power").switch(self.on, Msg::Toggle))
+    }
+    fn update(&mut self, _: Msg, _: &mut Device) {
+        self.on = !self.on;
+    }
+}
+
+fn main() {
+    run(Lamp::default())
+}
+```
+
+| Part | Use it for |
+|---|---|
+| `Page::new(title)` | One screen. `back` gives it a way back, `action` and `danger` buttons in the bar (two beside back) |
+| `tabs` | Ways of looking at the same thing |
+| `header`, `item`, `items`, `section` | Many of the same thing. An item has `detail`, `tap`, `hold` |
+| `item(..).switch` | A setting that takes effect at once |
+| `item(..).check` | One of several choices |
+| `button` | The one main action of a page (`Tone::Usual`), another beside it (`Quiet`), what cannot be undone (`Danger`) |
+| `input`, `editor` | One line, or all the rest of the screen |
+| `note`, `progress`, `empty` | How something went, how far it is, that there is nothing yet |
+| `dialog` | A question before what cannot be undone |
+
+Sizes are in units, 360 across the narrower side of the screen, so parts are as large on a denser
+screen. Content is one column, at most 600 units wide. How it looks is the theme's look (below).
+
+[examples/gallery](../examples/gallery/) shows every part; [Notes](../crates/rd-notes/src/main.rs)
+is a complete application. Titles, details and notes are one line each, cut short if long.
+
+A game or a drawing application implements `rd_sdk::App` instead and draws for itself.
+
 ## Toolkit
 
 `rd_sdk::ui` describes a screen as a tree of rows, columns, grids, lists, labels and buttons, each

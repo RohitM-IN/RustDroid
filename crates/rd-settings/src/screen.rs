@@ -2,13 +2,14 @@
 
 use rd_interfaces::window::Placement;
 use rd_interfaces::{apps, config};
+use rd_sdk::design::{Hit, Layout};
 use rd_service::Error;
 use rd_settings::search::Index;
 use rd_settings::sections::{self, ROOT};
 use rd_settings::view::{BACK, Block, Drawn, Frame, HEIGHT, Placed, Typed, block_at, layout};
 use rd_settings_kit::{Action, Outcome, Panel};
 use rd_ui::theme::Theme;
-use rd_ui::{Canvas, Fonts, SCREEN, Window};
+use rd_ui::{Canvas, Fonts, Rect, SCREEN, Window};
 
 /// What is showing: a page of a section, or the search page.
 enum Page {
@@ -23,6 +24,13 @@ impl Page {
             Self::Search(_) => "Search".into(),
         }
     }
+}
+
+/// A page written with the design system; its messages are what to do, `None` going back.
+type Designed = rd_sdk::design::Page<Option<Action>>;
+
+fn lay(page: &Designed, scroll: u32) -> Layout<'_, Option<Action>> {
+    Layout::new(page, Rect::new(0, 0, SCREEN.0, HEIGHT), scroll, 0)
 }
 
 /// A section's failure, as this program reports failures.
@@ -47,6 +55,8 @@ pub struct Screen {
     canvas: Canvas,
     drawn: Drawn,
     theme: Theme,
+    /// The page showing, if it is written with the design system.
+    designed: Option<Designed>,
     /// The pages gone through to get here, each with how far it was scrolled. The last is
     /// showing; the first is always the home page.
     path: Vec<(Page, u32)>,
@@ -95,6 +105,7 @@ impl Screen {
             canvas: Canvas::new(SCREEN.0, HEIGHT),
             drawn: Drawn::default(),
             theme: rd_ui::theme::DARK,
+            designed: None,
             path: Vec::new(),
             placed: Vec::new(),
             title: String::new(),
@@ -132,7 +143,10 @@ impl Screen {
 
     /// How far the list can be scrolled.
     pub fn most(&self) -> u32 {
-        frame!(self).most()
+        match &self.designed {
+            Some(page) => lay(page, self.scroll).most(),
+            None => frame!(self).most(),
+        }
     }
 
     /// Reads the page's data again and draws it, as it may have changed.
@@ -151,6 +165,10 @@ impl Screen {
             return Ok(());
         };
         self.title = page.title();
+        self.designed = match page {
+            Page::Panel(panel) => panel.designed(),
+            Page::Search(_) => None,
+        };
         self.placed = match page {
             Page::Search(index) => layout(None, false, index.find(&self.query)),
             Page::Panel(panel) => layout(Some(&self.title), home, panel.sections()),
@@ -163,8 +181,17 @@ impl Screen {
     /// Draws what has changed: blocks drawn before are only copied.
     pub fn show(&mut self) -> Result<(), Error> {
         let theme = self.theme;
-        let frame = frame!(self);
-        frame.draw(&mut self.canvas, &self.fonts, theme, &mut self.drawn);
+        if let Some(page) = &self.designed {
+            let mut screen = rd_sdk::Screen {
+                canvas: &mut self.canvas,
+                fonts: &self.fonts,
+                theme,
+            };
+            lay(page, self.scroll).draw(&mut screen, None);
+        } else {
+            let frame = frame!(self);
+            frame.draw(&mut self.canvas, &self.fonts, theme, &mut self.drawn);
+        }
         self.window.show(&self.canvas)?;
         let typing = self.typing();
         self.window.typing(typing)
@@ -328,6 +355,13 @@ impl Screen {
     }
 
     pub fn tap(&mut self, x: i32, y: i32) -> Result<(), Error> {
+        if let Some(page) = &self.designed {
+            return match lay(page, self.scroll).tapped(x, y) {
+                Some(Hit::Message(Some(action))) => self.act(action),
+                Some(Hit::Message(None)) => self.back(),
+                Some(Hit::Focus(_)) | None => Ok(()),
+            };
+        }
         if self.path.len() > 1 && BACK.contains(x, y) {
             return self.back();
         }
@@ -345,6 +379,9 @@ impl Screen {
 
     /// What lights up under a finger: only what does something when chosen.
     pub fn touched(&self, x: i32, y: i32) -> Option<usize> {
+        if self.designed.is_some() {
+            return None;
+        }
         self.block_under(x, y)
             .filter(|&i| match &self.placed[i].block {
                 Block::SearchBar => true,

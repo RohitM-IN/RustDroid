@@ -1,6 +1,7 @@
 //! Battery.
 
-use rd_settings_kit::{Entry, Error, Icon, Panel, Row, Section, group};
+use rd_sdk::design::{self, item};
+use rd_settings_kit::{Action, Entry, Error, Icon, Panel, Row, Section, group};
 
 pub const ENTRY: Entry = Entry {
     title: "Battery",
@@ -56,6 +57,16 @@ impl Panel for Page {
     fn load(&mut self) -> Result<(), Error> {
         self.battery = battery()?;
         Ok(())
+    }
+
+    fn designed(&self) -> Option<design::Page<Option<Action>>> {
+        let page = design::Page::new(ENTRY.title).back(None);
+        Some(match self.battery {
+            Some(b) => page
+                .item(item(format!("{}%", b.percent)).detail(state(b)))
+                .progress(u32::from(b.percent) * 10),
+            None => page.empty("No battery", "This device runs from the mains"),
+        })
     }
 
     fn sections(&self) -> Vec<Section> {

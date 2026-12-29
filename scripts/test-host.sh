@@ -20,6 +20,8 @@ done
 # The sample application is a workspace of its own, as applications outside this repository are.
 cargo fmt --manifest-path examples/tally/Cargo.toml -- --check
 cargo clippy --manifest-path examples/tally/Cargo.toml --locked -- -D warnings
+cargo fmt --manifest-path examples/gallery/Cargo.toml -- --check
+cargo clippy --manifest-path examples/gallery/Cargo.toml --locked -- -D warnings
 if command -v clang >/dev/null; then
     cargo fmt --manifest-path crates/rd-browser/Cargo.toml -- --check
     CARGO_TARGET_DIR="$CARGO_TARGET_DIR/browser" \

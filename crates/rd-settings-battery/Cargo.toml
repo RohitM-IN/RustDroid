@@ -8,6 +8,7 @@ license.workspace = true
 workspace = true
 
 [dependencies]
+rd-sdk.workspace = true
 rd-interfaces.workspace = true
 rd-settings-kit.workspace = true
 
