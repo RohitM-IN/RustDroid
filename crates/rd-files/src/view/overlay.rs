@@ -5,7 +5,7 @@ use crate::{Dialog, Files, Sure, items};
 use rd_sdk::ui::{
     TextStyle, Tone, View, button, column, field, label as text, progress, row, space, strong,
 };
-use rd_sdk::{Rect, Screen, WIDTH, keyboard_top};
+use rd_sdk::{Rect, Screen, keyboard_top, sized, sizedf};
 
 /// What can be chosen on what comes up over a screen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -159,9 +159,21 @@ pub(super) fn toast(files: &Files, screen: &mut Screen<'_>) {
     if files.note.is_empty() || files.dialog.is_some() {
         return;
     }
-    let note = fit(&fonts.regular, &files.note, 560, 26.0);
-    let width = fonts.regular.width(&note, 26.0) + 64;
-    let pill = Rect::new((WIDTH - width) / 2, BAR.y - 80, width, 62);
-    screen.canvas.round(pill, 31.0, theme.text, 235);
-    label(screen.canvas, &fonts.regular, &note, pill, 26.0, theme.top);
+    let note = fit(&fonts.regular, &files.note, sized(560), sizedf(26.0));
+    let width = fonts.regular.width(&note, sizedf(26.0)) + sized(64);
+    let pill = Rect::new(
+        (rd_sdk::area().width - width) / 2,
+        bar_area().y - sized(80),
+        width,
+        sized(62),
+    );
+    screen.canvas.round(pill, sizedf(31.0), theme.text, 235);
+    label(
+        screen.canvas,
+        &fonts.regular,
+        &note,
+        pill,
+        sizedf(26.0),
+        theme.top,
+    );
 }

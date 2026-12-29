@@ -40,7 +40,9 @@ impl Opened {
 const FITTED: u32 = 100;
 const CLOSEST: u32 = 800;
 /// The middle of where the picture is drawn.
-const MIDDLE: (i32, i32) = (360, 696);
+fn middle() -> (i32, i32) {
+    (rd_sdk::across(360) as i32, rd_sdk::sized(696) as i32)
+}
 
 /// The pictures of a list, one at a time.
 #[derive(Clone, PartialEq)]
@@ -94,7 +96,7 @@ impl Viewer {
 
     pub fn zoom_by(&mut self, closer: bool) {
         let to = if closer { self.zoom * 2 } else { self.zoom / 2 };
-        self.zoom_to(to, MIDDLE);
+        self.zoom_to(to, middle());
     }
 
     /// Two fingers around `at` moved apart or together.
@@ -111,8 +113,8 @@ impl Viewer {
             (from + (f64::from(moved) - from) * grown).round() as i32
         };
         self.moved = (
-            follow(self.moved.0, at.0, MIDDLE.0),
-            follow(self.moved.1, at.1, MIDDLE.1),
+            follow(self.moved.0, at.0, middle().0),
+            follow(self.moved.1, at.1, middle().1),
         );
         self.zoom = zoom;
         if zoom == FITTED {
@@ -123,7 +125,7 @@ impl Viewer {
 
     pub fn pan(&mut self, dx: i32, dy: i32) {
         if self.zoom > FITTED {
-            let most = 360 * self.zoom as i32 / FITTED as i32;
+            let most = rd_sdk::sized(360) as i32 * self.zoom as i32 / FITTED as i32;
             self.moved.0 = (self.moved.0 + dx).clamp(-most, most);
             self.moved.1 = (self.moved.1 + dy).clamp(-most, most);
         }
@@ -241,8 +243,10 @@ impl Editor {
     /// Puts the cursor where the screen was tapped.
     pub fn place_cursor(&mut self, x: i32, y: i32) {
         let window = self.window.borrow();
-        let down = (y - crate::view::PAGE as i32 + window.down).max(0) as u32;
-        let line = window.lines.get((down / crate::view::LINE) as usize);
+        let down = (y - crate::view::page_top() as i32 + window.down).max(0) as u32;
+        let line = window
+            .lines
+            .get((down / crate::view::line_height()) as usize);
         self.cursor = match line.or(window.lines.last()) {
             Some(line) => line
                 .ends

@@ -119,7 +119,7 @@ impl App for Files {
 
     fn swiped(&mut self, dx: i32, dy: i32) {
         if let Some(Opened::Picture(viewer)) = &mut self.open
-            && dx.abs() > 120
+            && dx.abs() > rd_sdk::sized(120) as i32
             && dx.abs() > dy.abs() * 2
         {
             viewer.swiped(if dx < 0 { 1 } else { -1 });

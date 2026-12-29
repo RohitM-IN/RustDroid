@@ -2,103 +2,176 @@
 
 use crate::disk::Root;
 use crate::{At, Files};
-use rd_sdk::{HEIGHT, Rect, WIDTH};
+use rd_sdk::{Rect, across, rect, sized};
+
+/// What Files has of the screen.
+fn screen() -> Rect {
+    rd_sdk::area()
+}
 
 pub const WHITE: u32 = 0xFF_FFFF;
 
 pub(super) const DANGER: u32 = 0xE5_484D;
 
-pub const SEARCH: Rect = Rect::new(480, 56, 96, 96);
+pub fn search_area() -> Rect {
+    rect(480, 56, 96, 96)
+}
 
 /// "More", or "All" while choosing.
-pub const MORE: Rect = Rect::new(588, 56, 96, 96);
+pub fn more_area() -> Rect {
+    rect(588, 56, 96, 96)
+}
 
-pub const SAVE: Rect = Rect::new(516, 56, 168, 96);
+pub fn save_area() -> Rect {
+    rect(516, 56, 168, 96)
+}
 
 /// Puts the keyboard away.
-pub const DONE: Rect = Rect::new(332, 56, 168, 96);
+pub fn done_area() -> Rect {
+    rect(332, 56, 168, 96)
+}
 
 /// Where lists begin, below the heading.
-pub(super) const TOP: u32 = 248;
+pub(super) fn list_top() -> u32 {
+    sized(248)
+}
 
 /// Where the text of the editor begins, and the height of its lines.
-pub const PAGE: u32 = 176;
+pub fn page_top() -> u32 {
+    sized(176)
+}
 
-pub const LINE: u32 = 44;
+pub fn line_height() -> u32 {
+    sized(44)
+}
 
 /// A tile of the grid, and the space from one row of them to the next.
-pub(super) const TILE: u32 = 312;
+pub(super) fn tile_width() -> u32 {
+    sized(312)
+}
 
-pub(super) const TALL: u32 = 300;
+pub(super) fn tile_height() -> u32 {
+    sized(300)
+}
 
-pub(super) const STEP: u32 = 324;
+pub(super) fn tile_step() -> u32 {
+    sized(324)
+}
 
 /// A row of the list.
-pub(super) const ROW: u32 = 112;
+pub(super) fn row_height() -> u32 {
+    sized(112)
+}
 
-pub const HERO: Rect = Rect::new(36, 200, 648, 300);
+pub fn hero_area() -> Rect {
+    rect(36, 200, 648, 300)
+}
 
-pub(super) const SHARED: Rect = Rect::new(36, 690, 312, 210);
+pub(super) fn shared_area() -> Rect {
+    rect(36, 690, 312, 210)
+}
 
-pub(super) const CARD: Rect = Rect::new(372, 690, 312, 210);
+pub(super) fn card_area() -> Rect {
+    rect(372, 690, 312, 210)
+}
 
-pub(super) const SHARED_ALONE: Rect = Rect::new(36, 690, 648, 210);
+pub(super) fn shared_alone_area() -> Rect {
+    rect(36, 690, 648, 210)
+}
 
-pub(super) const SYSTEM: Rect = Rect::new(36, 920, 648, 130);
+pub(super) fn system_area() -> Rect {
+    rect(36, 920, 648, 130)
+}
 
-pub const FAVOURITES_TILE: Rect = Rect::new(36, 1070, 312, 130);
+pub fn favourites_area() -> Rect {
+    rect(36, 1070, 312, 130)
+}
 
-pub const BIN_TILE: Rect = Rect::new(372, 1070, 312, 130);
+pub fn bin_area() -> Rect {
+    rect(372, 1070, 312, 130)
+}
 
-pub(super) const BAR: Rect = Rect::new(36, 1216, 648, 128);
+pub(super) fn bar_area() -> Rect {
+    rect(36, 1216, 648, 128)
+}
 
-pub const ZOOM_OUT: Rect = Rect::new(36, 1232, 120, 104);
+pub fn zoom_out_area() -> Rect {
+    rect(36, 1232, 120, 104)
+}
 
-pub const ZOOM_IN: Rect = Rect::new(172, 1232, 120, 104);
+pub fn zoom_in_area() -> Rect {
+    rect(172, 1232, 120, 104)
+}
 
-pub const VIEW_DELETE: Rect = Rect::new(440, 1232, 244, 104);
+pub fn view_delete_area() -> Rect {
+    rect(440, 1232, 244, 104)
+}
 
-pub const EXTRACT: Rect = Rect::new(180, 1232, 360, 104);
+pub fn extract_area() -> Rect {
+    rect(180, 1232, 360, 104)
+}
 
-pub const FREE: Rect = Rect::new(36, 310, 648, 100);
+pub fn free_area() -> Rect {
+    rect(36, 310, 648, 100)
+}
 
 /// The chip of a category on the home screen.
 pub fn chip(at: usize) -> Rect {
-    Rect::new(36 + at as u32 * 166, 524, 150, 100)
+    Rect::new(
+        across(36) + at as u32 * sized(166),
+        sized(524),
+        sized(150),
+        sized(100),
+    )
 }
 
 /// Where a tap goes to that part of a text.
 pub fn track(bottom: u32) -> Rect {
-    Rect::new(WIDTH - 48, PAGE, 48, bottom - PAGE)
+    Rect::new(
+        screen().width - sized(48),
+        page_top(),
+        sized(48),
+        bottom - page_top(),
+    )
 }
 
 /// One of `count` actions in the bar at the bottom.
 pub fn action(count: usize, at: usize) -> Rect {
-    let width = BAR.width / count.max(1) as u32;
-    Rect::new(BAR.x + at as u32 * width, BAR.y, width, BAR.height)
+    let width = bar_area().width / count.max(1) as u32;
+    Rect::new(
+        bar_area().x + at as u32 * width,
+        bar_area().y,
+        width,
+        bar_area().height,
+    )
 }
 
 /// The row of one of the biggest things on the storage screen.
 pub fn big(at: usize) -> Rect {
-    Rect::new(36, 500 + at as u32 * ROW, 648, ROW)
+    Rect::new(
+        across(36),
+        sized(500) + at as u32 * row_height(),
+        sized(648),
+        row_height(),
+    )
 }
 
 impl Files {
     pub fn place_area(&self, root: Root) -> Rect {
         let card = self.roots.has(Root::Card);
         match root {
-            Root::Shared if card => SHARED,
-            Root::Shared => SHARED_ALONE,
-            Root::Card => CARD,
-            Root::System => SYSTEM,
+            Root::Shared if card => shared_area(),
+            Root::Shared => shared_alone_area(),
+            Root::Card => card_area(),
+            Root::System => system_area(),
         }
     }
 
     pub(super) fn step(&self) -> (usize, u32, u32) {
         if self.rows {
-            (1, ROW, ROW)
+            (1, row_height(), row_height())
         } else {
-            (2, TALL, STEP)
+            (2, tile_height(), tile_step())
         }
     }
 
@@ -108,22 +181,22 @@ impl Files {
         let bar = if self.actions().is_empty() {
             0
         } else {
-            BAR.height
+            bar_area().height
         };
-        (rows * step + bar).saturating_sub(HEIGHT - TOP - 80)
+        (rows * step + bar).saturating_sub(screen().height - list_top() - sized(80))
     }
 
     /// Where an entry is, if any of it shows below the heading.
     pub fn cell(&self, at: usize) -> Option<Rect> {
         let (across, height, step) = self.step();
-        let x = 36 + (at % across) as u32 * (TILE + 24);
-        let width = if self.rows { WIDTH - 72 } else { TILE };
-        let y = (TOP + (at / across) as u32 * step).checked_sub(self.scroll)?;
-        (y + height > TOP && y < HEIGHT).then(|| Rect::new(x, y, width, height))
+        let x = rd_sdk::across(36) + (at % across) as u32 * (tile_width() + sized(24));
+        let width = if self.rows { sized(648) } else { tile_width() };
+        let y = (list_top() + (at / across) as u32 * step).checked_sub(self.scroll)?;
+        (y + height > list_top() && y < screen().height).then(|| Rect::new(x, y, width, height))
     }
 
     pub fn entry_at(&self, x: i32, y: i32) -> Option<usize> {
-        if y < TOP as i32 {
+        if y < list_top() as i32 {
             return None;
         }
         (0..self.items.len()).find(|&at| self.cell(at).is_some_and(|a| a.contains(x, y)))
@@ -156,11 +229,16 @@ impl Files {
             _ => parts.push((Some(0), self.title())),
         }
         let count = parts.len() as u32;
-        let width = ((648 - (count - 1) * 24) / count).min(200);
+        let width = ((sized(648) - (count - 1) * sized(24)) / count).min(sized(200));
         (0..)
             .zip(parts)
             .map(|(at, (depth, name))| {
-                let area = Rect::new(36 + at * (width + 24), 168, width, 56);
+                let area = Rect::new(
+                    across(36) + at * (width + sized(24)),
+                    sized(168),
+                    width,
+                    sized(56),
+                );
                 (depth, name, area)
             })
             .collect()
