@@ -61,19 +61,23 @@ impl<M> View<M> {
             }
             Kind::List {
                 items,
+                columns,
                 height,
                 gap,
                 scroll,
             } => {
+                let width = inside.width.saturating_sub(gap * (columns - 1)) / columns;
                 for (at, item) in (0u32..).zip(items) {
+                    let (line, column) = (at / columns, at % columns);
                     // Those scrolled off the top, or past the bottom, are not there.
-                    let Some(down) = (at * (height + gap)).checked_sub(*scroll) else {
+                    let Some(down) = (line * (height + gap)).checked_sub(*scroll) else {
                         continue;
                     };
                     if down >= inside.height {
                         break;
                     }
-                    let area = Rect::new(inside.x, inside.y + down, inside.width, *height);
+                    let x = inside.x + column * (width + gap);
+                    let area = Rect::new(x, inside.y + down, width, *height);
                     item.place(area, found);
                 }
             }
@@ -91,6 +95,16 @@ impl<M> View<M> {
             .rev()
             .filter(|(area, _)| area.contains(x, y))
             .find_map(|(_, part)| of(part).cloned())
+    }
+
+    /// Where the part that gives `message` when tapped is, as for following a finger along a
+    /// slider with [`super::along`].
+    pub fn area_of(&self, area: Rect, message: &M) -> Option<Rect>
+    where
+        M: PartialEq,
+    {
+        let mut parts = self.places(area).into_iter();
+        parts.find_map(|(at, part)| (part.tap.as_ref() == Some(message)).then_some(at))
     }
 
     /// The message of what was tapped, with the screen laid out in `area`.
@@ -134,6 +148,18 @@ mod tests {
         // The gap between two keys, and the margin.
         assert_eq!(pad.tapped(SCREEN, 194, 600), None);
         assert_eq!(pad.tapped(SCREEN, 10, 600), None);
+    }
+
+    #[test]
+    fn tiles_fill_rows_and_say_where_they_are() {
+        let items = (0..6).map(|i| space().tap(i)).collect();
+        let grid = tiles(items, 3, 100, 12, 0);
+        assert_eq!(grid.tapped(SCREEN, 719, 0), Some(2));
+        assert_eq!(grid.tapped(SCREEN, 0, 112), Some(3));
+        assert_eq!(
+            grid.area_of(SCREEN, &4),
+            Some(Rect::new(244, 112, 232, 100))
+        );
     }
 
     #[test]

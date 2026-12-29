@@ -124,6 +124,9 @@ with the message to give when tapped or held. `screen.show(&view)` draws it, and
 It is laid out in the room the system gives, `rd_sdk::area()`. Calculator, Clock and Notes are written
 with it.
 
+It also has raised and dimming panels, quiet and dangerous buttons, text fields, progress bars,
+sliders, pictures and grids of them. Files draws its menus and questions with it.
+
 ## Screens and sharing
 
 `rd_sdk::nav::Stack` holds the screens gone through, so that back behaves alike everywhere.

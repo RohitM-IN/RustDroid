@@ -30,13 +30,6 @@ pub(super) fn surface(canvas: &mut Canvas, area: Rect, theme: Theme) {
     canvas.round(area, 40.0, theme.card, theme.card_alpha);
 }
 
-/// A panel over everything else.
-pub(super) fn raised(canvas: &mut Canvas, area: Rect, theme: Theme) {
-    canvas.shadow(area, 48.0, 48, 110);
-    canvas.round(area, 48.0, theme.bottom, 255);
-    canvas.round(area, 48.0, theme.card, theme.card_alpha);
-}
-
 /// A rounded panel shading from one colour to another, corner to corner.
 pub(super) fn shaded(canvas: &mut Canvas, area: Rect, from: u32, to: u32) {
     const RADIUS: f32 = 48.0;

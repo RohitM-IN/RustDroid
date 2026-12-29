@@ -50,7 +50,8 @@ impl App for Files {
     fn tap(&mut self, x: i32, y: i32, device: &mut Device) {
         self.note.clear();
         if let Some(job) = &self.job {
-            if view::CANCEL_JOB.contains(x, y) {
+            let tapped = view::job(self).tapped(rd_sdk::area(), x, y);
+            if tapped == Some(view::Chosen::Stop) {
                 job.0.borrow_mut().cancel();
                 self.job = None;
                 self.note = "Cancelled".into();

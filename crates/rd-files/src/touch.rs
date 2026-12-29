@@ -22,31 +22,30 @@ impl Files {
     }
 
     pub(super) fn tap_dialog(&mut self, x: i32, y: i32, device: &mut Device) {
-        match self.dialog.clone() {
-            Some(Dialog::Menu(options)) => {
-                let option =
-                    (0..options.len()).find(|&at| view::option(options.len(), at).contains(x, y));
+        let Some(dialog) = self.dialog.clone() else {
+            return;
+        };
+        let shown = view::dialog(&dialog, self.typing);
+        let chosen = shown.tapped(rd_sdk::area(), x, y);
+        match (dialog, chosen) {
+            (Dialog::Menu(options), chosen) => {
                 self.dialog = None;
-                if let Some(at) = option {
+                if let Some(view::Chosen::Option(at)) = chosen {
                     self.choose(options[at], device);
                     self.reload();
                 }
             }
-            Some(Dialog::Details(_)) => self.dialog = None,
-            Some(dialog) => {
-                let [cancel, done] = view::buttons(view::sheet(&dialog));
-                if done.contains(x, y) {
-                    self.confirm();
-                } else if cancel.contains(x, y) {
-                    self.dialog = None;
-                    self.typing = false;
-                    // Not saving is leaving.
-                    if dialog == Dialog::Unsaved {
-                        self.open = None;
-                    }
+            (Dialog::Details(_), _) => self.dialog = None,
+            (_, Some(view::Chosen::Yes)) => self.confirm(),
+            (dialog, Some(view::Chosen::No)) => {
+                self.dialog = None;
+                self.typing = false;
+                // Not saving is leaving.
+                if dialog == Dialog::Unsaved {
+                    self.open = None;
                 }
             }
-            None => {}
+            _ => {}
         }
     }
 

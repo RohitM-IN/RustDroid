@@ -2,58 +2,69 @@
 
 use super::*;
 use crate::{Dialog, Files, Sure, items};
-use rd_sdk::{HEIGHT, Rect, Screen, WIDTH};
+use rd_sdk::ui::{Tone, View, button, column, field, label as text, progress, row, space, strong};
+use rd_sdk::{KEYBOARD, Rect, Screen, WIDTH};
 
-pub(super) fn menu(screen: &mut Screen<'_>, options: &[&str]) {
-    let theme = screen.theme;
-    let fonts = screen.fonts;
-    raised(screen.canvas, menu_sheet(options.len()), theme);
-    for (at, name) in options.iter().enumerate() {
-        let area = option(options.len(), at);
-        let ink = if name.starts_with("Empty") {
-            DANGER
-        } else {
-            theme.text
-        };
-        screen
-            .canvas
-            .text(&fonts.semibold, name, area.x + 40, area.y + 30, 30.0, ink);
-    }
+/// What can be chosen on what comes up over a screen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Chosen {
+    /// By its place in the menu.
+    Option(usize),
+    Yes,
+    No,
+    /// Stops the job under way.
+    Stop,
 }
 
-pub(super) fn question(files: &Files, screen: &mut Screen<'_>, dialog: &Dialog) {
-    let theme = screen.theme;
-    let fonts = screen.fonts;
-    if let Dialog::Menu(options) = dialog {
-        menu(screen, options);
-        return;
-    }
-    if let Dialog::Details(rows) = dialog {
-        let height = rows.len() as u32 * 68 + 130;
-        let area = Rect::new(36, HEIGHT - 24 - height, 648, height);
-        raised(screen.canvas, area, theme);
-        screen.canvas.text(
-            &fonts.semibold,
-            "Details",
-            72,
-            area.y + 34,
-            38.0,
-            theme.text,
-        );
-        for (at, (what, value)) in rows.iter().enumerate() {
-            let y = area.y + 110 + at as u32 * 68;
-            screen
-                .canvas
-                .text(&fonts.regular, what, 72, y, 28.0, theme.muted);
-            let value = fit(&fonts.regular, value, 420, 28.0);
-            screen
-                .canvas
-                .text(&fonts.regular, &value, 232, y, 28.0, theme.text);
-        }
-        return;
-    }
-    let area = sheet(dialog);
-    let (title, warning, [no, yes]) = match dialog {
+/// Puts a panel `under` pixels above the bottom of the screen.
+fn above(panel: View<Chosen>, under: u32) -> View<Chosen> {
+    column(vec![space(), panel, space().height(under)]).pad(36, 0)
+}
+
+/// `part`, `left` pixels in from the side of its panel.
+fn inset(left: u32, part: View<Chosen>) -> View<Chosen> {
+    row(vec![space().width(left), part])
+}
+
+fn heading_of(text: impl Into<String>) -> View<Chosen> {
+    column(vec![space().height(34), strong(text, 38.0)])
+}
+
+fn menu(options: &[&str]) -> View<Chosen> {
+    let rows = options.iter().enumerate().map(|(at, &name)| {
+        let tone = if name.starts_with("Empty") {
+            Tone::Danger
+        } else {
+            Tone::Usual
+        };
+        column(vec![space().height(30), strong(name, 30.0).tone(tone)])
+            .pad(40, 0)
+            .tap(Chosen::Option(at))
+            .height(96)
+    });
+    let height = options.len() as u32 * 96 + 32;
+    let panel = column(rows.collect()).pad(0, 16).raised().height(height);
+    above(panel, 24)
+}
+
+fn details(rows: &[(&str, String)]) -> View<Chosen> {
+    let height = rows.len() as u32 * 68 + 130;
+    let mut parts = vec![heading_of("Details").height(110)];
+    parts.extend(rows.iter().map(|(what, value)| {
+        row(vec![
+            text(*what, 28.0).muted().width(160),
+            text(value.as_str(), 28.0),
+        ])
+        .height(68)
+    }));
+    above(column(parts).pad(36, 0).raised().height(height), 24)
+}
+
+/// The menu, the details or the question that is up.
+pub fn dialog(dialog: &Dialog, typing: bool) -> View<Chosen> {
+    let (title, warning, no, yes) = match dialog {
+        Dialog::Menu(options) => return menu(options),
+        Dialog::Details(rows) => return details(rows),
         Dialog::Name(naming, _) => {
             let (title, yes) = match naming {
                 crate::Naming::Folder => ("New folder", "Create"),
@@ -61,64 +72,77 @@ pub(super) fn question(files: &Files, screen: &mut Screen<'_>, dialog: &Dialog) 
                 crate::Naming::Rename(_) => ("Rename", "Rename"),
                 crate::Naming::Archive(_) => ("Compress to zip", "Compress"),
             };
-            (title.to_owned(), "", ["Cancel", yes])
+            (title.to_owned(), "", "Cancel", yes)
         }
         Dialog::Confirm(Sure::Delete(paths)) => (
             format!("Delete {} for good?", items(paths.len())),
             "This cannot be undone.",
-            ["Cancel", "Delete"],
+            "Cancel",
+            "Delete",
         ),
         Dialog::Confirm(Sure::EmptyBin) => (
             "Empty the recycle bin?".to_owned(),
             "This cannot be undone.",
-            ["Cancel", "Empty"],
+            "Cancel",
+            "Empty",
         ),
-        _ => ("Save changes?".to_owned(), "", ["Discard", "Save"]),
+        Dialog::Unsaved => ("Save changes?".to_owned(), "", "Discard", "Save"),
     };
-    raised(screen.canvas, area, theme);
-    let x = area.x + 36;
-    screen
-        .canvas
-        .text(&fonts.semibold, &title, x, area.y + 34, 38.0, theme.text);
-    if let Dialog::Name(_, name) = dialog {
-        let field = Rect::new(area.x + 28, area.y + 100, area.width - 56, 80);
-        screen.field(field, name, "Name", files.typing);
-    }
-    screen
-        .canvas
-        .text(&fonts.regular, warning, x, area.y + 116, 28.0, theme.muted);
-    let destructive = matches!(dialog, Dialog::Confirm(_));
-    let (fill, ink) = if destructive {
-        (DANGER, WHITE)
+    // The keyboard is beneath a question that asks for a name.
+    let (middle, under) = match dialog {
+        Dialog::Name(_, name) => (
+            column(vec![
+                field(name.as_str(), "Name", typing).height(80),
+                space(),
+            ]),
+            rd_sdk::area().height.saturating_sub(KEYBOARD) + 24,
+        ),
+        _ => (
+            column(vec![
+                space().height(16),
+                inset(8, text(warning, 28.0).muted()),
+            ]),
+            24,
+        ),
+    };
+    let tone = if matches!(dialog, Dialog::Confirm(_)) {
+        Tone::Danger
     } else {
-        (theme.accent, theme.on_accent)
+        Tone::Usual
     };
-    let [cancel, done] = buttons(area);
-    button(screen, cancel, no, theme.muted, 45, theme.text);
-    button(screen, done, yes, fill, 255, ink);
+    let answers = row(vec![
+        button(no).tone(Tone::Quiet).tap(Chosen::No),
+        button(yes).tone(tone).tap(Chosen::Yes),
+    ])
+    .gap(24);
+    let panel = column(vec![
+        inset(8, heading_of(title)).height(100),
+        middle.height(96),
+        answers.height(92),
+        space(),
+    ])
+    .pad(28, 0)
+    .raised()
+    .height(316);
+    above(panel, under)
 }
 
-pub(super) fn progress(files: &Files, screen: &mut Screen<'_>) {
-    let theme = screen.theme;
-    let fonts = screen.fonts;
-    raised(screen.canvas, PROGRESS, theme);
+/// How far a long job has got, and the way to stop it.
+pub fn job(files: &Files) -> View<Chosen> {
     let (done, total) = files.progress;
-    let part = (done * 576).checked_div(total).unwrap_or(0).min(576) as u32;
-    screen
-        .canvas
-        .text(&fonts.semibold, "Working", 72, 574, 38.0, theme.text);
-    let percent = format!("{}%", part * 100 / 576);
-    screen
-        .canvas
-        .text(&fonts.regular, &percent, 72, 636, 28.0, theme.muted);
-    screen
-        .canvas
-        .round(Rect::new(72, 686, 576, 16), 8.0, theme.muted, 60);
-    if part > 0 {
-        let filled = Rect::new(72, 686, part.max(16), 16);
-        screen.canvas.round(filled, 8.0, theme.accent, 255);
-    }
-    button(screen, CANCEL_JOB, "Cancel", theme.muted, 45, theme.text);
+    let part = (done * 1000).checked_div(total).unwrap_or(0).min(1000) as u32;
+    let stop = button("Cancel").tone(Tone::Quiet).tap(Chosen::Stop);
+    let panel = column(vec![
+        heading_of("Working").height(96),
+        text(format!("{}%", part / 10), 28.0).muted().height(50),
+        progress(part).height(16),
+        space().height(28),
+        row(vec![space(), stop.width(300), space()]).height(100),
+    ])
+    .pad(36, 0)
+    .raised()
+    .height(320);
+    column(vec![space().height(540), panel, space()]).pad(36, 0)
 }
 
 /// What the last action came to, over whatever is showing.

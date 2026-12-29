@@ -22,6 +22,11 @@
 
 mod draw;
 mod layout;
+mod widgets;
+
+use crate::Picture;
+use std::rc::Rc;
+pub use widgets::{along, slider_on};
 
 /// How much room a part takes along the row or column it is in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -38,14 +43,34 @@ pub enum Align {
     End,
 }
 
+/// How much a control is meant to stand out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tone {
+    Usual,
+    /// Beside the main choice, as "Cancel" is.
+    Quiet,
+    /// It cannot be undone.
+    Danger,
+}
+
+/// What lies behind a part.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Backing {
+    None,
+    Card,
+    /// Solid, with a shadow: over everything else.
+    Raised,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 enum Kind<M> {
     Space,
     Column(Vec<View<M>>, u32),
     Row(Vec<View<M>>, u32),
-    /// Items of one height, scrolled so far.
+    /// Items of one height, so many side by side, scrolled so far.
     List {
         items: Vec<View<M>>,
+        columns: u32,
         height: u32,
         gap: u32,
         scroll: u32,
@@ -55,11 +80,12 @@ enum Kind<M> {
         size: f32,
         strong: bool,
         muted: bool,
+        tone: Tone,
         align: Align,
         /// Made smaller to fit, rather than cut short.
         shrink: bool,
     },
-    Button(String),
+    Button(String, Tone),
     /// A large square button, as on a number pad. An accented one stands out.
     Key {
         label: String,
@@ -67,6 +93,18 @@ enum Kind<M> {
     },
     /// Lines of text, the end kept in view, with a cursor after it.
     Editor(String),
+    /// One line being typed, showing `hint` while empty.
+    Field {
+        text: String,
+        hint: String,
+        typing: bool,
+    },
+    /// A track filled so far, out of 1000. One that can be slid has a knob.
+    Bar {
+        done: u32,
+        knob: u32,
+    },
+    Picture(Rc<Picture>),
 }
 
 /// One part of a screen. `M` is what the application is told when it is chosen.
@@ -76,8 +114,9 @@ pub struct View<M> {
     length: Length,
     /// Kept clear inside, left and right, then above and below.
     pad: (u32, u32),
-    /// Drawn on a card.
-    card: bool,
+    backing: Backing,
+    /// Darkens everything around it.
+    dim: bool,
     tap: Option<M>,
     hold: Option<M>,
 }
@@ -88,13 +127,14 @@ impl<M> View<M> {
             kind,
             length: Length::Fill,
             pad: (0, 0),
-            card: false,
+            backing: Backing::None,
+            dim: false,
             tap: None,
             hold: None,
         }
     }
 
-    /// Its height in a column.
+    /// Its height in a column. In a row it would be its width: give a part of a row no height.
     pub fn height(mut self, pixels: u32) -> Self {
         self.length = Length::Fixed(pixels);
         self
@@ -120,7 +160,27 @@ impl<M> View<M> {
     }
 
     pub fn card(mut self) -> Self {
-        self.card = true;
+        self.backing = Backing::Card;
+        self
+    }
+
+    /// On a solid panel with a shadow, as what comes up over a screen is.
+    pub fn raised(mut self) -> Self {
+        self.backing = Backing::Raised;
+        self
+    }
+
+    /// Darkens everything around it, so that it is what is looked at.
+    pub fn dim(mut self) -> Self {
+        self.dim = true;
+        self
+    }
+
+    /// Of a button or a label.
+    pub fn tone(mut self, to: Tone) -> Self {
+        if let Kind::Label { tone, .. } | Kind::Button(_, tone) = &mut self.kind {
+            *tone = to;
+        }
         self
     }
 
@@ -183,8 +243,14 @@ pub fn grid<M>(rows: Vec<Vec<View<M>>>, gap: (u32, u32)) -> View<M> {
 
 /// Items of one height that scroll. See [`most_scroll`].
 pub fn list<M>(items: Vec<View<M>>, height: u32, gap: u32, scroll: u32) -> View<M> {
+    tiles(items, 1, height, gap, scroll)
+}
+
+/// Like [`list`], with `columns` items side by side, `gap` apart both ways: a grid of pictures.
+pub fn tiles<M>(items: Vec<View<M>>, columns: u32, height: u32, gap: u32, scroll: u32) -> View<M> {
     View::of(Kind::List {
         items,
+        columns: columns.max(1),
         height,
         gap,
         scroll,
@@ -203,6 +269,7 @@ pub fn label<M>(text: impl Into<String>, size: f32) -> View<M> {
         size,
         strong: false,
         muted: false,
+        tone: Tone::Usual,
         align: Align::Start,
         shrink: false,
     })
@@ -223,7 +290,7 @@ pub fn title<M>(text: impl Into<String>) -> View<M> {
 }
 
 pub fn button<M>(text: impl Into<String>) -> View<M> {
-    View::of(Kind::Button(text.into()))
+    View::of(Kind::Button(text.into(), Tone::Usual))
 }
 
 pub fn key<M>(label: impl Into<String>, accent: bool) -> View<M> {
@@ -231,6 +298,29 @@ pub fn key<M>(label: impl Into<String>, accent: bool) -> View<M> {
         label: label.into(),
         accent,
     })
+}
+
+pub fn field<M>(text: impl Into<String>, hint: impl Into<String>, typing: bool) -> View<M> {
+    View::of(Kind::Field {
+        text: text.into(),
+        hint: hint.into(),
+        typing,
+    })
+}
+
+/// How far something has got, out of 1000.
+pub fn progress<M>(done: u32) -> View<M> {
+    View::of(Kind::Bar { done, knob: 0 })
+}
+
+/// A value out of 1000 that a finger sets. Give it a message with [`View::tap`], find it with
+/// [`View::area_of`] and follow the finger with [`along`].
+pub fn slider<M>(done: u32, knob: u32) -> View<M> {
+    View::of(Kind::Bar { done, knob })
+}
+
+pub fn picture<M>(picture: Rc<Picture>) -> View<M> {
+    View::of(Kind::Picture(picture))
 }
 
 pub fn editor<M>(text: impl Into<String>) -> View<M> {

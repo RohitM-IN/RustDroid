@@ -1,8 +1,8 @@
 //! "Share with" and "Open with": the sheet the system puts over an application that has text or
 //! a file to hand on. The application only asks; the user chooses who gets it.
 
+use crate::Screen;
 use crate::ui::{Align, View, button, column, label, space, strong};
-use crate::{Rect, Screen};
 use rd_interfaces::apps::{self, App};
 use rd_service::{Error, connect};
 use std::sync::{Mutex, PoisonError};
@@ -81,24 +81,14 @@ impl Sheet {
         let height = 64 + self.rows() * (ROW + GAP) + 64;
         let sheet = column(parts)
             .pad(32, 32)
-            .card()
+            .raised()
+            .dim()
             .tap(Choice::Stay)
             .height(height);
         column(vec![space(), sheet]).pad(24, 24)
     }
 
     pub(crate) fn draw(&self, screen: &mut Screen) {
-        let height = 64 + self.rows() * (ROW + GAP) + 64;
-        let area = crate::area();
-        let card = Rect::new(
-            24,
-            area.height.saturating_sub(height + 24),
-            area.width.saturating_sub(48),
-            height,
-        );
-        screen.canvas.veil(card, 36.0, 140);
-        // Solid beneath the card, so that the application does not show through it.
-        screen.canvas.round(card, 36.0, screen.theme.bottom, 255);
         screen.show(&self.view());
     }
 

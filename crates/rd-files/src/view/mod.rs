@@ -15,7 +15,7 @@ use home::*;
 pub use layout::*;
 use list::*;
 use opened::*;
-use overlay::*;
+pub use overlay::*;
 use paint::*;
 use storage::*;
 
@@ -32,9 +32,9 @@ pub fn draw(files: &Files, screen: &mut Screen<'_>) {
     }
     toast(files, screen);
     if let Some(dialog) = &files.dialog {
-        question(files, screen, dialog);
+        screen.show(&self::dialog(dialog, files.typing));
     }
     if files.job.is_some() {
-        progress(files, screen);
+        screen.show(&job(files));
     }
 }

@@ -3,6 +3,7 @@
 use super::*;
 use crate::art::{self, fitted};
 use crate::player::{Held, Music};
+use rd_sdk::ui::slider_on;
 use rd_sdk::{Canvas, Fonts, Rect, Screen, Theme, WIDTH};
 
 /// What the standing parts of the full screen depend on.
@@ -116,7 +117,7 @@ pub(super) fn player(music: &Music, screen: &mut Screen) {
     } else {
         15
     };
-    slider(canvas, theme, SEEK, done, theme.accent, knob);
+    slider_on(canvas, theme, SEEK, done, theme.accent, knob);
     let times = [span(position), span(heard.duration_ms)];
     canvas.text(&fonts.regular, &times[0], SEEK.x, 932, 25.0, theme.muted);
     let x = SEEK.x + SEEK.width - fonts.regular.width(&times[1], 25.0);
@@ -158,7 +159,7 @@ pub(super) fn player(music: &Music, screen: &mut Screen) {
         Some(Held::Volume(volume)) => (volume, 22),
         _ => (heard.volume, 13),
     };
-    slider(
+    slider_on(
         canvas,
         theme,
         VOLUME,

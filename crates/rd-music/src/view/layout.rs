@@ -62,8 +62,4 @@ pub fn row_at(x: i32, y: i32, scroll: i32, count: usize) -> Option<usize> {
     (at < count).then_some(at)
 }
 
-/// How far along a slider `x` is, out of 1000.
-pub fn along(slider: Rect, x: i32) -> u32 {
-    let from = (x.max(0) as u32).saturating_sub(slider.x).min(slider.width);
-    from * 1000 / slider.width
-}
+pub use rd_sdk::ui::along;

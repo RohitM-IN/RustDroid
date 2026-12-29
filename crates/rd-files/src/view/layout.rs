@@ -1,8 +1,8 @@
 //! Where on the screen the parts are.
 
 use crate::disk::Root;
-use crate::{At, Dialog, Files};
-use rd_sdk::{HEIGHT, KEYBOARD, Rect, WIDTH};
+use crate::{At, Files};
+use rd_sdk::{HEIGHT, Rect, WIDTH};
 
 pub const WHITE: u32 = 0xFF_FFFF;
 
@@ -62,10 +62,6 @@ pub const EXTRACT: Rect = Rect::new(180, 1232, 360, 104);
 
 pub const FREE: Rect = Rect::new(36, 310, 648, 100);
 
-pub(super) const PROGRESS: Rect = Rect::new(36, 540, 648, 320);
-
-pub const CANCEL_JOB: Rect = Rect::new(210, 730, 300, 100);
-
 /// The chip of a category on the home screen.
 pub fn chip(at: usize) -> Rect {
     Rect::new(36 + at as u32 * 166, 524, 150, 100)
@@ -80,34 +76,6 @@ pub fn track(bottom: u32) -> Rect {
 pub fn action(count: usize, at: usize) -> Rect {
     let width = BAR.width / count.max(1) as u32;
     Rect::new(BAR.x + at as u32 * width, BAR.y, width, BAR.height)
-}
-
-pub(super) fn menu_sheet(count: usize) -> Rect {
-    let height = count as u32 * 96 + 32;
-    Rect::new(36, HEIGHT - 24 - height, 648, height)
-}
-
-/// One of `count` choices in a menu.
-pub fn option(count: usize, at: usize) -> Rect {
-    let sheet = menu_sheet(count);
-    Rect::new(sheet.x, sheet.y + 16 + at as u32 * 96, sheet.width, 96)
-}
-
-/// The box of a question, above the keyboard if it asks for a name.
-pub fn sheet(dialog: &Dialog) -> Rect {
-    match dialog {
-        Dialog::Name(..) => Rect::new(36, KEYBOARD - 340, 648, 316),
-        _ => Rect::new(36, 1028, 648, 316),
-    }
-}
-
-/// The two answers to a question.
-pub fn buttons(sheet: Rect) -> [Rect; 2] {
-    let y = sheet.y + sheet.height - 120;
-    [
-        Rect::new(sheet.x + 28, y, 284, 92),
-        Rect::new(sheet.x + 336, y, 284, 92),
-    ]
 }
 
 /// The row of one of the biggest things on the storage screen.

@@ -1,11 +1,12 @@
 //! What each part looks like.
 
-use super::{Align, Kind, View};
+use super::{Align, Backing, Kind, Tone, View, slider_on};
 use crate::{Font, Rect, Screen, wrap};
 
 /// The smallest a label is made to fit.
 const SMALLEST: f32 = 20.0;
 const EDITED: f32 = 32.0;
+const DANGER: u32 = 0xE5_484D;
 const LINE: u32 = 48;
 
 /// The size at which `text` fits in `width`, and the text, cut short if no size does.
@@ -25,8 +26,18 @@ impl Screen<'_> {
     /// Draws a screen described with the toolkit, filling what the application has.
     pub fn show<M>(&mut self, view: &View<M>) {
         for (area, part) in view.places(crate::area()) {
-            if part.card {
-                self.card(area);
+            if part.dim {
+                self.canvas.veil(area, 48.0, 140);
+            }
+            match part.backing {
+                Backing::None => {}
+                Backing::Card => self.card(area),
+                Backing::Raised => {
+                    let theme = self.theme;
+                    self.canvas.shadow(area, 48.0, 48, 110);
+                    self.canvas.round(area, 48.0, theme.bottom, 255);
+                    self.canvas.round(area, 48.0, theme.card, theme.card_alpha);
+                }
             }
             self.part(area, &part.kind);
         }
@@ -40,6 +51,7 @@ impl Screen<'_> {
                 size,
                 strong,
                 muted,
+                tone,
                 align,
                 shrink,
             } => {
@@ -56,10 +68,33 @@ impl Screen<'_> {
                         Align::Middle => spare / 2,
                         Align::End => spare,
                     };
-                let colour = if *muted { theme.muted } else { theme.text };
+                let colour = match tone {
+                    Tone::Danger => DANGER,
+                    _ if *muted => theme.muted,
+                    _ => theme.text,
+                };
                 self.canvas.text(font, &text, x, area.y, size, colour);
             }
-            Kind::Button(label) => self.button(area, label),
+            Kind::Button(label, tone) => {
+                let (fill, alpha, ink) = match tone {
+                    Tone::Usual => (theme.accent, 255, theme.on_accent),
+                    Tone::Quiet => (theme.muted, 45, theme.text),
+                    Tone::Danger => (DANGER, 255, 0xFF_FFFF),
+                };
+                let radius = area.height as f32 / 2.0;
+                self.canvas.round(area, radius, fill, alpha);
+                let font = &fonts.semibold;
+                let room = area.width.saturating_sub(16);
+                let (size, label) = fit(font, label, 30.0, room, false);
+                let x = area.x + area.width.saturating_sub(font.width(&label, size)) / 2;
+                let y = area.y + area.height.saturating_sub(36) / 2;
+                self.canvas.text(font, &label, x, y, size, ink);
+            }
+            Kind::Field { text, hint, typing } => self.field(area, text, hint, *typing),
+            Kind::Bar { done, knob } => {
+                slider_on(self.canvas, theme, area, *done, theme.accent, *knob);
+            }
+            Kind::Picture(picture) => picture.draw(self.canvas, area),
             Kind::Key { label, accent } => {
                 let (fill, alpha, ink) = if *accent {
                     (theme.accent, 255, theme.on_accent)
