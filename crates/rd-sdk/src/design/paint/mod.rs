@@ -21,12 +21,12 @@ use crate::design::Tone;
 
 impl<M: Clone> Layout<'_, M> {
     /// Draws the page, with `focus` the block being typed into and `pressed` the one under a
-    /// finger.
+    /// finger, as [`Layout::touched`] gives it.
     pub fn draw(
         &self,
         screen: &mut Screen,
         focus: Option<usize>,
-        pressed: Option<usize>,
+        pressed: Option<(usize, usize)>,
         cache: &mut Cache,
     ) {
         let theme = screen.theme;

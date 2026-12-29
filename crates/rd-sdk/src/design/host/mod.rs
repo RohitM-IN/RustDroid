@@ -35,6 +35,8 @@ struct Host<A: App> {
     showing: (String, usize),
     /// The slider a finger has hold of.
     sliding: Option<usize>,
+    /// Where a finger is that has not yet moved or lifted.
+    finger: Option<(i32, i32)>,
     motion: Motion,
     /// The first page is there already, and does not come in.
     shown: bool,
@@ -108,6 +110,7 @@ impl<A: App> Host<A> {
                 self.motion.enter();
             }
             (self.showing, self.scroll, self.focus) = (showing, 0, None);
+            self.finger = None;
         }
         self.shown = true;
     }
@@ -143,15 +146,13 @@ impl<A: App> crate::App for Host<A> {
             screen.canvas.fill(area, screen.theme.bottom);
             area.x += offset;
         }
-        self.lay_in(&page, area).turned(self.motion.turn).draw(
-            screen,
-            self.focused(&page),
-            None,
-            &mut cache,
-        );
+        let layout = self.lay_in(&page, area).turned(self.motion.turn);
+        let pressed = self.finger.and_then(|(x, y)| layout.touched(x, y));
+        layout.draw(screen, self.focused(&page), pressed, &mut cache);
     }
 
     fn tap(&mut self, x: i32, y: i32, device: &mut Device) {
+        self.finger = None;
         let page = self.app.page();
         match self.lay(&page).tapped(x, y) {
             Some(Hit::Message(message)) => self.send(message, device),
@@ -161,6 +162,7 @@ impl<A: App> crate::App for Host<A> {
     }
 
     fn hold(&mut self, x: i32, y: i32, device: &mut Device) -> bool {
+        self.finger = None;
         let page = self.app.page();
         let held = self.lay(&page).held(x, y);
         let took = held.is_some();
@@ -173,6 +175,8 @@ impl<A: App> crate::App for Host<A> {
     fn grab(&mut self, x: i32, y: i32) -> bool {
         let page = self.app.page();
         self.sliding = self.lay(&page).slider_at(x, y);
+        // Every touch comes this way first, taken hold of or not.
+        self.finger = self.sliding.is_none().then_some((x, y));
         self.sliding.is_some()
     }
 
@@ -202,12 +206,14 @@ impl<A: App> crate::App for Host<A> {
     }
 
     fn swiped(&mut self, dx: i32, dy: i32) {
+        self.finger = None;
         if dx.abs() > crate::sized(120) as i32 && dx.abs() > dy.abs() * 2 {
             self.gesture(Gesture::Swipe(if dx < 0 { 1 } else { -1 }));
         }
     }
 
     fn drag(&mut self, dy: i32) {
+        self.finger = None;
         let page = self.app.page();
         let layout = self.lay(&page);
         // A picture moves, or what was drawn takes it; otherwise the page scrolls.
@@ -318,6 +324,7 @@ pub fn run(app: impl App) -> ! {
         focus: None,
         showing: Default::default(),
         sliding: None,
+        finger: None,
         motion: Motion::default(),
         shown: false,
     })

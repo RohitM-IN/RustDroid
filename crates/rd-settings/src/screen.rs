@@ -78,7 +78,7 @@ pub struct Screen {
     /// How far down the list is.
     pub scroll: u32,
     /// The block lit up under a finger.
-    pub pressed: Option<usize>,
+    pub pressed: Option<(usize, usize)>,
 }
 
 impl Screen {
@@ -381,7 +381,7 @@ impl Screen {
     }
 
     /// What lights up under a finger: only what does something when chosen.
-    pub fn touched(&self, x: i32, y: i32) -> Option<usize> {
+    pub fn touched(&self, x: i32, y: i32) -> Option<(usize, usize)> {
         self.lay().touched(x, y)
     }
 }

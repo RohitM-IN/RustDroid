@@ -15,7 +15,7 @@ impl<M: Clone> Layout<'_, M> {
         &self,
         screen: &mut Screen,
         focus: Option<usize>,
-        pressed: Option<usize>,
+        pressed: Option<(usize, usize)>,
         cache: &mut Cache,
     ) {
         let theme = screen.theme;
@@ -53,7 +53,8 @@ impl<M: Clone> Layout<'_, M> {
                             break;
                         }
                         let made = (rows.make)(row);
-                        let seen = Seen::item(&made, (area.width, height), false);
+                        let down = pressed == Some((at, row));
+                        let seen = Seen::item(&made, (area.width, height), down);
                         let picture = cache.picture(seen, || {
                             let detail: Vec<String> = Some(made.detail.clone())
                                 .filter(|d| !d.is_empty())
@@ -62,7 +63,7 @@ impl<M: Clone> Layout<'_, M> {
                             let whole = Rect::new(0, 0, area.width, height);
                             own(whole, &mut |brush, whole| {
                                 let skin = theme.look.skin();
-                                item(brush, skin, units, whole, &made, &detail, false);
+                                item(brush, skin, units, whole, &made, &detail, down);
                             })
                         });
                         screen.canvas.blit(picture, area.x, y, view.y, below);
@@ -110,7 +111,7 @@ impl<M: Clone> Layout<'_, M> {
                 }
                 _ => {
                     let focused = focus == Some(at);
-                    let pressed = pressed == Some(at);
+                    let pressed = pressed == Some((at, 0));
                     let said = &self.words[at];
                     let draw = || {
                         own(*area, &mut |brush, whole| match part {

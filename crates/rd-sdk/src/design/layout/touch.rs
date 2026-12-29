@@ -141,18 +141,23 @@ impl<M: Clone> Layout<'_, M> {
         }
     }
 
-    /// The block under a finger that would answer it, to be drawn as pressed.
-    pub fn touched(&self, x: i32, y: i32) -> Option<usize> {
+    /// What under a finger would answer a tap, to be drawn as pressed: a block, and the row
+    /// of it if it is a list.
+    pub fn touched(&self, x: i32, y: i32) -> Option<(usize, usize)> {
         if self.dialog.is_some() {
             return None;
         }
-        let (at, ..) = self.block_at(x, y)?;
-        let answers = match &self.page.blocks[at] {
-            Block::Item(item) => item.tap.is_some(),
-            Block::Button { .. } => true,
-            _ => false,
+        let (at, x, y) = self.block_at(x, y)?;
+        let block = &self.page.blocks[at];
+        let row = match block {
+            Block::Item(item) => item.tap.as_ref().map(|_| 0),
+            Block::Button { .. } => Some(0),
+            Block::List(rows) => self
+                .entry(block, self.blocks[at].width, x, y)
+                .filter(|&row| (rows.make)(row).tap.is_some()),
+            _ => None,
         };
-        answers.then_some(at)
+        row.map(|row| (at, row))
     }
 
     /// The message of what a finger is resting on.
