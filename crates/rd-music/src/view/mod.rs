@@ -1,7 +1,7 @@
 //! How Music looks, and where on the screen each thing is.
 
 use crate::player::Music;
-use rd_sdk::{Canvas, HEIGHT, Screen, WIDTH};
+use rd_sdk::{Canvas, Screen};
 
 mod layout;
 mod list;
@@ -17,7 +17,7 @@ fn span(ms: u64) -> String {
 }
 
 fn centred(canvas: &mut Canvas, font: &rd_sdk::Font, text: &str, y: u32, size: f32, rgb: u32) {
-    let x = WIDTH.saturating_sub(font.width(text, size)) / 2;
+    let x = canvas.size().0.saturating_sub(font.width(text, size)) / 2;
     canvas.text(font, text, x, y, size, rgb);
 }
 
@@ -59,6 +59,7 @@ pub fn draw(music: &Music, screen: &mut Screen) {
         (under, over)
     });
     screen.canvas.clone_from(under);
-    let top = ((1.0 - raised) * HEIGHT as f32) as i32;
-    screen.canvas.blit(over, 0, top, 0, HEIGHT);
+    let height = rd_sdk::area().height;
+    let top = ((1.0 - raised) * height as f32) as i32;
+    screen.canvas.blit(over, 0, top, 0, height);
 }

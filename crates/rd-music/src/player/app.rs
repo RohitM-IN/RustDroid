@@ -55,9 +55,9 @@ impl App for Music {
     fn grab(&mut self, x: i32, y: i32) -> bool {
         self.held = if !self.open || self.heard.duration_ms == 0 {
             None
-        } else if view::SEEK_TOUCH.contains(x, y) {
-            Some(Held::Seek(view::along(view::SEEK, x)))
-        } else if view::VOLUME_TOUCH.contains(x, y) {
+        } else if view::seek_touch_area().contains(x, y) {
+            Some(Held::Seek(view::along(view::seek_area(), x)))
+        } else if view::volume_touch_area().contains(x, y) {
             // Where the finger is now is applied as it lands.
             Some(Held::Volume(self.heard.volume))
         } else {
@@ -68,7 +68,7 @@ impl App for Music {
 
     fn slide(&mut self, x: i32, _y: i32, device: &mut Device) {
         match &mut self.held {
-            Some(Held::Seek(at)) => *at = view::along(view::SEEK, x),
+            Some(Held::Seek(at)) => *at = view::along(view::seek_area(), x),
             Some(Held::Volume(_)) => self.set_volume(x, device),
             None => {}
         }
@@ -77,7 +77,7 @@ impl App for Music {
     fn release(&mut self, x: i32, _y: i32, device: &mut Device) {
         match self.held.take() {
             Some(Held::Seek(_)) => {
-                let at = u64::from(view::along(view::SEEK, x));
+                let at = u64::from(view::along(view::seek_area(), x));
                 device.seek(self.heard.duration_ms * at / 1000);
                 println!("[MUSIC] seek {at}");
                 self.look(device);
@@ -112,9 +112,9 @@ impl App for Music {
         // From where the finger left it.
         let left = 1.0 - pulled as f32 / rd_sdk::HEIGHT as f32;
         self.motion.sheet.run(left.clamp(0.0, 1.0), 1.0, 240, now);
-        if pulled > PULL {
+        if pulled > rd_sdk::sized(PULL as u32) as i32 {
             self.show(false);
-        } else if dx.abs() > 140 && dx.abs() > dy.abs() * 2 {
+        } else if dx.abs() > rd_sdk::sized(140) as i32 && dx.abs() > dy.abs() * 2 {
             // Across: to the left for the next song, to the right for the one before.
             self.swipe = Some(if dx < 0 { 1 } else { -1 });
         }

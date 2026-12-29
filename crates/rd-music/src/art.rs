@@ -1,6 +1,6 @@
 //! What is drawn: cover art made from a track's name, and the symbols of the controls.
 
-use rd_sdk::{Canvas, Font, Rect};
+use rd_sdk::{Canvas, Font, Rect, sized, sizedf};
 
 /// Pairs of colours for covers: top and bottom.
 const COVERS: [(u32, u32); 6] = [
@@ -97,7 +97,12 @@ pub fn skip(canvas: &mut Canvas, (x, y): (u32, u32), side: u32, forward: bool, r
     } else {
         x - side / 2
     };
-    canvas.round(Rect::new(bar, y - side / 2, side / 5, side), 3.0, rgb, 255);
+    canvas.round(
+        Rect::new(bar, y - side / 2, side / 5, side),
+        sizedf(3.0),
+        rgb,
+        255,
+    );
 }
 
 /// Joins the points with a round-ended stroke.
@@ -105,24 +110,29 @@ fn stroke(canvas: &mut Canvas, points: &[(i32, i32)], rgb: u32) {
     let (width, height) = canvas.size();
     let mut ink = rd_ui::Ink::new(width, height);
     for pair in points.windows(2) {
-        canvas.line(&mut ink, pair[0], pair[1], 3, rgb);
+        canvas.line(&mut ink, pair[0], pair[1], sized(3), rgb);
     }
 }
 
 pub fn shuffle(canvas: &mut Canvas, (x, y): (u32, u32), rgb: u32) {
     let (x, y) = (x as i32, y as i32);
     for way in [-1, 1] {
-        let end = y - 14 * way;
+        let d = |n: i32| sizedf(n as f32) as i32;
+        let end = y - d(14) * way;
         let path = [
-            (x - 22, y + 14 * way),
-            (x - 10, y + 14 * way),
-            (x + 8, end),
-            (x + 22, end),
+            (x - d(22), y + d(14) * way),
+            (x - d(10), y + d(14) * way),
+            (x + d(8), end),
+            (x + d(22), end),
         ];
         stroke(canvas, &path, rgb);
         stroke(
             canvas,
-            &[(x + 14, end - 8), (x + 22, end), (x + 14, end + 8)],
+            &[
+                (x + d(14), end - d(8)),
+                (x + d(22), end),
+                (x + d(14), end + d(8)),
+            ],
             rgb,
         );
     }
@@ -130,24 +140,41 @@ pub fn shuffle(canvas: &mut Canvas, (x, y): (u32, u32), rgb: u32) {
 
 pub fn repeat(canvas: &mut Canvas, (x, y): (u32, u32), rgb: u32) {
     let (x, y) = (x as i32, y as i32);
+    let d = |n: i32| sizedf(n as f32) as i32;
     stroke(
         canvas,
-        &[(x - 22, y + 2), (x - 22, y - 12), (x + 20, y - 12)],
+        &[
+            (x - d(22), y + d(2)),
+            (x - d(22), y - d(12)),
+            (x + d(20), y - d(12)),
+        ],
         rgb,
     );
     stroke(
         canvas,
-        &[(x + 12, y - 20), (x + 20, y - 12), (x + 12, y - 4)],
+        &[
+            (x + d(12), y - d(20)),
+            (x + d(20), y - d(12)),
+            (x + d(12), y - d(4)),
+        ],
         rgb,
     );
     stroke(
         canvas,
-        &[(x + 22, y - 2), (x + 22, y + 12), (x - 20, y + 12)],
+        &[
+            (x + d(22), y - d(2)),
+            (x + d(22), y + d(12)),
+            (x - d(20), y + d(12)),
+        ],
         rgb,
     );
     stroke(
         canvas,
-        &[(x - 12, y + 4), (x - 20, y + 12), (x - 12, y + 20)],
+        &[
+            (x - d(12), y + d(4)),
+            (x - d(20), y + d(12)),
+            (x - d(12), y + d(20)),
+        ],
         rgb,
     );
 }
@@ -155,17 +182,22 @@ pub fn repeat(canvas: &mut Canvas, (x, y): (u32, u32), rgb: u32) {
 /// An arrow head pointing down, to put a view away.
 pub fn down(canvas: &mut Canvas, (x, y): (u32, u32), rgb: u32) {
     let (x, y) = (x as i32, y as i32);
-    stroke(canvas, &[(x - 16, y - 7), (x, y + 9), (x + 16, y - 7)], rgb);
+    let d = |n: i32| sizedf(n as f32) as i32;
+    stroke(
+        canvas,
+        &[(x - d(16), y - d(7)), (x, y + d(9)), (x + d(16), y - d(7))],
+        rgb,
+    );
 }
 
 /// Bars over the cover of the song playing. `time` in seconds moves them.
 pub fn equaliser(canvas: &mut Canvas, area: Rect, time: f32, rgb: u32) {
     for (bar, speed) in [(0, 7.0_f32), (1, 9.5), (2, 8.2)] {
         let swing = (time * speed + bar as f32 * 2.1).sin() * 0.5 + 0.5;
-        let height = 14 + (swing * 30.0) as u32;
-        let x = area.x + area.width / 2 - 20 + bar * 16;
-        let y = area.y + area.height / 2 + 22 - height;
-        canvas.round(Rect::new(x, y, 9, height), 4.0, rgb, 255);
+        let height = sized(14) + (swing * sizedf(30.0)) as u32;
+        let x = area.x + area.width / 2 - sized(20) + bar * sized(16);
+        let y = area.y + area.height / 2 + sized(22) - height;
+        canvas.round(Rect::new(x, y, sized(9), height), sizedf(4.0), rgb, 255);
     }
 }
 

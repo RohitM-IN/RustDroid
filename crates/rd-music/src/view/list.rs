@@ -4,7 +4,7 @@ use super::*;
 use crate::art::{self, fitted};
 use crate::library::Folder;
 use crate::player::{Motions, Music};
-use rd_sdk::{Canvas, Fonts, Rect, Screen, Theme};
+use rd_sdk::{Canvas, Fonts, Rect, Screen, Theme, across, rect, sized, sizedf};
 
 pub(super) fn row(
     music: &Music,
@@ -17,13 +17,18 @@ pub(super) fn row(
     let track = &music.tracks[at];
     let chosen = music.current == Some(at) && music.has_player();
     if chosen {
-        let back = Rect::new(20, top + 4, 680, ROW - 8);
-        canvas.round(back, 32.0, theme.card, theme.card_alpha);
+        let back = Rect::new(
+            across(20),
+            top + sized(4),
+            sized(680),
+            row_height() - sized(8),
+        );
+        canvas.round(back, sizedf(32.0), theme.card, theme.card_alpha);
     }
-    let cover = Rect::new(40, top + 16, 96, 96);
+    let cover = Rect::new(across(40), top + sized(16), sized(96), sized(96));
     art::cover(canvas, cover, &track.title);
     if chosen {
-        canvas.round(cover, 16.0, 0, 110);
+        canvas.round(cover, sizedf(16.0), 0, 110);
         let time = if music.heard.playing {
             music.motion.time()
         } else {
@@ -31,52 +36,101 @@ pub(super) fn row(
         };
         art::equaliser(canvas, cover, time, 0x00FF_FFFF);
     }
-    let name = fitted(&fonts.semibold, &track.title, 32.0, 500);
+    let name = fitted(&fonts.semibold, &track.title, sizedf(32.0), sized(500));
     let colour = if chosen { theme.accent } else { theme.text };
-    canvas.text(&fonts.semibold, &name, 164, top + 28, 32.0, colour);
+    canvas.text(
+        &fonts.semibold,
+        &name,
+        across(164),
+        top + sized(28),
+        sizedf(32.0),
+        colour,
+    );
     let about = if track.ms > 0 {
         format!("{}  ·  {}  ·  {}", track.folder, track.kind, span(track.ms))
     } else {
         format!("{}  ·  {}", track.folder, track.kind)
     };
-    let about = fitted(&fonts.regular, &about, 25.0, 500);
-    canvas.text(&fonts.regular, &about, 164, top + 76, 25.0, theme.muted);
+    let about = fitted(&fonts.regular, &about, sizedf(25.0), sized(500));
+    canvas.text(
+        &fonts.regular,
+        &about,
+        across(164),
+        top + sized(76),
+        sizedf(25.0),
+        theme.muted,
+    );
 }
 
 pub(super) fn mini(music: &Music, canvas: &mut Canvas, fonts: &Fonts, theme: Theme) {
     // Comes up from below the screen.
-    let below = ((1.0 - music.motion.mini.at(music.motion.now())) * 180.0) as u32;
+    let below = ((1.0 - music.motion.mini.at(music.motion.now())) * sizedf(180.0)) as u32;
     let lower = |area: Rect| Rect::new(area.x, area.y + below, area.width, area.height);
-    let card = lower(MINI);
+    let card = lower(mini_area());
     let (tint, _) = art::colours(&music.heard.title);
-    canvas.shadow(card, 36.0, 28, 150);
+    canvas.shadow(card, sizedf(36.0), sized(28), 150);
     // Solid, so that the list does not show through.
-    canvas.round(card, 36.0, theme.bottom, 255);
-    canvas.round(card, 36.0, tint, 50);
-    let cover = lower(Rect::new(40, 1228, 100, 100));
+    canvas.round(card, sizedf(36.0), theme.bottom, 255);
+    canvas.round(card, sizedf(36.0), tint, 50);
+    let cover = lower(rect(40, 1228, 100, 100));
     art::sleeve(canvas, cover, &music.heard.title);
     art::light(canvas, cover, music.motion.time() * 0.25);
-    let name = fitted(&fonts.semibold, &music.heard.title, 30.0, 330);
-    canvas.text(&fonts.semibold, &name, 162, 1240 + below, 30.0, theme.text);
+    let name = fitted(
+        &fonts.semibold,
+        &music.heard.title,
+        sizedf(30.0),
+        sized(330),
+    );
+    canvas.text(
+        &fonts.semibold,
+        &name,
+        across(162),
+        sized(1240) + below,
+        sizedf(30.0),
+        theme.text,
+    );
     let state = if music.heard.playing {
         "Playing"
     } else {
         "Paused"
     };
-    canvas.text(&fonts.regular, state, 162, 1284 + below, 24.0, theme.muted);
+    canvas.text(
+        &fonts.regular,
+        state,
+        across(162),
+        sized(1284) + below,
+        sizedf(24.0),
+        theme.muted,
+    );
     art::play_or_pause(
         canvas,
-        (548, 1278 + below),
-        40,
+        (across(548), sized(1278) + below),
+        sized(40),
         music.heard.playing,
         theme.text,
     );
-    art::skip(canvas, (644, 1278 + below), 30, true, theme.text);
-    let done = music.position() * 600 / music.heard.duration_ms.max(1);
-    canvas.round(Rect::new(60, 1340 + below, 600, 4), 2.0, theme.text, 35);
-    let done = Rect::new(60, 1340 + below, (done as u32).clamp(4, 600), 4);
-    canvas.round(done, 2.0, theme.accent, 255);
-    ripple(&music.motion, canvas, MINI);
+    art::skip(
+        canvas,
+        (across(644), sized(1278) + below),
+        sized(30),
+        true,
+        theme.text,
+    );
+    let done = music.position() * u64::from(sized(600)) / music.heard.duration_ms.max(1);
+    canvas.round(
+        Rect::new(across(60), sized(1340) + below, sized(600), sized(4)),
+        sizedf(2.0),
+        theme.text,
+        35,
+    );
+    let done = Rect::new(
+        across(60),
+        sized(1340) + below,
+        (done as u32).clamp(sized(4), sized(600)),
+        sized(4),
+    );
+    canvas.round(done, sizedf(2.0), theme.accent, 255);
+    ripple(&music.motion, canvas, mini_area());
 }
 
 /// A ring spreading from the button last touched, if it is within `area`.
@@ -86,8 +140,8 @@ pub(super) fn ripple(motion: &Motions, canvas: &mut Canvas, area: Rect) {
     {
         let centre = (x as u32, y as u32);
         let alpha = ((1.0 - spread) * 130.0) as u8;
-        let radius = 34.0 + spread * 62.0;
-        canvas.ring(centre, radius, 3.0 + spread * 4.0, 0xFF_FFFF, alpha);
+        let radius = sizedf(34.0 + spread * 62.0);
+        canvas.ring(centre, radius, sizedf(3.0 + spread * 4.0), 0xFF_FFFF, alpha);
     }
 }
 
@@ -98,14 +152,38 @@ pub(super) fn folder_row(
     fonts: &Fonts,
     theme: Theme,
 ) {
-    let square = Rect::new(40, top + 16, 96, 96);
-    canvas.round(square, 16.0, theme.card, theme.card_alpha);
-    canvas.round(Rect::new(62, top + 46, 26, 16), 6.0, theme.accent, 255);
-    canvas.round(Rect::new(62, top + 54, 52, 34), 7.0, theme.accent, 255);
-    let name = fitted(&fonts.semibold, &folder.name, 32.0, 500);
-    canvas.text(&fonts.semibold, &name, 164, top + 28, 32.0, theme.text);
+    let square = Rect::new(across(40), top + sized(16), sized(96), sized(96));
+    canvas.round(square, sizedf(16.0), theme.card, theme.card_alpha);
+    canvas.round(
+        Rect::new(across(62), top + sized(46), sized(26), sized(16)),
+        sizedf(6.0),
+        theme.accent,
+        255,
+    );
+    canvas.round(
+        Rect::new(across(62), top + sized(54), sized(52), sized(34)),
+        sizedf(7.0),
+        theme.accent,
+        255,
+    );
+    let name = fitted(&fonts.semibold, &folder.name, sizedf(32.0), sized(500));
+    canvas.text(
+        &fonts.semibold,
+        &name,
+        across(164),
+        top + sized(28),
+        sizedf(32.0),
+        theme.text,
+    );
     let count = songs(folder.count);
-    canvas.text(&fonts.regular, &count, 164, top + 76, 25.0, theme.muted);
+    canvas.text(
+        &fonts.regular,
+        &count,
+        across(164),
+        top + sized(76),
+        sizedf(25.0),
+        theme.muted,
+    );
 }
 
 pub(super) fn songs(count: usize) -> String {
@@ -116,18 +194,34 @@ pub(super) fn songs(count: usize) -> String {
 }
 
 pub(super) fn tabs(by_folder: bool, canvas: &mut Canvas, fonts: &Fonts, theme: Theme) {
-    canvas.round(TABS, 40.0, theme.card, theme.card_alpha);
+    canvas.round(tabs_area(), sizedf(40.0), theme.card, theme.card_alpha);
     for (label, x, on) in [
-        ("Songs", TABS.x, !by_folder),
-        ("Folders", FOLDERS_TAB, by_folder),
+        ("Songs", tabs_area().x, !by_folder),
+        ("Folders", folders_tab(), by_folder),
     ] {
-        let half = Rect::new(x + 6, TABS.y + 6, 308, TABS.height - 12);
+        let half = Rect::new(
+            x + sized(6),
+            tabs_area().y + sized(6),
+            sized(308),
+            tabs_area().height - sized(12),
+        );
         if on {
-            canvas.round(half, 34.0, theme.accent, 255);
+            canvas.round(half, sizedf(34.0), theme.accent, 255);
         }
         let colour = if on { theme.on_accent } else { theme.muted };
-        let left = half.x + half.width.saturating_sub(fonts.semibold.width(label, 30.0)) / 2;
-        canvas.text(&fonts.semibold, label, left, TABS.y + 22, 30.0, colour);
+        let left = half.x
+            + half
+                .width
+                .saturating_sub(fonts.semibold.width(label, sizedf(30.0)))
+                / 2;
+        canvas.text(
+            &fonts.semibold,
+            label,
+            left,
+            tabs_area().y + sized(22),
+            sizedf(30.0),
+            colour,
+        );
     }
 }
 
@@ -135,7 +229,12 @@ pub(super) fn list(music: &Music, screen: &mut Screen) {
     let theme = screen.theme;
     let fonts = screen.fonts;
     let canvas = &mut *screen.canvas;
-    canvas.glow((600, 40), 380, theme.warm, 60);
+    canvas.glow(
+        (across(600) as i32, sized(40) as i32),
+        sized(380),
+        theme.warm,
+        60,
+    );
     let folders = music.folders();
     let listed = music.listed();
     let title = match &music.inside {
@@ -143,56 +242,89 @@ pub(super) fn list(music: &Music, screen: &mut Screen) {
             let name = folder
                 .file_name()
                 .map_or_else(Default::default, |n| n.to_string_lossy());
-            canvas.text(&fonts.semibold, "‹", 40, 62, 72.0, theme.accent);
-            (fitted(&fonts.semibold, &name, 60.0, 560), 96, 60.0)
+            canvas.text(
+                &fonts.semibold,
+                "‹",
+                across(40),
+                sized(62),
+                sizedf(72.0),
+                theme.accent,
+            );
+            (
+                fitted(&fonts.semibold, &name, sizedf(60.0), sized(560)),
+                96,
+                60.0,
+            )
         }
         None => ("Music".to_owned(), 40, 72.0),
     };
-    canvas.text(&fonts.semibold, &title.0, title.1, 68, title.2, theme.text);
+    canvas.text(
+        &fonts.semibold,
+        &title.0,
+        across(title.1),
+        sized(68),
+        sizedf(title.2),
+        theme.text,
+    );
     let count = match &folders {
         Some(folders) if folders.len() == 1 => "1 folder".to_owned(),
         Some(folders) => format!("{} folders", folders.len()),
         None => songs(listed.len()),
     };
-    canvas.text(&fonts.regular, &count, 42, 160, 28.0, theme.muted);
+    canvas.text(
+        &fonts.regular,
+        &count,
+        across(42),
+        sized(160),
+        sizedf(28.0),
+        theme.muted,
+    );
 
     if music.tracks.is_empty() {
-        art::cover(canvas, Rect::new(220, 420, 280, 280), "Music");
+        art::cover(canvas, rect(220, 420, 280, 280), "Music");
         centred(
             canvas,
             &fonts.semibold,
             "No music yet",
-            752,
-            44.0,
+            sized(752),
+            sizedf(44.0),
             theme.text,
         );
         let hint = "Put music on the SD card";
-        centred(canvas, &fonts.regular, hint, 824, 30.0, theme.muted);
+        centred(
+            canvas,
+            &fonts.regular,
+            hint,
+            sized(824),
+            sizedf(30.0),
+            theme.muted,
+        );
         return;
     }
     tabs(music.by_folder, canvas, fonts, theme);
-    canvas.round(SHUFFLE_ALL, 50.0, theme.accent, 255);
-    art::shuffle(canvas, (248, 358), theme.on_accent);
+    canvas.round(shuffle_all_area(), sizedf(50.0), theme.accent, 255);
+    art::shuffle(canvas, (across(248), sized(358)), theme.on_accent);
     canvas.text(
         &fonts.semibold,
         "Shuffle all",
-        296,
-        338,
-        34.0,
+        across(296),
+        sized(338),
+        sizedf(34.0),
         theme.on_accent,
     );
 
     // The rows are drawn aside and cut to the room there is, so that they slide under its edges.
     let mut rows = canvas.clone();
-    let first = (music.scroll.max(0) as u32 / ROW) as usize;
-    let offset = music.scroll.max(0) as u32 % ROW;
+    let first = (music.scroll.max(0) as u32 / row_height()) as usize;
+    let offset = music.scroll.max(0) as u32 % row_height();
     let end = bottom(music.has_player());
     let coming = music.motion.list.at(music.motion.now());
     for (place, at) in (first..music.rows()).enumerate() {
         // Each row a little behind the one above.
         let late = (place as f32 * 0.07).min(0.5);
         let in_place = ((coming - late) / (1.0 - late)).clamp(0.0, 1.0);
-        let top = LIST_TOP + place as u32 * ROW - offset + ((1.0 - in_place) * 220.0) as u32;
+        let top = list_top() + place as u32 * row_height() - offset
+            + ((1.0 - in_place) * sizedf(220.0)) as u32;
         if top >= end {
             break;
         }
@@ -201,7 +333,7 @@ pub(super) fn list(music: &Music, screen: &mut Screen) {
             None => row(music, listed[at], top, &mut rows, fonts, theme),
         }
     }
-    canvas.blit(&rows, 0, 0, LIST_TOP, end);
+    canvas.blit(&rows, 0, 0, list_top(), end);
     if music.has_player() {
         mini(music, canvas, fonts, theme);
     }

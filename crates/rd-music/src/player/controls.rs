@@ -170,7 +170,7 @@ impl Music {
     }
 
     pub(super) fn set_volume(&mut self, x: i32, device: &mut Device) {
-        let volume = (view::along(view::VOLUME, x) / 10).min(100) as u8;
+        let volume = (view::along(view::volume_area(), x) / 10).min(100) as u8;
         let before = self.held.replace(Held::Volume(volume));
         if before != self.held {
             device.set_volume(volume);
@@ -180,27 +180,27 @@ impl Music {
     }
 
     pub(super) fn tap_list(&mut self, x: i32, y: i32, device: &mut Device) {
-        if self.has_player() && view::MINI.contains(x, y) {
-            if view::MINI_PLAY.contains(x, y) {
-                self.touched(view::MINI_PLAY);
+        if self.has_player() && view::mini_area().contains(x, y) {
+            if view::mini_play_area().contains(x, y) {
+                self.touched(view::mini_play_area());
                 self.toggle(device);
-            } else if view::MINI_NEXT.contains(x, y) {
-                self.touched(view::MINI_NEXT);
+            } else if view::mini_next_area().contains(x, y) {
+                self.touched(view::mini_next_area());
                 self.skip(1, device);
             } else {
                 self.show(true);
                 println!("[MUSIC] opened the player");
             }
-        } else if view::TABS.contains(x, y) {
-            let by_folder = x >= view::FOLDERS_TAB as i32;
+        } else if view::tabs_area().contains(x, y) {
+            let by_folder = x >= view::folders_tab() as i32;
             self.go(by_folder, None);
             println!(
                 "[MUSIC] listing {}",
                 if by_folder { "folders" } else { "songs" }
             );
-        } else if self.inside.is_some() && view::UP.contains(x, y) {
+        } else if self.inside.is_some() && view::up_area().contains(x, y) {
             self.go(true, None);
-        } else if view::SHUFFLE_ALL.contains(x, y) && !self.tracks.is_empty() {
+        } else if view::shuffle_all_area().contains(x, y) && !self.tracks.is_empty() {
             self.shuffle = true;
             self.queue = self.listed();
             let at = self.any_other();
@@ -222,20 +222,20 @@ impl Music {
 
     pub(super) fn tap_player(&mut self, x: i32, y: i32, device: &mut Device) {
         let buttons = [
-            view::PLAY,
-            view::PREVIOUS,
-            view::NEXT,
-            view::SHUFFLE,
-            view::REPEAT,
+            view::play_area(),
+            view::previous_area(),
+            view::next_area(),
+            view::shuffle_area(),
+            view::repeat_area(),
         ];
         if let Some(&area) = buttons.iter().find(|area| area.contains(x, y)) {
             self.touched(area);
         }
-        if view::CLOSE.contains(x, y) {
+        if view::close_area().contains(x, y) {
             self.show(false);
-        } else if view::PLAY.contains(x, y) {
+        } else if view::play_area().contains(x, y) {
             self.toggle(device);
-        } else if view::PREVIOUS.contains(x, y) {
+        } else if view::previous_area().contains(x, y) {
             // Well into a song, it goes back to the start of it, as players do.
             if self.heard.position_ms > 3000 {
                 device.seek(0);
@@ -243,11 +243,11 @@ impl Music {
             } else {
                 self.skip(-1, device);
             }
-        } else if view::NEXT.contains(x, y) {
+        } else if view::next_area().contains(x, y) {
             self.skip(1, device);
-        } else if view::SHUFFLE.contains(x, y) {
+        } else if view::shuffle_area().contains(x, y) {
             self.shuffle = !self.shuffle;
-        } else if view::REPEAT.contains(x, y) {
+        } else if view::repeat_area().contains(x, y) {
             self.repeat = !self.repeat;
         }
     }
