@@ -12,27 +12,61 @@ use crate::design::Units;
 use rd_ui::skin::Brush;
 use rd_ui::skin::Skin;
 
-pub(super) fn art(brush: &mut Brush, units: Units, (x, y): (u32, u32), art: Art, name: &str) {
+pub(super) fn art(brush: &mut Brush, units: Units, (x, y): (u32, u32), art: &Art, name: &str) {
     let theme = brush.theme;
     let radius = units.px(16);
+    let square = Rect::new(x - radius, y - radius, radius * 2, radius * 2);
     match art {
         Art::Symbol(glyph, colour) => {
-            let style = theme.icon_style(colour);
+            let style = theme.icon_style(*colour);
             if let Some(border) = style.border {
                 brush.canvas.circle(x, y, radius, border);
-                brush.canvas.circle(x, y, radius - 2, style.tile);
+                let inside = radius.saturating_sub(units.px(1));
+                brush.canvas.circle(x, y, inside, style.tile);
             } else {
                 brush.canvas.circle(x, y, radius, style.tile);
             }
             brush
                 .canvas
-                .glyph(glyph, (x, y), radius * 2, style.ink, style.tile);
+                .glyph(*glyph, (x, y), radius * 2, style.ink, style.tile);
         }
-        Art::App(app) => {
-            let area = Rect::new(x - radius, y - radius, radius * 2, radius * 2);
-            brush.canvas.app_icon(brush.fonts, &theme, app, name, area);
+        Art::App(app) => brush
+            .canvas
+            .app_icon(brush.fonts, &theme, *app, name, square),
+        Art::Tag(letters, colour) => {
+            brush
+                .canvas
+                .round(square, radius as f32 / 2.0, *colour, 255);
+            let words = Line {
+                text: letters,
+                style: TextStyle::Caption,
+                strong: true,
+                colour: 0xFF_FFFF,
+                centred: true,
+            };
+            line(brush, units, square, words);
         }
+        Art::Folder(colour) => {
+            let part = |x, y, width, height| {
+                let (x, y) = (square.x + units.px(x), square.y + units.px(y));
+                Rect::new(x, y, units.px(width), units.px(height))
+            };
+            let round = units.px(3) as f32;
+            brush.canvas.round(part(3, 6, 12, 8), round, *colour, 255);
+            brush.canvas.round(part(3, 10, 26, 17), round, *colour, 255);
+        }
+        Art::Image(picture) => picture.0.draw(brush.canvas, square),
     }
+}
+
+/// The mark of what is chosen, or could be.
+pub(super) fn tick(brush: &mut Brush, units: Units, (x, y): (u32, u32), on: bool) {
+    let theme = brush.theme;
+    let ring = if on { theme.accent } else { theme.muted };
+    brush.canvas.circle(x, y, units.px(11), ring);
+    let inside = if on { theme.on_accent } else { theme.bottom };
+    let radius = units.px(if on { 4 } else { 9 });
+    brush.canvas.circle(x, y, radius, inside);
 }
 
 pub(super) fn item<M>(
@@ -53,7 +87,7 @@ pub(super) fn item<M>(
     // The words and what goes with them sit in the first 56 units; a bar goes under.
     let middle = area.y + px(28);
     let mut x = area.x + px(16);
-    if let Some(picture) = item.art {
+    if let Some(picture) = &item.art {
         art(
             brush,
             units,
@@ -86,6 +120,9 @@ pub(super) fn item<M>(
         });
     }
     let end = area.x + area.width - px(16);
+    if let Some(on) = item.selected {
+        tick(brush, units, (end - px(12), middle), on);
+    }
     match item.accessory {
         Accessory::None => {}
         Accessory::Switch(on) => {

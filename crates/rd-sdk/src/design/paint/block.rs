@@ -1,26 +1,43 @@
 //! What each part of a page looks like.
 
-use super::item::item;
+use super::item::{art, item};
 use super::text::Line;
 use super::text::line;
 use super::text::paragraph;
 use crate::Rect;
 use crate::design::Block;
 use crate::design::TextStyle;
+use crate::design::Tone;
 use crate::design::Units;
+use crate::design::block::Figure;
+use crate::design::parts::{Face, Grid};
+use crate::ui::Align;
 use crate::wrap;
 use rd_ui::skin::Brush;
 
 /// Draws one block into `area` of whatever `brush` paints on.
+/// How a block is at the moment.
+#[derive(Clone, Copy)]
+pub(super) struct State<'a> {
+    /// The lines of what wraps.
+    pub(super) said: &'a [String],
+    pub(super) focused: bool,
+    pub(super) pressed: bool,
+}
+
 pub(super) fn block<M>(
     brush: &mut Brush,
     units: Units,
     area: Rect,
     part: &Block<M>,
-    said: &[String],
-    focused: bool,
-    pressed: bool,
+    state: State<'_>,
+    cell_of: &dyn Fn(Rect, u32, usize, usize) -> Rect,
 ) {
+    let State {
+        said,
+        focused,
+        pressed,
+    } = state;
     let theme = brush.theme;
     let skin = theme.look.skin();
     let px = |u| units.px(u);
@@ -51,7 +68,53 @@ pub(super) fn block<M>(
             });
         }
         Block::Item(row) => item(brush, skin, units, area, row, said, pressed),
-        Block::Gap => {}
+        Block::Gap | Block::Space(_) => {}
+        Block::Figures {
+            lines, align, card, ..
+        } => figures(brush, units, area, lines, *align, *card),
+        Block::Grid(grid) => cells(brush, units, area, grid, cell_of),
+        Block::Slider { done, .. } => {
+            let track = Rect::new(area.x, area.y + px(17), area.width, px(6));
+            skin.bar(brush, track, *done, theme.accent, px(12));
+        }
+        Block::Segmented { chosen, options } => {
+            skin.card(brush, area);
+            let wide = area.width / (options.len() as u32).max(1);
+            for (at, (label, _)) in (0u32..).zip(options) {
+                let part = Rect::new(area.x + at * wide, area.y, wide, area.height);
+                if at as usize == *chosen {
+                    skin.button(brush, part, label, Tone::Usual);
+                } else {
+                    line(brush, units, part, quiet(label, TextStyle::Action, true));
+                }
+            }
+        }
+        Block::Stepper { title, value, .. } => {
+            skin.card(brush, area);
+            let end = area.x + area.width;
+            let button = |x| Rect::new(x, area.y + px(8), px(48), px(40));
+            let name = Rect::new(area.x + px(16), area.y, area.width / 2, area.height);
+            line(brush, units, name, plain(title, theme.text));
+            skin.button(brush, button(end - px(56)), "+", Tone::Quiet);
+            skin.button(brush, button(end - px(160)), "−", Tone::Quiet);
+            let between = Rect::new(end - px(108), area.y, px(48), area.height);
+            let mut words = plain(value, theme.text);
+            words.centred = true;
+            line(brush, units, between, words);
+        }
+        Block::Crumbs(parts) => {
+            let wide = area.width / (parts.len() as u32).max(1);
+            for (at, (name, _)) in (0u32..).zip(parts) {
+                let width = wide.saturating_sub(px(4));
+                let part = Rect::new(area.x + at * wide, area.y, width, px(32));
+                let here = at as usize + 1 == parts.len();
+                let tone = if here { Tone::Usual } else { Tone::Quiet };
+                skin.button(brush, part, name, tone);
+            }
+        }
+        Block::Picture { picture, .. } => picture.0.draw(brush.canvas, area),
+        // Drawn where they are, each frame.
+        Block::Drawing(_) | Block::Viewer(_) | Block::List(_) | Block::Tiles(_) => {}
         Block::Button { label, tone, .. } => {
             skin.button(brush, area, label, *tone);
             if pressed {
@@ -92,6 +155,93 @@ pub(super) fn block<M>(
             paragraph(brush, units, under, said, 20, |text| {
                 quiet(text, TextStyle::Caption, true)
             });
+        }
+    }
+}
+
+fn plain(text: &str, colour: u32) -> Line<'_> {
+    Line {
+        text,
+        style: TextStyle::Body,
+        strong: false,
+        colour,
+        centred: false,
+    }
+}
+
+/// Lines one below another, halfway down, each made smaller if it is too wide.
+fn figures(
+    brush: &mut Brush,
+    units: Units,
+    area: Rect,
+    lines: &[Figure],
+    align: Align,
+    card: bool,
+) {
+    let theme = brush.theme;
+    let skin = theme.look.skin();
+    if card {
+        skin.card(brush, area);
+    }
+    let font = &brush.fonts.semibold;
+    let room = area.width.saturating_sub(units.px(32));
+    let sized: Vec<(f32, u32)> = lines
+        .iter()
+        .map(|line| {
+            let mut size = units.text(skin.design().size(line.style));
+            let wide = font.width(&line.text, size);
+            if wide > room && wide > 0 {
+                size *= room as f32 / wide as f32;
+            }
+            (size, (size * 1.25) as u32)
+        })
+        .collect();
+    let tall: u32 = sized.iter().map(|s| s.1).sum();
+    let mut y = area.y + area.height.saturating_sub(tall) / 2;
+    for (line, (size, height)) in lines.iter().zip(sized) {
+        let spare = area.width.saturating_sub(font.width(&line.text, size));
+        let x = area.x
+            + match align {
+                Align::Start => units.px(16).min(spare),
+                Align::Middle => spare / 2,
+                Align::End => spare.saturating_sub(units.px(16)),
+            };
+        let colour = if line.muted { theme.muted } else { theme.text };
+        brush.canvas.text(font, &line.text, x, y, size, colour);
+        y += height;
+    }
+}
+
+fn cells<M>(
+    brush: &mut Brush,
+    units: Units,
+    area: Rect,
+    grid: &Grid<M>,
+    cell_of: &dyn Fn(Rect, u32, usize, usize) -> Rect,
+) {
+    let theme = brush.theme;
+    let skin = theme.look.skin();
+    for (at, cell) in grid.cells.iter().enumerate() {
+        let part = cell_of(area, grid.columns, grid.cells.len(), at);
+        match &cell.face {
+            Face::Blank => {}
+            Face::Button(tone) => skin.button(brush, part, &cell.label, *tone),
+            Face::Key(accent) => skin.key(brush, part, &cell.label, *accent),
+            Face::Chip(picture) => {
+                skin.card(brush, part);
+                let middle = (part.x + part.width / 2, part.y + part.height * 2 / 5);
+                art(brush, units, middle, picture, &cell.label);
+                let top = part.y + part.height.saturating_sub(units.px(28));
+                let under = Rect::new(part.x, top, part.width, units.px(24));
+                let words = Line {
+                    text: &cell.label,
+                    style: TextStyle::Caption,
+                    strong: true,
+                    colour: theme.text,
+                    centred: true,
+                };
+                line(brush, units, under, words);
+            }
         }
     }
 }

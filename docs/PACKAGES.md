@@ -160,6 +160,21 @@ fn main() {
 | `input`, `editor` | One line, or all the rest of the screen |
 | `note`, `progress`, `empty` | How something went, how far it is, that there is nothing yet |
 | `dialog` | A question before what cannot be undone |
+| `text`, `note` | A paragraph, and a quiet line. Both wrap |
+| `list(count, ..)` | Very many rows: only those on screen are made |
+| `tiles(count, columns, ..)` | A grid of pictures with names, likewise |
+| `grid` | Buttons, number-pad keys or chips in columns |
+| `figures` | Large lines, as a clock's |
+| `segmented`, `slider`, `stepper` | One of a few ways, a value along a track, a number up and down |
+| `picture`, `viewer` | A picture on the page, or one to zoom and move about |
+| `crumbs` | The way to where this is |
+| `tool`, `nav` | A bar that stays at the bottom |
+| `toast` | A passing word over the bottom |
+| `dialog`, `menu` | A question, or a list of choices. May hold an input or a progress bar |
+| `drawing` | What no other part shows: the application draws it, and may take taps and drags |
+| `typing` | The keyboard for an editor the application draws |
+
+`Height::Fill` shares what the other parts leave, so a page can fill the screen.
 
 Sizes are in units. Each device model has a profile ([board/qemu-x86_64/device.conf](../board/qemu-x86_64/device.conf))
 with its screen's width, height and pixels to a unit, and the heights of the status bar, Home bar and

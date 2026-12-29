@@ -12,10 +12,12 @@ use crate::Screen;
 use crate::Typed;
 use crate::design::Block;
 use crate::design::DIALOG;
+use crate::design::Gesture;
 use crate::design::Hit;
 use crate::design::Layout;
 use crate::design::Page;
 use crate::design::Ruler;
+use crate::design::layout::PAGE;
 use rd_ui::skin::Look;
 use std::time::Duration;
 
@@ -26,13 +28,18 @@ struct Host<A: App> {
     scroll: u32,
     /// The block chosen to be typed into.
     focus: Option<usize>,
-    /// The title and tab of the page showing, so that another starts at its top.
-    showing: (String, usize),
+    /// The title, key and tab of the page showing, so that another starts at its top.
+    showing: (String, String, usize),
+    /// The slider a finger has hold of.
+    sliding: Option<usize>,
 }
 
 fn typed_into<M>(page: &Page<M>, at: usize) -> Option<fn(Typed) -> M> {
     if at == DIALOG {
         return page.dialog.as_ref()?.input.as_ref().map(|input| input.2);
+    }
+    if at == PAGE {
+        return page.keys.as_ref().map(|keys| keys.typed);
     }
     match page.blocks.get(at)? {
         Block::Input { typed, .. } | Block::Editor { typed, .. } => Some(*typed),
@@ -45,6 +52,9 @@ impl<A: App> Host<A> {
     fn focused(&self, page: &Page<A::Msg>) -> Option<usize> {
         if page.dialog.is_some() {
             return typed_into(page, DIALOG).map(|_| DIALOG);
+        }
+        if page.keys.is_some() {
+            return Some(PAGE);
         }
         let chosen = self.focus.filter(|&at| typed_into(page, at).is_some());
         chosen.or_else(|| {
@@ -66,10 +76,21 @@ impl<A: App> Host<A> {
     /// Starts another page at its top, with nothing chosen to type into.
     fn follow(&mut self) {
         let page = self.app.page();
-        let showing = (page.title, page.tab);
+        let showing = (page.title, page.key, page.tab);
         if showing != self.showing {
             (self.showing, self.scroll, self.focus) = (showing, 0, None);
         }
+    }
+
+    /// `true` if the page shows a picture that took it.
+    fn gesture(&mut self, gesture: Gesture) -> bool {
+        let page = self.app.page();
+        let message = self.lay(&page).gesture(gesture);
+        let taken = message.is_some();
+        if let Some(message) = message {
+            self.send(message, &mut Device);
+        }
+        taken
     }
 
     fn send(&mut self, message: A::Msg, device: &mut Device) {
@@ -105,8 +126,53 @@ impl<A: App> crate::App for Host<A> {
         took
     }
 
-    fn drag(&mut self, dy: i32) {
+    fn grab(&mut self, x: i32, y: i32) -> bool {
         let page = self.app.page();
+        self.sliding = self.lay(&page).slider_at(x, y);
+        self.sliding.is_some()
+    }
+
+    fn slide(&mut self, x: i32, _y: i32, device: &mut Device) {
+        let page = self.app.page();
+        let message = self.sliding.and_then(|at| self.lay(&page).slide(at, x));
+        if let Some(message) = message {
+            self.send(message, device);
+        }
+    }
+
+    fn release(&mut self, x: i32, y: i32, device: &mut Device) {
+        crate::App::slide(self, x, y, device);
+        self.sliding = None;
+    }
+
+    fn pinches(&self) -> bool {
+        let page = self.app.page();
+        self.lay(&page).gesture(Gesture::Pan(0, 0)).is_some()
+    }
+
+    fn pinch(&mut self, scale: f32, x: i32, y: i32) {
+        self.gesture(Gesture::Pinch(scale, x, y));
+    }
+
+    fn drag_across(&mut self, dx: i32) {
+        self.gesture(Gesture::Pan(dx, 0));
+    }
+
+    fn swiped(&mut self, dx: i32, dy: i32) {
+        if dx.abs() > crate::sized(120) as i32 && dx.abs() > dy.abs() * 2 {
+            self.gesture(Gesture::Swipe(if dx < 0 { 1 } else { -1 }));
+        }
+    }
+
+    fn drag(&mut self, dy: i32) {
+        if self.gesture(Gesture::Pan(0, dy)) {
+            return;
+        }
+        let page = self.app.page();
+        if let Some(message) = self.lay(&page).dragged(dy) {
+            self.send(message, &mut Device);
+            return;
+        }
         let most = self.lay(&page).most();
         let to = i64::from(self.scroll) - i64::from(dy);
         self.scroll = to.clamp(0, i64::from(most)) as u32;
@@ -140,6 +206,9 @@ impl<A: App> crate::App for Host<A> {
     fn copy(&self) -> Option<String> {
         let page = self.app.page();
         let at = self.focused(&page)?;
+        if at == PAGE {
+            return None;
+        }
         if let Some(input) = page.dialog.as_ref().and_then(|d| d.input.as_ref()) {
             return Some(input.0.clone());
         }
@@ -152,7 +221,10 @@ impl<A: App> crate::App for Host<A> {
     fn multiline(&self) -> bool {
         let page = self.app.page();
         let at = self.focused(&page);
-        at.is_some_and(|at| matches!(page.blocks.get(at), Some(Block::Editor { .. })))
+        at.is_some_and(|at| {
+            matches!(page.blocks.get(at), Some(Block::Editor { .. }))
+                || (at == PAGE && page.keys.as_ref().is_some_and(|keys| keys.multiline))
+        })
     }
 
     fn start(&mut self, device: &mut Device) {
@@ -198,5 +270,6 @@ pub fn run(app: impl App) -> ! {
         scroll: 0,
         focus: None,
         showing: Default::default(),
+        sliding: None,
     })
 }

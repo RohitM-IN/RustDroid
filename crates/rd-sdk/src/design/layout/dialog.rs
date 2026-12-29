@@ -10,6 +10,7 @@ pub(in crate::design) struct DialogAt {
     /// The explanation, one line to an area.
     pub(in crate::design) text: Vec<(Rect, String)>,
     pub(in crate::design) input: Option<Rect>,
+    pub(in crate::design) progress: Option<Rect>,
     pub(in crate::design) cancel: Rect,
     pub(in crate::design) choices: Vec<Rect>,
 }
@@ -37,7 +38,8 @@ impl DialogAt {
             px(56)
         };
         let input = dialog.input.as_ref().map_or(0, |_| px(64));
-        let fixed = px(16 + 32 + 12) + input + buttons + px(16);
+        let bar = dialog.progress.map_or(0, |_| px(24));
+        let fixed = px(16 + 32 + 12) + bar + input + buttons + px(16);
         // What does not fit on the screen is left off the end of the explanation.
         let room = bottom.saturating_sub(area_top(units) + fixed + px(24)) / px(22).max(1);
         if text.len() > room as usize {
@@ -60,6 +62,11 @@ impl DialogAt {
                 (at, line)
             })
             .collect();
+        let progress = dialog.progress.map(|_| {
+            let at = row(down + px(8), px(8));
+            down += px(24);
+            at
+        });
         let input = dialog.input.as_ref().map(|_| {
             let at = Rect::new(x + px(16), down + px(8), width - px(32), px(52));
             down += px(64);
@@ -84,6 +91,7 @@ impl DialogAt {
             title,
             text,
             input,
+            progress,
             cancel,
             choices,
         }

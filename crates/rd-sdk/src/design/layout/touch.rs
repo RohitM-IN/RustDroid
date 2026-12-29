@@ -1,16 +1,107 @@
 //! What a touch on a laid out page means.
 
 use super::{DIALOG, Hit, Layout};
-use crate::design::Block;
+use crate::Rect;
+use crate::design::{Block, Gesture, Point};
 
-impl<'a, M: Clone> Layout<'a, M> {
-    /// The block under a point of the screen.
-    fn block_at(&self, x: i32, y: i32) -> Option<usize> {
+impl<M: Clone> Layout<'_, M> {
+    /// The block under a point of the screen, and the point from its top left corner.
+    fn block_at(&self, x: i32, y: i32) -> Option<(usize, i32, i32)> {
         if !self.view.contains(x, y) {
             return None;
         }
         let y = y - self.view.y as i32 + self.scroll as i32;
-        self.blocks.iter().position(|area| area.contains(x, y))
+        let at = self.blocks.iter().position(|area| area.contains(x, y))?;
+        let area = self.blocks[at];
+        Some((at, x - area.x as i32, y - area.y as i32))
+    }
+
+    /// The row or tile of a long list under a point of its block.
+    fn entry(&self, block: &Block<M>, width: u32, x: i32, y: i32) -> Option<usize> {
+        let (x, y) = (x.max(0) as u32, y.max(0) as u32);
+        match block {
+            Block::List(rows) => {
+                let (height, gap) = self.row_of(rows.detailed);
+                let at = (y / (height + gap)) as usize;
+                (y % (height + gap) < height && at < rows.count).then_some(at)
+            }
+            Block::Tiles(tiles) => {
+                let (wide, high, gap) = self.tile_of(tiles.columns, width);
+                let (column, row) = (x / (wide + gap), y / (high + gap));
+                let at = (row * tiles.columns + column) as usize;
+                let on = x % (wide + gap) < wide && y % (high + gap) < high;
+                (on && column < tiles.columns && at < tiles.count).then_some(at)
+            }
+            _ => None,
+        }
+    }
+
+    /// What answers a tap, or a finger resting, at a point of a block.
+    fn answer(&self, at: usize, x: i32, y: i32, resting: bool) -> Option<M> {
+        let area = self.blocks[at];
+        let block = &self.page.blocks[at];
+        let pick = |tap: &Option<M>, hold: &Option<M>| {
+            if resting { hold.clone() } else { tap.clone() }
+        };
+        let tapping = (!resting).then_some(());
+        match block {
+            Block::Item(item) => pick(&item.tap, &item.hold),
+            Block::Button { message, .. } => tapping.map(|()| message.clone()),
+            Block::Figures { hold, .. } => pick(&None, hold),
+            Block::Picture { tap, .. } => pick(tap, &None),
+            Block::Grid(grid) => {
+                let whole = Rect::new(0, 0, area.width, area.height);
+                let count = grid.cells.len();
+                let cell = (0..count)
+                    .find(|&i| self.cell_of(whole, grid.columns, count, i).contains(x, y))?;
+                pick(&grid.cells[cell].tap, &grid.cells[cell].hold)
+            }
+            Block::Segmented { options, .. } => {
+                let wide = (area.width / (options.len() as u32).max(1)).max(1);
+                let option = options.get((x.max(0) as u32 / wide) as usize)?;
+                tapping.map(|()| option.1.clone())
+            }
+            Block::Stepper { less, more, .. } => {
+                // The two buttons are at the end, the value between them.
+                let from_end = area.width as i32 - x;
+                tapping?;
+                if from_end <= self.units.px(56) as i32 {
+                    Some(more.clone())
+                } else if from_end > self.units.px(104) as i32
+                    && from_end <= self.units.px(160) as i32
+                {
+                    Some(less.clone())
+                } else {
+                    None
+                }
+            }
+            Block::Crumbs(parts) => {
+                let wide = (area.width / (parts.len() as u32).max(1)).max(1);
+                let part = (x.max(0) as u32 / wide) as usize;
+                tapping?;
+                // The last is here already.
+                (part + 1 < parts.len()).then(|| parts[part].1.clone())
+            }
+            Block::Drawing(drawing) => {
+                tapping?;
+                let point = Point {
+                    x,
+                    y,
+                    width: area.width,
+                    height: area.height,
+                };
+                drawing.tap.as_ref().map(|tap| tap(point))
+            }
+            Block::List(rows) => {
+                let item = (rows.make)(self.entry(block, area.width, x, y)?);
+                pick(&item.tap, &item.hold)
+            }
+            Block::Tiles(tiles) => {
+                let tile = (tiles.make)(self.entry(block, area.width, x, y)?);
+                pick(&tile.tap, &tile.hold)
+            }
+            _ => None,
+        }
     }
 
     pub fn tapped(&self, x: i32, y: i32) -> Option<Hit<M>> {
@@ -35,15 +126,16 @@ impl<'a, M: Clone> Layout<'a, M> {
         if let Some(at) = self.actions.iter().position(|a| a.contains(x, y)) {
             return message(&self.page.actions[at].message);
         }
+        if let Some(at) = self.bar.iter().position(|a| a.contains(x, y)) {
+            return message(&self.page.bar[at].message);
+        }
         if let Some(at) = self.tabs.iter().position(|a| a.contains(x, y)) {
             return message(&self.page.tabs[at].1);
         }
-        let at = self.block_at(x, y)?;
+        let (at, x, y) = self.block_at(x, y)?;
         match &self.page.blocks[at] {
-            Block::Item(item) => item.tap.as_ref().and_then(message),
-            Block::Button { message: m, .. } => message(m),
             Block::Input { .. } | Block::Editor { .. } => Some(Hit::Focus(at)),
-            _ => None,
+            _ => self.answer(at, x, y, false).map(Hit::Message),
         }
     }
 
@@ -52,7 +144,7 @@ impl<'a, M: Clone> Layout<'a, M> {
         if self.dialog.is_some() {
             return None;
         }
-        let at = self.block_at(x, y)?;
+        let (at, ..) = self.block_at(x, y)?;
         let answers = match &self.page.blocks[at] {
             Block::Item(item) => item.tap.is_some(),
             Block::Button { .. } => true,
@@ -66,9 +158,46 @@ impl<'a, M: Clone> Layout<'a, M> {
         if self.dialog.is_some() {
             return None;
         }
-        match &self.page.blocks[self.block_at(x, y)?] {
-            Block::Item(item) => item.hold.clone(),
-            _ => None,
+        let (at, x, y) = self.block_at(x, y)?;
+        self.answer(at, x, y, true)
+    }
+
+    /// The slider under a finger.
+    pub(crate) fn slider_at(&self, x: i32, y: i32) -> Option<usize> {
+        if self.dialog.is_some() {
+            return None;
         }
+        let (at, ..) = self.block_at(x, y)?;
+        matches!(self.page.blocks[at], Block::Slider { .. }).then_some(at)
+    }
+
+    /// The message of the slider `at` being set by a finger `x` across the screen.
+    pub(crate) fn slide(&self, at: usize, x: i32) -> Option<M> {
+        let Block::Slider { changed, .. } = self.page.blocks.get(at)? else {
+            return None;
+        };
+        Some(changed(crate::ui::along(self.blocks[at], x)))
+    }
+
+    /// The message of a gesture, if the page shows a picture to move about.
+    pub(crate) fn gesture(&self, gesture: Gesture) -> Option<M> {
+        if self.dialog.is_some() {
+            return None;
+        }
+        self.page.blocks.iter().find_map(|block| match block {
+            Block::Viewer(viewer) => Some((viewer.gesture)(gesture)),
+            _ => None,
+        })
+    }
+
+    /// The message of a drag, if what the application drew takes it.
+    pub(crate) fn dragged(&self, dy: i32) -> Option<M> {
+        if self.dialog.is_some() {
+            return None;
+        }
+        self.page.blocks.iter().find_map(|block| match block {
+            Block::Drawing(drawing) => drawing.drag.map(|drag| drag(dy)),
+            _ => None,
+        })
     }
 }

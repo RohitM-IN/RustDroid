@@ -32,6 +32,7 @@
 //! - `paint/`: what it looks like, through the theme's look. `cache` keeps what was drawn.
 //! - `host/`: running an application written this way.
 
+mod block;
 mod cache;
 mod content;
 mod dialog;
@@ -41,18 +42,22 @@ mod layout;
 mod measure;
 mod page;
 mod paint;
+mod parts;
 mod units;
 
-pub use crate::ui::{TextStyle, Tone};
+pub use crate::ui::{Align, TextStyle, Tone};
+pub use block::Height;
 pub use cache::Cache;
+pub use content::Figures;
 pub use dialog::{Dialog, dialog, menu};
 pub use host::{App, run};
 pub use item::{Art, Item, item};
 pub use layout::{DIALOG, Hit, Layout};
 pub use measure::{Measure, Ruler};
 pub use page::Page;
+pub use parts::{Cell, Drawing, Gesture, Image, Paint, Point, Shows, Tile};
 pub use rd_ui::icons::{AppIcon, Glyph};
 pub use units::Units;
 
+pub(crate) use block::Block;
 pub(crate) use item::Accessory;
-pub(crate) use page::Block;

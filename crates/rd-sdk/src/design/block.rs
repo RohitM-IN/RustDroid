@@ -1,0 +1,96 @@
+//! The kinds of part a page is made of.
+
+use super::item::Item;
+use super::parts::{Drawing, Grid, Image, Rows, Tiles, Viewer};
+use super::{TextStyle, Tone};
+use crate::Typed;
+use crate::ui::Align;
+
+/// How tall a part is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Height {
+    /// In units, which are as large in the hand on every screen.
+    Units(u32),
+    /// What the other parts leave.
+    Fill,
+}
+
+/// One line of [`crate::design::Figures`].
+#[derive(Debug, Clone)]
+pub(crate) struct Figure {
+    pub(crate) text: String,
+    pub(crate) style: TextStyle,
+    pub(crate) muted: bool,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) enum Block<M> {
+    Header(String),
+    /// Room between groups.
+    Gap,
+    Space(Height),
+    Item(Item<M>),
+    Button {
+        label: String,
+        message: M,
+        tone: Tone,
+    },
+    /// One line of typed text.
+    Input {
+        value: String,
+        hint: String,
+        typed: fn(Typed) -> M,
+    },
+    /// Lines of typed text, filling the rest of the screen.
+    Editor {
+        value: String,
+        typed: fn(Typed) -> M,
+    },
+    /// A paragraph.
+    Text(String),
+    /// A quiet line, such as how saving went.
+    Note(String),
+    /// Out of 1000.
+    Progress(u32),
+    /// Said where there is nothing to list.
+    Empty {
+        title: String,
+        hint: String,
+    },
+    /// Large lines, as a clock's or a calculator's.
+    Figures {
+        lines: Vec<Figure>,
+        align: Align,
+        card: bool,
+        height: Height,
+        hold: Option<M>,
+    },
+    Grid(Grid<M>),
+    /// What the application draws itself.
+    Drawing(Drawing<M>),
+    Slider {
+        /// Out of 1000.
+        done: u32,
+        changed: fn(u32) -> M,
+    },
+    Segmented {
+        chosen: usize,
+        options: Vec<(String, M)>,
+    },
+    Stepper {
+        title: String,
+        value: String,
+        less: M,
+        more: M,
+    },
+    Picture {
+        picture: Image,
+        height: u32,
+        tap: Option<M>,
+    },
+    Viewer(Viewer<M>),
+    List(Rows<M>),
+    Tiles(Tiles<M>),
+    /// The way to where this is, the last part being here.
+    Crumbs(Vec<(String, M)>),
+}

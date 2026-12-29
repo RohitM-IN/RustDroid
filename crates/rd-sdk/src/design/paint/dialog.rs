@@ -34,6 +34,9 @@ pub(super) fn dialog<M>(
         };
         line(brush, units, *area, words);
     }
+    if let (Some(done), Some(area)) = (dialog.progress, at.progress) {
+        skin.bar(brush, area, done, theme.accent, 0);
+    }
     if let (Some((value, hint, _)), Some(area)) = (&dialog.input, at.input) {
         skin.field(brush, area, value, hint, typing);
     }

@@ -15,6 +15,8 @@ pub struct Dialog<M> {
     pub(crate) title: String,
     pub(crate) text: String,
     pub(crate) input: Option<Entry<M>>,
+    /// Out of 1000, of work under way.
+    pub(crate) progress: Option<u32>,
     pub(crate) cancel: (String, M),
     pub(crate) choices: Vec<(String, M, Tone)>,
 }
@@ -37,6 +39,7 @@ pub fn menu<M>(title: impl Into<String>, cancel: (&str, M)) -> Dialog<M> {
         title: title.into(),
         text: String::new(),
         input: None,
+        progress: None,
         cancel: (cancel.0.into(), cancel.1),
         choices: Vec::new(),
     }
@@ -51,6 +54,12 @@ impl<M> Dialog<M> {
 
     pub fn choice(mut self, label: impl Into<String>, message: M, tone: Tone) -> Self {
         self.choices.push((label.into(), message, tone));
+        self
+    }
+
+    /// How far a long job has got.
+    pub fn progress(mut self, done: u32) -> Self {
+        self.progress = Some(done);
         self
     }
 

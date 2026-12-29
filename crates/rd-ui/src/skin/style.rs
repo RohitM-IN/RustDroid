@@ -76,7 +76,7 @@ impl Design {
 }
 
 /// How much a control is meant to stand out.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Tone {
     Usual,
     /// Beside the main choice, as "Cancel" is.

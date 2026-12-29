@@ -1,64 +1,125 @@
 //! Blocks already drawn, so that scrolling only copies them.
 
-use super::{Accessory, Art, Block, Layout};
+use super::parts::{Face, Shows};
+use super::{Accessory, Art, Block, Item, Layout, Tile};
 use crate::{Canvas, Theme};
 use std::collections::HashMap;
 
 /// Screens' worth of pixels kept drawn.
 const SCREENS: u64 = 4;
 
-/// Everything about a block that its picture is drawn from.
+/// Everything about a part that its picture is drawn from.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub(super) struct Seen {
-    pub(super) kind: u8,
-    pub(super) words: [String; 2],
-    /// An accessory, a tone or how far done.
-    pub(super) state: u32,
-    pub(super) art: Option<Art>,
-    pub(super) progress: Option<u32>,
-    pub(super) pressed: bool,
+    kind: u8,
+    words: Vec<String>,
+    /// An accessory, a tone, how far done or a drawing's key.
+    state: u64,
+    art: Option<Art>,
+    faces: Vec<Face>,
+    shows: Option<Shows>,
+    pressed: bool,
+    focused: bool,
     pub(super) size: (u32, u32),
-    pub(super) focused: bool,
 }
 
 impl Seen {
-    pub(super) fn of<M>(block: &Block<M>, size: (u32, u32), focused: bool, pressed: bool) -> Self {
-        let (art, progress) = match block {
-            Block::Item(item) => (item.art, item.progress),
-            _ => (None, None),
-        };
-        let none = String::new;
-        let (kind, words, state) = match block {
-            Block::Header(text) => (0, [text.clone(), none()], 0),
-            Block::Note(text) => (1, [text.clone(), none()], 0),
-            Block::Item(item) => {
-                let words = [item.title.clone(), item.detail.clone()];
-                let accessory = match item.accessory {
-                    Accessory::None => 0,
-                    Accessory::Switch(on) => 1 + u32::from(on),
-                    Accessory::Check(on) => 3 + u32::from(on),
-                    Accessory::Radio(on) => 5 + u32::from(on),
-                };
-                (2, words, accessory)
-            }
-            Block::Button { label, tone, .. } => (3, [label.clone(), none()], *tone as u32),
-            Block::Input { value, hint, .. } => (4, [value.clone(), hint.clone()], 0),
-            Block::Editor { value, .. } => (5, [value.clone(), none()], 0),
-            Block::Progress(done) => (6, [none(), none()], *done),
-            Block::Empty { title, hint } => (7, [title.clone(), hint.clone()], 0),
-            Block::Gap => (8, [none(), none()], 0),
-            Block::Text(text) => (9, [text.clone(), none()], 0),
-        };
+    fn new(kind: u8, size: (u32, u32)) -> Self {
         Self {
             kind,
-            words,
-            state,
+            words: Vec::new(),
+            state: 0,
+            art: None,
+            faces: Vec::new(),
+            shows: None,
+            pressed: false,
+            focused: false,
             size,
-            focused,
-            art,
-            progress,
-            pressed,
         }
+    }
+
+    pub(super) fn item<M>(item: &Item<M>, size: (u32, u32), pressed: bool) -> Self {
+        let accessory = match item.accessory {
+            Accessory::None => 0,
+            Accessory::Switch(on) => 1 + u64::from(on),
+            Accessory::Check(on) => 3 + u64::from(on),
+            Accessory::Radio(on) => 5 + u64::from(on),
+        };
+        let selected = item.selected.map_or(0, |on| 1 + u64::from(on));
+        let progress = item.progress.map_or(0, |done| 1 + u64::from(done));
+        Self {
+            words: vec![item.title.clone(), item.detail.clone()],
+            state: accessory + 16 * selected + 64 * progress,
+            art: item.art.clone(),
+            pressed,
+            ..Self::new(0, size)
+        }
+    }
+
+    pub(super) fn tile<M>(tile: &Tile<M>, size: (u32, u32)) -> Self {
+        Self {
+            words: vec![tile.title.clone(), tile.detail.clone()],
+            state: tile.selected.map_or(0, |on| 1 + u64::from(on)),
+            shows: Some(tile.shows.clone()),
+            ..Self::new(1, size)
+        }
+    }
+
+    /// `None` for what is drawn every time.
+    pub(super) fn of<M>(
+        block: &Block<M>,
+        size: (u32, u32),
+        focused: bool,
+        pressed: bool,
+    ) -> Option<Self> {
+        let words = |kind, words: Vec<&String>, state| Self {
+            words: words.into_iter().cloned().collect(),
+            state,
+            focused,
+            pressed,
+            ..Self::new(kind, size)
+        };
+        Some(match block {
+            Block::Item(item) => Self::item(item, size, pressed),
+            Block::Header(text) => words(2, vec![text], 0),
+            Block::Note(text) => words(3, vec![text], 0),
+            Block::Text(text) => words(4, vec![text], 0),
+            Block::Button { label, tone, .. } => words(5, vec![label], *tone as u64),
+            Block::Input { value, hint, .. } => words(6, vec![value, hint], 0),
+            Block::Editor { value, .. } => words(7, vec![value], 0),
+            Block::Progress(done) => words(8, Vec::new(), u64::from(*done)),
+            Block::Empty { title, hint } => words(9, vec![title, hint], 0),
+            Block::Gap | Block::Space(_) => words(10, Vec::new(), 0),
+            Block::Figures {
+                lines, align, card, ..
+            } => {
+                let style = lines.iter().fold(0, |all, line| {
+                    all * 32 + line.style as u64 * 2 + u64::from(line.muted)
+                });
+                let state = style * 8 + *align as u64 * 2 + u64::from(*card);
+                words(11, lines.iter().map(|l| &l.text).collect(), state)
+            }
+            Block::Grid(grid) => {
+                let labels = grid.cells.iter().map(|c| &c.label).collect();
+                Self {
+                    faces: grid.cells.iter().map(|c| c.face.clone()).collect(),
+                    ..words(12, labels, u64::from(grid.columns))
+                }
+            }
+            Block::Slider { done, .. } => words(13, Vec::new(), u64::from(*done)),
+            Block::Segmented { chosen, options } => {
+                words(14, options.iter().map(|o| &o.0).collect(), *chosen as u64)
+            }
+            Block::Stepper { title, value, .. } => words(15, vec![title, value], 0),
+            Block::Crumbs(parts) => words(16, parts.iter().map(|p| &p.0).collect(), 0),
+            Block::Picture { picture, .. } => Self {
+                shows: Some(Shows::Image(picture.clone())),
+                ..words(17, Vec::new(), 0)
+            },
+            Block::Drawing(drawing) => words(18, Vec::new(), drawing.key?),
+            // Moved every frame, or made of parts that are kept one by one.
+            Block::Viewer(_) | Block::List(_) | Block::Tiles(_) => return None,
+        })
     }
 }
 

@@ -1,0 +1,137 @@
+//! The part of a page that scrolls. Each part is drawn by itself, once, and copied in, cut off
+//! where the scrolling ends. Of a long list only what shows is made at all.
+
+use super::block::{State, block};
+use super::item::{art, item};
+use super::tile::tile;
+use crate::design::cache::Seen;
+use crate::design::{Art, Block, Cache, Layout, Paint};
+use crate::{Canvas, Rect, Screen};
+use rd_ui::skin::Brush;
+
+impl<M: Clone> Layout<'_, M> {
+    pub(super) fn scrolling(
+        &self,
+        screen: &mut Screen,
+        focus: Option<usize>,
+        pressed: Option<usize>,
+        cache: &mut Cache,
+    ) {
+        let theme = screen.theme;
+        let fonts = screen.fonts;
+        let units = self.units;
+        let view = self.view;
+        let below = view.y + view.height;
+        // A picture of `area`'s size, drawn by `draw`, on the page's background.
+        let own = |area: Rect, draw: &mut dyn FnMut(&mut Brush, Rect)| {
+            let mut own = Canvas::new(area.width, area.height);
+            let whole = Rect::new(0, 0, area.width, area.height);
+            own.fill(whole, theme.bottom);
+            let mut brush = Brush {
+                canvas: &mut own,
+                fonts,
+                theme,
+            };
+            draw(&mut brush, whole);
+            own
+        };
+        let cell_of = |area, columns, count, at| self.cell_of(area, columns, count, at);
+        for (at, (area, part)) in self.blocks.iter().zip(&self.page.blocks).enumerate() {
+            let y = view.y as i32 + area.y as i32 - self.scroll as i32;
+            if y + area.height as i32 <= view.y as i32 || y >= below as i32 || area.height == 0 {
+                continue;
+            }
+            // How much of the block has scrolled away above.
+            let gone = (view.y as i32 - y).max(0) as u32;
+            match part {
+                Block::List(rows) => {
+                    let (height, gap) = self.row_of(rows.detailed);
+                    for row in (gone / (height + gap)) as usize..rows.count {
+                        let y = y + (row as u32 * (height + gap)) as i32;
+                        if y >= below as i32 {
+                            break;
+                        }
+                        let made = (rows.make)(row);
+                        let seen = Seen::item(&made, (area.width, height), false);
+                        let picture = cache.picture(seen, || {
+                            let detail: Vec<String> = Some(made.detail.clone())
+                                .filter(|d| !d.is_empty())
+                                .into_iter()
+                                .collect();
+                            let whole = Rect::new(0, 0, area.width, height);
+                            own(whole, &mut |brush, whole| {
+                                let skin = theme.look.skin();
+                                item(brush, skin, units, whole, &made, &detail, false);
+                            })
+                        });
+                        screen.canvas.blit(picture, area.x, y, view.y, below);
+                    }
+                }
+                Block::Tiles(tiles) => {
+                    let (wide, high, gap) = self.tile_of(tiles.columns, area.width);
+                    let first = (gone / (high + gap) * tiles.columns) as usize;
+                    for index in first..tiles.count {
+                        let row = index as u32 / tiles.columns;
+                        let y = y + (row * (high + gap)) as i32;
+                        if y >= below as i32 {
+                            break;
+                        }
+                        let made = (tiles.make)(index);
+                        let x = area.x + (index as u32 % tiles.columns) * (wide + gap);
+                        let picture = cache.picture(Seen::tile(&made, (wide, high)), || {
+                            own(Rect::new(0, 0, wide, high), &mut |brush, whole| {
+                                tile(brush, units, whole, &made);
+                            })
+                        });
+                        screen.canvas.blit(picture, x, y, view.y, below);
+                    }
+                }
+                Block::Viewer(viewer) => {
+                    let shown = own(*area, &mut |brush, whole| match &viewer.picture {
+                        Some(picture) => {
+                            picture
+                                .0
+                                .draw_zoomed(brush.canvas, whole, viewer.zoom, viewer.moved);
+                        }
+                        None => {
+                            let middle = (whole.width / 2, whole.height / 2);
+                            art(brush, units, middle, &Art::Folder(theme.muted), "");
+                        }
+                    });
+                    screen.canvas.blit(&shown, area.x, y, view.y, below);
+                }
+                _ => {
+                    let focused = focus == Some(at);
+                    let pressed = pressed == Some(at);
+                    let said = &self.words[at];
+                    let draw = || {
+                        own(*area, &mut |brush, whole| match part {
+                            Block::Drawing(drawing) => (drawing.draw)(Paint {
+                                canvas: &mut *brush.canvas,
+                                fonts,
+                                theme,
+                                area: whole,
+                                units,
+                            }),
+                            _ => {
+                                let state = State {
+                                    said,
+                                    focused,
+                                    pressed,
+                                };
+                                block(brush, units, whole, part, state, &cell_of);
+                            }
+                        })
+                    };
+                    match Seen::of(part, (area.width, area.height), focused, pressed) {
+                        Some(seen) => {
+                            let picture = cache.picture(seen, draw);
+                            screen.canvas.blit(picture, area.x, y, view.y, below);
+                        }
+                        None => screen.canvas.blit(&draw(), area.x, y, view.y, below),
+                    }
+                }
+            }
+        }
+    }
+}

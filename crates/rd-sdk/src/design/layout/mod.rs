@@ -2,7 +2,6 @@
 //! the screen, so that drawing and touch cannot disagree.
 
 use crate::Rect;
-use crate::design::Block;
 use crate::design::Measure;
 use crate::design::Page;
 use crate::design::TextStyle;
@@ -10,13 +9,14 @@ use crate::design::Units;
 use crate::wrap;
 
 mod dialog;
+mod sizes;
 
 pub(super) use dialog::DialogAt;
 
 /// The place of a dialog's input among what can be typed into.
 pub const DIALOG: usize = usize::MAX;
-/// The most lines a row's detail takes.
-const DETAIL_LINES: usize = 3;
+/// The place of the page itself, where it takes the keys.
+pub(super) const PAGE: usize = usize::MAX - 1;
 
 /// `text` broken into lines of `width` pixels.
 fn lines(measure: &dyn Measure, text: &str, style: TextStyle, width: u32) -> Vec<String> {
@@ -37,6 +37,8 @@ pub struct Layout<'a, M> {
     pub(super) units: Units,
     pub(super) back: Option<Rect>,
     pub(super) actions: Vec<Rect>,
+    /// The buttons of the bottom bar.
+    pub(super) bar: Vec<Rect>,
     pub(super) tabs: Vec<Rect>,
     /// Each block, from the top of what scrolls.
     pub(super) blocks: Vec<Rect>,
@@ -77,84 +79,78 @@ impl<'a, M: Clone> Layout<'a, M> {
             .back
             .is_some()
             .then(|| Rect::new(left + px(8), top, px(80), px(40)));
-        let count = page.actions.len() as u32;
-        let end = (left + width).saturating_sub(px(8));
-        let actions = (0..count)
-            .map(|at| {
-                let x = end.saturating_sub((count - at) * px(76) - px(4));
-                Rect::new(x, top, px(72), px(40))
+        // Each as wide as its label asks, against the right edge.
+        let mut end = (left + width).saturating_sub(px(8));
+        let mut actions: Vec<Rect> = page
+            .actions
+            .iter()
+            .rev()
+            .map(|action| {
+                let label = measure.width(&action.label, TextStyle::Action, true);
+                let wide = (label + px(24)).max(px(72));
+                end = end.saturating_sub(wide);
+                let at = Rect::new(end, top, wide, px(40));
+                end = end.saturating_sub(px(4));
+                at
             })
             .collect();
-        let bar = area.y + px(80);
+        actions.reverse();
+        let under = area.y + px(80);
         let tab_width = width.saturating_sub(px(24)) / (page.tabs.len() as u32).max(1);
         let tabs: Vec<Rect> = (0..page.tabs.len() as u32)
-            .map(|at| Rect::new(left + px(12) + at * tab_width, bar, tab_width, px(40)))
+            .map(|at| Rect::new(left + px(12) + at * tab_width, under, tab_width, px(40)))
             .collect();
-        let under = if tabs.is_empty() { bar } else { bar + px(48) };
-        let bottom = (area.y + area.height).saturating_sub(keyboard);
-        let view = Rect::new(area.x, under, area.width, bottom.saturating_sub(under));
-
+        let under = if tabs.is_empty() {
+            under
+        } else {
+            under + px(48)
+        };
         let (x, inner) = (left + px(12), width.saturating_sub(px(24)));
-        let mut y = 0;
-        let mut words = Vec::with_capacity(page.blocks.len());
-        let blocks: Vec<Rect> = page
-            .blocks
-            .iter()
-            .map(|block| {
-                let rest = view.height.saturating_sub(y + px(12));
-                let mut said = Vec::new();
-                let (height, gap) = match block {
-                    Block::Header(_) => (px(28), px(4)),
-                    Block::Note(text) => {
-                        said = lines(measure, text, TextStyle::Caption, inner);
-                        (said.len() as u32 * px(20) + px(8), px(4))
-                    }
-                    Block::Text(text) => {
-                        let room = inner.saturating_sub(px(8));
-                        said = lines(measure, text, TextStyle::Body, room);
-                        (said.len() as u32 * px(24) + px(8), px(4))
-                    }
-                    Block::Item(item) => {
-                        if !item.detail.is_empty() {
-                            let room = item.words_width(units, inner);
-                            said = lines(measure, &item.detail, TextStyle::Caption, room);
-                            if said.len() > DETAIL_LINES {
-                                said.truncate(DETAIL_LINES);
-                                said[DETAIL_LINES - 1].push('…');
-                            }
-                        }
-                        let more = said.len().saturating_sub(1) as u32 * px(20);
-                        let bar = if item.progress.is_some() { px(16) } else { 0 };
-                        (px(56) + more + bar, px(2))
-                    }
-                    Block::Gap => (px(10), 0),
-                    Block::Button { .. } => (px(48), px(8)),
-                    Block::Input { .. } => (px(56), px(8)),
-                    Block::Editor { .. } => (rest.max(px(120)), 0),
-                    Block::Progress(_) => (px(8), px(16)),
-                    Block::Empty { hint, .. } => {
-                        said = lines(measure, hint, TextStyle::Caption, inner);
-                        (rest.max(px(120)), 0)
-                    }
-                };
-                words.push(said);
-                let area = Rect::new(x, y, inner, height);
-                y += height + gap;
-                area
+        let mut bottom = (area.y + area.height).saturating_sub(keyboard);
+        let above_keys = bottom;
+        let count = page.bar.len() as u32;
+        let bar: Vec<Rect> = (0..count)
+            .map(|at| {
+                let wide = inner / count;
+                Rect::new(x + at * wide, bottom.saturating_sub(px(60)), wide, px(52))
             })
             .collect();
+        if count > 0 {
+            bottom = bottom.saturating_sub(px(68));
+        }
+        let view = Rect::new(area.x, under, area.width, bottom.saturating_sub(under));
+
+        // What fills the page shares what the rest leaves of it.
+        let sizes: Vec<_> = page
+            .blocks
+            .iter()
+            .map(|block| sizes::of(block, units, measure, inner))
+            .collect();
+        let taken: u32 = sizes.iter().map(|s| s.height + s.gap).sum();
+        let fills = sizes.iter().filter(|s| s.fills).count() as u32;
+        let share = view.height.saturating_sub(taken + px(12)) / fills.max(1);
+        let mut y = 0;
+        let mut blocks = Vec::with_capacity(sizes.len());
+        let mut words = Vec::with_capacity(sizes.len());
+        for size in sizes {
+            let height = size.height + if size.fills { share } else { 0 };
+            blocks.push(Rect::new(x, y, inner, height));
+            words.push(size.words);
+            y += height + size.gap;
+        }
         let most = (y + px(12)).saturating_sub(view.height);
 
         let dialog = page
             .dialog
             .as_ref()
-            .map(|dialog| DialogAt::new(dialog, units, measure, (x, inner), bottom));
+            .map(|dialog| DialogAt::new(dialog, units, measure, (x, inner), above_keys));
 
         Self {
             page,
             units,
             back,
             actions,
+            bar,
             tabs,
             blocks,
             words,
@@ -167,6 +163,31 @@ impl<'a, M: Clone> Layout<'a, M> {
 
     pub fn most(&self) -> u32 {
         self.most
+    }
+
+    /// The height of one of a list's rows, and of the room after it.
+    pub(super) fn row_of(&self, detailed: bool) -> (u32, u32) {
+        sizes::row(self.units, detailed)
+    }
+
+    /// The size of one tile, `columns` across, and the room between them.
+    pub(super) fn tile_of(&self, columns: u32, width: u32) -> (u32, u32, u32) {
+        sizes::tile(self.units, columns, width)
+    }
+
+    /// Where the cell `at` of a grid laid in `area` is.
+    pub(super) fn cell_of(&self, area: Rect, columns: u32, count: usize, at: usize) -> Rect {
+        let gap = self.units.px(6);
+        let rows = (count as u32).div_ceil(columns).max(1);
+        let width = area.width.saturating_sub(gap * (columns - 1)) / columns;
+        let height = area.height.saturating_sub(gap * (rows - 1)) / rows;
+        let (row, column) = (at as u32 / columns, at as u32 % columns);
+        Rect::new(
+            area.x + column * (width + gap),
+            area.y + row * (height + gap),
+            width,
+            height,
+        )
     }
 }
 

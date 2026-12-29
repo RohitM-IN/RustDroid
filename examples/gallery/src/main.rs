@@ -1,6 +1,9 @@
 //! The design system, shown. Nothing here has a coordinate or a size.
 
-use rd_sdk::design::{App, Page, Tone, dialog, item, run};
+use rd_sdk::design::{
+    App, Art, Cell, Drawing, Figures, Height, Page, Paint, Shows, TextStyle, Tile, Tone, dialog,
+    item, menu, run,
+};
 use rd_sdk::{Device, Typed};
 
 #[derive(Clone, Copy, PartialEq, Default)]
@@ -9,6 +12,8 @@ enum Tab {
     Controls,
     Lists,
     Writing,
+    Parts,
+    Long,
 }
 
 #[derive(Clone, PartialEq, Default)]
@@ -18,6 +23,10 @@ struct Gallery {
     checked: bool,
     asking: bool,
     presses: u32,
+    choosing: bool,
+    volume: u32,
+    size: u32,
+    way: usize,
     name: String,
     text: String,
 }
@@ -31,6 +40,10 @@ enum Msg {
     Ask,
     Cancel,
     Reset,
+    Choose,
+    Volume(u32),
+    Size(u32),
+    Way(usize),
     Name(Typed),
     Text(Typed),
 }
@@ -91,6 +104,60 @@ impl Gallery {
     }
 }
 
+impl Gallery {
+    /// The larger parts.
+    fn parts(&self, page: Page<Msg>) -> Page<Msg> {
+        let keys = (1..=6).map(|n| Cell::key(n.to_string(), Msg::Press, n % 3 == 0));
+        let figures = Figures::default()
+            .line(self.presses.to_string(), TextStyle::Figure)
+            .muted("presses", TextStyle::Caption)
+            .card();
+        page.figures(figures)
+            .grid(3, Height::Units(100), keys.collect())
+            .segmented(
+                self.way,
+                [
+                    ("Day", Msg::Way(0)),
+                    ("Week", Msg::Way(1)),
+                    ("Month", Msg::Way(2)),
+                ],
+            )
+            .slider(self.volume, Msg::Volume)
+            .stepper(
+                "Size",
+                self.size.to_string(),
+                Msg::Size(self.size.saturating_sub(1)),
+                Msg::Size(self.size + 1),
+            )
+            .drawing(
+                Drawing::new(Height::Units(48), |paint: Paint| {
+                    let accent = paint.theme.accent;
+                    paint
+                        .canvas
+                        .round(paint.area, paint.units.px(24) as f32, accent, 90);
+                })
+                .key(0)
+                .tap(|_| Msg::Press),
+            )
+            .button("A list of choices", Msg::Choose, Tone::Quiet)
+            .toast(if self.presses > 0 { "A toast" } else { "" })
+    }
+
+    /// Thousands of rows, of which only those on screen are made.
+    fn long(page: Page<Msg>) -> Page<Msg> {
+        page.tiles(6, 3, |n| {
+            let shows = Shows::Art(Art::Folder(0x6D_5BD0));
+            Tile::new(format!("Folder {n}"), shows).tap(Msg::Press)
+        })
+        .list(5000, true, |n| {
+            item(format!("Row {n}"))
+                .detail("Made as it comes into view")
+                .art(Art::Tag("TXT".into(), 0x17_9C8B))
+                .tap(Msg::Press)
+        })
+    }
+}
+
 impl App for Gallery {
     type Msg = Msg;
 
@@ -99,13 +166,24 @@ impl App for Gallery {
             ("Controls", Msg::Show(Tab::Controls)),
             ("Lists", Msg::Show(Tab::Lists)),
             ("Writing", Msg::Show(Tab::Writing)),
+            ("Parts", Msg::Show(Tab::Parts)),
+            ("Long", Msg::Show(Tab::Long)),
         ];
         let page = Page::new("Gallery").tabs(self.tab as usize, tabs);
         let page = match self.tab {
             Tab::Controls => self.controls(page),
             Tab::Lists => self.lists(page),
             Tab::Writing => self.writing(page),
+            Tab::Parts => self.parts(page),
+            Tab::Long => Self::long(page),
         };
+        if self.choosing {
+            return page.dialog(Some(
+                menu("Choose one", ("Cancel", Msg::Cancel))
+                    .choice("This", Msg::Cancel, Tone::Usual)
+                    .choice("That", Msg::Cancel, Tone::Usual),
+            ));
+        }
         // A question is for what cannot be undone.
         page.dialog(self.asking.then(|| {
             dialog(
@@ -124,7 +202,11 @@ impl App for Gallery {
             Msg::Check => self.checked = !self.checked,
             Msg::Press => self.presses += 1,
             Msg::Ask => self.asking = true,
-            Msg::Cancel => self.asking = false,
+            Msg::Cancel => (self.asking, self.choosing) = (false, false),
+            Msg::Choose => self.choosing = true,
+            Msg::Volume(volume) => self.volume = volume,
+            Msg::Size(size) => self.size = size,
+            Msg::Way(way) => self.way = way,
             Msg::Reset => *self = Self::default(),
             Msg::Name(Typed::Enter) => {}
             Msg::Name(typed) => write(&mut self.name, typed),

@@ -1,6 +1,6 @@
 //! One row of a list.
 
-use super::{AppIcon, Glyph};
+use super::{AppIcon, Glyph, Image};
 
 /// What sits at the right end of an item.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -12,12 +12,17 @@ pub(crate) enum Accessory {
 }
 
 /// The picture at the left end of an item.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Art {
     /// A symbol in a circle of a colour, `0xRRGGBB`.
     Symbol(Glyph, u32),
     /// An application's, as the launcher shows it.
     App(AppIcon),
+    /// A square of a colour with a few letters, as a file's kind.
+    Tag(String, u32),
+    /// A folder of a colour.
+    Folder(u32),
+    Image(Image),
 }
 
 /// One row of a list.
@@ -28,6 +33,7 @@ pub struct Item<M> {
     pub(crate) accessory: Accessory,
     pub(crate) art: Option<Art>,
     pub(crate) progress: Option<u32>,
+    pub(crate) selected: Option<bool>,
     pub(crate) tap: Option<M>,
     pub(crate) hold: Option<M>,
 }
@@ -39,6 +45,7 @@ pub fn item<M>(title: impl Into<String>) -> Item<M> {
         accessory: Accessory::None,
         art: None,
         progress: None,
+        selected: None,
         tap: None,
         hold: None,
     }
@@ -83,6 +90,12 @@ impl<M> Item<M> {
         self
     }
 
+    /// Marks it as chosen or not, among others that may be.
+    pub fn selected(mut self, on: bool) -> Self {
+        self.selected = Some(on);
+        self
+    }
+
     /// How much of something is used, out of 1000, under the words.
     pub fn progress(mut self, done: u32) -> Self {
         self.progress = Some(done);
@@ -96,7 +109,7 @@ impl<M> Item<M> {
     pub(crate) fn words_width(&self, units: super::Units, width: u32) -> u32 {
         let start = units.px(if self.art.is_some() { 56 } else { 16 });
         let end = units.px(match self.accessory {
-            Accessory::None => 16,
+            Accessory::None if self.selected.is_none() => 16,
             _ => 76,
         });
         width.saturating_sub(start + end)

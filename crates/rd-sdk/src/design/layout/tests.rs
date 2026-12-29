@@ -1,5 +1,5 @@
 use super::*;
-use crate::design::{Measure, TextStyle, dialog, item, menu};
+use crate::design::{Height, Measure, TextStyle, dialog, item, menu};
 use crate::ui::Tone;
 
 const PHONE: Rect = Rect::new(0, 0, 720, 1368);
@@ -80,4 +80,31 @@ fn text_wraps_and_what_holds_it_grows() {
     assert!(at.text.len() > 1);
     assert!(at.choices[1].y > at.choices[0].y && at.cancel.y > at.choices[1].y);
     assert!(at.panel.y + at.panel.height <= PHONE.height);
+}
+
+#[test]
+fn a_long_list_makes_only_the_rows_asked_about() {
+    use std::cell::Cell;
+    use std::rc::Rc;
+    let made = Rc::new(Cell::new(0));
+    let count = Rc::clone(&made);
+    let page: Page<usize> = Page::new("Long").list(100_000, false, move |n| {
+        count.set(count.get() + 1);
+        item(n.to_string()).tap(n)
+    });
+    let layout = Layout::new(&page, &Fixed, PHONE, 1_160_000, 0);
+    assert_eq!(layout.tapped(360, 170), Some(Hit::Message(10_000)));
+    assert_eq!(made.get(), 1);
+}
+
+#[test]
+fn what_fills_takes_the_room_left() {
+    let page: Page<u32> = Page::new("Fill")
+        .space(Height::Units(100))
+        .space(Height::Fill)
+        .button("Under", 1, Tone::Usual);
+    let layout = Layout::new(&page, &Fixed, PHONE, 0, 0);
+    assert_eq!(layout.most(), 0);
+    let button = layout.blocks[2];
+    assert!(layout.view.y + button.y + button.height + 24 >= PHONE.height);
 }
