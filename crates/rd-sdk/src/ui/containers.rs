@@ -2,6 +2,7 @@
 
 use super::view::Kind;
 use super::view::View;
+use rd_interfaces::device::sized;
 
 /// Room left empty.
 pub fn space<M>() -> View<M> {
@@ -45,5 +46,5 @@ pub fn tiles<M>(items: Vec<View<M>>, columns: u32, height: u32, gap: u32, scroll
 
 /// The furthest a list of `count` items scrolls in `room` pixels.
 pub fn most_scroll(count: usize, height: u32, gap: u32, room: u32) -> u32 {
-    (count as u32 * (height + gap)).saturating_sub(room)
+    (count as u32 * (sized(height) + sized(gap))).saturating_sub(room)
 }

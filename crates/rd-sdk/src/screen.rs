@@ -2,6 +2,7 @@
 
 use crate::ui::{TextStyle, Tone};
 use crate::{Canvas, Fonts, Rect, Theme};
+use rd_interfaces::device::{sized, sizedf};
 use rd_ui::skin::{Brush, Skin};
 
 /// What an application draws on. Call methods of `canvas` for anything not offered here.
@@ -26,9 +27,15 @@ impl Screen<'_> {
     }
 
     pub fn title(&mut self, text: &str) {
-        let size = self.skin().design().size(TextStyle::Title);
-        self.canvas
-            .text(&self.fonts.semibold, text, 40, 66, size, self.theme.text);
+        let size = sizedf(self.skin().design().size(TextStyle::Title));
+        self.canvas.text(
+            &self.fonts.semibold,
+            text,
+            sized(40),
+            sized(66),
+            size,
+            self.theme.text,
+        );
     }
 
     pub fn card(&mut self, area: Rect) {

@@ -2,6 +2,7 @@
 
 use super::{Align, Backing, Kind, Tone, View};
 use crate::{Font, Rect, Screen, wrap};
+use rd_interfaces::device::{sized, sizedf};
 
 /// The smallest a label is made to fit.
 const SMALLEST: f32 = 20.0;
@@ -9,8 +10,8 @@ const LINE: u32 = 48;
 
 /// The size at which `text` fits in `width`, and the text, cut short if no size does.
 fn fit(font: &Font, text: &str, mut size: f32, width: u32, shrink: bool) -> (f32, String) {
-    while shrink && font.width(text, size) > width && size > SMALLEST {
-        size -= 2.0;
+    while shrink && font.width(text, size) > width && size > sizedf(SMALLEST) {
+        size -= sizedf(2.0);
     }
     if font.width(text, size) <= width {
         return (size, text.into());
@@ -54,7 +55,13 @@ impl Screen<'_> {
                 } else {
                     &fonts.regular
                 };
-                let (size, text) = fit(font, text, skin.design().size(*style), area.width, *shrink);
+                let (size, text) = fit(
+                    font,
+                    text,
+                    sizedf(skin.design().size(*style)),
+                    area.width,
+                    *shrink,
+                );
                 let spare = area.width.saturating_sub(font.width(&text, size));
                 let x = area.x
                     + match align {
@@ -75,24 +82,27 @@ impl Screen<'_> {
                 skin.field(&mut self.brush(), area, text, hint, *typing);
             }
             Kind::Bar { done, knob } => {
-                skin.bar(&mut self.brush(), area, *done, theme.accent, *knob);
+                skin.bar(&mut self.brush(), area, *done, theme.accent, sized(*knob));
             }
             Kind::Picture(picture) => picture.draw(self.canvas, area),
             Kind::Editor(text) => {
                 self.card(area);
-                let size = skin.design().body;
+                let size = sizedf(skin.design().body);
                 let font = &fonts.regular;
-                let width = area.width.saturating_sub(64);
+                let width = area.width.saturating_sub(sized(64));
                 let lines = wrap(text, width, |line| font.width(line, size));
                 // The end, where the typing is.
-                let room = (area.height.saturating_sub(48) / LINE) as usize;
+                let room = (area.height.saturating_sub(sized(48)) / sized(LINE)) as usize;
                 let shown = &lines[lines.len().saturating_sub(room)..];
-                let x = area.x + 32;
-                for (y, line) in (area.y + 24..).step_by(LINE as usize).zip(shown) {
+                let x = area.x + sized(32);
+                for (y, line) in (area.y + sized(24)..)
+                    .step_by(sized(LINE) as usize)
+                    .zip(shown)
+                {
                     self.canvas.text(font, line, x, y, size, theme.text);
                 }
                 let last = shown.last().map_or("", String::as_str);
-                let y = area.y + 24 + (shown.len() as u32).saturating_sub(1) * LINE;
+                let y = area.y + sized(24) + (shown.len() as u32).saturating_sub(1) * sized(LINE);
                 let after = x + font.width(last, size) + 2;
                 skin.cursor(&mut self.brush(), after, y);
             }

@@ -100,7 +100,7 @@ pub fn dialog(dialog: &Dialog, typing: bool) -> View<Chosen> {
                 field(name.as_str(), "Name", typing).height(80),
                 space(),
             ]),
-            rd_sdk::area().height.saturating_sub(keyboard_top()) + 24,
+            rd_sdk::unsized_length(rd_sdk::area().height.saturating_sub(keyboard_top())) + 24,
         ),
         _ => (
             column(vec![

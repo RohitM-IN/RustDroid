@@ -3,8 +3,10 @@
 
 use super::{Kind, Length, View};
 use crate::Rect;
+use rd_interfaces::device::sized;
 
 fn inset(area: Rect, (sides, ends): (u32, u32)) -> Rect {
+    let (sides, ends) = (sized(sides), sized(ends));
     Rect::new(
         area.x + sides,
         area.y + ends,
@@ -15,11 +17,11 @@ fn inset(area: Rect, (sides, ends): (u32, u32)) -> Rect {
 
 /// Cuts `room` pixels among the parts: fixed ones first, the rest shared equally.
 fn lengths<M>(parts: &[View<M>], gap: u32, room: u32) -> Vec<u32> {
-    let gaps = gap * (parts.len() as u32).saturating_sub(1);
+    let gaps = sized(gap) * (parts.len() as u32).saturating_sub(1);
     let (mut fixed, mut filling) = (0, 0);
     for part in parts {
         match part.length {
-            Length::Fixed(pixels) => fixed += pixels,
+            Length::Fixed(pixels) => fixed += sized(pixels),
             Length::Fill => filling += 1,
         }
     }
@@ -27,7 +29,7 @@ fn lengths<M>(parts: &[View<M>], gap: u32, room: u32) -> Vec<u32> {
     parts
         .iter()
         .map(|part| match part.length {
-            Length::Fixed(pixels) => pixels,
+            Length::Fixed(pixels) => sized(pixels),
             Length::Fill => share,
         })
         .collect()
@@ -49,14 +51,14 @@ impl<M> View<M> {
                 let mut y = inside.y;
                 for (part, height) in parts.iter().zip(lengths(parts, *gap, inside.height)) {
                     part.place(Rect::new(inside.x, y, inside.width, height), found);
-                    y += height + gap;
+                    y += height + sized(*gap);
                 }
             }
             Kind::Row(parts, gap) => {
                 let mut x = inside.x;
                 for (part, width) in parts.iter().zip(lengths(parts, *gap, inside.width)) {
                     part.place(Rect::new(x, inside.y, width, inside.height), found);
-                    x += width + gap;
+                    x += width + sized(*gap);
                 }
             }
             Kind::List {
@@ -66,6 +68,7 @@ impl<M> View<M> {
                 gap,
                 scroll,
             } => {
+                let (height, gap) = (sized(*height), sized(*gap));
                 let width = inside.width.saturating_sub(gap * (columns - 1)) / columns;
                 for (at, item) in (0u32..).zip(items) {
                     let (line, column) = (at / columns, at % columns);
@@ -77,7 +80,7 @@ impl<M> View<M> {
                         break;
                     }
                     let x = inside.x + column * (width + gap);
-                    let area = Rect::new(x, inside.y + down, width, *height);
+                    let area = Rect::new(x, inside.y + down, width, height);
                     item.place(area, found);
                 }
             }
