@@ -2,6 +2,7 @@
 
 use crate::page::{self, page_height};
 use rd_interfaces::apps;
+use rd_interfaces::device::{sized, sizedf};
 use rd_interfaces::window::{Event, Placement};
 use rd_launcher::motion::Motion;
 use rd_launcher::ribbon::Art;
@@ -20,8 +21,13 @@ fn home(fonts: &Fonts, look: Theme) -> Result<Canvas, rd_service::Error> {
     let mut canvas = Canvas::new(screen_size().0, screen_size().1);
     art.compose(&mut canvas, &motion, 1.0, None);
     // The Home bar, which belongs to another program.
-    let pill = Rect::new(250, screen_size().1 - 42, 220, 12);
-    canvas.round(pill, 6.0, look.text, 255);
+    let pill = Rect::new(
+        rd_ui::across(250),
+        screen_size().1 - sized(42),
+        sized(220),
+        sized(12),
+    );
+    canvas.round(pill, sizedf(6.0), look.text, 255);
     Ok(canvas)
 }
 
@@ -51,8 +57,8 @@ enum Under {
 
 fn under(now: Theme, preview: Option<Theme>, x: i32, y: i32) -> Option<Under> {
     match preview {
-        Some(look) if page::APPLY.contains(x, y) => Some(Under::Apply(look)),
-        Some(_) => page::CANCEL.contains(x, y).then_some(Under::Cancel),
+        Some(look) if page::apply().contains(x, y) => Some(Under::Apply(look)),
+        Some(_) => page::cancel().contains(x, y).then_some(Under::Cancel),
         None => page::choices(now)
             .into_iter()
             .find(|(area, _)| area.contains(x, y))

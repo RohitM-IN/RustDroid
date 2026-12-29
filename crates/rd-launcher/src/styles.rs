@@ -1,9 +1,9 @@
 //! The home styles: what the first page shows above its applications. Each is drawn once into
 //! a picture; the comets apart, as they sweep into place on returning home.
 
-use crate::layout::x;
 use crate::ribbon::Home;
 use rd_interfaces::device::{sized, sizedf};
+use rd_ui::across as x;
 use rd_ui::theme::{HomeStyle, Theme};
 use rd_ui::{Canvas, Fonts, Rect, centred, screen_size};
 

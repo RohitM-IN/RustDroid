@@ -46,6 +46,22 @@ pub fn keep_running<E: std::fmt::Display>(
     }
 }
 
+/// Hand-drawn screens are of a width of 720 at two pixels to a unit, kept in the middle of a
+/// wider screen. This is a place across such a screen, on this device.
+pub fn across(x: u32) -> u32 {
+    screen_size()
+        .0
+        .saturating_sub(rd_interfaces::device::sized(720))
+        / 2
+        + rd_interfaces::device::sized(x)
+}
+
+/// An area of such a screen, on this device.
+pub fn rect(x: u32, y: u32, width: u32, height: u32) -> Rect {
+    use rd_interfaces::device::sized;
+    Rect::new(across(x), sized(y), sized(width), sized(height))
+}
+
 /// The screen of this device, in pixels, as its profile says.
 pub fn screen_size() -> (u32, u32) {
     let profile = rd_interfaces::device::profile();

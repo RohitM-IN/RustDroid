@@ -75,13 +75,13 @@ fn wallpaper(theme: &Theme) -> Canvas {
     let mut canvas = Canvas::new(screen_size().0, screen_size().1);
     canvas.gradient(theme.top, theme.bottom);
     canvas.glow(
-        (layout::x(660) as i32, sized(160) as i32),
+        (rd_ui::across(660) as i32, sized(160) as i32),
         sized(520),
         theme.cool,
         theme.glow_alpha,
     );
     canvas.glow(
-        (layout::x(20) as i32, sized(900) as i32),
+        (rd_ui::across(20) as i32, sized(900) as i32),
         sized(480),
         theme.warm,
         theme.glow_alpha,
@@ -220,7 +220,7 @@ impl Art {
         let mut panel = Canvas::new(screen_size().0, height);
         panel.fill(Rect::new(0, 0, screen_size().0, height), theme.top);
         panel.round(
-            Rect::new(layout::x(320), sized(24), sized(80), sized(8)),
+            Rect::new(rd_ui::across(320), sized(24), sized(80), sized(8)),
             sizedf(4.0),
             theme.muted,
             160,

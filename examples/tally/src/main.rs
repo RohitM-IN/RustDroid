@@ -1,10 +1,16 @@
 //! Counts taps, and can say how much room is left.
 
-use rd_sdk::{Access, App, Device, Permission, Rect, Screen};
+use rd_sdk::{Access, App, Device, Permission, Rect, Screen, rect, sized, sizedf};
 
-const ADD: Rect = Rect::new(68, 560, 584, 120);
-const RESET: Rect = Rect::new(68, 700, 584, 88);
-const ROOM: Rect = Rect::new(68, 1100, 584, 88);
+fn add() -> Rect {
+    rect(68, 560, 584, 120)
+}
+fn reset() -> Rect {
+    rect(68, 700, 584, 88)
+}
+fn room_button() -> Rect {
+    rect(68, 1100, 584, 88)
+}
 
 #[derive(Clone, PartialEq, Default)]
 struct Tally {
@@ -17,30 +23,30 @@ struct Tally {
 impl App for Tally {
     fn draw(&self, screen: &mut Screen) {
         screen.title("Tally");
-        screen.card(Rect::new(36, 180, 648, 660));
-        screen.centred(&self.count.to_string(), 240, 220.0);
-        screen.button(ADD, "Add one");
-        screen.button(RESET, "Start again");
+        screen.card(rect(36, 180, 648, 660));
+        screen.centred(&self.count.to_string(), sized(240), sizedf(220.0));
+        screen.button(add(), "Add one");
+        screen.button(reset(), "Start again");
 
-        screen.card(Rect::new(36, 900, 648, 320));
+        screen.card(rect(36, 900, 648, 320));
         let room = match (self.access, self.free_mib) {
             (None | Some(Access::NotAsked), _) => "Room left: not shown".to_owned(),
             (Some(Access::Asking), _) => "Waiting for your answer".to_owned(),
             (Some(Access::Granted), Some(free)) => format!("Room left: {free} MB"),
             _ => "Room left: not allowed".to_owned(),
         };
-        screen.centred(&room, 980, 36.0);
-        screen.button(ROOM, "How much room is left?");
+        screen.centred(&room, sized(980), sizedf(36.0));
+        screen.button(room_button(), "How much room is left?");
     }
 
     fn tap(&mut self, x: i32, y: i32, device: &mut Device) {
-        if ADD.contains(x, y) {
+        if add().contains(x, y) {
             self.count += 1;
             println!("[TALLY] count {}", self.count);
-        } else if RESET.contains(x, y) {
+        } else if reset().contains(x, y) {
             self.count = 0;
             println!("[TALLY] count 0");
-        } else if ROOM.contains(x, y) {
+        } else if room_button().contains(x, y) {
             self.access = Some(device.ask(Permission::StorageInfo));
         }
     }

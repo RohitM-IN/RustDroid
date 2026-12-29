@@ -1,7 +1,7 @@
 //! Where things are on the home screen and in the app drawer. The screen test taps these.
 
 use rd_interfaces::device::sized;
-use rd_ui::{Rect, screen_size};
+use rd_ui::{Rect, across, screen_size};
 
 pub const COLUMNS: usize = 4;
 /// Applications in the dock, which every page shows.
@@ -10,12 +10,8 @@ pub const DOCK: usize = 4;
 const FIRST_PAGE: usize = 8;
 const PAGE: usize = 20;
 
-/// The sizes here are of a screen 720 by 1440 at two pixels to a unit. Across, such a screen's
-/// width is kept in the middle; down, what belongs to the bottom stays there.
-pub fn x(across: u32) -> u32 {
-    screen_size().0.saturating_sub(sized(720)) / 2 + sized(across)
-}
-
+/// The sizes here are of a screen 720 by 1440 at two pixels to a unit. Across, see
+/// [`rd_ui::across`]; down, what belongs to the bottom stays there.
 fn above_bottom(up: u32) -> u32 {
     screen_size().1.saturating_sub(sized(up))
 }
@@ -35,7 +31,7 @@ pub fn row_height() -> u32 {
 
 /// The panel behind the dock.
 pub fn dock_panel() -> Rect {
-    Rect::new(x(24), above_bottom(260), sized(672), sized(156))
+    Rect::new(across(24), above_bottom(260), sized(672), sized(156))
 }
 
 /// Where the page dots are.
@@ -50,7 +46,7 @@ pub fn drawer_top() -> u32 {
 
 /// The search field, measured from the top of the drawer.
 pub fn field() -> Rect {
-    Rect::new(x(32), sized(68), sized(656), sized(88))
+    Rect::new(across(32), sized(68), sized(656), sized(88))
 }
 
 pub fn grid_top() -> u32 {
@@ -59,7 +55,7 @@ pub fn grid_top() -> u32 {
 
 /// The icon of the application at `index` in the dock.
 pub fn dock(index: usize) -> Rect {
-    let across = x(58) + index as u32 * sized(164);
+    let across = across(58) + index as u32 * sized(164);
     Rect::new(across, above_bottom(238), icon(), icon())
 }
 
@@ -68,7 +64,7 @@ pub fn tile(index: usize, top: u32) -> Rect {
     let (column, row) = ((index % COLUMNS) as u32, (index / COLUMNS) as u32);
     let (width, height) = tile_size();
     Rect::new(
-        x(36) + column * width,
+        across(36) + column * width,
         top + row * row_height(),
         width,
         height,

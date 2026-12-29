@@ -1,6 +1,7 @@
 //! The question on screen and the answer given.
 
 use crate::layout as dialog;
+use rd_interfaces::device::{sized, sizedf};
 use rd_interfaces::permissions;
 use rd_interfaces::permissions::{Answer, Ask, Decide, NETWORK_STATE, Wait};
 use rd_interfaces::window::{Event, Placement, bar_height};
@@ -22,7 +23,7 @@ fn wait(seen: Option<Ask>) -> Result<Option<Ask>, Error> {
 fn draw(canvas: &mut Canvas, fonts: &Fonts, theme: &Theme, ask: &Ask) {
     // The theme's card colour, made solid.
     canvas.gradient(theme.top, theme.top);
-    canvas.round(dialog::CARD, 0.0, theme.card, theme.card_alpha);
+    canvas.round(dialog::card(), 0.0, theme.card, theme.card_alpha);
     let middle = screen_size().0 / 2;
     let what = if ask.permission == NETWORK_STATE {
         "your network connections?"
@@ -35,29 +36,47 @@ fn draw(canvas: &mut Canvas, fonts: &Fonts, theme: &Theme, ask: &Ask) {
         &fonts.semibold,
         &line,
         middle,
-        740,
-        36.0,
+        sized(740),
+        sizedf(36.0),
         theme.text,
     );
-    centred(canvas, &fonts.semibold, what, middle, 792, 36.0, theme.text);
-    for (area, label, _) in ANSWERS {
-        let (fill, alpha, colour) = if area == dialog::ALWAYS {
+    centred(
+        canvas,
+        &fonts.semibold,
+        what,
+        middle,
+        sized(792),
+        sizedf(36.0),
+        theme.text,
+    );
+    for (area, label, _) in answers() {
+        let (fill, alpha, colour) = if area == dialog::always() {
             (theme.accent, 255, theme.on_accent)
         } else {
             (theme.muted, 60, theme.text)
         };
-        canvas.round(area, 44.0, fill, alpha);
+        canvas.round(area, sizedf(44.0), fill, alpha);
         let x = area.x + area.width / 2;
-        centred(canvas, &fonts.semibold, label, x, area.y + 26, 30.0, colour);
+        centred(
+            canvas,
+            &fonts.semibold,
+            label,
+            x,
+            area.y + sized(26),
+            sizedf(30.0),
+            colour,
+        );
     }
-    canvas.veil(dialog::CARD, 44.0, DIM);
+    canvas.veil(dialog::card(), sizedf(44.0), DIM);
 }
 
-const ANSWERS: [(Rect, &str, Answer); 3] = [
-    (dialog::ALWAYS, "Allow always", Answer::Always),
-    (dialog::ONCE, "Allow one time", Answer::Once),
-    (dialog::DENY, "Don't allow", Answer::Deny),
-];
+fn answers() -> [(Rect, &'static str, Answer); 3] {
+    [
+        (dialog::always(), "Allow always", Answer::Always),
+        (dialog::once(), "Allow one time", Answer::Once),
+        (dialog::deny(), "Don't allow", Answer::Deny),
+    ]
+}
 
 /// Shows one question until it is answered or withdrawn.
 fn put(fonts: &Fonts, ask: &Ask) -> Result<(), Box<dyn std::error::Error>> {
@@ -86,10 +105,10 @@ fn put(fonts: &Fonts, ask: &Ask) -> Result<(), Box<dyn std::error::Error>> {
             else {
                 continue;
             };
-            let under = ANSWERS
-                .iter()
+            let under = answers()
+                .into_iter()
                 .find(|(area, ..)| area.contains(x, y))
-                .map(|&(area, _, answer)| (area, answer));
+                .map(|(area, _, answer)| (area, answer));
             if down {
                 pressed = under.filter(|_| shown.elapsed() >= SETTLE);
             } else if let Some((_, answer)) = under.filter(|_| under == pressed) {
