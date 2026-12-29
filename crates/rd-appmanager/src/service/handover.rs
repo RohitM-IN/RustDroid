@@ -1,15 +1,13 @@
 //! Passing a file or text from the application on screen to another, which it opens.
 
-use super::library::text_targets;
+use super::library::{file_targets, text_targets};
 use super::system::open;
 use crate::apps::{Apps, Handover};
-use rd_interfaces::apps::{OpenFile, STATE, SendText, TakeFile, TakeText, TextTargets};
+use rd_interfaces::apps::{
+    FileTargets, OpenFile, STATE, SendText, TakeFile, TakeText, TextTargets,
+};
 use rd_ipc_core::{CallError, Method, Request, dispatch};
 use rd_service::Error;
-
-/// The one application that may hand a file to another, and those that can take one.
-const FILES: &str = "com.rustdroid.files";
-const TAKES_FILES: [&str; 1] = ["com.rustdroid.notes"];
 
 /// A file in a place that applications share, named without any way out of it.
 fn shared_path(path: &str) -> bool {
@@ -28,12 +26,8 @@ pub(super) struct Waiting {
     text: Handover,
 }
 
-/// Whether the application on screen, not being of the system, may make this call.
-pub(super) fn allowed(method: u16, apps: &Apps) -> bool {
-    [TakeFile::ID, TextTargets::ID, SendText::ID, TakeText::ID].contains(&method)
-        || (method == OpenFile::ID && apps.foreground() == Some(FILES))
-}
-
+/// Whether this is a call about passing something on. The application on screen may make any
+/// of them; who it may pass to is looked at in each.
 pub(super) fn handles(method: u16) -> bool {
     [
         OpenFile::ID,
@@ -41,6 +35,7 @@ pub(super) fn handles(method: u16) -> bool {
         TextTargets::ID,
         SendText::ID,
         TakeText::ID,
+        FileTargets::ID,
     ]
     .contains(&method)
 }
@@ -52,7 +47,8 @@ pub(super) fn call(
 ) -> Result<Vec<u8>, CallError> {
     match request.method {
         OpenFile::ID => dispatch::<OpenFile>(request, |(id, path)| {
-            if !TAKES_FILES.contains(&id.as_str()) || !shared_path(&path) {
+            let takers = file_targets(apps.foreground());
+            if !shared_path(&path) || !takers.iter().any(|a| a.id == id) {
                 return Err(CallError::PermissionDenied);
             }
             open(apps, &id).map_err(failed)?;
@@ -63,11 +59,14 @@ pub(super) fn call(
         TakeFile::ID => {
             dispatch::<TakeFile>(request, |()| Ok(waiting.file.take(apps.foreground())))
         }
-        TextTargets::ID => dispatch::<TextTargets>(request, |()| {
-            text_targets(apps.foreground()).map_err(failed)
-        }),
+        TextTargets::ID => {
+            dispatch::<TextTargets>(request, |()| Ok(text_targets(apps.foreground())))
+        }
+        FileTargets::ID => {
+            dispatch::<FileTargets>(request, |()| Ok(file_targets(apps.foreground())))
+        }
         SendText::ID => dispatch::<SendText>(request, |(id, text)| {
-            let takers = text_targets(apps.foreground()).map_err(failed)?;
+            let takers = text_targets(apps.foreground());
             if text.len() > STATE || !takers.iter().any(|a| a.id == id) {
                 return Err(CallError::PermissionDenied);
             }

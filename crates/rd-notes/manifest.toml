@@ -4,3 +4,4 @@ icon = "notes"
 version = 1
 shared_files = true
 takes_text = true
+takes_files = true

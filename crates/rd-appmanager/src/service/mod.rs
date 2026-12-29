@@ -44,7 +44,7 @@ pub fn run() -> io::Result<()> {
         let mut apps = apps.lock().unwrap_or_else(PoisonError::into_inner);
         let front = apps.foreground_uid() == Some(peer.uid);
         let leaving = front && request.method == Home::ID;
-        let handing = front && handover::allowed(request.method, &apps);
+        let handing = front && handover::handles(request.method);
         // Its own state, saved as it leaves the screen and so from the background.
         let own = [SaveState::ID, TakeState::ID]
             .contains(&request.method)

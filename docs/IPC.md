@@ -71,7 +71,7 @@ in `/run/rd`, and clients look names up there.
 | `rustdroid.network` | `Interfaces`; for the system alone, `Status`, `Scan`, `Join`, `Forget` (Wi-Fi) |
 | `rustdroid.power` | `Status` (the battery) |
 | `rustdroid.sensors` | `Read` |
-| `rustdroid.apps` | `Open`, `Home`, `List`, `Current`, `Stop`, `Size`, `OpenFile`, `TakeFile`, `SaveState`, `TakeState`, `TextTargets`, `SendText`, `TakeText` |
+| `rustdroid.apps` | `Open`, `Home`, `List`, `Current`, `Stop`, `Size`, `OpenFile`, `TakeFile`, `SaveState`, `TakeState`, `TextTargets`, `SendText`, `TakeText`, `FileTargets` |
 | `rustdroid.audio` | `Play`, `Pause`, `Stop`, `Seek`, `SetVolume`, `Status`, `Probe` |
 | `rustdroid.index` | `Watch`, `List` |
 | `rustdroid.time` | `Set`, `Cancel`, `List`, `TakeFired`, `CancelAll` |

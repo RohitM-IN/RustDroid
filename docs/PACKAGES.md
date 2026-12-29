@@ -131,3 +131,6 @@ with it.
 `device.share(text)` puts up "Share with", listing the applications whose manifest says
 `takes_text = true`; the one chosen is opened and reads `device.received_text()`. Only the
 application on screen can share, and at most 16 KiB.
+
+`device.open_with(path)` is the same for a shared file, listing those whose manifest says
+`takes_files = true`. Both the sender and the one chosen need `shared_files`.

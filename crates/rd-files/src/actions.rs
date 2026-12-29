@@ -18,7 +18,7 @@ impl Files {
             }
             if let Some(item) = only.filter(|_| one) {
                 if Kind::of(&item) == Kind::Text && self.writable(&item.path) {
-                    options.push("Open in Notes");
+                    options.push("Open with…");
                 }
                 if item.folder {
                     options.push(if self.favourites.contains(&item.path) {
@@ -80,11 +80,9 @@ impl Files {
                     self.details(&[folder]);
                 }
             }
-            "Open in Notes" => {
-                if let Some(path) = chosen.first().and_then(|p| p.to_str())
-                    && !device.open_in("com.rustdroid.notes", path)
-                {
-                    self.note = "Notes could not be opened".into();
+            "Open with…" => {
+                if let Some(path) = chosen.first().and_then(|p| p.to_str()) {
+                    device.open_with(path);
                 }
             }
             "Add to favourites" | "Remove from favourites" => {

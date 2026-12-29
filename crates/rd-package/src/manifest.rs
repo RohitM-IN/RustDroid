@@ -47,6 +47,9 @@ pub struct Manifest {
     /// Whether others may hand it text, as by "Share".
     #[serde(default)]
     pub takes_text: bool,
+    /// Whether it can be opened on a file, as by "Open with". Needs `shared_files`.
+    #[serde(default)]
+    pub takes_files: bool,
 }
 
 /// Two or more parts joined by dots, each a lowercase letter and then letters, digits or `_`.

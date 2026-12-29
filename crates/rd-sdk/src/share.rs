@@ -1,5 +1,5 @@
-//! "Share with": the sheet the system puts over an application that has text to hand on. The
-//! application only calls [`crate::Device::share`]; the user chooses who gets it.
+//! "Share with" and "Open with": the sheet the system puts over an application that has text or
+//! a file to hand on. The application only asks; the user chooses who gets it.
 
 use crate::ui::{Align, View, button, column, label, space, strong};
 use crate::{Rect, Screen};
@@ -7,21 +7,29 @@ use rd_interfaces::apps::{self, App};
 use rd_service::{Error, connect};
 use std::sync::{Mutex, PoisonError};
 
-/// Text an application has asked to share, until the sheet is put up for it.
-static ASKED: Mutex<Option<String>> = Mutex::new(None);
+/// What is being handed on.
+#[derive(Clone)]
+pub(crate) enum Handed {
+    Text(String),
+    /// A shared file, by its path.
+    File(String),
+}
+
+/// What an application has asked to hand on, until the sheet is put up for it.
+static ASKED: Mutex<Option<Handed>> = Mutex::new(None);
 
 const ROW: u32 = 88;
 const GAP: u32 = 12;
 /// The most applications there is room to list.
 const MOST: usize = 8;
 
-pub(crate) fn ask(text: &str) {
-    *ASKED.lock().unwrap_or_else(PoisonError::into_inner) = Some(text.into());
+pub(crate) fn ask(what: Handed) {
+    *ASKED.lock().unwrap_or_else(PoisonError::into_inner) = Some(what);
 }
 
 /// The sheet while it is up.
 pub(crate) struct Sheet {
-    text: String,
+    what: Handed,
     targets: Vec<App>,
 }
 
@@ -35,17 +43,21 @@ enum Choice {
 impl Sheet {
     /// The sheet for what was asked for since last looked, if anything was.
     pub(crate) fn asked() -> Option<Self> {
-        let text = ASKED
+        let what = ASKED
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .take()?;
-        let found =
-            connect(apps::NAME).and_then(|mut apps| Ok(apps.invoke::<apps::TextTargets>(&())?));
+        let found = connect(apps::NAME).and_then(|mut apps| {
+            Ok(match what {
+                Handed::Text(_) => apps.invoke::<apps::TextTargets>(&())?,
+                Handed::File(_) => apps.invoke::<apps::FileTargets>(&())?,
+            })
+        });
         let mut targets = found
             .inspect_err(|e| println!("[APP] cannot share: {e}"))
             .ok()?;
         targets.truncate(MOST);
-        Some(Self { text, targets })
+        Some(Self { what, targets })
     }
 
     fn rows(&self) -> u32 {
@@ -54,7 +66,11 @@ impl Sheet {
 
     /// Along the bottom of the screen.
     fn view(&self) -> View<Choice> {
-        let mut parts = vec![strong("Share with", 36.0).height(64)];
+        let name = match self.what {
+            Handed::Text(_) => "Share with",
+            Handed::File(_) => "Open with",
+        };
+        let mut parts = vec![strong(name, 36.0).height(64)];
         if self.targets.is_empty() {
             parts.push(label("No app can take this", 30.0).align(Align::Middle));
         }
@@ -105,8 +121,15 @@ impl Sheet {
         let Some(app) = self.targets.get(at) else {
             return Ok(());
         };
-        let args = (app.id.clone(), self.text.clone());
-        connect(apps::NAME)?.invoke::<apps::SendText>(&args)?;
+        let mut apps = connect(apps::NAME)?;
+        match &self.what {
+            Handed::Text(text) => {
+                apps.invoke::<apps::SendText>(&(app.id.clone(), text.clone()))?;
+            }
+            Handed::File(path) => {
+                apps.invoke::<apps::OpenFile>(&(app.id.clone(), path.clone()))?;
+            }
+        }
         Ok(())
     }
 }

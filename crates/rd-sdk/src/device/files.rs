@@ -17,13 +17,10 @@ impl Device {
         shared.is_dir().then(|| Storage::at(shared))
     }
 
-    /// Asks for `app` to be opened on a file in the shared folder or on the SD card. Only
-    /// Files may.
-    pub fn open_in(&mut self, app: &str, path: &str) -> bool {
-        let asked = connect(apps::NAME).and_then(|mut apps| {
-            Ok(apps.invoke::<apps::OpenFile>(&(app.to_owned(), path.to_owned()))?)
-        });
-        asked.is_ok()
+    /// Offers a file in the shared folder or on the SD card to other applications: the user
+    /// chooses which opens it, if any. For applications whose manifest says `shared_files`.
+    pub fn open_with(&mut self, path: &str) {
+        crate::share::ask(crate::share::Handed::File(path.into()));
     }
 
     /// The file this application was just opened on, given once.

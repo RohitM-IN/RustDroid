@@ -16,7 +16,7 @@ impl Device {
 
     /// Offers text to other applications: the user chooses which, if any.
     pub fn share(&mut self, text: &str) {
-        crate::share::ask(text);
+        crate::share::ask(crate::share::Handed::Text(text.into()));
     }
 
     /// The text another application just shared with this one, given once.

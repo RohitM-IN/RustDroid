@@ -11,9 +11,7 @@ impl Device {
 
     pub fn share(&mut self, _text: &str) {}
 
-    pub fn open_in(&mut self, _app: &str, _path: &str) -> bool {
-        false
-    }
+    pub fn open_with(&mut self, _path: &str) {}
 
     pub fn opened(&mut self) -> Option<std::path::PathBuf> {
         None

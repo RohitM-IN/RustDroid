@@ -54,11 +54,28 @@ pub(super) fn all() -> Result<Vec<App>, Error> {
     Ok(all.chain([themes]).chain(later).chain(browser).collect())
 }
 
-/// The installed applications that take text, leaving out the one that has it.
-pub(super) fn text_targets(from: Option<&str>) -> Result<Vec<App>, Error> {
-    let takers = installed()?.into_iter();
-    Ok(takers
-        .filter(|a| a.takes_text && from != Some(a.id.as_str()))
-        .map(entry)
-        .collect())
+/// The installed applications that pass `takes`, leaving out the one that is asking.
+fn takers(from: Option<&str>, takes: impl Fn(&packages::Installed) -> bool) -> Vec<App> {
+    let others = |a: &packages::Installed| from != Some(a.id.as_str()) && takes(a);
+    let found = installed().inspect_err(|e| println!("[APPS] cannot list: {e}"));
+    let found = found.unwrap_or_default().into_iter();
+    found.filter(others).map(entry).collect()
+}
+
+/// Those that take text.
+pub(super) fn text_targets(from: Option<&str>) -> Vec<App> {
+    takers(from, |a| a.takes_text)
+}
+
+/// Those that can open a shared file for `from`. Nobody, unless `from` reads the shared files
+/// itself: it must not pass on what it cannot see.
+pub(super) fn file_targets(from: Option<&str>) -> Vec<App> {
+    let shares = installed().is_ok_and(|all| {
+        all.iter()
+            .any(|a| a.shared_files && from == Some(a.id.as_str()))
+    });
+    if !shares {
+        return Vec::new();
+    }
+    takers(from, |a| a.takes_files && a.shared_files)
 }
