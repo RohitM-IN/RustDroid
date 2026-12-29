@@ -1,7 +1,7 @@
 //! The files applications share, as the index service knows them. For applications whose
 //! manifest asks for those folders.
 
-use crate::kept::Kept;
+use super::kept::Kept;
 use crate::{Device, Indexed};
 use rd_interfaces::index::{self, List, Watch};
 use std::cell::RefCell;

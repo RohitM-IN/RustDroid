@@ -1,7 +1,7 @@
 //! Playing sound files.
 
+use super::kept::Kept;
 use crate::Device;
-use crate::kept::Kept;
 use rd_interfaces::audio::{self, Playback};
 use std::fs::File;
 use std::os::fd::{AsFd, BorrowedFd};
