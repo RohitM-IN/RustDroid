@@ -43,7 +43,7 @@ impl fmt::Debug for Image {
     }
 }
 
-/// One button of a [`Grid`].
+/// One button of a grid: see [`crate::design::Page::grid`].
 #[derive(Debug, Clone)]
 pub struct Cell<M> {
     pub(crate) label: String,
