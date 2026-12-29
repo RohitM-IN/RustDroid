@@ -250,6 +250,7 @@ mod tests {
                 permissions: vec![STORAGE_INFO.into()],
                 system: false,
                 shared_files: false,
+                takes_text: false,
             }),
             permissions: vec![(STORAGE_INFO.into(), State::Denied)],
             size: None,

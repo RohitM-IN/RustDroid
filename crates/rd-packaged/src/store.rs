@@ -48,6 +48,7 @@ impl App {
                 .collect(),
             system,
             shared_files: self.manifest.shared_files,
+            takes_text: self.manifest.takes_text,
         }
     }
 }

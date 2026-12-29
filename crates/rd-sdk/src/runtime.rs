@@ -1,5 +1,6 @@
 //! What `run` does: the window, events and redrawing.
 
+use crate::share::Sheet;
 use crate::{Access, App, Permission, Rect, Screen, Storage, System};
 use rd_common::{OS_NAME, OS_VERSION};
 use rd_interfaces::permissions::{NETWORK_STATE, Request, STORAGE_INFO, State, Status};
@@ -112,6 +113,18 @@ impl Device {
         let copied =
             connect(window::NAME).and_then(|mut w| Ok(w.invoke::<window::Copy>(&text.to_owned())?));
         copied.is_ok()
+    }
+
+    /// Offers text to other applications: the user chooses which, if any.
+    pub fn share(&mut self, text: &str) {
+        crate::share::ask(text);
+    }
+
+    /// The text another application just shared with this one, given once.
+    pub fn received_text(&mut self) -> Option<String> {
+        connect(apps::NAME)
+            .and_then(|mut apps| Ok(apps.invoke::<apps::TakeText>(&())?))
+            .ok()?
     }
 
     /// Every volume and the bytes free on it. `None` without [`Permission::StorageInfo`].
@@ -232,19 +245,26 @@ struct Session<'a, A: App> {
     grabbed: bool,
     updated: Instant,
     momentum: Option<Momentum>,
+    /// "Share with", while it is up over the application.
+    sharing: Option<Sheet>,
 }
 
 impl<A: App> Session<'_, A> {
     fn draw(&mut self) -> Result<(), Error> {
         let (canvas, look) = (&mut self.canvas, self.look);
         canvas.gradient(look.top, look.bottom);
-        self.app.draw(&mut Screen {
+        let mut screen = Screen {
             canvas,
             fonts: self.fonts,
             theme: look,
-        });
+        };
+        self.app.draw(&mut screen);
+        if let Some(sheet) = &self.sharing {
+            sheet.draw(&mut screen);
+        }
         self.window.show(canvas)?;
-        self.window.typing(self.app.keyboard())
+        let typing = self.sharing.is_none() && self.app.keyboard();
+        self.window.typing(typing)
     }
 
     /// The events since the last time round, waiting for one if nothing is moving.
@@ -262,6 +282,33 @@ impl<A: App> Session<'_, A> {
 
     /// Acts on an event. `true` if the picture changed in a way the application cannot show.
     fn handle(&mut self, event: Event) -> bool {
+        if let Some(sheet) = &self.sharing {
+            // While it is up, the application is not touched or typed into.
+            match event {
+                Event::Button {
+                    x,
+                    y,
+                    pressed: false,
+                    ..
+                } => {
+                    if sheet.tap(x, y) {
+                        self.sharing = None;
+                    }
+                    return true;
+                }
+                Event::Back { .. } => {
+                    self.sharing = None;
+                    return true;
+                }
+                Event::Visible { visible: false, .. } => self.sharing = None,
+                Event::Button { .. }
+                | Event::Motion { .. }
+                | Event::Finger { .. }
+                | Event::Typed { .. }
+                | Event::Key { .. } => return false,
+                _ => {}
+            }
+        }
         match event {
             Event::Visible { visible, .. } => {
                 self.visible = visible;
@@ -494,6 +541,10 @@ impl<A: App> Session<'_, A> {
                 touched |= self.handle(event);
             }
             touched |= self.wait_out();
+            if let Some(sheet) = Sheet::asked() {
+                (self.sharing, self.finger, self.momentum) = (Some(sheet), None, None);
+                touched = true;
+            }
             let due = self
                 .app
                 .every()
@@ -540,6 +591,7 @@ fn session(app: &mut impl App, fonts: &Fonts) -> Result<Infallible, Error> {
         grabbed: false,
         updated: Instant::now(),
         momentum: None,
+        sharing: None,
     }
     .run()
 }

@@ -16,7 +16,8 @@ mod linux {
     use crate::apps::Apps;
     use rd_interfaces::apps::{
         App, BROWSER, BROWSER_PROGRAM, Current, Home, List, NAME, Open, OpenFile, SETTINGS, STATE,
-        SaveState, Size, Stop, THEMES, TakeFile, TakeState, system_uid,
+        SaveState, SendText, Size, Stop, THEMES, TakeFile, TakeState, TakeText, TextTargets,
+        system_uid,
     };
     use rd_interfaces::window::SetForeground;
     use rd_interfaces::{init, packages, time, window};
@@ -53,6 +54,20 @@ mod linux {
 
     fn installed() -> Result<Vec<packages::Installed>, Error> {
         Ok(connect(packages::NAME)?.invoke::<packages::List>(&())?)
+    }
+
+    /// The installed applications that take text, leaving out the one that has it.
+    fn text_targets(from: Option<&str>) -> Result<Vec<App>, Error> {
+        let takers = installed()?.into_iter();
+        Ok(takers
+            .filter(|a| a.takes_text && from != Some(a.id.as_str()))
+            .map(|a| App {
+                id: a.id,
+                name: a.name,
+                icon: a.icon,
+                removable: !a.system,
+            })
+            .collect())
     }
 
     fn show(apps: &Apps) -> Result<(), Error> {
@@ -105,6 +120,8 @@ mod linux {
 
         // The file waiting for an application to ask for it.
         let waiting: Mutex<Option<(String, String)>> = Mutex::default();
+        // The text waiting likewise.
+        let text_waiting: Mutex<Option<(String, String)>> = Mutex::default();
         let failed = |e: Error| CallError::Failed(e.to_string());
         // Applications may make one call: the one on screen may leave it.
         rd_service::publish_to_apps(NAME, move |peer, request, _| {
@@ -113,7 +130,8 @@ mod linux {
             let front = apps.foreground_uid() == Some(peer.uid);
             let handing = front
                 && ((request.method == OpenFile::ID && apps.foreground() == Some(FILES))
-                    || request.method == TakeFile::ID);
+                    || [TakeFile::ID, TextTargets::ID, SendText::ID, TakeText::ID]
+                        .contains(&request.method));
             // Its own state, saved as it leaves the screen and so from the background.
             let own = [SaveState::ID, TakeState::ID]
                 .contains(&request.method)
@@ -158,6 +176,31 @@ mod linux {
                         .is_some_and(|(id, _)| apps.foreground() == Some(id.as_str()));
                     Ok(if mine {
                         waiting.take().map(|(_, path)| path)
+                    } else {
+                        None
+                    })
+                }),
+                TextTargets::ID => dispatch::<TextTargets>(request, |()| {
+                    text_targets(apps.foreground()).map_err(failed)
+                }),
+                SendText::ID => dispatch::<SendText>(request, |(id, text)| {
+                    let takers = text_targets(apps.foreground()).map_err(failed)?;
+                    if text.len() > STATE || !takers.iter().any(|a| a.id == id) {
+                        return Err(CallError::PermissionDenied);
+                    }
+                    open(&mut apps, &id).map_err(failed)?;
+                    println!("[APPS] opened {id}");
+                    let mut waiting = text_waiting.lock().unwrap_or_else(PoisonError::into_inner);
+                    *waiting = Some((id, text));
+                    Ok(())
+                }),
+                TakeText::ID => dispatch::<TakeText>(request, |()| {
+                    let mut waiting = text_waiting.lock().unwrap_or_else(PoisonError::into_inner);
+                    let mine = waiting
+                        .as_ref()
+                        .is_some_and(|(id, _)| apps.foreground() == Some(id.as_str()));
+                    Ok(if mine {
+                        waiting.take().map(|(_, text)| text)
                     } else {
                         None
                     })

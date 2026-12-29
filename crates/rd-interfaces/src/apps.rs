@@ -36,7 +36,7 @@ pub struct App {
     pub removable: bool,
 }
 
-methods!("rustdroid.apps" version 7 {
+methods!("rustdroid.apps" version 8 {
     Open = 0 (String) -> ();
     Home = 1 (()) -> ();
     List = 2 (()) -> Vec<App>;
@@ -55,4 +55,10 @@ methods!("rustdroid.apps" version 7 {
     SaveState = 8 (Vec<u8>) -> ();
     // What the calling application last kept, once.
     TakeState = 9 (()) -> Option<Vec<u8>>;
+    // The applications the one on screen may hand text to.
+    TextTargets = 10 (()) -> Vec<App>;
+    // Opens one of them on the text: its ID and the text, at most `STATE` bytes.
+    SendText = 11 ((String, String)) -> ();
+    // The text the application on screen was opened on, once.
+    TakeText = 12 (()) -> Option<String>;
 });

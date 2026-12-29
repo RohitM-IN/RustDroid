@@ -1,6 +1,6 @@
 //! Calculator: a sum is typed and worked out, multiplying and dividing first.
 
-use rd_sdk::ui::{Align, View, column, grid, key, row, space, strong, title};
+use rd_sdk::ui::{Align, View, button, column, grid, key, row, space, strong, title};
 use rd_sdk::{App, Device, Screen};
 
 const KEYS: [[&str; 4]; 5] = [
@@ -24,6 +24,7 @@ struct Calculator {
 enum Message {
     Press(&'static str),
     Copy,
+    Share,
 }
 
 fn operator(c: char) -> bool {
@@ -175,10 +176,16 @@ impl App for Calculator {
         true
     }
 
-    fn tap(&mut self, x: i32, y: i32, _device: &mut Device) {
-        if let Some(Message::Press(key)) = self.view().tapped(rd_sdk::area(), x, y) {
-            self.press(key);
-            println!("[CALCULATOR] {}", self.sum);
+    fn tap(&mut self, x: i32, y: i32, device: &mut Device) {
+        match self.view().tapped(rd_sdk::area(), x, y) {
+            Some(Message::Press(key)) => {
+                self.press(key);
+                println!("[CALCULATOR] {}", self.sum);
+            }
+            Some(Message::Share) if !self.sum.is_empty() => {
+                device.share(&work_out(&self.sum).map_or_else(|| self.sum.clone(), show));
+            }
+            Some(Message::Share | Message::Copy) | None => {}
         }
     }
 }
@@ -211,8 +218,17 @@ impl Calculator {
             })
             .collect();
         column(vec![
-            space().height(66),
-            row(vec![space().width(4), title("Calculator")]).height(114),
+            row(vec![
+                space().width(4),
+                column(vec![space().height(66), title("Calculator")]),
+                column(vec![
+                    space().height(56),
+                    button("Share").tap(Message::Share).height(80),
+                    space(),
+                ])
+                .width(160),
+            ])
+            .height(180),
             figures,
             space().height(24),
             grid(keys, (8, 12)),

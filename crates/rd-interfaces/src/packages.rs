@@ -19,9 +19,11 @@ pub struct Installed {
     pub system: bool,
     /// It may read, change and delete the shared files.
     pub shared_files: bool,
+    /// Others may hand it text.
+    pub takes_text: bool,
 }
 
-methods!("rustdroid.packages" version 4 {
+methods!("rustdroid.packages" version 5 {
     // Installs or updates from the package file sent with the call.
     Install = 0 (()) -> Installed;
     Remove = 1 (String) -> ();

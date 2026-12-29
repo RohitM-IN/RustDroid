@@ -1,5 +1,6 @@
 //! Notes: write them, and they are kept. Each is one file of text, named by a number.
 
+use rd_sdk::nav::Stack;
 use rd_sdk::ui::{
     Align, View, button, column, editor, label, list, most_scroll, row, space, title,
 };
@@ -21,12 +22,20 @@ struct Note {
     text: String,
 }
 
+#[derive(Clone, Copy, PartialEq, Default)]
+enum Place {
+    #[default]
+    List,
+    /// By its place in the list.
+    Note(usize),
+}
+
 #[derive(Clone, PartialEq, Default)]
 struct Notes {
     /// The newest first.
     notes: Vec<Note>,
-    /// The note being written.
-    open: Option<usize>,
+    /// The list, and over it the note being written.
+    places: Stack<Place>,
     /// How far down the list is scrolled.
     scroll: u32,
     /// The last thing that could not be saved.
@@ -48,6 +57,20 @@ enum Message {
 }
 
 impl Notes {
+    /// The note being written.
+    fn open(&self) -> Option<usize> {
+        match *self.places.current() {
+            Place::List => None,
+            Place::Note(at) => Some(at),
+        }
+    }
+
+    /// Goes from the list to a note.
+    fn show(&mut self, at: usize) {
+        self.places.home();
+        self.places.push(Place::Note(at));
+    }
+
     fn load(storage: &Storage) -> Self {
         let mut notes: Vec<Note> = storage
             .names()
@@ -70,7 +93,9 @@ impl Notes {
     fn close(&mut self, storage: &Storage) {
         self.save(storage);
         self.exported = None;
-        if let Some(at) = self.open.take()
+        let open = self.open();
+        self.places.home();
+        if let Some(at) = open
             && self.notes[at].text.trim().is_empty()
         {
             self.delete(at, storage);
@@ -82,7 +107,7 @@ impl Notes {
         self.unsaved = None;
         let note = self.notes.remove(at);
         self.failed = storage.remove(&note.number.to_string()).is_err();
-        self.open = None;
+        self.places.home();
         self.exported = None;
     }
 
@@ -111,25 +136,29 @@ impl Notes {
         if std::io::Read::read_to_end(&mut std::io::Read::take(file, most), &mut start).is_err() {
             return;
         }
-        let text = String::from_utf8_lossy(&start);
+        self.take_in(&String::from_utf8_lossy(&start), storage);
+        println!("[NOTES] imported");
+    }
+
+    /// Makes a new note of text from elsewhere, and opens it.
+    fn take_in(&mut self, text: &str, storage: &Storage) {
         self.close(storage);
         self.create();
         let note = &mut self.notes[0];
         note.text = text.chars().take(LONGEST).collect();
         let name = note.number.to_string();
         self.failed = storage.write(&name, note.text.as_bytes()).is_err();
-        println!("[NOTES] imported");
     }
 
     fn create(&mut self) {
         let number = self.notes.iter().map(|n| n.number).max().unwrap_or(0) + 1;
         let text = String::new();
         self.notes.insert(0, Note { number, text });
-        self.open = Some(0);
+        self.show(0);
     }
 
     fn write(&mut self, typed: Typed) {
-        let Some(note) = self.open.and_then(|at| self.notes.get_mut(at)) else {
+        let Some(note) = self.open().and_then(|at| self.notes.get_mut(at)) else {
             return;
         };
         match typed {
@@ -149,7 +178,7 @@ impl Notes {
         if self.unsaved.take().is_none() {
             return;
         }
-        if let Some(note) = self.open.and_then(|at| self.notes.get(at)) {
+        if let Some(note) = self.open().and_then(|at| self.notes.get(at)) {
             let name = note.number.to_string();
             self.failed = storage.write(&name, note.text.as_bytes()).is_err();
         }
@@ -165,7 +194,7 @@ impl Notes {
     fn top(&self, controls: View<Message>) -> View<Message> {
         let word = match &self.exported {
             _ if self.failed => "Could not save".into(),
-            Some(name) if self.open.is_some() => format!("Exported as {name}"),
+            Some(name) if self.open().is_some() => format!("Exported as {name}"),
             _ => String::new(),
         };
         column(vec![
@@ -178,7 +207,7 @@ impl Notes {
     }
 
     fn view(&self) -> View<Message> {
-        if let Some(note) = self.open.and_then(|at| self.notes.get(at)) {
+        if let Some(note) = self.open().and_then(|at| self.notes.get(at)) {
             let controls = row(vec![
                 button("Back").tap(Message::Back).width(160),
                 space(),
@@ -230,7 +259,7 @@ impl App for Notes {
     /// How far the list is scrolled, and the number of the open note. The text is stored
     /// already.
     fn save(&self) -> Option<Vec<u8>> {
-        let open = self.open.and_then(|at| self.notes.get(at));
+        let open = self.open().and_then(|at| self.notes.get(at));
         let number = open.map_or(0, |note| note.number);
         Some(format!("{} {number}", self.scroll).into_bytes())
     }
@@ -242,7 +271,9 @@ impl App for Notes {
         };
         self.scroll = scroll.parse().unwrap_or(0).min(self.most());
         let number = number.parse().ok();
-        self.open = self.notes.iter().position(|n| Some(n.number) == number);
+        if let Some(at) = self.notes.iter().position(|n| Some(n.number) == number) {
+            self.show(at);
+        }
     }
 
     fn draw(&self, screen: &mut Screen) {
@@ -254,13 +285,13 @@ impl App for Notes {
             return;
         };
         let storage = device.storage();
-        match (chosen, self.open) {
+        match (chosen, self.open()) {
             (Message::New, _) => {
                 self.create();
                 println!("[NOTES] new");
             }
             (Message::Open(at), _) => {
-                self.open = Some(at);
+                self.show(at);
                 println!("[NOTES] opened");
             }
             (Message::Back, _) => {
@@ -277,7 +308,7 @@ impl App for Notes {
     }
 
     fn back(&mut self) -> bool {
-        let open = self.open.is_some();
+        let open = self.open().is_some();
         if open {
             self.close(&Device.storage());
             println!("[NOTES] closed: {}", self.notes.len());
@@ -286,7 +317,7 @@ impl App for Notes {
     }
 
     fn drag(&mut self, dy: i32) {
-        if self.open.is_none() {
+        if self.open().is_none() {
             let to = i64::from(self.scroll) - i64::from(dy);
             self.scroll = to.clamp(0, i64::from(self.most())) as u32;
         }
@@ -295,6 +326,10 @@ impl App for Notes {
     fn update(&mut self, device: &mut Device) {
         if let Some(path) = device.opened() {
             self.import(&path, &device.storage());
+        }
+        if let Some(text) = device.received_text() {
+            self.take_in(&text, &device.storage());
+            println!("[NOTES] received");
         }
         if self.unsaved.is_some_and(|since| since.elapsed() >= PAUSE) {
             self.save(&device.storage());
@@ -312,11 +347,11 @@ impl App for Notes {
     }
 
     fn keyboard(&self) -> bool {
-        self.open.is_some()
+        self.open().is_some()
     }
 
     fn copy(&self) -> Option<String> {
-        let note = self.open.and_then(|at| self.notes.get(at));
+        let note = self.open().and_then(|at| self.notes.get(at));
         note.map(|note| note.text.clone())
     }
 

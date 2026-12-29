@@ -123,3 +123,11 @@ with the message to give when tapped or held. `screen.show(&view)` draws it, and
 `view.tapped(rd_sdk::area(), x, y)` says what was chosen, so an application needs no coordinates.
 It is laid out in the room the system gives, `rd_sdk::area()`. Calculator and Notes are written
 with it.
+
+## Screens and sharing
+
+`rd_sdk::nav::Stack` holds the screens gone through, so that back behaves alike everywhere.
+
+`device.share(text)` puts up "Share with", listing the applications whose manifest says
+`takes_text = true`; the one chosen is opened and reads `device.received_text()`. Only the
+application on screen can share, and at most 16 KiB.

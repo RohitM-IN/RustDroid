@@ -29,6 +29,7 @@ pub const KEYBOARD: u32 = HEIGHT - rd_ui::keyboard::HEIGHT;
 
 mod storage;
 pub use storage::Storage;
+pub mod nav;
 mod picture;
 mod size;
 mod text;
@@ -246,6 +247,8 @@ mod notifications;
 #[cfg(target_os = "linux")]
 mod runtime;
 #[cfg(target_os = "linux")]
+mod share;
+#[cfg(target_os = "linux")]
 pub use runtime::{Device, run};
 
 #[cfg(not(target_os = "linux"))]
@@ -258,6 +261,12 @@ mod elsewhere {
     impl Device {
         pub fn copy(&mut self, _text: &str) -> bool {
             false
+        }
+
+        pub fn share(&mut self, _text: &str) {}
+
+        pub fn received_text(&mut self) -> Option<String> {
+            None
         }
 
         pub fn notify(&mut self, _id: u32, _title: &str, _text: &str) -> bool {

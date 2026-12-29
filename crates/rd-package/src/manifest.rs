@@ -44,6 +44,9 @@ pub struct Manifest {
     /// Whether it may read and write the folder applications share.
     #[serde(default)]
     pub shared_files: bool,
+    /// Whether others may hand it text, as by "Share".
+    #[serde(default)]
+    pub takes_text: bool,
 }
 
 /// Two or more parts joined by dots, each a lowercase letter and then letters, digits or `_`.
