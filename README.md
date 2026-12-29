@@ -4,7 +4,7 @@ An independent mobile operating system with a Rust userspace on the Linux kernel
 It is not an AOSP fork, an Android derivative or a launcher.
 
 **Status:** v0.5. It boots in QEMU to a lock screen, and swiping up shows a home screen with a settings app, drawn
-by its own compositor. It has notifications, a system keyboard and a clipboard, on a Rust userspace with per-service users and typed IPC. Signed application packages can be installed, run in a sandbox and
+by its own compositor. It has a web browser, notifications with quick settings, a system keyboard and a clipboard, on a Rust userspace with per-service users and typed IPC. Signed application packages can be installed, run in a sandbox and
 ask for permissions. A small SDK builds them outside the workspace
 ([Application packages](docs/PACKAGES.md#writing-one)). It runs only in the emulator.
 
@@ -22,6 +22,22 @@ Taken from the system running in QEMU.
 <td align="center"><img src="docs/assets/quick-settings.png" width="200" alt="Quick settings"><br>Quick settings</td>
 </tr>
 </table>
+
+### Browser
+
+A web browser of the system's own, written in Rust around the [Servo](https://servo.org/) engine. It
+has no Chromium and no WebKit in it. It has tabs, a start page of shortcuts and recent sites, and
+search through DuckDuckGo ([rd-browser](crates/rd-browser/README.md)).
+
+<table>
+<tr>
+<td align="center"><img src="docs/assets/browser-start.png" width="200" alt="Browser start page"><br>Start page</td>
+<td align="center"><img src="docs/assets/browser-web.png" width="200" alt="servo.org in the browser"><br>A page from the web</td>
+<td align="center"><img src="docs/assets/browser-tabs.png" width="200" alt="Browser tabs"><br>Tabs</td>
+</tr>
+</table>
+
+It is early: there is no video or sound, some sites do not draw, and it is not yet sandboxed.
 
 ### Home styles and themes
 
