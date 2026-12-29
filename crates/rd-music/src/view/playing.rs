@@ -3,8 +3,7 @@
 use super::*;
 use crate::art::{self, fitted};
 use crate::player::{Held, Music};
-use rd_sdk::ui::slider_on;
-use rd_sdk::{Canvas, Fonts, Rect, Screen, Theme, across, sized, sizedf};
+use rd_sdk::{Canvas, Fonts, Rect, Screen, Theme, across, sized, sizedf, slider_on};
 
 /// What the standing parts of the full screen depend on.
 #[derive(Clone, PartialEq)]

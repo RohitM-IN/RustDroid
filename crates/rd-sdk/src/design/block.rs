@@ -4,7 +4,14 @@ use super::item::Item;
 use super::parts::{Drawing, Grid, Image, Rows, Tiles, Viewer};
 use super::{TextStyle, Tone};
 use crate::Typed;
-use crate::ui::Align;
+
+/// Where a line of figures sits across its room.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Align {
+    Start,
+    Middle,
+    End,
+}
 
 /// How tall a part is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

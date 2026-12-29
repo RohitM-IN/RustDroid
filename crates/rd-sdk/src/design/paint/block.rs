@@ -5,13 +5,13 @@ use super::text::Line;
 use super::text::line;
 use super::text::paragraph;
 use crate::Rect;
+use crate::design::Align;
 use crate::design::Block;
 use crate::design::TextStyle;
 use crate::design::Tone;
 use crate::design::Units;
 use crate::design::block::Figure;
 use crate::design::parts::{Face, Grid};
-use crate::ui::Align;
 use crate::wrap;
 use rd_ui::skin::Brush;
 

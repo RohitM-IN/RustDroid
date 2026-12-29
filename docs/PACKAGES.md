@@ -180,21 +180,11 @@ Sizes are in units. Each device model has a profile ([board/qemu-x86_64/device.c
 with its screen's width, height and pixels to a unit, and the heights of the status bar, Home bar and
 keyboard, so parts are as large on a denser screen. Content is one column, at most 600 units wide. How it looks is the theme's look (below).
 
-[examples/gallery](../examples/gallery/) shows every part; [Notes](../crates/rd-notes/src/main.rs)
-is a complete application. Titles, details and notes are one line each, cut short if long.
+[examples/gallery](../examples/gallery/) shows every part. Calculator, Clock, Notes, Files,
+Settings and Device info are written with it. Paragraphs, notes, a row's detail and a dialog's text
+wrap; titles are one line, cut short if long.
 
 A game or a drawing application implements `rd_sdk::App` instead and draws for itself.
-
-## Toolkit
-
-`rd_sdk::ui` describes a screen as a tree of rows, columns, grids, lists, labels and buttons, each
-with the message to give when tapped or held. `screen.show(&view)` draws it, and
-`view.tapped(rd_sdk::area(), x, y)` says what was chosen, so an application needs no coordinates.
-It is laid out in the room the system gives, `rd_sdk::area()`. Calculator, Clock and Notes are written
-with it.
-
-It also has raised and dimming panels, quiet and dangerous buttons, text fields, progress bars,
-sliders, pictures and grids of them. Files draws its menus and questions with it.
 
 ## Looks
 

@@ -1,6 +1,6 @@
 use super::*;
+use crate::design::Tone;
 use crate::design::{Height, Measure, TextStyle, dialog, item, menu};
-use crate::ui::Tone;
 
 const PHONE: Rect = Rect::new(0, 0, 720, 1368);
 

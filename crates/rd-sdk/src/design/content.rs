@@ -2,9 +2,8 @@
 
 use super::block::Figure;
 use super::parts::{Cell, Drawing, Gesture, Grid, Image, Rows, Tile, Tiles, Viewer};
-use super::{Block, Height, Item, Page, TextStyle, Tone};
+use super::{Align, Block, Height, Item, Page, TextStyle, Tone};
 use crate::Typed;
-use crate::ui::Align;
 use std::rc::Rc;
 
 /// Large lines of figures. See [`Page::figures`].

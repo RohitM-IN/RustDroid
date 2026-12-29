@@ -2,9 +2,10 @@
 //! a file to hand on. The application only asks; the user chooses who gets it.
 
 use crate::Screen;
-use crate::ui::{Align, TextStyle, View, button, column, label, space, strong};
+use crate::design::{Hit, Layout, Page, Ruler, Tone, menu};
 use rd_interfaces::apps::{self, App};
 use rd_service::{Error, connect};
+use rd_ui::skin::Look;
 use std::sync::{Mutex, PoisonError};
 
 /// What is being handed on.
@@ -18,8 +19,6 @@ pub(crate) enum Handed {
 /// What an application has asked to hand on, until the sheet is put up for it.
 static ASKED: Mutex<Option<Handed>> = Mutex::new(None);
 
-const ROW: u32 = 88;
-const GAP: u32 = 12;
 /// The most applications there is room to list.
 const MOST: usize = 8;
 
@@ -31,13 +30,6 @@ pub(crate) fn ask(what: Handed) {
 pub(crate) struct Sheet {
     what: Handed,
     targets: Vec<App>,
-}
-
-#[derive(Clone, Copy)]
-enum Choice {
-    To(usize),
-    /// A tap on the sheet that chooses nothing.
-    Stay,
 }
 
 impl Sheet {
@@ -60,50 +52,48 @@ impl Sheet {
         Some(Self { what, targets })
     }
 
-    fn rows(&self) -> u32 {
-        self.targets.len().max(1) as u32
-    }
-
-    /// Along the bottom of the screen.
-    fn view(&self) -> View<Choice> {
+    /// The list of what can take it: each choice by its place, `None` for cancel.
+    fn page(&self) -> Page<Option<usize>> {
         let name = match self.what {
             Handed::Text(_) => "Share with",
             Handed::File(_) => "Open with",
         };
-        let mut parts = vec![strong(name, TextStyle::Subtitle).height(64)];
+        let mut sheet = menu(name, ("Cancel", None));
         if self.targets.is_empty() {
-            parts.push(label("No app can take this", TextStyle::Action).align(Align::Middle));
+            sheet = sheet.text("No app can take this");
         }
         for (at, app) in self.targets.iter().enumerate() {
-            parts.push(button(app.name.as_str()).tap(Choice::To(at)).height(ROW));
-            parts.push(space().height(GAP));
+            sheet = sheet.choice(app.name.as_str(), Some(at), Tone::Quiet);
         }
-        let height = 64 + self.rows() * (ROW + GAP) + 64;
-        let sheet = column(parts)
-            .pad(32, 32)
-            .raised()
-            .dim()
-            .tap(Choice::Stay)
-            .height(height);
-        column(vec![space(), sheet]).pad(24, 24)
+        Page::new("").dialog(Some(sheet))
+    }
+
+    /// Runs `with` on the sheet laid out as it is drawn, so that touch agrees.
+    fn laid<T>(&self, with: impl FnOnce(&Layout<'_, Option<usize>>) -> T) -> T {
+        let page = self.page();
+        let fonts = crate::fonts();
+        let ruler = Ruler {
+            fonts: &fonts,
+            look: Look::default(),
+        };
+        with(&Layout::new(&page, &ruler, crate::area(), 0, 0))
     }
 
     pub(crate) fn draw(&self, screen: &mut Screen) {
-        screen.show(&self.view());
+        self.laid(|layout| layout.draw_dialog(screen, false));
     }
 
     /// Acts on a tap. `true` once the sheet is finished with.
     pub(crate) fn tap(&self, x: i32, y: i32) -> bool {
-        match self.view().tapped(crate::area(), x, y) {
-            Some(Choice::To(at)) => {
-                if let Err(error) = self.send(at) {
+        match self.laid(|layout| layout.tapped(x, y)) {
+            Some(Hit::Message(chosen)) => {
+                if let Some(Err(error)) = chosen.map(|at| self.send(at)) {
                     println!("[APP] cannot share: {error}");
                 }
                 true
             }
-            Some(Choice::Stay) => false,
-            // Outside the sheet.
-            None => true,
+            // On the sheet, choosing nothing.
+            Some(Hit::Focus(_)) | None => false,
         }
     }
 

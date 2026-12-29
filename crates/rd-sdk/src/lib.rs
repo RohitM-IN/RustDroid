@@ -37,13 +37,14 @@ pub mod design;
 pub mod nav;
 mod picture;
 mod size;
+mod slider;
 mod text;
-pub mod ui;
 pub use picture::Picture;
 pub use rd_interfaces::audio::Playback;
 pub use rd_interfaces::device::{sized, sizedf};
 pub use rd_interfaces::index::Entry as Indexed;
-pub use size::{area, unsized_length};
+pub use size::area;
+pub use slider::{along, slider_on};
 pub use text::wrap;
 
 mod app;

@@ -45,8 +45,7 @@ mod paint;
 mod parts;
 mod units;
 
-pub use crate::ui::{Align, TextStyle, Tone};
-pub use block::Height;
+pub use block::{Align, Height};
 pub use cache::Cache;
 pub use content::Figures;
 pub use dialog::{Dialog, dialog, menu};
@@ -57,6 +56,7 @@ pub use measure::{Measure, Ruler};
 pub use page::Page;
 pub use parts::{Cell, Drawing, Gesture, Image, Paint, Point, Shows, Tile};
 pub use rd_ui::icons::{AppIcon, Glyph};
+pub use rd_ui::skin::{TextStyle, Tone};
 pub use units::Units;
 
 pub(crate) use block::Block;

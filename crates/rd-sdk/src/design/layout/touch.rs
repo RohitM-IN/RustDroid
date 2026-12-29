@@ -178,7 +178,7 @@ impl<M: Clone> Layout<'_, M> {
         let Block::Slider { changed, .. } = self.page.blocks.get(at)? else {
             return None;
         };
-        Some(changed(crate::ui::along(self.blocks[at], x)))
+        Some(changed(crate::along(self.blocks[at], x)))
     }
 
     /// The message of a gesture, if the page shows a picture to move about.

@@ -107,8 +107,13 @@ impl<M: Clone> Layout<'_, M> {
             };
             line(&mut brush, units, pill, words);
         }
+        self.draw_dialog(screen, focus == Some(DIALOG));
+    }
+
+    /// Draws only the question, over what is on the screen already.
+    pub(crate) fn draw_dialog(&self, screen: &mut Screen, typing: bool) {
         if let (Some(question), Some(at)) = (&self.page.dialog, &self.dialog) {
-            dialog(&mut brush, units, question, at, focus == Some(DIALOG));
+            dialog(&mut screen.brush(), self.units, question, at, typing);
         }
     }
 }

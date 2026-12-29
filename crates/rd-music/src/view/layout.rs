@@ -106,4 +106,4 @@ pub fn row_at(x: i32, y: i32, scroll: i32, count: usize) -> Option<usize> {
     (at < count).then_some(at)
 }
 
-pub use rd_sdk::ui::along;
+pub use rd_sdk::along;

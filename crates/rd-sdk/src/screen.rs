@@ -1,9 +1,8 @@
 //! What an application draws on.
 
-use crate::ui::{TextStyle, Tone};
 use crate::{Canvas, Fonts, Rect, Theme};
 use rd_interfaces::device::{sized, sizedf};
-use rd_ui::skin::{Brush, Skin};
+use rd_ui::skin::{Brush, Skin, TextStyle, Tone};
 
 /// What an application draws on. Call methods of `canvas` for anything not offered here.
 pub struct Screen<'a> {

@@ -1,4 +1,4 @@
-//! Controls an application that draws for itself can use too.
+//! A slider, for applications that draw for themselves.
 
 use crate::{Canvas, Fonts, Rect, Theme};
 use rd_ui::skin::Brush;
