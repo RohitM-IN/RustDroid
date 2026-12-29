@@ -1,7 +1,7 @@
 //! The keyboard window and what its keys send.
 
 use rd_interfaces::window::{
-    BAR_HEIGHT, Event, KEYBOARD_HEADROOM, KEYBOARD_HEIGHT, Phase, Placement,
+    Event, Phase, Placement, bar_height, keyboard_headroom, keyboard_height,
 };
 use rd_service::Error;
 use rd_ui::keyboard::{self, Keyboard};
@@ -12,7 +12,10 @@ use std::time::{Duration, Instant};
 
 /// Between looks while a key is held.
 const FRAME: Duration = Duration::from_millis(16);
-const TALL: u32 = KEYBOARD_HEADROOM + KEYBOARD_HEIGHT;
+/// The keys and the room above them.
+fn tall() -> u32 {
+    keyboard_headroom() + keyboard_height()
+}
 
 struct Board {
     fonts: Fonts,
@@ -25,22 +28,25 @@ struct Board {
 
 impl Board {
     fn draw(&mut self) -> Result<(), Error> {
-        let mut canvas = Canvas::new(screen_size().0, TALL);
-        let under = Rect::new(0, KEYBOARD_HEADROOM, screen_size().0, KEYBOARD_HEIGHT);
+        let mut canvas = Canvas::new(screen_size().0, tall());
+        let under = Rect::new(0, keyboard_headroom(), screen_size().0, keyboard_height());
         canvas.fill(under, self.theme.bottom);
         let card = (self.theme.card, self.theme.card_alpha);
         let look = self.keys.look();
-        let top = KEYBOARD_HEADROOM;
+        let top = keyboard_headroom();
         keyboard::draw(&mut canvas, &self.fonts, top, look, card, self.theme);
         self.keys.draw_touched(&mut canvas, &self.fonts, self.theme);
-        let bubble = self.keys.bubble().map(|area| (area, 24.0));
+        let bubble = self
+            .keys
+            .bubble()
+            .map(|area| (area, rd_interfaces::device::sizedf(24.0)));
         let solid: Vec<_> = [Some((under, 0.0)), bubble].into_iter().flatten().collect();
         canvas.keep_only(&solid);
         self.window.show(&canvas)
     }
 
     fn press(&mut self, x: i32, y: i32) -> Result<(), Error> {
-        if let Some(typed) = self.keys.press(KEYBOARD_HEADROOM, x, y, Instant::now()) {
+        if let Some(typed) = self.keys.press(keyboard_headroom(), x, y, Instant::now()) {
             self.window.type_key(typed)?;
         }
         Ok(())
@@ -88,9 +94,9 @@ pub fn session() -> Result<Infallible, Error> {
         theme: theme::current()?,
         window: Window::open(Placement {
             x: 0,
-            y: screen_size().1 - BAR_HEIGHT - TALL,
+            y: screen_size().1 - bar_height() - tall(),
             width: screen_size().0,
-            height: TALL,
+            height: tall(),
         })?,
         keys: Keyboard::default(),
         second: None,

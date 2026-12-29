@@ -7,7 +7,7 @@ use rd_ui::{Canvas, Fonts, Rect, centred, screen_size};
 
 /// The window's height: the screen above the Home bar.
 pub fn page_height() -> u32 {
-    screen_size().1 - rd_interfaces::window::BAR_HEIGHT
+    screen_size().1 - rd_interfaces::window::bar_height()
 }
 
 /// Ready-made themes: colours, icons and home screen together.

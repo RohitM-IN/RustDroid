@@ -5,7 +5,7 @@ use crate::{Dialog, Files, Sure, items};
 use rd_sdk::ui::{
     TextStyle, Tone, View, button, column, field, label as text, progress, row, space, strong,
 };
-use rd_sdk::{KEYBOARD, Rect, Screen, WIDTH};
+use rd_sdk::{Rect, Screen, WIDTH, keyboard_top};
 
 /// What can be chosen on what comes up over a screen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -100,7 +100,7 @@ pub fn dialog(dialog: &Dialog, typing: bool) -> View<Chosen> {
                 field(name.as_str(), "Name", typing).height(80),
                 space(),
             ]),
-            rd_sdk::area().height.saturating_sub(KEYBOARD) + 24,
+            rd_sdk::area().height.saturating_sub(keyboard_top()) + 24,
         ),
         _ => (
             column(vec![

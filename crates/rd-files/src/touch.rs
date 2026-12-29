@@ -78,7 +78,7 @@ impl Files {
                 let Some(Opened::Text(editor)) = &mut self.open else {
                     return;
                 };
-                let bottom = if self.typing { KEYBOARD } else { HEIGHT };
+                let bottom = if self.typing { keyboard_top() } else { HEIGHT };
                 if self.typing && view::DONE.contains(x, y) {
                     self.typing = false;
                 } else if save {
@@ -167,7 +167,7 @@ impl Files {
             } else {
                 self.open_item(&item);
             }
-        } else if y >= KEYBOARD.min(HEIGHT) as i32 {
+        } else if y >= keyboard_top().min(HEIGHT) as i32 {
             self.typing = false;
         }
     }

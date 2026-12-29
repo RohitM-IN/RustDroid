@@ -3,7 +3,7 @@
 use crate::layout as dialog;
 use rd_interfaces::permissions;
 use rd_interfaces::permissions::{Answer, Ask, Decide, NETWORK_STATE, Wait};
-use rd_interfaces::window::{BAR_HEIGHT, Event, Placement};
+use rd_interfaces::window::{Event, Placement, bar_height};
 use rd_service::{Error, connect};
 use rd_ui::theme::{self, Theme};
 use rd_ui::{Canvas, Fonts, Rect, Window, centred, screen_size};
@@ -61,7 +61,7 @@ const ANSWERS: [(Rect, &str, Answer); 3] = [
 
 /// Shows one question until it is answered or withdrawn.
 fn put(fonts: &Fonts, ask: &Ask) -> Result<(), Box<dyn std::error::Error>> {
-    let height = screen_size().1 - BAR_HEIGHT;
+    let height = screen_size().1 - bar_height();
     let mut canvas = Canvas::new(screen_size().0, height);
     draw(&mut canvas, fonts, &theme::current()?, ask);
     let mut window = Window::open(Placement {

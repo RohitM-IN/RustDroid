@@ -2,7 +2,7 @@
 
 use crate::{BACK_AFTER, BACKLOG, BUTTON, EDGE, FIRST_BUTTON, Manager, Owner, QUEUE, Surface};
 use rd_hal::{InputEvent, POINTER_SIZE};
-use rd_interfaces::window::{Event, KEYBOARD_HEADROOM, Phase, Placement};
+use rd_interfaces::window::{Event, Phase, Placement, keyboard_headroom};
 
 impl Manager {
     pub(crate) fn send(&mut self, id: u32, event: Event) {
@@ -49,7 +49,7 @@ impl Manager {
                     && x - s.at.x < s.at.width
                     && y - s.at.y < s.at.height
                     // Only the keys themselves take what is pressed.
-                    && (Some(s.owner.uid) != self.keyboard || y - s.at.y >= KEYBOARD_HEADROOM)
+                    && (Some(s.owner.uid) != self.keyboard || y - s.at.y >= keyboard_headroom())
             })
             .map(|s| s.id)
     }

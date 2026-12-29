@@ -311,7 +311,7 @@ impl Art {
         }
         canvas.blit(&self.drawer, 0, top as i32, top, screen_size().1);
         let keys = if self.searched.typing {
-            keyboard::HEIGHT
+            keyboard::height()
         } else {
             0
         };

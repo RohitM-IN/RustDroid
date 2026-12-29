@@ -13,7 +13,7 @@ mod view;
 use disk::{Item, Root, Roots};
 use jobs::Job;
 use open::{Editor, Opened, Viewer};
-use rd_sdk::{Canvas, Device, HEIGHT, KEYBOARD, Permission, Picture, Rect, Storage};
+use rd_sdk::{Canvas, Device, HEIGHT, Permission, Picture, Rect, Storage, keyboard_top};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;

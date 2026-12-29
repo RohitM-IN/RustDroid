@@ -3,7 +3,7 @@
 use super::*;
 use crate::open::{Editor, Opened, Viewer};
 use crate::{Files, items};
-use rd_sdk::{Canvas, HEIGHT, KEYBOARD, Rect, Screen, WIDTH};
+use rd_sdk::{Canvas, HEIGHT, Rect, Screen, WIDTH, keyboard_top};
 
 pub(super) fn viewer(files: &Files, screen: &mut Screen<'_>, viewer: &Viewer) {
     let fonts = screen.fonts;
@@ -45,7 +45,7 @@ pub(super) fn editor(files: &Files, screen: &mut Screen<'_>, editor: &Editor) {
     let theme = screen.theme;
     let fonts = screen.fonts;
     let font = &fonts.regular;
-    let bottom = if files.typing { KEYBOARD } else { HEIGHT };
+    let bottom = if files.typing { keyboard_top() } else { HEIGHT };
     let measure = |c: char| font.width(c.encode_utf8(&mut [0; 4]), 30.0);
     let (left, right) = (48, WIDTH - 52);
     let line = LINE as i32;

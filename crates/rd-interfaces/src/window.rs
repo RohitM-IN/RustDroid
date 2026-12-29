@@ -1,6 +1,7 @@
 //! Windows. Served by the compositor, which owns the screen and the input devices.
 
 use super::*;
+use crate::device::{profile, sized};
 
 pub const NAME: &str = "rustdroid.window";
 
@@ -106,17 +107,30 @@ pub enum Event {
 
 /// The status bar lies over the top of whatever is on screen; nothing to be read or tapped may
 /// be that high.
-pub const STATUS_HEIGHT: u32 = 44;
+/// A length of the profile, in pixels.
+fn units(units: u32) -> u32 {
+    (units as f32 * profile().scale).round() as u32
+}
+
+pub fn status_height() -> u32 {
+    units(profile().status_bar)
+}
 
 /// The bottom of the screen belongs to the system bar, which covers whatever is there.
-pub const BAR_HEIGHT: u32 = 72;
+pub fn bar_height() -> u32 {
+    units(profile().home_bar)
+}
 
 /// The on-screen keyboard lies just above the system bar and is this tall.
-pub const KEYBOARD_HEIGHT: u32 = 400;
+pub fn keyboard_height() -> u32 {
+    units(profile().keyboard)
+}
 
 /// The keyboard's surface reaches this far above its keys, to show the one under a finger. It
 /// is seen through there, and what is pressed there goes to what is beneath.
-pub const KEYBOARD_HEADROOM: u32 = 96;
+pub fn keyboard_headroom() -> u32 {
+    sized(96)
+}
 
 /// The most characters the clipboard keeps.
 pub const CLIPBOARD: usize = 4096;

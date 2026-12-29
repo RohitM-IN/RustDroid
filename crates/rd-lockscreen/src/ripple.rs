@@ -46,7 +46,7 @@ impl Ripple {
             1.0 - (since.elapsed().as_secs_f32() / FADE.as_secs_f32()).min(1.0)
         });
         // A ring as wide as its radius is a disc, and may hang off the edge of the screen.
-        let half = RADIUS * (0.4 + 0.6 * grown) / 2.0;
+        let half = rd_interfaces::device::sizedf(RADIUS) * (0.4 + 0.6 * grown) / 2.0;
         let centre = (self.at.0.max(0) as u32, self.at.1.max(0) as u32);
         canvas.ring(centre, half, half, rgb, (ALPHA * left) as u8);
     }

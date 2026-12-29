@@ -11,7 +11,9 @@ use rd_ui::{Canvas, Fonts, Window, screen_size, time};
 use std::time::Duration;
 
 /// A finger that moves no further than this is still pressing.
-const SLOP: i32 = 20;
+fn slop() -> i32 {
+    rd_interfaces::device::sized(20) as i32
+}
 /// Between pictures while something moves.
 const FRAME: Duration = Duration::from_millis(16);
 
@@ -80,7 +82,7 @@ impl Screen {
                 self.sheet.release();
             }
             Event::Motion { x, y, .. } => {
-                let swiping = (x - self.from.0).abs() > SLOP || (y - self.from.1).abs() > SLOP;
+                let swiping = (x - self.from.0).abs() > slop() || (y - self.from.1).abs() > slop();
                 // It is a swipe, so nothing is being pressed.
                 if swiping && self.ripple.take().is_some() {
                     self.drawn = None;

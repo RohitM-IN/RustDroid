@@ -162,7 +162,8 @@ fn main() {
 | `dialog` | A question before what cannot be undone |
 
 Sizes are in units. Each device model has a profile ([board/qemu-x86_64/device.conf](../board/qemu-x86_64/device.conf))
-with its screen's width, height and pixels to a unit, so parts are as large on a denser screen. Content is one column, at most 600 units wide. How it looks is the theme's look (below).
+with its screen's width, height and pixels to a unit, and the heights of the status bar, Home bar and
+keyboard, so parts are as large on a denser screen. Content is one column, at most 600 units wide. How it looks is the theme's look (below).
 
 [examples/gallery](../examples/gallery/) shows every part; [Notes](../crates/rd-notes/src/main.rs)
 is a complete application. Titles, details and notes are one line each, cut short if long.

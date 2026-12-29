@@ -5,11 +5,17 @@
 
 use crate::theme::Theme;
 use crate::{Canvas, Fonts, Rect, screen_size};
+use rd_interfaces::device::{sized, sizedf};
 use std::time::{Duration, Instant};
 
-const KEY_HEIGHT: u32 = 96;
+/// From one row of keys to the next: four of them, with a little room round them.
+fn key_height() -> u32 {
+    height().saturating_sub(sized(16)) / 4
+}
 /// From one letter key to the next.
-const PITCH: u32 = 70;
+fn pitch() -> u32 {
+    sized(70)
+}
 const LETTERS: [&str; 3] = ["qwertyuiop", "asdfghjkl", "zxcvbnm"];
 const SYMBOLS: [&str; 3] = ["1234567890", "@#$_&-+()/", "*\"':;!?"];
 const MORE: [&str; 3] = ["~`|^={}[]\\", "<>%€£¥°•§©", "…–—«»×÷"];
@@ -20,7 +26,9 @@ const HELD: Duration = Duration::from_millis(450);
 const AGAIN: Duration = Duration::from_millis(60);
 
 /// How much room the keyboard takes.
-pub const HEIGHT: u32 = rd_interfaces::window::KEYBOARD_HEIGHT;
+pub fn height() -> u32 {
+    rd_interfaces::window::keyboard_height()
+}
 
 /// A key on the keyboard.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -84,7 +92,7 @@ pub fn pasted(text: &str, lines: bool) -> impl Iterator<Item = Typed> {
 
 /// Where each key is and what it is, for a keyboard whose top is at `top`.
 pub fn keys(top: u32, look: Look) -> impl Iterator<Item = (Rect, Key)> {
-    let row = move |at: u32| top + 8 + at * KEY_HEIGHT + 4;
+    let row = move |at: u32| top + sized(8) + at * key_height() + sized(4);
     let rows = match (look.symbols, look.shift) {
         (false, _) => LETTERS,
         (true, Shift::Off) => SYMBOLS,
@@ -92,14 +100,26 @@ pub fn keys(top: u32, look: Look) -> impl Iterator<Item = (Rect, Key)> {
     };
     let capitals = !look.symbols && look.shift != Shift::Off;
     let characters = (0..).zip(rows).flat_map(move |(line, characters)| {
-        let left = (screen_size().0 - characters.chars().count() as u32 * PITCH) / 2;
+        let across = characters.chars().count() as u32 * pitch();
+        let left = screen_size().0.saturating_sub(across) / 2;
         (0..).zip(characters.chars()).map(move |(at, c)| {
-            let area = Rect::new(left + at * PITCH + 4, row(line), PITCH - 8, KEY_HEIGHT - 8);
+            let area = Rect::new(
+                left + at * pitch() + sized(4),
+                row(line),
+                pitch() - sized(8),
+                key_height() - sized(8),
+            );
             let c = if capitals { c.to_ascii_uppercase() } else { c };
             (area, Key::Char(c))
         })
     });
-    let wide = move |x, line, width, key| (Rect::new(x, row(line), width, KEY_HEIGHT - 8), key);
+    // The wide keys' places are those of a 720 pixel row, which is kept in the middle.
+    let edge = screen_size().0.saturating_sub(sized(720)) / 2;
+    let wide = move |x, line, width, key| {
+        let height = key_height() - sized(8);
+        let area = Rect::new(edge + sized(x), row(line), sized(width), height);
+        (area, key)
+    };
     characters.chain([
         wide(8, 2, 96, Key::Shift),
         wide(616, 2, 96, Key::Delete),
@@ -108,7 +128,7 @@ pub fn keys(top: u32, look: Look) -> impl Iterator<Item = (Rect, Key)> {
         wide(
             136,
             3,
-            PITCH,
+            70,
             if look.symbols {
                 Key::Copy
             } else {
@@ -119,7 +139,7 @@ pub fn keys(top: u32, look: Look) -> impl Iterator<Item = (Rect, Key)> {
         wide(
             514,
             3,
-            PITCH,
+            70,
             if look.symbols {
                 Key::Paste
             } else {
@@ -133,7 +153,9 @@ pub fn keys(top: u32, look: Look) -> impl Iterator<Item = (Rect, Key)> {
 /// The key under a finger. The gaps between keys belong to the keys beside them.
 fn key_at(top: u32, look: Look, x: i32, y: i32) -> Option<(Rect, Key)> {
     keys(top, look).find(|(area, _)| {
-        Rect::new(area.x - 4, area.y - 4, area.width + 8, area.height + 8).contains(x, y)
+        let gap = sized(4);
+        let (left, up) = (area.x.saturating_sub(gap), area.y.saturating_sub(gap));
+        Rect::new(left, up, area.width + 2 * gap, area.height + 2 * gap).contains(x, y)
     })
 }
 
@@ -159,12 +181,12 @@ fn label(look: Look, key: Key) -> String {
 /// Draws a key's label in the middle of it.
 fn write(canvas: &mut Canvas, fonts: &Fonts, area: Rect, label: &str, colour: u32) {
     let size = if label.chars().count() == 1 {
-        34.0
+        sizedf(34.0)
     } else {
-        26.0
+        sizedf(26.0)
     };
     let x = area.x + area.width.saturating_sub(fonts.regular.width(label, size)) / 2;
-    canvas.text(&fonts.regular, label, x, area.y + 24, size, colour);
+    canvas.text(&fonts.regular, label, x, area.y + sized(24), size, colour);
 }
 
 /// Draws every key, `key` on `card` colour. Keys that are on are in the accent colour.
@@ -184,7 +206,7 @@ pub fn draw(
         } else {
             (card, theme.text)
         };
-        canvas.round(area, 16.0, fill.0, fill.1);
+        canvas.round(area, sizedf(16.0), fill.0, fill.1);
         write(canvas, fonts, area, &label(look, key), colour);
     }
 }
@@ -260,9 +282,10 @@ impl Keyboard {
     /// Where the key under the finger is also shown, above it, if it types a character.
     pub fn bubble(&self) -> Option<Rect> {
         let (area, key) = self.touch.as_ref().and_then(|t| t.key)?;
-        let width = area.width + 24;
-        let x = (area.x.saturating_sub(12)).min(screen_size().0 - width);
-        matches!(key, Key::Char(_)).then(|| Rect::new(x, area.y.saturating_sub(108), width, 100))
+        let width = area.width + sized(24);
+        let x = (area.x.saturating_sub(sized(12))).min(screen_size().0 - width);
+        matches!(key, Key::Char(_))
+            .then(|| Rect::new(x, area.y.saturating_sub(sized(108)), width, sized(100)))
     }
 
     /// Draws the key under the finger lit up, over the keyboard. A character is also shown above
@@ -271,21 +294,21 @@ impl Keyboard {
         let Some((area, key)) = self.touch.as_ref().and_then(|t| t.key) else {
             return;
         };
-        canvas.round(area, 16.0, theme.accent, 255);
+        canvas.round(area, sizedf(16.0), theme.accent, 255);
         // From the look as it is now, as shift's label changes when it is touched.
         let text = label(self.look, key);
         write(canvas, fonts, area, &text, theme.on_accent);
         if let Some((Key::Char(c), bubble)) = self.bubble().map(|bubble| (key, bubble)) {
             let (x, width) = (bubble.x, bubble.width);
-            canvas.round(bubble, 24.0, theme.accent, 255);
+            canvas.round(bubble, sizedf(24.0), theme.accent, 255);
             let text = c.to_string();
-            let left = x + width.saturating_sub(fonts.semibold.width(&text, 52.0)) / 2;
+            let left = x + width.saturating_sub(fonts.semibold.width(&text, sizedf(52.0))) / 2;
             canvas.text(
                 &fonts.semibold,
                 &text,
                 left,
-                bubble.y + 18,
-                52.0,
+                bubble.y + sized(18),
+                sizedf(52.0),
                 theme.on_accent,
             );
         }
@@ -375,7 +398,7 @@ mod tests {
                 let all: Vec<_> = keys(TOP, Look { symbols, shift }).collect();
                 for (at, (a, key)) in all.iter().enumerate() {
                     assert!(a.x + a.width <= screen_size().0, "{key:?}");
-                    assert!(a.y + a.height <= TOP + HEIGHT, "{key:?}");
+                    assert!(a.y + a.height <= TOP + height(), "{key:?}");
                     for (b, other) in &all[at + 1..] {
                         let apart = a.x + a.width <= b.x
                             || b.x + b.width <= a.x

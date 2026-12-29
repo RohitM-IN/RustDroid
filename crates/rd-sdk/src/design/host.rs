@@ -81,7 +81,7 @@ impl<A: App> Host<A> {
     }
 
     fn lay<'a>(&self, page: &'a Page<A::Msg>) -> Layout<'a, A::Msg> {
-        let keyboard = self.focused(page).map_or(0, |_| rd_ui::keyboard::HEIGHT);
+        let keyboard = self.focused(page).map_or(0, |_| rd_ui::keyboard::height());
         Layout::new(page, crate::area(), self.scroll, keyboard)
     }
 

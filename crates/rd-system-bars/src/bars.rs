@@ -1,7 +1,7 @@
 //! The bars as running windows: what they show and what touching them does.
 
 use crate::view::{self, Status};
-use rd_interfaces::window::{BAR_HEIGHT, Event, Placement, STATUS_HEIGHT};
+use rd_interfaces::window::{Event, Placement, bar_height, status_height};
 use rd_interfaces::{apps, lock, network, notifications, power};
 use rd_service::{Error, connect};
 use rd_ui::notices::Notices;
@@ -12,7 +12,9 @@ use std::convert::Infallible;
 use std::time::{Duration, Instant};
 
 /// A finger that moves no further than this has tapped.
-const SLOP: i32 = 20;
+fn slop() -> i32 {
+    rd_interfaces::device::sized(20) as i32
+}
 /// Between pictures while the panel moves.
 const FRAME: Duration = Duration::from_millis(16);
 /// How often the network is looked at.
@@ -79,8 +81,13 @@ impl Bars {
                 notified: false,
             },
             looked: Instant::now(),
-            top: open(0, 0, screen_size().0, STATUS_HEIGHT)?,
-            bottom: open(0, screen_size().1 - BAR_HEIGHT, screen_size().0, BAR_HEIGHT)?,
+            top: open(0, 0, screen_size().0, status_height())?,
+            bottom: open(
+                0,
+                screen_size().1 - bar_height(),
+                screen_size().0,
+                bar_height(),
+            )?,
             panel: None,
             from: 0,
             pressed: false,
@@ -90,10 +97,10 @@ impl Bars {
 
     /// Only what differs from what is shown is sent.
     fn draw(&mut self) -> Result<(), Error> {
-        let mut canvas = Canvas::new(screen_size().0, STATUS_HEIGHT);
+        let mut canvas = Canvas::new(screen_size().0, status_height());
         view::status(&mut canvas, &self.fonts, &self.theme, &self.status);
         self.top.show(&canvas)?;
-        let mut canvas = Canvas::new(screen_size().0, BAR_HEIGHT);
+        let mut canvas = Canvas::new(screen_size().0, bar_height());
         view::home_bar(&mut canvas, &self.theme, self.pressed);
         self.bottom.show(&canvas)?;
         if let Some((panel, _)) = &mut self.panel {
@@ -141,12 +148,12 @@ impl Bars {
 
     /// A tap on the panel.
     fn choose(&mut self, x: i32, y: i32) -> Result<(), Box<dyn std::error::Error>> {
-        if view::DARK.contains(x, y) {
+        if view::dark().contains(x, y) {
             theme::choose(self.theme.with_light(!self.theme.is_light()))?;
-        } else if view::LOCK.contains(x, y) {
+        } else if view::lock_button().contains(x, y) {
             connect(lock::NAME)?.invoke::<lock::Lock>(&())?;
             self.close_panel();
-        } else if view::SETTINGS.contains(x, y) || view::NETWORK.contains(x, y) {
+        } else if view::settings().contains(x, y) || view::network().contains(x, y) {
             self.close_panel();
             connect(apps::NAME)?.invoke::<apps::Open>(&apps::SETTINGS.into())?;
         } else {
@@ -166,7 +173,7 @@ impl Bars {
         };
         let (uid, id, app) = (notice.uid, notice.id, notice.app.clone());
         let area = view::card(at);
-        if x < (area.x + area.width - view::CROSS) as i32 {
+        if x < (area.x + area.width - view::cross()) as i32 {
             self.close_panel();
             connect(apps::NAME)?.invoke::<apps::Open>(&app)?;
         }
@@ -213,7 +220,7 @@ impl Bars {
                         sheet.hold(y);
                     } else {
                         sheet.release();
-                        if (y - self.from).abs() <= SLOP {
+                        if (y - self.from).abs() <= slop() {
                             self.choose(x, y)?;
                         }
                     }

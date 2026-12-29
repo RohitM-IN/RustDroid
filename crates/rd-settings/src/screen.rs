@@ -1,6 +1,6 @@
 //! The window and the page on it: moving between pages, drawing, and doing what a row says.
 
-use rd_interfaces::window::{BAR_HEIGHT, Placement};
+use rd_interfaces::window::{Placement, bar_height};
 use rd_interfaces::{apps, config};
 use rd_sdk::design::{self, Cache, Hit, Layout};
 use rd_service::Error;
@@ -29,8 +29,8 @@ impl Page {
 
 fn lay(page: &design::Page<Msg>, scroll: u32, typing: bool) -> Layout<'_, Msg> {
     let (width, height) = screen_size();
-    let area = Rect::new(0, 0, width, height - BAR_HEIGHT);
-    let keyboard = if typing { rd_ui::keyboard::HEIGHT } else { 0 };
+    let area = Rect::new(0, 0, width, height - bar_height());
+    let keyboard = if typing { rd_ui::keyboard::height() } else { 0 };
     Layout::new(page, area, scroll, keyboard)
 }
 
@@ -74,7 +74,7 @@ pub struct Screen {
 impl Screen {
     pub fn open() -> Result<Self, Box<dyn std::error::Error>> {
         let (width, height) = screen_size();
-        let height = height - BAR_HEIGHT;
+        let height = height - bar_height();
         let mut screen = Self {
             fonts: Fonts::load()?,
             window: Window::open(Placement {

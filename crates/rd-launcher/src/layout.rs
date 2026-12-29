@@ -74,7 +74,7 @@ pub fn most_scroll(count: usize, height: u32) -> u32 {
 
 /// The height of the drawer's grid on screen, above the bar or the keyboard.
 pub fn grid_height(keyboard: u32) -> u32 {
-    screen_size().1 - rd_interfaces::window::BAR_HEIGHT - keyboard - DRAWER_TOP - GRID_TOP
+    screen_size().1 - rd_interfaces::window::bar_height() - keyboard - DRAWER_TOP - GRID_TOP
 }
 
 #[cfg(test)]

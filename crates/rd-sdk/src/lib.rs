@@ -25,7 +25,9 @@ pub use rd_ui::{Canvas, Font, Fonts, Rect};
 pub const WIDTH: u32 = 720;
 pub const HEIGHT: u32 = 1368;
 /// Where the keyboard begins, when it is showing.
-pub const KEYBOARD: u32 = HEIGHT - rd_ui::keyboard::HEIGHT;
+pub fn keyboard_top() -> u32 {
+    area().height.saturating_sub(rd_ui::keyboard::height())
+}
 
 mod storage;
 pub use storage::Storage;

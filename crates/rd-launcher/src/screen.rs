@@ -60,7 +60,7 @@ impl Screen {
         if self.motion.open() {
             let top = (layout::DRAWER_TOP + layout::GRID_TOP) as i32;
             let keys = if self.search.typing {
-                keyboard::HEIGHT
+                keyboard::height()
             } else {
                 0
             };
@@ -289,7 +289,7 @@ impl Screen {
         self.motion.pages = layout::pages(apps.len());
         self.motion.page = self.motion.page.min(self.motion.pages - 1);
         let keys = if self.search.typing {
-            keyboard::HEIGHT
+            keyboard::height()
         } else {
             0
         };

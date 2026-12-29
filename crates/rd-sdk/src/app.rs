@@ -66,7 +66,7 @@ pub trait App: Clone + PartialEq {
     /// `x`, `y` is now half way between them. Moving both also drags.
     fn pinch(&mut self, _scale: f32, _x: i32, _y: i32) {}
 
-    /// Whether the keyboard is showing. It covers the screen from [`KEYBOARD`] down, and what is
+    /// Whether the keyboard is showing. It covers the screen from [`crate::keyboard_top`] down, and what is
     /// typed on it is given to [`App::typed`].
     fn keyboard(&self) -> bool {
         false

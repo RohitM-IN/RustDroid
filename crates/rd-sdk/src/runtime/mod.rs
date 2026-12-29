@@ -234,7 +234,7 @@ fn measure() {
     use rd_interfaces::window;
     let found = connect(window::NAME).and_then(|mut w| Ok(w.invoke::<window::Info>(&())?));
     if let Ok((width, height)) = found {
-        crate::size::set(width, height.saturating_sub(window::BAR_HEIGHT));
+        crate::size::set(width, height.saturating_sub(window::bar_height()));
     }
 }
 

@@ -1,11 +1,16 @@
 //! For the system's screens: the notifications there are, and the card that shows one.
 
 use crate::{Canvas, Fonts, Rect, theme::Theme};
+use rd_interfaces::device::{sized, sizedf};
 use rd_interfaces::notifications::Notification;
 
 /// How tall a card is, and how far one is below the one before.
-pub const CARD: u32 = 128;
-pub const STEP: u32 = 144;
+pub fn card_height() -> u32 {
+    sized(128)
+}
+pub fn card_step() -> u32 {
+    sized(144)
+}
 
 /// `text`, cut short with an ellipsis if it is wider than `most`.
 fn fitted(font: &crate::Font, text: &str, size: f32, most: u32) -> String {
@@ -26,12 +31,33 @@ pub fn card(
     clear: u32,
     notice: &Notification,
 ) {
-    canvas.round(area, 40.0, theme.card, theme.card_alpha);
-    let (x, most) = (area.x + 32, area.width.saturating_sub(64 + clear));
+    canvas.round(area, sizedf(40.0), theme.card, theme.card_alpha);
+    let (x, most) = (
+        area.x + sized(32),
+        area.width.saturating_sub(sized(64) + clear),
+    );
     let lines = [
-        (&fonts.regular, &notice.name, 18, 22.0, theme.muted),
-        (&fonts.semibold, &notice.title, 48, 28.0, theme.text),
-        (&fonts.regular, &notice.text, 88, 22.0, theme.muted),
+        (
+            &fonts.regular,
+            &notice.name,
+            sized(18),
+            sizedf(22.0),
+            theme.muted,
+        ),
+        (
+            &fonts.semibold,
+            &notice.title,
+            sized(48),
+            sizedf(28.0),
+            theme.text,
+        ),
+        (
+            &fonts.regular,
+            &notice.text,
+            sized(88),
+            sizedf(22.0),
+            theme.muted,
+        ),
     ];
     for (font, text, down, size, colour) in lines {
         let text = fitted(font, text, size, most);

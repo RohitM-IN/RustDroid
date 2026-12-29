@@ -13,6 +13,10 @@ pub struct Profile {
     pub height: u32,
     /// Pixels to a unit of the design system.
     pub scale: f32,
+    /// Heights of the status bar, the Home bar and the keyboard, in units.
+    pub status_bar: u32,
+    pub home_bar: u32,
+    pub keyboard: u32,
 }
 
 impl Default for Profile {
@@ -22,6 +26,9 @@ impl Default for Profile {
             width: 720,
             height: 1440,
             scale: 2.0,
+            status_bar: 22,
+            home_bar: 36,
+            keyboard: 200,
         }
     }
 }
@@ -34,10 +41,13 @@ impl Profile {
         for line in lines.filter(|l| !l.is_empty() && !l.starts_with('#')) {
             let (key, value) = line.split_once('=').unwrap_or((line, ""));
             let value = value.trim();
-            let pixels = value.parse::<u32>().ok().filter(|&n| n > 0);
+            let number = value.parse::<u32>().ok().filter(|&n| n > 0);
             let read = match key.trim() {
-                "screen.width" => pixels.map(|n| profile.width = n),
-                "screen.height" => pixels.map(|n| profile.height = n),
+                "screen.width" => number.map(|n| profile.width = n),
+                "screen.height" => number.map(|n| profile.height = n),
+                "bar.status" => number.map(|n| profile.status_bar = n),
+                "bar.home" => number.map(|n| profile.home_bar = n),
+                "keyboard.height" => number.map(|n| profile.keyboard = n),
                 "screen.scale" => value
                     .parse::<f32>()
                     .ok()
@@ -59,6 +69,16 @@ pub fn profile() -> &'static Profile {
     PROFILE.get_or_init(|| {
         std::fs::read_to_string(PATH).map_or_else(|_| Profile::default(), |t| Profile::parse(&t))
     })
+}
+
+/// A length drawn for two pixels to a unit, as it is on this device.
+pub fn sizedf(pixels: f32) -> f32 {
+    pixels * profile().scale / 2.0
+}
+
+/// [`sizedf`], to the nearest pixel.
+pub fn sized(pixels: u32) -> u32 {
+    sizedf(pixels as f32).round() as u32
 }
 
 #[cfg(test)]
