@@ -7,7 +7,8 @@ mod view;
 
 use alarm::ring;
 use model::{Clock, exact, since_1970};
-use rd_sdk::{App, Device, Screen};
+use rd_sdk::Device;
+use rd_sdk::design::{App, Page};
 use rd_ui::time::{clock, offset};
 use std::time::Duration;
 
@@ -37,6 +38,12 @@ enum Message {
 }
 
 impl App for Clock {
+    type Msg = Message;
+
+    fn page(&self) -> Page<Message> {
+        self.screen()
+    }
+
     fn start(&mut self, device: &mut Device) {
         self.zone = offset();
         if let Ok(Some(state)) = device.storage().read(STATE) {
@@ -46,15 +53,9 @@ impl App for Clock {
         self.refresh(device);
     }
 
-    fn draw(&self, screen: &mut Screen) {
-        screen.show(&self.view());
-    }
-
-    fn tap(&mut self, x: i32, y: i32, device: &mut Device) {
-        if let Some(chosen) = self.view().tapped(rd_sdk::area(), x, y) {
-            self.press(chosen, since_1970());
-        }
-        self.keep(device);
+    fn update(&mut self, message: Message, device: &mut Device) {
+        self.press(message, since_1970());
+        self.refresh(device);
     }
 
     fn every(&self) -> Option<Duration> {
@@ -63,7 +64,7 @@ impl App for Clock {
         running.then_some(Duration::from_millis(50))
     }
 
-    fn update(&mut self, device: &mut Device) {
+    fn tick(&mut self, device: &mut Device) {
         // Asked only where it shows: a running stopwatch comes here many times a second.
         if self.tab == 0 {
             self.zone = offset();
@@ -73,5 +74,5 @@ impl App for Clock {
 }
 
 fn main() {
-    rd_sdk::run(Clock::default())
+    rd_sdk::design::run(Clock::default())
 }

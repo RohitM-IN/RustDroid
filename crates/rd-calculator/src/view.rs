@@ -2,7 +2,7 @@
 
 use crate::Message;
 use crate::sum::{Calculator, operator, show, work_out};
-use rd_sdk::ui::{Align, TextStyle, View, button, column, grid, key, row, space, strong, title};
+use rd_sdk::design::{Cell, Figures, Height, Page, TextStyle};
 
 const KEYS: [[&str; 4]; 5] = [
     ["C", "Del", "%", "÷"],
@@ -11,56 +11,31 @@ const KEYS: [[&str; 4]; 5] = [
     ["1", "2", "3", "+"],
     ["±", "0", ".", "="],
 ];
+
 impl Calculator {
-    /// The sum and what it comes to, over the keys.
-    pub(crate) fn view(&self) -> View<Message> {
+    pub(crate) fn screen(&self) -> Page<Message> {
         let sum = if self.sum.is_empty() { "0" } else { &self.sum };
         let answer = match work_out(&self.sum) {
             _ if self.done || !self.sum.contains(|c| operator(c) || c == '%') => String::new(),
             Some(value) => format!("= {}", show(value)),
             None => "No answer".into(),
         };
-        let figures = column(vec![
-            space().height(60),
-            strong(sum, TextStyle::Figure)
-                .shrink()
-                .align(Align::End)
-                .height(140),
-            strong(answer, TextStyle::Result)
-                .shrink()
-                .muted()
-                .align(Align::End),
-        ])
-        .pad(32, 0)
-        .card()
-        .hold(Message::Copy)
-        .height(296);
+        // Holding the figures copies the answer.
+        let figures = Figures::default()
+            .line(sum, TextStyle::Figure)
+            .muted(answer, TextStyle::Result)
+            .at_end()
+            .card()
+            .height(Height::Units(148))
+            .hold(Message::Copy);
         let keys = KEYS
             .iter()
-            .map(|keys| {
-                keys.iter()
-                    .enumerate()
-                    .map(|(at, &k)| key(k, at == 3).tap(Message::Press(k)))
-                    .collect()
-            })
+            .flat_map(|row| row.iter().enumerate())
+            .map(|(at, &key)| Cell::key(key, Message::Press(key), at == 3))
             .collect();
-        column(vec![
-            row(vec![
-                space().width(4),
-                column(vec![space().height(66), title("Calculator")]),
-                column(vec![
-                    space().height(56),
-                    button("Share").tap(Message::Share).height(80),
-                    space(),
-                ])
-                .width(160),
-            ])
-            .height(180),
-            figures,
-            space().height(24),
-            grid(keys, (8, 12)),
-            space().height(40),
-        ])
-        .pad(36, 0)
+        Page::new("Calculator")
+            .action("Share", Message::Share)
+            .figures(figures)
+            .grid(4, Height::Fill, keys)
     }
 }
