@@ -1,8 +1,8 @@
 //! What is on screen: where it is, what is listed there, and the work under way.
 
-use super::*;
+use crate::*;
 
-pub(super) fn picture(item: &Item) -> Option<Picture> {
+pub(crate) fn picture(item: &Item) -> Option<Picture> {
     (item.size <= LARGEST)
         .then(|| std::fs::read(&item.path).ok())
         .flatten()
@@ -39,26 +39,26 @@ fn preview(item: &Item) -> Preview {
 
 impl Files {
     /// The folder being looked at, if it is one.
-    pub(super) fn folder(&self) -> Option<PathBuf> {
+    pub(crate) fn folder(&self) -> Option<PathBuf> {
         match &self.at {
             At::Folder(root, rest) => Some(self.roots.dir(*root).join(rest)),
             _ => None,
         }
     }
 
-    pub(super) fn read_only(&self) -> bool {
+    pub(crate) fn read_only(&self) -> bool {
         matches!(self.at, At::Folder(root, _) if root.read_only())
     }
 
     /// Whether `path` is somewhere that can be changed.
-    pub(super) fn writable(&self, path: &Path) -> bool {
+    pub(crate) fn writable(&self, path: &Path) -> bool {
         self.roots
             .locate(path)
             .is_some_and(|(root, _)| !root.read_only())
     }
 
     /// Asks the index whether anything has changed, and takes what it now has.
-    pub(super) fn consult(&mut self, device: &mut Device) {
+    pub(crate) fn consult(&mut self, device: &mut Device) {
         let version = device.files_version();
         if version.is_some() && version == self.index.as_ref().map(|(known, _)| *known) {
             return;
@@ -73,7 +73,7 @@ impl Files {
     }
 
     /// Everything in the places that can be changed.
-    pub(super) fn everything(&self) -> Vec<Item> {
+    pub(crate) fn everything(&self) -> Vec<Item> {
         if let Some((_, items)) = &self.index {
             return items.0.to_vec();
         }
@@ -85,7 +85,7 @@ impl Files {
     }
 
     /// Looks again at what the screen shows.
-    pub(super) fn reload(&mut self) {
+    pub(crate) fn reload(&mut self) {
         self.stale = false;
         let query = self.query.as_deref().unwrap_or_default().to_lowercase();
         let mut found = match &self.at {
@@ -146,7 +146,7 @@ impl Files {
         self.scroll = self.scroll.min(self.most());
     }
 
-    pub(super) fn summarise(&mut self) {
+    pub(crate) fn summarise(&mut self) {
         let mut summary = Summary::default();
         for root in Root::ALL {
             if self.roots.has(root) {
@@ -168,7 +168,7 @@ impl Files {
         self.overviewed = Some(Instant::now());
     }
 
-    pub(super) fn measure(&mut self) {
+    pub(crate) fn measure(&mut self) {
         let mut biggest: Vec<(Item, u64)> = Vec::new();
         let everything = self.everything();
         for root in Root::YOURS {
@@ -191,7 +191,7 @@ impl Files {
     }
 
     /// Shows another screen.
-    pub(super) fn go(&mut self, at: At) {
+    pub(crate) fn go(&mut self, at: At) {
         self.at = at;
         self.scroll = 0;
         self.selected.clear();
@@ -203,7 +203,7 @@ impl Files {
     }
 
     /// Reads the previews of what can be seen.
-    pub(super) fn load_previews(&mut self) {
+    pub(crate) fn load_previews(&mut self) {
         if self.rows || self.open.is_some() {
             return;
         }
@@ -220,7 +220,7 @@ impl Files {
         }
     }
 
-    pub(super) fn keep_favourites(&self, storage: &Storage) {
+    pub(crate) fn keep_favourites(&self, storage: &Storage) {
         let lines: Vec<String> = self
             .favourites
             .iter()
@@ -231,7 +231,7 @@ impl Files {
         }
     }
 
-    pub(super) fn begin(&mut self, job: io::Result<Job>) {
+    pub(crate) fn begin(&mut self, job: io::Result<Job>) {
         match job {
             Ok(job) => {
                 self.progress = (0, job.total);
@@ -241,12 +241,12 @@ impl Files {
         }
     }
 
-    pub(super) fn failed(&mut self, error: &io::Error) {
+    pub(crate) fn failed(&mut self, error: &io::Error) {
         self.note = format!("Could not do that: {error}");
     }
 
     /// Does a part of the work under way.
-    pub(super) fn work(&mut self) {
+    pub(crate) fn work(&mut self) {
         let Some(job) = self.job.clone() else {
             return;
         };
@@ -275,7 +275,7 @@ impl Files {
         self.reload();
     }
 
-    pub(super) fn open_item(&mut self, item: &Item) {
+    pub(crate) fn open_item(&mut self, item: &Item) {
         self.typing = false;
         let writable = self.writable(&item.path);
         println!("[FILES] opened {}", item.name);
@@ -297,7 +297,7 @@ impl Files {
         });
     }
 
-    pub(super) fn details(&mut self, paths: &[PathBuf]) {
+    pub(crate) fn details(&mut self, paths: &[PathBuf]) {
         let mut rows = Vec::new();
         if let [path] = paths
             && let Some(item) = Item::at(path.clone())

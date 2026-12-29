@@ -1,11 +1,11 @@
 //! Music: the songs with a small player under them, and a full screen for the one playing.
 
-mod art;
-mod library;
+mod media;
 mod motion;
 mod player;
 mod view;
 
+use media::{art, library};
 use player::Music;
 
 fn main() {

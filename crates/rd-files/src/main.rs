@@ -1,14 +1,14 @@
 //! Files: the shared folder and the SD card, to browse and manage, and the system's own files,
 //! to read and copy from.
 
-mod actions;
-mod browse;
-mod disk;
-mod doc;
-mod jobs;
-mod open;
-mod touch;
+mod app;
+mod content;
+mod model;
+mod storage;
 mod view;
+
+use content::{browse, doc, open};
+use storage::{disk, jobs};
 
 use disk::{Item, Root, Roots};
 use jobs::Job;
@@ -20,9 +20,6 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
-
-mod app;
-mod model;
 
 use model::*;
 

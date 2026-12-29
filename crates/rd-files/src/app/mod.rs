@@ -1,5 +1,8 @@
 //! Files as the system sees it: drawing, fingers and time.
 
+mod actions;
+mod touch;
+
 use super::*;
 use disk::Root;
 use open::Opened;

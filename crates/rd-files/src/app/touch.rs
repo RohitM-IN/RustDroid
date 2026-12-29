@@ -1,9 +1,9 @@
 //! Where a tap landed, and what that means on each screen.
 
-use super::*;
+use crate::*;
 
 impl Files {
-    pub(super) fn tap_home(&mut self, x: i32, y: i32) {
+    pub(crate) fn tap_home(&mut self, x: i32, y: i32) {
         if view::hero_area().contains(x, y) {
             self.go(At::Storage);
         } else if let Some(at) = (0..4).find(|&at| view::chip(at).contains(x, y)) {
@@ -21,7 +21,7 @@ impl Files {
         }
     }
 
-    pub(super) fn tap_dialog(&mut self, x: i32, y: i32, device: &mut Device) {
+    pub(crate) fn tap_dialog(&mut self, x: i32, y: i32, device: &mut Device) {
         let Some(dialog) = self.dialog.clone() else {
             return;
         };
@@ -49,7 +49,7 @@ impl Files {
         }
     }
 
-    pub(super) fn tap_open(&mut self, x: i32, y: i32) {
+    pub(crate) fn tap_open(&mut self, x: i32, y: i32) {
         let writable = |path: &Path| self.writable(path);
         match &self.open {
             Some(Opened::Picture(viewer)) => {
@@ -109,7 +109,7 @@ impl Files {
         }
     }
 
-    pub(super) fn tap_list(&mut self, x: i32, y: i32, device: &mut Device) {
+    pub(crate) fn tap_list(&mut self, x: i32, y: i32, device: &mut Device) {
         if self.at == At::Storage {
             if let Some(crumb) = self.crumbs().into_iter().find(|c| c.2.contains(x, y)) {
                 self.go_to(crumb.0);

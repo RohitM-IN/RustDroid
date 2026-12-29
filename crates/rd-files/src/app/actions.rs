@@ -1,10 +1,10 @@
 //! What can be done with what is chosen: the menu, the dialogs and the bar at the bottom.
 
-use super::*;
+use crate::*;
 
 impl Files {
     /// The choices behind the "more" button.
-    pub(super) fn menu(&self) -> Vec<&'static str> {
+    pub(crate) fn menu(&self) -> Vec<&'static str> {
         let mut options = Vec::new();
         if self.selecting {
             let one = self.selected.len() == 1;
@@ -60,7 +60,7 @@ impl Files {
         options
     }
 
-    pub(super) fn choose(&mut self, option: &str, device: &mut Device) {
+    pub(crate) fn choose(&mut self, option: &str, device: &mut Device) {
         let chosen: Vec<PathBuf> = self.selected.iter().cloned().collect();
         let here = self.folder();
         match option {
@@ -120,13 +120,13 @@ impl Files {
         }
     }
 
-    pub(super) fn name_something(&mut self, naming: Naming, name: String) {
+    pub(crate) fn name_something(&mut self, naming: Naming, name: String) {
         self.dialog = Some(Dialog::Name(naming, name));
         self.typing = true;
     }
 
     /// Does what was asked about.
-    pub(super) fn confirm(&mut self) {
+    pub(crate) fn confirm(&mut self) {
         let Some(dialog) = self.dialog.take() else {
             return;
         };
@@ -162,7 +162,7 @@ impl Files {
         self.reload();
     }
 
-    pub(super) fn named(&mut self, naming: Naming, name: &str) {
+    pub(crate) fn named(&mut self, naming: Naming, name: &str) {
         if !disk::valid_name(name) {
             self.note = "That is not a file name".into();
             return;
@@ -184,7 +184,7 @@ impl Files {
         self.named_in(&folder, naming, name);
     }
 
-    pub(super) fn named_in(&mut self, folder: &Path, naming: Naming, name: &str) {
+    pub(crate) fn named_in(&mut self, folder: &Path, naming: Naming, name: &str) {
         let done = match naming {
             Naming::Folder => std::fs::create_dir(folder.join(name)),
             Naming::File => {
@@ -214,7 +214,7 @@ impl Files {
     }
 
     /// The actions offered at the bottom.
-    pub(super) fn actions(&self) -> Vec<&'static str> {
+    pub(crate) fn actions(&self) -> Vec<&'static str> {
         if self.selecting {
             if self.at == At::Bin {
                 vec!["Restore", "Delete"]
@@ -230,7 +230,7 @@ impl Files {
         }
     }
 
-    pub(super) fn act(&mut self, action: &str) {
+    pub(crate) fn act(&mut self, action: &str) {
         let chosen: Vec<PathBuf> = self.selected.iter().cloned().collect();
         if chosen.is_empty() && !matches!(action, "Cancel" | "Paste here") {
             self.note = "Choose something first".into();
@@ -283,7 +283,7 @@ impl Files {
     }
 
     /// Goes where a part of the path leads: `None` is home.
-    pub(super) fn go_to(&mut self, depth: Option<usize>) {
+    pub(crate) fn go_to(&mut self, depth: Option<usize>) {
         match (depth, &self.at) {
             (None, _) => self.go(At::Home),
             (Some(deep), At::Folder(root, rest)) => {
