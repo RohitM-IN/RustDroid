@@ -16,6 +16,10 @@ lto = "thin"
 panic = "abort"
 strip = true
 
+[features]
+# A trial: plays video and audio files through GStreamer. The image has no GStreamer yet.
+video = ["servo/media-gstreamer"]
+
 [dependencies]
 dpi = "0.1"
 euclid = "0.22"

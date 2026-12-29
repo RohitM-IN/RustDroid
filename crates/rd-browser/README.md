@@ -16,8 +16,18 @@ own. [scripts/build-browser.sh](../../scripts/build-browser.sh), run by `scripts
 and its libraries on `dist/rustdroid-browser.img`, mounted read only at `/opt/browser`. Recent
 sites are kept in `/data/rd-browser`.
 
+To look into a site without building the system, run this in the build container. It loads the
+page headlessly, prints its console and what a script finds there, and leaves its
+picture in `dist/probe.ppm`:
+
+```sh
+docker compose run --rm dev scripts/probe-browser.sh https://example.org [SECONDS [SCRIPT]]
+```
+
 Limits:
 
+- **No video or sound.** YouTube says "Your browser can't play this video": Servo 0.9.0 has no
+  Media Source Extensions, which its player needs, and is built without a media backend.
 - **It is not sandboxed.** It runs as a system application, so a page that broke into the engine
   could do what that user can. Keep it to the emulator.
 - Some sites do not draw: github.com stays blank below its header.
