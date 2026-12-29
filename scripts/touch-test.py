@@ -39,7 +39,7 @@ def pinch(start, end):
 
 tap(441, 764, "[APPS] opened com.rustdroid.files")
 time.sleep(1.5)
-tap(528, 795, "[FILES] place: SD card")
+tap(360, 864, "[FILES] place: SD card")
 tap(192, 400, "[FILES] opened picture.png")
 wait_for("the picture", shows({(360, 696): RED, BESIDE: BLUE}))
 save("touch-picture")

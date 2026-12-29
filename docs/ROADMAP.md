@@ -151,6 +151,21 @@ Already in place in some form: packages (`PackageManager`), permissions asked wh
 application lifecycle (`ActivityManager`), one user and a sandbox per application, sound played
 by the system, and an index of the shared files.
 
+## Quick settings: buttons still to implement
+
+The panel is laid out as a phone's is. These are drawn, and only say "Work in progress":
+
+- [ ] Edit (rearrange the buttons) and More
+- [ ] Airplane mode
+- [ ] Previous and next track
+- [ ] Vibrate and mute
+- [ ] Do Not Disturb
+- [ ] Brightness (the slider stands at half)
+- [ ] Bluetooth, Auto-rotate, Flashlight, Location and Hotspot
+
+Network and mobile data only open Settings; neither switches anything off. There is room for two
+notifications, so the rest wait until the panel can scroll.
+
 ## v0.1 release checklist
 
 - [x] Workspace builds; format, Clippy and unit tests pass

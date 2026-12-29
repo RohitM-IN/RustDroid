@@ -107,15 +107,15 @@ def back(expected):
 
 tap(114, 1258, "[SETTINGS] opened")
 # The network row's icon.
-wait_for("the settings list", shows({(56, 416): bytes.fromhex("2f7dd1")}))
+wait_for("the settings list", shows({(80, 325): bytes.fromhex("2f7dd1")}))
 save("settings")
 
 # Search finds a setting on a page below, and going back returns to the results.
-at(288, "[SETTINGS] page: Search")
+at(216, "[SETTINGS] page: Search")
 for letter, key in (("d", (220, 1124)), ("a", (80, 1124)), ("r", (255, 1028)), ("k", (570, 1124))):
     tap(*key, "[SETTINGS] search: " + "dark"[:"dark".index(letter) + 1])
 save("settings-search")
-at(168, "[SETTINGS] page: Display")
+at(460, "[SETTINGS] page: Display")
 back("[SETTINGS] page: Search")
 
 # A longer list of results, flicked: it goes on moving after the finger has gone.
@@ -136,9 +136,9 @@ save("settings-scrolled")
 
 back("[SETTINGS] page: Settings")
 
-at(920, "[SETTINGS] page: Display")
+at(856, "[SETTINGS] page: Display")
 save("settings-display-dark")
-at(352, "[SETTINGS] theme = light")
+at(280, "[SETTINGS] theme = light")
 wait_for("the light theme", brightness(600, 765))
 wait_for("the bar to follow the theme", shows({HANDLE: LIGHT_HANDLE}))
 save("settings-display")
@@ -221,21 +221,22 @@ def ask(button_y, choice, what, expected):
     wait_for(expected, lambda: count(expected) > after)
 
 
-NETWORK, STORAGE = 464, 864
+# Each line a card has pushes its button, and what follows, down.
+NETWORK, STORAGE, LINE = 388, 912, 116
 tap(278, 1258, "[INFO] opened")
 ask(NETWORK, DENY, "network-state", "[INFO] network: denied")
 # Refused once: asking again puts the question again.
-ask(NETWORK, ONCE, "network-state", "[INFO] network: granted")
+ask(NETWORK + LINE, ONCE, "network-state", "[INFO] network: granted")
 tap(*HANDLE, "[APPS] home")
 # Longer than "one time" lasts away from the screen.
 time.sleep(65)
 tap(278, 1258, "[INFO] network: not allowed now")
 ask(NETWORK, ALWAYS, "network-state", "[INFO] network: granted")
 ask(STORAGE, DENY, "storage-info", "[INFO] storage: denied")
-ask(STORAGE, DENY, "storage-info", "[INFO] storage: denied")
+ask(STORAGE + LINE, DENY, "storage-info", "[INFO] storage: denied")
 # Refused twice: no more questions.
 questions = count("[DIALOG] asking")
-tap(360, STORAGE, "[INFO] storage: blocked")
+tap(360, STORAGE + LINE, "[INFO] storage: blocked")
 if count("[DIALOG] asking") != questions:
     fail("asked again after two refusals")
 save("info")
@@ -243,21 +244,21 @@ tap(*HANDLE, "[APPS] home")
 
 # Settings: allow storage from the application's page, take the network back in Privacy.
 tap(114, 1258, "[SETTINGS] opened")
-at(552, "[SETTINGS] page: Apps")
+at(488, "[SETTINGS] page: Apps")
 save("settings-apps")
-at(644, "[SETTINGS] page: Device info")
+at(564, "[SETTINGS] page: Device info")
 save("settings-app")
-at(836, "[SETTINGS] page: Storage space")
-at(296, "[SETTINGS] storage-info = Allow")
+at(764, "[SETTINGS] page: Storage space")
+at(216, "[SETTINGS] storage-info = Allow")
 save("settings-choice")
 back("[SETTINGS] page: Device info")
 back("[SETTINGS] page: Apps")
 back("[SETTINGS] page: Settings")
-at(668, "[SETTINGS] page: Permission manager")
+at(604, "[SETTINGS] page: Permission manager")
 save("settings-privacy")
-at(296, "[SETTINGS] page: Network connections")
-at(296, "[SETTINGS] page: Network connections")
-at(528, "[SETTINGS] network-state = Deny")
+at(216, "[SETTINGS] page: Network connections")
+at(216, "[SETTINGS] page: Network connections")
+at(448, "[SETTINGS] network-state = Deny")
 tap(*HANDLE, "[SETTINGS] closed")
 tap(278, 1258, "[INFO] network: denied")
 if count("[INFO] storage: granted") < 1:
@@ -275,10 +276,10 @@ wait_for("the rest of the system carrying on", shows(ICONS))
 
 # Uninstall it.
 tap(114, 1258, "[SETTINGS] opened")
-at(552, "[SETTINGS] page: Apps")
-at(1108, "[SETTINGS] page: Test")
+at(488, "[SETTINGS] page: Apps")
+at(1028, "[SETTINGS] page: Test")
 save("settings-uninstall")
-at(412, "[SETTINGS] uninstalled org.example.test")
+at(332, "[SETTINGS] uninstalled org.example.test")
 tap(*HANDLE, "[SETTINGS] closed")
 wait_for("its icon to go", lambda: pixel(screenshot()[2], 560, 1258) != ICONS[(560, 1258)])
 
@@ -296,14 +297,14 @@ tap(*HANDLE, "[APPS] home")
 
 launch(279, "clock")
 save("clock")
-tap(359, 96, "[CLOCK] Stopwatch")
-click(510, 696)
+tap(359, 200, "[CLOCK] Stopwatch")
+click(510, 768)
 time.sleep(2)
 save("clock-stopwatch")
-tap(577, 96, "[CLOCK] Timer")
-click(160, 848)
+tap(577, 200, "[CLOCK] Timer")
+click(131, 908)
 time.sleep(0.5)
-click(510, 696)
+click(510, 768)
 wait_for("the timer to finish", logged("[CLOCK] time is up"))
 save("clock-timer")
 tap(*HANDLE, "[APPS] home")
@@ -318,9 +319,9 @@ save("notes")
 tap(*HANDLE, "[APPS] home")
 # The note is still there for a new process.
 tap(114, 1258, "[SETTINGS] opened")
-at(552, "[SETTINGS] page: Apps")
-at(876, "[SETTINGS] page: Notes")
-at(296, "[APPS] stopped com.rustdroid.notes")
+at(488, "[SETTINGS] page: Apps")
+at(796, "[SETTINGS] page: Notes")
+at(216, "[APPS] stopped com.rustdroid.notes")
 tap(*HANDLE, "[SETTINGS] closed")
 tap(603, 764, "[NOTES] loaded: 1")
 tap(*HANDLE, "[APPS] home")
@@ -336,23 +337,23 @@ def files_back():
 # A note exported, seen in Files, and deleted there. Back from an app's first screen goes home.
 launch(603, "notes")
 tap(360, 236, "[NOTES] opened")
-tap(360, 96, "[NOTES] exported Note 1.txt")
+tap(479, 96, "[NOTES] exported Note 1.txt")
 tap(*HANDLE, "[APPS] home")
 launch(441, "files")
-tap(192, 795, "[FILES] place: Shared")
+tap(360, 748, "[FILES] place: Shared")
 tap(192, 400, "[FILES] opened Note 1.txt")
 save("files-note")
 files_back()
 # The SD card has folders; the system's files are there to read.
 files_back()
-tap(528, 795, "[FILES] place: SD card")
+tap(360, 864, "[FILES] place: SD card")
 save("files-card")
 tap(192, 400, "[FILES] folder Photos")
 tap(192, 400, "[FILES] opened hello.txt")
 files_back()
 files_back()
 files_back()
-tap(360, 985, "[FILES] place: System")
+tap(360, 980, "[FILES] place: System")
 save("files-system")
 tap(192, 400, "[FILES] folder etc")
 files_back()
@@ -372,9 +373,9 @@ tap(360, 92, "[SKETCH] exported")
 tap(*HANDLE, "[APPS] home")
 tap(441, 764, "[APPS] opened com.rustdroid.files")
 time.sleep(1.5)
-tap(192, 795, "[FILES] place: Shared")
+tap(360, 748, "[FILES] place: Shared")
 tap(192, 400, "[FILES] opened Drawing")
-wait_for("the line in the picture", lambda: pixel(screenshot()[2], 360, 448)[0] < 100)
+wait_for("the line in the picture", lambda: pixel(screenshot()[2], 360, 483)[0] < 100)
 save("files-drawing")
 tap(*HANDLE, "[APPS] home")
 
@@ -394,9 +395,9 @@ tap(360, 812, "[LAUNCHER] dock changed")
 save("launcher-dock")
 # A timer rings although its application is not on screen.
 def start_timer():
-    click(160, 848)
+    click(131, 908)
     time.sleep(0.5)
-    click(510, 696)
+    click(510, 768)
     time.sleep(1)
 
 
@@ -415,7 +416,7 @@ woken = count("[TIME] alarm: opened")
 hold(279, 764, "clock")
 tap(360, 708, "[SETTINGS] page: Clock")
 save("settings-app-size")
-at(296, "[APPS] stopped com.rustdroid.clock")
+at(216, "[APPS] stopped com.rustdroid.clock")
 wait_for("its alarms to go", logged("[TIME] alarms cancelled: com.rustdroid.clock"))
 time.sleep(12)
 if count("[TIME] alarm: opened") != woken:
@@ -424,18 +425,18 @@ tap(*HANDLE, "[SETTINGS] closed")
 
 # Date and time, found by searching and chosen with the enter key.
 tap(114, 1258, "[SETTINGS] opened")
-at(288, "[SETTINGS] page: Search")
+at(216, "[SETTINGS] page: Search")
 for so_far, key in (("z", (154, 1216)), ("zo", (603, 1028)), ("zon", (498, 1216)), ("zone", (183, 1028))):
     tap(*key, f"[SETTINGS] search: {so_far} (")
 tap(652, 1312, "[SETTINGS] page: Date & time")
 save("settings-time")
-tap(360, 836, "[SETTINGS] zone = UTC")
+tap(360, 764, "[SETTINGS] zone = UTC")
 save("settings-time-new-york")
 tap(*HANDLE, "[SETTINGS] closed")
 
 # Swiping in from a side goes back: a page, then home.
 tap(114, 1258, "[SETTINGS] opened")
-at(288, "[SETTINGS] page: Search")
+at(216, "[SETTINGS] page: Search")
 before = count("[SETTINGS] page: Settings")
 drag([(4, 700), (300, 700)])
 wait_for("the page before", lambda: count("[SETTINGS] page: Settings") > before)
@@ -454,15 +455,17 @@ def panel():
 def card(y):
     """Whether something lies on the plain background at that height: a notification's card."""
     pixels = screenshot()[2]
-    return pixel(pixels, 50, y) != pixel(pixels, 10, y)
+    # Just inside the card against just outside it, as the wallpaper changes further off.
+    inside, outside = pixel(pixels, 40, y), pixel(pixels, 32, y)
+    return sum(abs(a - b) for a, b in zip(inside, outside)) > 6
 
 
 def ring_timer():
     """Sets the clock's timer for ten seconds, leaves, and waits for it to ring."""
     launch(279, "clock")
-    tap(577, 96, "[CLOCK] Timer")
+    tap(577, 200, "[CLOCK] Timer")
     # Reset, ten seconds more, start.
-    for at_key in ((210, 696), (160, 848), (510, 696)):
+    for at_key in ((210, 768), (131, 908), (510, 768)):
         time.sleep(0.7)
         click(*at_key)
     rung = count("[CLOCK] time is up")
@@ -482,7 +485,7 @@ def unlock_again():
 
 
 # The panel's first card, and its cross, which takes it away.
-CARD_ROW, CROSS = 784, (636, 784)
+CARD_ROW, CROSS = 1108, (636, 1108)
 panel()
 if card(CARD_ROW):
     click(*CROSS)
@@ -496,7 +499,7 @@ panel()
 if not card(CARD_ROW):
     fail("the notification is not in the panel")
 save("panel-notification")
-tap(360, 628, "[LOCK] locked")
+tap(603, 930, "[LOCK] locked")
 time.sleep(2)
 if not card(624):
     fail("the notification is not on the lock screen")
@@ -544,7 +547,7 @@ tap(*HANDLE, "[APPS] home")
 hold(279, 764, "clock")
 tap(360, 708, "[SETTINGS] page: Clock")
 time.sleep(1)
-click(360, 528)
+click(360, 448)
 time.sleep(1.5)
 save("notifications-off")
 tap(*HANDLE, "[SETTINGS] closed")

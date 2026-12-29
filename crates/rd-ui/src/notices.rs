@@ -13,7 +13,7 @@ pub fn card_step() -> u32 {
 }
 
 /// `text`, cut short with an ellipsis if it is wider than `most`.
-fn fitted(font: &crate::Font, text: &str, size: f32, most: u32) -> String {
+pub(crate) fn fitted(font: &crate::Font, text: &str, size: f32, most: u32) -> String {
     if font.width(text, size) <= most {
         return text.to_owned();
     }

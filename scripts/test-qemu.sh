@@ -128,7 +128,7 @@ case $MODE in
         (($(count "[SUPERVISOR] Killing") == 0)) || fail "a service ignored SIGTERM"
         ;;
     hardware)
-        (($(count "[PROBE] network: eth0 lo") == 1)) || fail "network interfaces not listed"
+        (($(count "[PROBE] network: eth0 hwsim0 lo") == 1)) || fail "network interfaces not listed"
         (($(count "[PROBE] storage /data:") == 1)) || fail "data volume not reported"
         ;;
     persist)

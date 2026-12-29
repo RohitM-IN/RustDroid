@@ -5,6 +5,7 @@ mod font;
 pub mod icons;
 pub mod keyboard;
 pub mod notices;
+pub mod quick;
 mod rect;
 pub mod scroll;
 pub mod sheet;

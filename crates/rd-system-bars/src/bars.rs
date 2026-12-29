@@ -1,10 +1,11 @@
 //! The bars as running windows: what they show and what touching them does.
 
-use crate::view::{self, Status};
+use crate::view::{self, Control, Status};
 use rd_interfaces::window::{Event, Placement, bar_height, status_height};
-use rd_interfaces::{apps, lock, network, notifications, power};
+use rd_interfaces::{apps, audio, lock, network, notifications, power};
 use rd_service::{Error, connect};
 use rd_ui::notices::Notices;
+use rd_ui::quick;
 use rd_ui::sheet::Sheet;
 use rd_ui::theme::{self, Theme};
 use rd_ui::{Canvas, Fonts, Window, screen_size, time};
@@ -19,6 +20,8 @@ fn slop() -> i32 {
 const FRAME: Duration = Duration::from_millis(16);
 /// How often the network is looked at.
 const LOOK: Duration = Duration::from_secs(3);
+/// How long a message stays.
+const MESSAGE: Duration = Duration::from_secs(2);
 
 fn address() -> Option<String> {
     let found = connect(network::NAME)
@@ -40,6 +43,12 @@ fn battery() -> Option<power::Battery> {
         .ok()?
 }
 
+fn playback() -> Option<audio::Playback> {
+    connect(audio::NAME)
+        .and_then(|mut a| Ok(a.invoke::<audio::Status>(&())?))
+        .ok()
+}
+
 struct Bars {
     fonts: Fonts,
     theme: Theme,
@@ -52,6 +61,13 @@ struct Bars {
     /// Where the finger now down began.
     from: i32,
     pressed: bool,
+    /// Whether the finger now down is on the volume slider.
+    sliding: bool,
+    backdrop: Canvas,
+    /// When the message now shown was put up.
+    message: Option<Instant>,
+    /// What the panel was last drawn from, so that it is drawn again only when that changes.
+    drawn: Option<(Status, Vec<notifications::Notification>, bool)>,
     notices: Notices,
 }
 
@@ -68,9 +84,14 @@ impl Bars {
     fn new() -> Result<Self, Box<dyn std::error::Error>> {
         let offset = time::offset();
         let (now, date) = time::now(offset);
+        let theme = theme::current()?;
         Ok(Self {
             fonts: Fonts::load()?,
-            theme: theme::current()?,
+            backdrop: view::backdrop(&theme),
+            theme,
+            sliding: false,
+            message: None,
+            drawn: None,
             offset,
             status: Status {
                 time: now,
@@ -78,6 +99,7 @@ impl Bars {
                 address: address(),
                 wifi: wifi(),
                 battery: battery(),
+                playback: None,
                 notified: false,
             },
             looked: Instant::now(),
@@ -103,12 +125,43 @@ impl Bars {
         let mut canvas = Canvas::new(screen_size().0, bar_height());
         view::home_bar(&mut canvas, &self.theme, self.pressed);
         self.bottom.show(&canvas)?;
-        if let Some((panel, _)) = &mut self.panel {
-            let mut canvas = Canvas::new(view::panel_size().0, view::panel_size().1);
-            let list = &self.notices.list;
-            view::panel(&mut canvas, &self.fonts, &self.theme, &self.status, list);
-            panel.show(&canvas)?;
+        if self.panel.is_some() {
+            self.draw_panel()?;
         }
+        Ok(())
+    }
+
+    /// Draws the panel if anything on it has changed.
+    fn draw_panel(&mut self) -> Result<(), Error> {
+        let mut status = self.status.clone();
+        // How far a song has got is not shown, only whether there is more of it.
+        if let Some(playback) = &mut status.playback {
+            playback.position_ms = u64::from(!view::unfinished(playback));
+            playback.duration_ms = 1;
+        }
+        let message = self.message.is_some_and(|put| put.elapsed() < MESSAGE);
+        let now = (status, self.notices.list.clone(), message);
+        if self.drawn.as_ref() == Some(&now) {
+            return Ok(());
+        }
+        let Some((panel, _)) = &mut self.panel else {
+            return Ok(());
+        };
+        let mut canvas = Canvas::new(view::panel_size().0, view::panel_size().1);
+        let (fonts, theme) = (&self.fonts, &self.theme);
+        let text = message.then_some("Work in progress");
+        let list = &self.notices.list;
+        view::panel(
+            &mut canvas,
+            fonts,
+            theme,
+            &self.backdrop,
+            &self.status,
+            list,
+            text,
+        );
+        panel.show(&canvas)?;
+        self.drawn = Some(now);
         Ok(())
     }
 
@@ -116,7 +169,10 @@ impl Bars {
     fn raise_panel(&mut self) -> Result<(), Error> {
         let mut window = open(0, 0, view::panel_size().0, view::panel_size().1)?;
         window.shift(-(view::panel_size().1 as i32))?;
+        self.status.playback = playback();
         self.panel = Some((window, Sheet::new(view::panel_size().1 as f32)));
+        self.drawn = None;
+        self.message = None;
         self.draw()
     }
 
@@ -146,18 +202,74 @@ impl Bars {
         Ok(())
     }
 
+    /// Sets the volume to what the finger at `y` asks of the slider.
+    fn slide_volume(&mut self, y: i32) -> Result<(), Error> {
+        let level = quick::level(view::volume(), y);
+        connect(audio::NAME)?.invoke::<audio::SetVolume>(&level)?;
+        if let Some(playback) = &mut self.status.playback {
+            playback.volume = level;
+        }
+        Ok(())
+    }
+
+    /// Pauses what is playing, or goes on with it.
+    fn play_or_pause(&mut self) -> Result<(), Error> {
+        let Some(now) = playback().filter(view::unfinished) else {
+            return Ok(());
+        };
+        connect(audio::NAME)?.invoke::<audio::Pause>(&now.playing)?;
+        println!(
+            "[BAR] music {}",
+            if now.playing { "paused" } else { "playing" }
+        );
+        self.status.playback = playback();
+        Ok(())
+    }
+
+    /// Puts the panel away and shows an application.
+    fn open_app(&mut self, id: &str) -> Result<(), Error> {
+        self.close_panel();
+        connect(apps::NAME)?.invoke::<apps::Open>(&id.into())?;
+        Ok(())
+    }
+
     /// A tap on the panel.
     fn choose(&mut self, x: i32, y: i32) -> Result<(), Box<dyn std::error::Error>> {
-        if view::dark().contains(x, y) {
-            theme::choose(self.theme.with_light(!self.theme.is_light()))?;
-        } else if view::lock_button().contains(x, y) {
-            connect(lock::NAME)?.invoke::<lock::Lock>(&())?;
-            self.close_panel();
-        } else if view::settings().contains(x, y) || view::network().contains(x, y) {
-            self.close_panel();
-            connect(apps::NAME)?.invoke::<apps::Open>(&apps::SETTINGS.into())?;
-        } else {
-            self.choose_notice(x, y)?;
+        let Some(control) = view::control(x, y) else {
+            return self.choose_notice(x, y);
+        };
+        match control {
+            Control::Settings | Control::Network | Control::Data => {
+                self.open_app(apps::SETTINGS)?;
+            }
+            Control::Music => self.open_app("com.rustdroid.music")?,
+            Control::Calculator => self.open_app("com.rustdroid.calculator")?,
+            Control::Play => self.play_or_pause()?,
+            Control::Dark => theme::choose(self.theme.with_light(!self.theme.is_light()))?,
+            Control::Lock => {
+                connect(lock::NAME)?.invoke::<lock::Lock>(&())?;
+                self.close_panel();
+            }
+            // Followed as the finger moves.
+            Control::Volume => {}
+            // Shown, but with nothing behind them yet; docs/ROADMAP.md lists them.
+            Control::Edit
+            | Control::More
+            | Control::Airplane
+            | Control::Previous
+            | Control::Next
+            | Control::Vibrate
+            | Control::Mute
+            | Control::Disturb
+            | Control::Brightness
+            | Control::Bluetooth
+            | Control::Rotate
+            | Control::Flashlight
+            | Control::Location
+            | Control::Hotspot => {
+                println!("[BAR] not yet: {control:?}");
+                self.message = Some(Instant::now());
+            }
         }
         Ok(())
     }
@@ -185,6 +297,8 @@ impl Bars {
         match event {
             Event::Restyle { .. } => {
                 self.theme = theme::current()?;
+                self.backdrop = view::backdrop(&self.theme);
+                self.drawn = None;
                 self.offset = time::offset();
             }
             Event::Button {
@@ -216,7 +330,13 @@ impl Bars {
                 } else if let Some((window, sheet)) = &mut self.panel
                     && window.id() == surface
                 {
-                    if pressed {
+                    if pressed && view::volume().contains(x, y) {
+                        self.sliding = true;
+                        self.slide_volume(y)?;
+                    } else if self.sliding {
+                        self.sliding = false;
+                        println!("[BAR] volume = {}", quick::level(view::volume(), y));
+                    } else if pressed {
                         sheet.hold(y);
                     } else {
                         sheet.release();
@@ -227,7 +347,9 @@ impl Bars {
                 }
             }
             Event::Motion { y, .. } => {
-                if let Some((_, sheet)) = &mut self.panel {
+                if self.sliding {
+                    self.slide_volume(y)?;
+                } else if let Some((_, sheet)) = &mut self.panel {
                     sheet.drag(y);
                 }
             }
@@ -254,6 +376,9 @@ impl Bars {
             }
             self.slide()?;
             (self.status.time, self.status.date) = time::now(self.offset);
+            if self.panel.is_some() {
+                self.status.playback = playback();
+            }
             self.notices.refresh();
             self.status.notified = !self.notices.list.is_empty();
             if self.looked.elapsed() >= LOOK {

@@ -1,12 +1,14 @@
 //! What the status bar, the Home bar and the panel pulled down from the top look like.
 
+use rd_interfaces::audio::Playback;
 use rd_interfaces::device::{sized, sizedf};
 use rd_interfaces::notifications::Notification;
 use rd_interfaces::power::Battery;
 use rd_interfaces::window::{bar_height, status_height};
 use rd_ui::notices;
+use rd_ui::quick::{self, Symbol};
 use rd_ui::theme::Theme;
-use rd_ui::{Canvas, Fonts, Rect, centred, screen_size};
+use rd_ui::{Canvas, Fonts, Ink, Rect, across, centred, screen_size};
 
 /// What the status bar and the panel report.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -18,6 +20,8 @@ pub struct Status {
     /// The Wi-Fi network joined.
     pub wifi: Option<String>,
     pub battery: Option<Battery>,
+    /// What is playing and how loud. `None` if there is no audio service.
+    pub playback: Option<Playback>,
     /// Whether there is any notification.
     pub notified: bool,
 }
@@ -26,42 +30,110 @@ pub struct Status {
 pub fn panel_size() -> (u32, u32) {
     (screen_size().0, screen_size().1 - bar_height())
 }
-/// A row of the panel, as wide as the screen but for its margins.
-fn row(top: u32, height: u32) -> Rect {
-    let width = screen_size().0.saturating_sub(sized(72));
-    Rect::new(sized(36), sized(top), width, sized(height))
+
+/// What a finger can reach on the panel, apart from notifications.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Control {
+    Settings,
+    Edit,
+    More,
+    Network,
+    Data,
+    Airplane,
+    Previous,
+    Play,
+    Next,
+    Music,
+    Vibrate,
+    Mute,
+    Disturb,
+    Volume,
+    Brightness,
+    Bluetooth,
+    Rotate,
+    Flashlight,
+    Location,
+    Hotspot,
+    Calculator,
+    Dark,
+    Lock,
 }
 
-/// The left or the right of the two tiles.
-fn half(right: bool) -> Rect {
-    let row = row(260, 152);
-    let width = row.width.saturating_sub(sized(24)) / 2;
-    let x = if right {
-        row.x + width + sized(24)
-    } else {
-        row.x
-    };
-    Rect::new(x, row.y, width, row.height)
+/// A part of the panel, placed for a screen 720 wide.
+fn part(x: u32, y: u32, width: u32, height: u32) -> Rect {
+    rd_ui::rect(x, y, width, height)
 }
 
-pub fn network() -> Rect {
-    half(false)
+/// A button `side` across about a point of such a screen.
+fn about(x: u32, y: u32, side: u32) -> Rect {
+    quick::square((across(x), sized(y)), sized(side))
 }
 
-pub fn dark() -> Rect {
-    half(true)
+/// The square tiles, four to a row.
+const TILES: [(Control, Symbol, &str); 8] = [
+    (Control::Bluetooth, Symbol::Bluetooth, "Bluetooth"),
+    (Control::Rotate, Symbol::Rotate, "Auto-rotate"),
+    (Control::Flashlight, Symbol::Flashlight, "Flashlight"),
+    (Control::Location, Symbol::Location, "Location"),
+    (Control::Hotspot, Symbol::Hotspot, "Hotspot"),
+    (Control::Calculator, Symbol::Calculator, "Calculator"),
+    (Control::Dark, Symbol::Theme, "Dark theme"),
+    (Control::Lock, Symbol::Lock, "Lock screen"),
+];
+
+fn connections() -> Rect {
+    part(36, 164, 312, 268)
 }
 
-pub fn settings() -> Rect {
-    row(436, 112)
+fn music() -> Rect {
+    part(372, 164, 312, 268)
 }
 
-pub fn lock_button() -> Rect {
-    row(572, 112)
+pub fn volume() -> Rect {
+    part(372, 450, 147, 234)
+}
+
+/// Where a control is.
+pub fn area(control: Control) -> Rect {
+    match control {
+        Control::Settings => about(500, 84, 68),
+        Control::Edit => about(578, 84, 68),
+        Control::More => about(656, 84, 68),
+        Control::Network => part(36, 164, 312, 134),
+        Control::Data => about(108, 364, 92),
+        Control::Airplane => about(264, 364, 92),
+        Control::Previous => about(428, 380, 80),
+        Control::Play => about(528, 380, 80),
+        Control::Next => about(628, 380, 80),
+        Control::Music => music(),
+        Control::Vibrate => about(108, 504, 84),
+        Control::Mute => about(276, 504, 84),
+        Control::Disturb => part(36, 576, 312, 108),
+        Control::Volume => volume(),
+        Control::Brightness => part(537, 450, 147, 234),
+        tile => {
+            let at = TILES.iter().position(|t| t.0 == tile).unwrap_or(0) as u32;
+            about(117 + at % 4 * 162, 764 + at / 4 * 166, 116)
+        }
+    }
+}
+
+/// The control at this place. The smaller ones lie on cards that are controls themselves.
+pub fn control(x: i32, y: i32) -> Option<Control> {
+    use Control::*;
+    let single = [
+        Settings, Edit, More, Network, Data, Airplane, Previous, Play, Next, Music, Vibrate, Mute,
+        Disturb, Volume, Brightness,
+    ];
+    let tiles = TILES.iter().map(|t| t.0);
+    single
+        .into_iter()
+        .chain(tiles)
+        .find(|c| area(*c).contains(x, y))
 }
 
 /// How many notifications the panel has room for.
-pub const CARDS: usize = 4;
+pub const CARDS: usize = 2;
 /// The part of a card's right end that takes it away.
 pub fn cross() -> u32 {
     sized(96)
@@ -69,9 +141,8 @@ pub fn cross() -> u32 {
 
 /// Where the notification at this place in the list is shown.
 pub fn card(at: usize) -> Rect {
-    let area = row(720, 0);
-    let top = area.y + at as u32 * notices::card_step();
-    Rect::new(area.x, top, area.width, notices::card_height())
+    let top = sized(1044) + at as u32 * notices::card_step();
+    Rect::new(across(36), top, sized(648), notices::card_height())
 }
 
 /// A wired network: one box above two, joined.
@@ -169,100 +240,186 @@ pub fn home_bar(canvas: &mut Canvas, theme: &Theme, pressed: bool) {
     canvas.round(pill, sizedf(6.0), colour, 255);
 }
 
-/// A rounded tile, filled with the accent when what it stands for is on.
-fn tile(
+/// Whether there is something to go on with: a sound that has ended, as an alarm, is not one.
+pub fn unfinished(playback: &Playback) -> bool {
+    let left = playback.playing || playback.position_ms < playback.duration_ms;
+    !playback.title.is_empty() && left
+}
+
+/// The wallpaper behind the panel. Slow to draw, so kept until the theme changes.
+pub fn backdrop(theme: &Theme) -> Canvas {
+    let mut canvas = Canvas::new(panel_size().0, panel_size().1);
+    quick::backdrop(&mut canvas, theme);
+    canvas
+}
+
+/// Text from a place on a screen 720 wide.
+fn write(
     canvas: &mut Canvas,
-    fonts: &Fonts,
-    theme: &Theme,
-    area: Rect,
-    on: bool,
-    (title, detail): (&str, &str),
+    font: &rd_ui::Font,
+    text: &str,
+    (x, y): (u32, u32),
+    size: f32,
+    rgb: u32,
 ) {
-    let (ink, faint) = if on {
-        canvas.round(area, sizedf(44.0), theme.accent, 255);
-        (theme.on_accent, theme.on_accent)
-    } else {
-        canvas.round(area, sizedf(44.0), theme.card, theme.card_alpha);
-        (theme.text, theme.muted)
-    };
-    let x = area.x + sized(36);
-    canvas.text(
-        &fonts.semibold,
-        title,
-        x,
-        area.y + sized(40),
-        sizedf(30.0),
+    canvas.text(font, text, across(x), sized(y), sizedf(size), rgb);
+}
+
+/// The network and the music, each a card with round buttons on it.
+fn cards(canvas: &mut Canvas, fonts: &Fonts, ink: &mut Ink, theme: &Theme, status: &Status) {
+    let online = status.address.is_some();
+    quick::card(canvas, theme, connections());
+    quick::disc(
+        canvas,
         ink,
+        theme,
+        about(108, 230, 92),
+        Symbol::Wifi,
+        status.wifi.is_some(),
     );
-    canvas.text(
+    let (name, detail) = match (&status.wifi, &status.address) {
+        (Some(wifi), _) => ("Wi-Fi", wifi.as_str()),
+        (None, Some(address)) => ("Ethernet", address.as_str()),
+        (None, None) => ("Network", "Not connected"),
+    };
+    write(canvas, &fonts.semibold, name, (172, 202), 28.0, theme.text);
+    let detail: String = detail.chars().take(13).collect();
+    write(
+        canvas,
         &fonts.regular,
-        detail,
-        x,
-        area.y + sized(86),
-        sizedf(24.0),
-        faint,
+        &detail,
+        (172, 242),
+        20.0,
+        theme.muted,
     );
+    canvas.round(part(64, 297, 256, 3), sizedf(1.5), theme.text, 40);
+    quick::disc(
+        canvas,
+        ink,
+        theme,
+        area(Control::Data),
+        Symbol::Data,
+        online,
+    );
+    quick::disc(
+        canvas,
+        ink,
+        theme,
+        area(Control::Airplane),
+        Symbol::Airplane,
+        false,
+    );
+
+    quick::card(canvas, theme, music());
+    canvas.round(part(396, 186, 88, 88), sizedf(20.0), theme.text, 30);
+    Symbol::Note.draw(
+        canvas,
+        ink,
+        (across(440), sized(230)),
+        sized(52),
+        theme.text,
+    );
+    let loaded = status.playback.as_ref().filter(|p| unfinished(p));
+    let title: String = loaded
+        .map_or("Not playing", |p| p.title.as_str())
+        .chars()
+        .take(18)
+        .collect();
+    write(
+        canvas,
+        &fonts.semibold,
+        &title,
+        (396, 294),
+        28.0,
+        theme.text,
+    );
+    let playing = loaded.is_some_and(|p| p.playing);
+    let play = if playing { Symbol::Pause } else { Symbol::Play };
+    for (control, symbol) in [
+        (Control::Previous, Symbol::Previous),
+        (Control::Play, play),
+        (Control::Next, Symbol::Next),
+    ] {
+        let at = area(control);
+        let centre = (at.x + at.width / 2, at.y + at.height / 2);
+        symbol.draw(canvas, ink, centre, sized(56), theme.text);
+    }
+}
+
+/// The ringer, "Do Not Disturb" and the two sliders.
+fn sound(canvas: &mut Canvas, fonts: &Fonts, ink: &mut Ink, theme: &Theme, status: &Status) {
+    quick::card(canvas, theme, part(36, 450, 312, 108));
+    for (control, symbol) in [
+        (Control::Vibrate, Symbol::Vibrate),
+        (Control::Mute, Symbol::Mute),
+    ] {
+        quick::disc(canvas, ink, theme, area(control), symbol, false);
+    }
+    canvas.round(part(191, 482, 3, 44), sizedf(1.5), theme.text, 40);
+    quick::card(canvas, theme, area(Control::Disturb));
+    quick::disc(canvas, ink, theme, about(94, 630, 84), Symbol::Moon, false);
+    write(
+        canvas,
+        &fonts.semibold,
+        "Do Not",
+        (154, 600),
+        26.0,
+        theme.text,
+    );
+    write(
+        canvas,
+        &fonts.semibold,
+        "Disturb",
+        (154, 634),
+        26.0,
+        theme.text,
+    );
+    let level = status.playback.as_ref().map_or(0, |p| p.volume);
+    quick::slider(canvas, ink, theme, volume(), level, Symbol::Speaker);
+    let brightness = area(Control::Brightness);
+    quick::slider(canvas, ink, theme, brightness, 50, Symbol::Brightness);
 }
 
 pub fn panel(
     canvas: &mut Canvas,
     fonts: &Fonts,
     theme: &Theme,
+    backdrop: &Canvas,
     status: &Status,
     shown: &[Notification],
+    message: Option<&str>,
 ) {
-    canvas.gradient(theme.top, theme.bottom);
-    canvas.text(
+    canvas.blit(backdrop, 0, 0, 0, panel_size().1);
+    let mut ink = Ink::new(panel_size().0, panel_size().1);
+    let ink = &mut ink;
+    write(
+        canvas,
         &fonts.semibold,
         &status.time,
-        sized(40),
-        sized(56),
-        sizedf(96.0),
+        (40, 36),
+        72.0,
         theme.text,
     );
-    canvas.text(
+    write(
+        canvas,
         &fonts.regular,
         &status.date,
-        sized(44),
-        sized(180),
-        sizedf(28.0),
+        (40, 122),
+        24.0,
         theme.muted,
     );
-    let network = status.address.as_deref();
-    tile(
-        canvas,
-        fonts,
-        theme,
-        self::network(),
-        network.is_some(),
-        match &status.wifi {
-            Some(name) => ("Wi-Fi", name.as_str()),
-            None => ("Ethernet", network.unwrap_or("Not connected")),
-        },
-    );
-    let dark = !theme.is_light();
-    let detail = if dark { "On" } else { "Off" };
-    tile(
-        canvas,
-        fonts,
-        theme,
-        self::dark(),
-        dark,
-        ("Dark theme", detail),
-    );
-    let middle = screen_size().0 / 2;
-    for (area, label) in [(settings(), "Settings"), (lock_button(), "Lock screen")] {
-        canvas.round(area, sizedf(56.0), theme.card, theme.card_alpha);
-        let y = area.y + sized(38);
-        centred(
-            canvas,
-            &fonts.semibold,
-            label,
-            middle,
-            y,
-            sizedf(30.0),
-            theme.text,
-        );
+    for (control, symbol) in [
+        (Control::Settings, Symbol::Settings),
+        (Control::Edit, Symbol::Edit),
+        (Control::More, Symbol::More),
+    ] {
+        quick::disc(canvas, ink, theme, area(control), symbol, false);
+    }
+    cards(canvas, fonts, ink, theme, status);
+    sound(canvas, fonts, ink, theme, status);
+    for (control, symbol, name) in TILES {
+        let on = control == Control::Dark && !theme.is_light();
+        quick::tile(canvas, fonts, ink, theme, area(control), (symbol, name), on);
     }
     for (at, notice) in shown.iter().take(CARDS).enumerate() {
         let area = card(at);
@@ -271,12 +428,7 @@ pub fn panel(
         let (y, ink) = (area.y + sized(44), theme.muted);
         centred(canvas, &fonts.regular, "\u{d7}", x, y, sizedf(36.0), ink);
     }
-    // The handle that says it is pushed back up.
-    let handle = Rect::new(
-        middle.saturating_sub(sized(60)),
-        panel_size().1 - sized(40),
-        sized(120),
-        sized(8),
-    );
-    canvas.round(handle, sizedf(4.0), theme.muted, 255);
+    if let Some(message) = message {
+        quick::toast(canvas, fonts, theme, message, panel_size().1 - sized(100));
+    }
 }
