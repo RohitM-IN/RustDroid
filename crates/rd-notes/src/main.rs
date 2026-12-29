@@ -1,16 +1,15 @@
 //! Notes: write them, and they are kept. Each is one file of text, named by a number.
 
-use rd_sdk::{App, Device, Font, HEIGHT, KEYBOARD, Rect, Screen, Storage, Typed, WIDTH, wrap};
+use rd_sdk::ui::{
+    Align, View, button, column, editor, label, list, most_scroll, row, space, title,
+};
+use rd_sdk::{App, Device, KEYBOARD, Screen, Storage, Typed};
 use std::time::{Duration, Instant};
 
-const NEW: Rect = Rect::new(496, 56, 188, 80);
-const BACK: Rect = Rect::new(36, 56, 160, 80);
-const EXPORT: Rect = Rect::new(280, 56, 160, 80);
-const DELETE: Rect = Rect::new(524, 56, 160, 80);
 /// Where the list and the text of a note begin, and how tall each is per entry.
 const TOP: u32 = 180;
-const ROW: u32 = 128;
-const LINE: u32 = 48;
+const ROW: u32 = 112;
+const BETWEEN: u32 = 16;
 const SIZE: f32 = 32.0;
 const LONGEST: usize = 4000;
 /// How long after a key the note is written: typing is not to wait on storage.
@@ -38,14 +37,14 @@ struct Notes {
     unsaved: Option<Instant>,
 }
 
-/// `text`, cut short with an ellipsis to fit `width`.
-fn short(font: &Font, text: &str, width: u32) -> String {
-    if font.width(text, SIZE) <= width {
-        return text.into();
-    }
-    let mut cut = text.to_owned();
-    while cut.pop().is_some() && font.width(&format!("{cut}…"), SIZE) > width {}
-    format!("{cut}…")
+/// What can be chosen on the screen.
+#[derive(Clone, Copy)]
+enum Message {
+    New,
+    Open(usize),
+    Back,
+    Export,
+    Delete,
 }
 
 impl Notes {
@@ -158,15 +157,67 @@ impl Notes {
 
     /// The furthest the list scrolls.
     fn most(&self) -> u32 {
-        (self.notes.len() as u32 * ROW).saturating_sub(HEIGHT - TOP)
+        let room = rd_sdk::area().height.saturating_sub(TOP);
+        most_scroll(self.notes.len(), ROW, BETWEEN, room)
     }
 
-    fn row(&self, at: usize) -> Option<Rect> {
-        let y = (TOP + at as u32 * ROW).checked_sub(self.scroll)?;
-        // Those scrolled under the title, or off the bottom, are not there.
-        (TOP..HEIGHT)
-            .contains(&y)
-            .then(|| Rect::new(36, y, WIDTH - 72, ROW - 16))
+    /// The controls, then a line for saying how saving went.
+    fn top(&self, controls: View<Message>) -> View<Message> {
+        let word = match &self.exported {
+            _ if self.failed => "Could not save".into(),
+            Some(name) if self.open.is_some() => format!("Exported as {name}"),
+            _ => String::new(),
+        };
+        column(vec![
+            space().height(56),
+            controls.height(80),
+            space().height(8),
+            label(word, 26.0).align(Align::Middle),
+        ])
+        .height(TOP)
+    }
+
+    fn view(&self) -> View<Message> {
+        if let Some(note) = self.open.and_then(|at| self.notes.get(at)) {
+            let controls = row(vec![
+                button("Back").tap(Message::Back).width(160),
+                space(),
+                button("Export").tap(Message::Export).width(160),
+                space(),
+                button("Delete").tap(Message::Delete).width(160),
+            ]);
+            // Down to the keyboard.
+            let under = rd_sdk::area().height.saturating_sub(KEYBOARD) + 24;
+            return column(vec![
+                self.top(controls),
+                editor(&note.text),
+                space().height(under),
+            ])
+            .pad(36, 0);
+        }
+        let name = column(vec![space().height(10), title("Notes")]);
+        let new = button("New note").tap(Message::New).width(188);
+        let controls = row(vec![space().width(4), name, new]);
+        let notes = if self.notes.is_empty() {
+            column(vec![
+                space().height(420),
+                label("No notes yet", 36.0).align(Align::Middle),
+            ])
+        } else {
+            let items = self.notes.iter().enumerate();
+            let items = items.map(|(at, note)| {
+                let first = note.text.lines().find(|l| !l.trim().is_empty());
+                column(vec![
+                    space().height(36),
+                    label(first.unwrap_or("Empty note"), SIZE),
+                ])
+                .pad(32, 0)
+                .card()
+                .tap(Message::Open(at))
+            });
+            list(items.collect(), ROW, BETWEEN, self.scroll)
+        };
+        column(vec![self.top(controls), notes]).pad(36, 0)
     }
 }
 
@@ -195,70 +246,33 @@ impl App for Notes {
     }
 
     fn draw(&self, screen: &mut Screen) {
-        let theme = screen.theme;
-        let font = &screen.fonts.regular;
-        if let Some(note) = self.open.and_then(|at| self.notes.get(at)) {
-            screen.button(BACK, "Back");
-            screen.button(DELETE, "Delete");
-            screen.button(EXPORT, "Export");
-            let area = Rect::new(36, TOP, WIDTH - 72, KEYBOARD - TOP - 24);
-            screen.card(area);
-            let lines = wrap(&note.text, area.width - 64, |line| font.width(line, SIZE));
-            // The end, where the typing is.
-            let room = ((area.height - 48) / LINE) as usize;
-            let shown = &lines[lines.len().saturating_sub(room)..];
-            for (y, line) in (area.y + 24..).step_by(LINE as usize).zip(shown) {
-                screen.canvas.text(font, line, 68, y, SIZE, theme.text);
-            }
-            let last = shown.last().map_or("", String::as_str);
-            let y = area.y + 24 + (shown.len() as u32).saturating_sub(1) * LINE;
-            let x = 68 + font.width(last, SIZE) + 2;
-            screen.canvas.fill(Rect::new(x, y, 3, 40), theme.accent);
-        } else {
-            screen.title("Notes");
-            screen.button(NEW, "New note");
-            if self.notes.is_empty() {
-                screen.centred("No notes yet", 600, 36.0);
-            }
-            for (at, note) in self.notes.iter().enumerate() {
-                let Some(area) = self.row(at) else {
-                    continue;
-                };
-                screen.card(area);
-                let first = note.text.lines().find(|l| !l.trim().is_empty());
-                let title = short(font, first.unwrap_or("Empty note"), area.width - 64);
-                let y = area.y + 36;
-                screen.canvas.text(font, &title, 68, y, SIZE, theme.text);
-            }
-        }
-        if let Some(name) = self.exported.as_ref().filter(|_| self.open.is_some()) {
-            screen.centred(&format!("Exported as {name}"), TOP - 36, 26.0);
-        }
-        if self.failed {
-            screen.centred("Could not save", TOP - 36, 26.0);
-        }
+        screen.show(&self.view());
     }
 
     fn tap(&mut self, x: i32, y: i32, device: &mut Device) {
+        let Some(chosen) = self.view().tapped(rd_sdk::area(), x, y) else {
+            return;
+        };
         let storage = device.storage();
-        if let Some(at) = self.open {
-            if EXPORT.contains(x, y) {
-                self.export(at, device);
-            } else if BACK.contains(x, y) {
+        match (chosen, self.open) {
+            (Message::New, _) => {
+                self.create();
+                println!("[NOTES] new");
+            }
+            (Message::Open(at), _) => {
+                self.open = Some(at);
+                println!("[NOTES] opened");
+            }
+            (Message::Back, _) => {
                 self.close(&storage);
                 println!("[NOTES] closed: {}", self.notes.len());
-            } else if DELETE.contains(x, y) {
+            }
+            (Message::Export, Some(at)) => self.export(at, device),
+            (Message::Delete, Some(at)) => {
                 self.delete(at, &storage);
                 println!("[NOTES] deleted: {}", self.notes.len());
             }
-        } else if NEW.contains(x, y) {
-            self.create();
-            println!("[NOTES] new");
-        } else if let Some(at) =
-            (0..self.notes.len()).find(|&at| self.row(at).is_some_and(|a| a.contains(x, y)))
-        {
-            self.open = Some(at);
-            println!("[NOTES] opened");
+            (Message::Export | Message::Delete, None) => {}
         }
     }
 

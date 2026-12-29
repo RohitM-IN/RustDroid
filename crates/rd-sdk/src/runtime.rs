@@ -1,6 +1,6 @@
 //! What `run` does: the window, events and redrawing.
 
-use crate::{Access, App, HEIGHT, Permission, Screen, Storage, System, WIDTH};
+use crate::{Access, App, Permission, Rect, Screen, Storage, System};
 use rd_common::{OS_NAME, OS_VERSION};
 use rd_interfaces::permissions::{NETWORK_STATE, Request, STORAGE_INFO, State, Status};
 use rd_interfaces::window::{Event, Phase, Placement};
@@ -507,18 +507,30 @@ impl<A: App> Session<'_, A> {
     }
 }
 
+/// Learns how big the screen is: the application has all of it above the Home bar. Kept at
+/// what it was if the system cannot say.
+fn measure() {
+    use rd_interfaces::window;
+    let found = connect(window::NAME).and_then(|mut w| Ok(w.invoke::<window::Info>(&())?));
+    if let Ok((width, height)) = found {
+        crate::size::set(width, height.saturating_sub(window::BAR_HEIGHT));
+    }
+}
+
 fn session(app: &mut impl App, fonts: &Fonts) -> Result<Infallible, Error> {
+    measure();
+    let Rect { width, height, .. } = crate::area();
     let window = Window::open(Placement {
         x: 0,
         y: 0,
-        width: WIDTH,
-        height: HEIGHT,
+        width,
+        height,
     })?;
     Session {
         app,
         fonts,
         window,
-        canvas: Canvas::new(WIDTH, HEIGHT),
+        canvas: Canvas::new(width, height),
         device: Device,
         look: chosen_theme(),
         visible: true,

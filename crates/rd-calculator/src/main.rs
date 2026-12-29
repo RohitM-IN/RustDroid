@@ -1,6 +1,7 @@
 //! Calculator: a sum is typed and worked out, multiplying and dividing first.
 
-use rd_sdk::{App, Device, Rect, Screen, WIDTH};
+use rd_sdk::ui::{Align, View, column, grid, key, row, space, strong, title};
+use rd_sdk::{App, Device, Screen};
 
 const KEYS: [[&str; 4]; 5] = [
     ["C", "Del", "%", "÷"],
@@ -18,8 +19,11 @@ struct Calculator {
     done: bool,
 }
 
-fn key_area(row: usize, column: usize) -> Rect {
-    Rect::new(36 + column as u32 * 164, 500 + row as u32 * 168, 156, 156)
+/// What can be chosen on the screen.
+#[derive(Clone, Copy)]
+enum Message {
+    Press(&'static str),
+    Copy,
 }
 
 fn operator(c: char) -> bool {
@@ -155,49 +159,13 @@ impl App for Calculator {
     }
 
     fn draw(&self, screen: &mut Screen) {
-        let theme = screen.theme;
-        screen.title("Calculator");
-        screen.card(Rect::new(36, 180, WIDTH - 72, 296));
-        let fonts = screen.fonts;
-        let mut right = |text: &str, y, size: f32, colour| {
-            // Smaller until it fits.
-            let mut size = size;
-            while fonts.semibold.width(text, size) > WIDTH - 136 && size > 20.0 {
-                size -= 2.0;
-            }
-            let x = (WIDTH - 68).saturating_sub(fonts.semibold.width(text, size));
-            screen
-                .canvas
-                .text(&fonts.semibold, text, x, y, size, colour);
-        };
-        let sum = if self.sum.is_empty() { "0" } else { &self.sum };
-        right(sum, 240, 72.0, theme.text);
-        let answer = match work_out(&self.sum) {
-            _ if self.done || !self.sum.contains(|c| operator(c) || c == '%') => String::new(),
-            Some(value) => format!("= {}", show(value)),
-            None => "No answer".into(),
-        };
-        right(&answer, 380, 44.0, theme.muted);
-        for (row, keys) in KEYS.iter().enumerate() {
-            for (column, key) in keys.iter().enumerate() {
-                let area = key_area(row, column);
-                let strong = column == 3;
-                let (fill, alpha, ink) = if strong {
-                    (theme.accent, 255, theme.on_accent)
-                } else {
-                    (theme.card, theme.card_alpha, theme.text)
-                };
-                screen.canvas.round(area, 48.0, fill, alpha);
-                let font = &fonts.semibold;
-                let x = area.x + area.width.saturating_sub(font.width(key, 48.0)) / 2;
-                screen.canvas.text(font, key, x, area.y + 48, 48.0, ink);
-            }
-        }
+        screen.show(&self.view());
     }
 
     /// Holding the figures copies the answer.
     fn hold(&mut self, x: i32, y: i32, device: &mut Device) -> bool {
-        if !Rect::new(36, 180, WIDTH - 72, 296).contains(x, y) || self.sum.is_empty() {
+        let held = self.view().held(rd_sdk::area(), x, y);
+        if !matches!(held, Some(Message::Copy)) || self.sum.is_empty() {
             return false;
         }
         let answer = work_out(&self.sum).map_or_else(|| self.sum.clone(), show);
@@ -208,14 +176,49 @@ impl App for Calculator {
     }
 
     fn tap(&mut self, x: i32, y: i32, _device: &mut Device) {
-        for (row, keys) in KEYS.iter().enumerate() {
-            for (column, key) in keys.iter().enumerate() {
-                if key_area(row, column).contains(x, y) {
-                    self.press(key);
-                    println!("[CALCULATOR] {}", self.sum);
-                }
-            }
+        if let Some(Message::Press(key)) = self.view().tapped(rd_sdk::area(), x, y) {
+            self.press(key);
+            println!("[CALCULATOR] {}", self.sum);
         }
+    }
+}
+
+impl Calculator {
+    /// The sum and what it comes to, over the keys.
+    fn view(&self) -> View<Message> {
+        let sum = if self.sum.is_empty() { "0" } else { &self.sum };
+        let answer = match work_out(&self.sum) {
+            _ if self.done || !self.sum.contains(|c| operator(c) || c == '%') => String::new(),
+            Some(value) => format!("= {}", show(value)),
+            None => "No answer".into(),
+        };
+        let figures = column(vec![
+            space().height(60),
+            strong(sum, 72.0).shrink().align(Align::End).height(140),
+            strong(answer, 44.0).shrink().muted().align(Align::End),
+        ])
+        .pad(32, 0)
+        .card()
+        .hold(Message::Copy)
+        .height(296);
+        let keys = KEYS
+            .iter()
+            .map(|keys| {
+                keys.iter()
+                    .enumerate()
+                    .map(|(at, &k)| key(k, at == 3).tap(Message::Press(k)))
+                    .collect()
+            })
+            .collect();
+        column(vec![
+            space().height(66),
+            row(vec![space().width(4), title("Calculator")]).height(114),
+            figures,
+            space().height(24),
+            grid(keys, (8, 12)),
+            space().height(40),
+        ])
+        .pad(36, 0)
     }
 }
 

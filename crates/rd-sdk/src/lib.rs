@@ -30,10 +30,13 @@ pub const KEYBOARD: u32 = HEIGHT - rd_ui::keyboard::HEIGHT;
 mod storage;
 pub use storage::Storage;
 mod picture;
+mod size;
 mod text;
+pub mod ui;
 pub use picture::Picture;
 pub use rd_interfaces::audio::Playback;
 pub use rd_interfaces::index::Entry as Indexed;
+pub use size::area;
 pub use text::wrap;
 
 use std::time::Duration;

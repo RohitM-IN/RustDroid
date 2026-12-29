@@ -115,3 +115,11 @@ is ended by a system call the sandbox does not allow. It gets no environment var
 
 A permission must be listed in the manifest. Call `Device::ask` when the user does something that
 needs it, and `Device::access` to look without asking. Expect it to be taken away later.
+
+## Toolkit
+
+`rd_sdk::ui` describes a screen as a tree of rows, columns, grids, lists, labels and buttons, each
+with the message to give when tapped or held. `screen.show(&view)` draws it, and
+`view.tapped(rd_sdk::area(), x, y)` says what was chosen, so an application needs no coordinates.
+It is laid out in the room the system gives, `rd_sdk::area()`. Calculator and Notes are written
+with it.
