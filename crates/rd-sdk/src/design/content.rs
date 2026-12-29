@@ -58,6 +58,12 @@ impl<M> Page<M> {
         self
     }
 
+    /// A paragraph, on as many lines as it needs.
+    pub fn text(mut self, text: impl Into<String>) -> Self {
+        self.blocks.push(Block::Text(text.into()));
+        self
+    }
+
     /// A quiet line. Nothing is added for an empty one.
     pub fn note(mut self, text: impl Into<String>) -> Self {
         let text = text.into();

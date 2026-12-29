@@ -38,3 +38,19 @@ pub(super) fn line(brush: &mut Brush, units: Units, area: Rect, line: Line) {
     let y = area.y + area.height.saturating_sub((size * 1.2) as u32) / 2;
     brush.canvas.text(font, &text, x, y, size, line.colour);
 }
+
+/// Lines one below another, `step` units apart, from the top of `area`.
+pub(super) fn paragraph<'a>(
+    brush: &mut Brush,
+    units: Units,
+    area: Rect,
+    lines: &'a [String],
+    step: u32,
+    of: impl Fn(&'a str) -> Line<'a>,
+) {
+    let step = units.px(step);
+    for (at, text) in (0u32..).zip(lines) {
+        let one = Rect::new(area.x, area.y + at * step, area.width, step);
+        line(brush, units, one, of(text));
+    }
+}

@@ -35,6 +35,8 @@ pub(crate) enum Block<M> {
         value: String,
         typed: fn(Typed) -> M,
     },
+    /// A paragraph.
+    Text(String),
     /// A quiet line, such as how saving went.
     Note(String),
     /// Out of 1000.

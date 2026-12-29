@@ -3,6 +3,7 @@
 use super::item::item;
 use super::text::Line;
 use super::text::line;
+use super::text::paragraph;
 use crate::Rect;
 use crate::design::Block;
 use crate::design::TextStyle;
@@ -16,6 +17,7 @@ pub(super) fn block<M>(
     units: Units,
     area: Rect,
     part: &Block<M>,
+    said: &[String],
     focused: bool,
     pressed: bool,
 ) {
@@ -30,10 +32,25 @@ pub(super) fn block<M>(
         centred,
     };
     match part {
-        Block::Header(text) | Block::Note(text) => {
+        Block::Header(text) => {
             line(brush, units, area, quiet(text, TextStyle::Caption, false));
         }
-        Block::Item(row) => item(brush, skin, units, area, row, pressed),
+        Block::Note(_) => {
+            paragraph(brush, units, area, said, 20, |text| {
+                quiet(text, TextStyle::Caption, false)
+            });
+        }
+        Block::Text(_) => {
+            let inside = Rect::new(area.x + px(4), area.y, area.width - px(8), area.height);
+            paragraph(brush, units, inside, said, 24, |text| Line {
+                text,
+                style: TextStyle::Body,
+                strong: false,
+                colour: theme.text,
+                centred: false,
+            });
+        }
+        Block::Item(row) => item(brush, skin, units, area, row, said, pressed),
         Block::Gap => {}
         Block::Button { label, tone, .. } => {
             skin.button(brush, area, label, *tone);
@@ -67,12 +84,14 @@ pub(super) fn block<M>(
             }
         }
         Block::Progress(done) => skin.bar(brush, area, *done, theme.accent, 0),
-        Block::Empty { title, hint } => {
+        Block::Empty { title, .. } => {
             let middle = area.y + area.height / 3;
             let top = Rect::new(area.x, middle, area.width, px(32));
             line(brush, units, top, quiet(title, TextStyle::Subtitle, true));
             let under = Rect::new(area.x, middle + px(36), area.width, px(24));
-            line(brush, units, under, quiet(hint, TextStyle::Caption, true));
+            paragraph(brush, units, under, said, 20, |text| {
+                quiet(text, TextStyle::Caption, true)
+            });
         }
     }
 }

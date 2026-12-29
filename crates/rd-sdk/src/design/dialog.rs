@@ -1,26 +1,62 @@
 //! A question over a page.
 
 use super::Tone;
+use crate::Typed;
+
+/// A line to type into: what is in it, its hint and the message for each key.
+pub(crate) type Entry<M> = (String, String, fn(Typed) -> M);
 
 /// A question over the page. Back, or a tap outside, gives its `cancel`.
+///
+/// With one choice the two buttons are side by side. With more, the choices are one above
+/// another, which makes a menu.
 #[derive(Debug, Clone)]
 pub struct Dialog<M> {
     pub(crate) title: String,
     pub(crate) text: String,
+    pub(crate) input: Option<Entry<M>>,
     pub(crate) cancel: (String, M),
-    pub(crate) confirm: (String, M, Tone),
+    pub(crate) choices: Vec<(String, M, Tone)>,
 }
 
+/// A question with one way to answer it besides cancelling.
 pub fn dialog<M>(
     title: impl Into<String>,
     text: impl Into<String>,
     cancel: (&str, M),
     confirm: (&str, M, Tone),
 ) -> Dialog<M> {
+    menu(title, cancel)
+        .text(text)
+        .choice(confirm.0, confirm.1, confirm.2)
+}
+
+/// A list of choices under a title. Add them with [`Dialog::choice`].
+pub fn menu<M>(title: impl Into<String>, cancel: (&str, M)) -> Dialog<M> {
     Dialog {
         title: title.into(),
-        text: text.into(),
+        text: String::new(),
+        input: None,
         cancel: (cancel.0.into(), cancel.1),
-        confirm: (confirm.0.into(), confirm.1, confirm.2),
+        choices: Vec::new(),
+    }
+}
+
+impl<M> Dialog<M> {
+    /// An explanation under the title, on as many lines as it needs.
+    pub fn text(mut self, text: impl Into<String>) -> Self {
+        self.text = text.into();
+        self
+    }
+
+    pub fn choice(mut self, label: impl Into<String>, message: M, tone: Tone) -> Self {
+        self.choices.push((label.into(), message, tone));
+        self
+    }
+
+    /// One line to type into, as for a name. The keyboard comes up with the dialog.
+    pub fn input(mut self, value: &str, hint: &str, typed: fn(Typed) -> M) -> Self {
+        self.input = Some((value.into(), hint.into(), typed));
+        self
     }
 }

@@ -89,3 +89,16 @@ impl<M> Item<M> {
         self
     }
 }
+
+impl<M> Item<M> {
+    /// How wide the words of a row `width` pixels wide can be: what the picture and what is at
+    /// the end leave.
+    pub(crate) fn words_width(&self, units: super::Units, width: u32) -> u32 {
+        let start = units.px(if self.art.is_some() { 56 } else { 16 });
+        let end = units.px(match self.accessory {
+            Accessory::None => 16,
+            _ => 76,
+        });
+        width.saturating_sub(start + end)
+    }
+}

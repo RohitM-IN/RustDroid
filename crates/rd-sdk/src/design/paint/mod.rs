@@ -1,16 +1,19 @@
 //! What a page looks like. Every control is painted by the theme's look.
 
 mod block;
+mod dialog;
 mod item;
 mod text;
 
 use self::block::block;
+use self::dialog::dialog;
 use self::text::Line;
 use self::text::line;
 use crate::Canvas;
 use crate::Rect;
 use crate::Screen;
 use crate::design::Cache;
+use crate::design::DIALOG;
 use crate::design::Layout;
 use crate::design::TextStyle;
 use crate::design::Tone;
@@ -45,6 +48,7 @@ impl<M: Clone> Layout<'_, M> {
             let focused = focus == Some(at);
             let pressed = pressed == Some(at);
             let seen = Seen::of(part, (area.width, area.height), focused, pressed);
+            let said = &self.words[at];
             let picture = cache.picture(seen, || {
                 let mut own = Canvas::new(area.width, area.height);
                 let whole = Rect::new(0, 0, area.width, area.height);
@@ -54,7 +58,7 @@ impl<M: Clone> Layout<'_, M> {
                     fonts,
                     theme,
                 };
-                block(&mut brush, units, whole, part, focused, pressed);
+                block(&mut brush, units, whole, part, said, focused, pressed);
                 own
             });
             let canvas = &mut screen.canvas;
@@ -104,37 +108,8 @@ impl<M: Clone> Layout<'_, M> {
             skin.button(&mut brush, *area, label, tone);
         }
 
-        let (Some(dialog), Some([panel, cancel, confirm])) = (&self.page.dialog, self.dialog)
-        else {
-            return;
-        };
-        skin.dim(&mut brush, panel);
-        skin.panel(&mut brush, panel);
-        let inside = |top, height| {
-            Rect::new(
-                panel.x + units.px(20),
-                panel.y + units.px(top),
-                panel.width.saturating_sub(units.px(40)),
-                units.px(height),
-            )
-        };
-        let name = Line {
-            text: &dialog.title,
-            style: TextStyle::Heading,
-            strong: true,
-            colour: theme.text,
-            centred: false,
-        };
-        line(&mut brush, units, inside(16, 32), name);
-        let text = Line {
-            text: &dialog.text,
-            style: TextStyle::Detail,
-            strong: false,
-            colour: theme.muted,
-            centred: false,
-        };
-        line(&mut brush, units, inside(60, 28), text);
-        skin.button(&mut brush, cancel, &dialog.cancel.0, Tone::Quiet);
-        skin.button(&mut brush, confirm, &dialog.confirm.0, dialog.confirm.2);
+        if let (Some(question), Some(at)) = (&self.page.dialog, &self.dialog) {
+            dialog(&mut brush, units, question, at, focus == Some(DIALOG));
+        }
     }
 }

@@ -2,7 +2,7 @@
 
 use rd_interfaces::window::{Placement, bar_height};
 use rd_interfaces::{apps, config};
-use rd_sdk::design::{self, Cache, Hit, Layout};
+use rd_sdk::design::{self, Cache, Hit, Layout, Ruler};
 use rd_service::Error;
 use rd_settings::search::Index;
 use rd_settings::sections::{self, ROOT};
@@ -27,11 +27,21 @@ impl Page {
     }
 }
 
-fn lay(page: &design::Page<Msg>, scroll: u32, typing: bool) -> Layout<'_, Msg> {
+fn lay<'a>(
+    page: &'a design::Page<Msg>,
+    fonts: &Fonts,
+    theme: Theme,
+    scroll: u32,
+    typing: bool,
+) -> Layout<'a, Msg> {
     let (width, height) = screen_size();
     let area = Rect::new(0, 0, width, height - bar_height());
     let keyboard = if typing { rd_ui::keyboard::height() } else { 0 };
-    Layout::new(page, area, scroll, keyboard)
+    let ruler = Ruler {
+        fonts,
+        look: theme.look,
+    };
+    Layout::new(page, &ruler, area, scroll, keyboard)
 }
 
 /// A section's failure, as this program reports failures.
@@ -122,7 +132,13 @@ impl Screen {
     }
 
     fn lay(&self) -> Layout<'_, Msg> {
-        lay(&self.shown, self.scroll, self.typing())
+        lay(
+            &self.shown,
+            &self.fonts,
+            self.theme,
+            self.scroll,
+            self.typing(),
+        )
     }
 
     /// How far the list can be scrolled.
@@ -180,7 +196,7 @@ impl Screen {
         };
         // The box is the first block, and always the one typed into.
         let focus = typing.then_some(0);
-        lay(&self.shown, self.scroll, typing).draw(
+        lay(&self.shown, &self.fonts, self.theme, self.scroll, typing).draw(
             &mut screen,
             focus,
             self.pressed,

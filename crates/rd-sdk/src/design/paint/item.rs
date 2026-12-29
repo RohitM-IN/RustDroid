@@ -2,6 +2,7 @@
 
 use super::text::Line;
 use super::text::line;
+use super::text::paragraph;
 use crate::Rect;
 use crate::design::Accessory;
 use crate::design::Art;
@@ -40,6 +41,7 @@ pub(super) fn item<M>(
     units: Units,
     area: Rect,
     item: &Item<M>,
+    detail: &[String],
     pressed: bool,
 ) {
     let theme = brush.theme;
@@ -61,11 +63,7 @@ pub(super) fn item<M>(
         );
         x = area.x + px(56);
     }
-    let taken = match item.accessory {
-        Accessory::None => px(16),
-        _ => px(76),
-    };
-    let room = (area.x + area.width).saturating_sub(x + taken);
+    let room = item.words_width(units, area.width);
     let title = Line {
         text: &item.title,
         style: TextStyle::Body,
@@ -73,28 +71,19 @@ pub(super) fn item<M>(
         colour: theme.text,
         centred: false,
     };
-    if item.detail.is_empty() {
+    if detail.is_empty() {
         line(brush, units, Rect::new(x, area.y, room, px(56)), title);
     } else {
-        line(
-            brush,
-            units,
-            Rect::new(x, area.y + px(6), room, px(26)),
-            title,
-        );
-        let detail = Line {
-            text: &item.detail,
+        let top = Rect::new(x, area.y + px(6), room, px(26));
+        line(brush, units, top, title);
+        let under = Rect::new(x, area.y + px(31), room, area.height);
+        paragraph(brush, units, under, detail, 20, |text| Line {
+            text,
             style: TextStyle::Caption,
             strong: false,
             colour: theme.muted,
             centred: false,
-        };
-        line(
-            brush,
-            units,
-            Rect::new(x, area.y + px(31), room, px(20)),
-            detail,
-        );
+        });
     }
     let end = area.x + area.width - px(16);
     match item.accessory {
@@ -115,7 +104,7 @@ pub(super) fn item<M>(
     if let Some(done) = item.progress {
         let track = Rect::new(
             area.x + px(16),
-            area.y + px(56),
+            area.y + area.height - px(16),
             area.width.saturating_sub(px(32)),
             px(7),
         );

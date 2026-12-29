@@ -3,8 +3,25 @@
 
 use crate::Rect;
 use crate::design::Block;
+use crate::design::Measure;
 use crate::design::Page;
+use crate::design::TextStyle;
 use crate::design::Units;
+use crate::wrap;
+
+mod dialog;
+
+pub(super) use dialog::DialogAt;
+
+/// The place of a dialog's input among what can be typed into.
+pub const DIALOG: usize = usize::MAX;
+/// The most lines a row's detail takes.
+const DETAIL_LINES: usize = 3;
+
+/// `text` broken into lines of `width` pixels.
+fn lines(measure: &dyn Measure, text: &str, style: TextStyle, width: u32) -> Vec<String> {
+    wrap(text, width, |line| measure.width(line, style, false))
+}
 
 /// What a touch landed on.
 #[derive(Debug, Clone, PartialEq)]
@@ -23,22 +40,35 @@ pub struct Layout<'a, M> {
     pub(super) tabs: Vec<Rect>,
     /// Each block, from the top of what scrolls.
     pub(super) blocks: Vec<Rect>,
+    /// The lines of each block that wraps; none for the others.
+    pub(super) words: Vec<Vec<String>>,
     /// The part of the screen that scrolls.
     pub(super) view: Rect,
     pub(super) scroll: u32,
     /// How far it can be scrolled.
     most: u32,
-    /// The question's panel, its cancel and its confirm.
-    pub(super) dialog: Option<[Rect; 3]>,
+    pub(super) dialog: Option<DialogAt>,
 }
 
 impl<'a, M: Clone> Layout<'a, M> {
     /// `keyboard` is how much of the bottom the keyboard covers.
-    pub fn new(page: &'a Page<M>, area: Rect, scroll: u32, keyboard: u32) -> Self {
-        Self::in_units(page, Units::of(area), scroll, keyboard)
+    pub fn new(
+        page: &'a Page<M>,
+        measure: &dyn Measure,
+        area: Rect,
+        scroll: u32,
+        keyboard: u32,
+    ) -> Self {
+        Self::in_units(page, measure, Units::of(area), scroll, keyboard)
     }
 
-    fn in_units(page: &'a Page<M>, units: Units, scroll: u32, keyboard: u32) -> Self {
+    fn in_units(
+        page: &'a Page<M>,
+        measure: &dyn Measure,
+        units: Units,
+        scroll: u32,
+        keyboard: u32,
+    ) -> Self {
         let area = units.area;
         let px = |u| units.px(u);
         let (left, width) = units.column();
@@ -66,22 +96,48 @@ impl<'a, M: Clone> Layout<'a, M> {
 
         let (x, inner) = (left + px(12), width.saturating_sub(px(24)));
         let mut y = 0;
+        let mut words = Vec::with_capacity(page.blocks.len());
         let blocks: Vec<Rect> = page
             .blocks
             .iter()
             .map(|block| {
                 let rest = view.height.saturating_sub(y + px(12));
+                let mut said = Vec::new();
                 let (height, gap) = match block {
-                    Block::Header(_) | Block::Note(_) => (px(28), px(4)),
-                    Block::Item(item) if item.progress.is_some() => (px(72), px(2)),
-                    Block::Item(_) => (px(56), px(2)),
+                    Block::Header(_) => (px(28), px(4)),
+                    Block::Note(text) => {
+                        said = lines(measure, text, TextStyle::Caption, inner);
+                        (said.len() as u32 * px(20) + px(8), px(4))
+                    }
+                    Block::Text(text) => {
+                        let room = inner.saturating_sub(px(8));
+                        said = lines(measure, text, TextStyle::Body, room);
+                        (said.len() as u32 * px(24) + px(8), px(4))
+                    }
+                    Block::Item(item) => {
+                        if !item.detail.is_empty() {
+                            let room = item.words_width(units, inner);
+                            said = lines(measure, &item.detail, TextStyle::Caption, room);
+                            if said.len() > DETAIL_LINES {
+                                said.truncate(DETAIL_LINES);
+                                said[DETAIL_LINES - 1].push('…');
+                            }
+                        }
+                        let more = said.len().saturating_sub(1) as u32 * px(20);
+                        let bar = if item.progress.is_some() { px(16) } else { 0 };
+                        (px(56) + more + bar, px(2))
+                    }
                     Block::Gap => (px(10), 0),
                     Block::Button { .. } => (px(48), px(8)),
                     Block::Input { .. } => (px(56), px(8)),
                     Block::Editor { .. } => (rest.max(px(120)), 0),
                     Block::Progress(_) => (px(8), px(16)),
-                    Block::Empty { .. } => (rest.max(px(120)), 0),
+                    Block::Empty { hint, .. } => {
+                        said = lines(measure, hint, TextStyle::Caption, inner);
+                        (rest.max(px(120)), 0)
+                    }
                 };
+                words.push(said);
                 let area = Rect::new(x, y, inner, height);
                 y += height + gap;
                 area
@@ -89,17 +145,10 @@ impl<'a, M: Clone> Layout<'a, M> {
             .collect();
         let most = (y + px(12)).saturating_sub(view.height);
 
-        let dialog = page.dialog.as_ref().map(|_| {
-            let height = px(180);
-            let panel = Rect::new(x, bottom.saturating_sub(height + px(12)), inner, height);
-            let button = inner.saturating_sub(px(44)) / 2;
-            let row = panel.y + height - px(64);
-            [
-                panel,
-                Rect::new(panel.x + px(16), row, button, px(48)),
-                Rect::new(panel.x + px(28) + button, row, button, px(48)),
-            ]
-        });
+        let dialog = page
+            .dialog
+            .as_ref()
+            .map(|dialog| DialogAt::new(dialog, units, measure, (x, inner), bottom));
 
         Self {
             page,
@@ -108,6 +157,7 @@ impl<'a, M: Clone> Layout<'a, M> {
             actions,
             tabs,
             blocks,
+            words,
             view,
             scroll: scroll.min(most),
             most,

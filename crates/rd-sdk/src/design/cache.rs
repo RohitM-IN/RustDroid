@@ -47,6 +47,7 @@ impl Seen {
             Block::Progress(done) => (6, [none(), none()], *done),
             Block::Empty { title, hint } => (7, [title.clone(), hint.clone()], 0),
             Block::Gap => (8, [none(), none()], 0),
+            Block::Text(text) => (9, [text.clone(), none()], 0),
         };
         Self {
             kind,

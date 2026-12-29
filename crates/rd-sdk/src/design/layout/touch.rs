@@ -1,6 +1,6 @@
 //! What a touch on a laid out page means.
 
-use super::{Hit, Layout};
+use super::{DIALOG, Hit, Layout};
 use crate::design::Block;
 
 impl<'a, M: Clone> Layout<'a, M> {
@@ -16,10 +16,14 @@ impl<'a, M: Clone> Layout<'a, M> {
     pub fn tapped(&self, x: i32, y: i32) -> Option<Hit<M>> {
         let message = |m: &M| Some(Hit::Message(m.clone()));
         // While a question is up, nothing else is touched.
-        if let (Some(dialog), Some([panel, cancel, confirm])) = (&self.page.dialog, self.dialog) {
-            return if confirm.contains(x, y) {
-                message(&dialog.confirm.1)
-            } else if cancel.contains(x, y) || !panel.contains(x, y) {
+        if let (Some(dialog), Some(at)) = (&self.page.dialog, &self.dialog) {
+            if at.input.is_some_and(|a| a.contains(x, y)) {
+                return Some(Hit::Focus(DIALOG));
+            }
+            if let Some(choice) = at.choices.iter().position(|a| a.contains(x, y)) {
+                return message(&dialog.choices[choice].1);
+            }
+            return if at.cancel.contains(x, y) || !at.panel.contains(x, y) {
                 message(&dialog.cancel.1)
             } else {
                 None

@@ -29,6 +29,8 @@ pub fn keyboard_top() -> u32 {
     area().height.saturating_sub(rd_ui::keyboard::height())
 }
 
+mod fonts;
+pub use fonts::fonts;
 mod storage;
 pub use storage::Storage;
 pub mod design;

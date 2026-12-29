@@ -11,9 +11,12 @@ use crate::Device;
 use crate::Screen;
 use crate::Typed;
 use crate::design::Block;
+use crate::design::DIALOG;
 use crate::design::Hit;
 use crate::design::Layout;
 use crate::design::Page;
+use crate::design::Ruler;
+use rd_ui::skin::Look;
 use std::time::Duration;
 
 #[derive(Clone, PartialEq)]
@@ -28,6 +31,9 @@ struct Host<A: App> {
 }
 
 fn typed_into<M>(page: &Page<M>, at: usize) -> Option<fn(Typed) -> M> {
+    if at == DIALOG {
+        return page.dialog.as_ref()?.input.as_ref().map(|input| input.2);
+    }
     match page.blocks.get(at)? {
         Block::Input { typed, .. } | Block::Editor { typed, .. } => Some(*typed),
         _ => None,
@@ -38,7 +44,7 @@ impl<A: App> Host<A> {
     /// The block being typed into: the one chosen, or else an editor, which asks for it.
     fn focused(&self, page: &Page<A::Msg>) -> Option<usize> {
         if page.dialog.is_some() {
-            return None;
+            return typed_into(page, DIALOG).map(|_| DIALOG);
         }
         let chosen = self.focus.filter(|&at| typed_into(page, at).is_some());
         chosen.or_else(|| {
@@ -49,7 +55,12 @@ impl<A: App> Host<A> {
 
     fn lay<'a>(&self, page: &'a Page<A::Msg>) -> Layout<'a, A::Msg> {
         let keyboard = self.focused(page).map_or(0, |_| rd_ui::keyboard::height());
-        Layout::new(page, crate::area(), self.scroll, keyboard)
+        let fonts = crate::fonts();
+        let ruler = Ruler {
+            fonts: &fonts,
+            look: Look::default(),
+        };
+        Layout::new(page, &ruler, crate::area(), self.scroll, keyboard)
     }
 
     /// Starts another page at its top, with nothing chosen to type into.
@@ -128,7 +139,11 @@ impl<A: App> crate::App for Host<A> {
 
     fn copy(&self) -> Option<String> {
         let page = self.app.page();
-        match &page.blocks[self.focused(&page)?] {
+        let at = self.focused(&page)?;
+        if let Some(input) = page.dialog.as_ref().and_then(|d| d.input.as_ref()) {
+            return Some(input.0.clone());
+        }
+        match page.blocks.get(at)? {
             Block::Input { value, .. } | Block::Editor { value, .. } => Some(value.clone()),
             _ => None,
         }
@@ -137,7 +152,7 @@ impl<A: App> crate::App for Host<A> {
     fn multiline(&self) -> bool {
         let page = self.app.page();
         let at = self.focused(&page);
-        at.is_some_and(|at| matches!(page.blocks[at], Block::Editor { .. }))
+        at.is_some_and(|at| matches!(page.blocks.get(at), Some(Block::Editor { .. })))
     }
 
     fn start(&mut self, device: &mut Device) {
