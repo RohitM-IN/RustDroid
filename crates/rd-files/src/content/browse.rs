@@ -19,7 +19,7 @@ fn preview(item: &Item) -> Preview {
             let mut canvas = Canvas::new(area.width, area.height);
             canvas.fill(area, view::WHITE);
             full.draw(&mut canvas, area);
-            Preview::Picture(Same::new(Picture::of(&canvas, area)))
+            Preview::Picture(Image::new(Picture::of(&canvas, area)))
         }
         Kind::Text => {
             // Only the beginning, however long it is.
@@ -34,6 +34,35 @@ fn preview(item: &Item) -> Preview {
             ))
         }
         _ => Preview::None,
+    }
+}
+
+/// The previews read so far, each with when its file last changed. They say nothing about the
+/// state, so never make two states differ.
+#[derive(Clone, Default)]
+pub(crate) struct Previews(Rc<RefCell<BTreeMap<PathBuf, (u64, Preview)>>>);
+
+impl PartialEq for Previews {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+
+impl Previews {
+    /// What `item` looks like, read the first time it is asked for.
+    pub(crate) fn of(&self, item: &Item) -> Preview {
+        let mut known = self.0.borrow_mut();
+        if let Some((when, preview)) = known.get(&item.path)
+            && *when == item.changed
+        {
+            return preview.clone();
+        }
+        if known.len() > 200 {
+            known.clear();
+        }
+        let preview = preview(item);
+        known.insert(item.path.clone(), (item.changed, preview.clone()));
+        preview
     }
 }
 
@@ -143,7 +172,6 @@ impl Files {
         if *self.items != found {
             self.items = Rc::new(found);
         }
-        self.scroll = self.scroll.min(self.most());
     }
 
     pub(crate) fn summarise(&mut self) {
@@ -193,31 +221,12 @@ impl Files {
     /// Shows another screen.
     pub(crate) fn go(&mut self, at: At) {
         self.at = at;
-        self.scroll = 0;
         self.selected.clear();
         self.selecting = false;
         self.query = None;
         self.typing = false;
         self.items = Rc::default();
         self.reload();
-    }
-
-    /// Reads the previews of what can be seen.
-    pub(crate) fn load_previews(&mut self) {
-        if self.rows || self.open.is_some() {
-            return;
-        }
-        let items = Rc::clone(&self.items);
-        for (at, item) in items.iter().enumerate() {
-            let known = self.previews.get(&item.path);
-            if self.cell(at).is_some() && known.is_none_or(|(when, _)| *when != item.changed) {
-                if self.previews.len() > 200 {
-                    self.previews.clear();
-                }
-                self.previews
-                    .insert(item.path.clone(), (item.changed, preview(item)));
-            }
-        }
     }
 
     pub(crate) fn keep_favourites(&self, storage: &Storage) {

@@ -1,11 +1,11 @@
 //! What is open: a picture, a text being edited, an archive or a file with no preview.
 
-use crate::Same;
 use crate::browse::picture;
 use crate::disk::Item;
 use crate::doc::{Doc, Line};
 use crate::jobs::Job;
-use rd_sdk::{Picture, Typed};
+use rd_sdk::Typed;
+use rd_sdk::design::Image;
 use std::cell::RefCell;
 use std::fs;
 use std::io;
@@ -39,9 +39,10 @@ impl Opened {
 /// The zoom at which a picture just fits, and the most it can be.
 const FITTED: u32 = 100;
 const CLOSEST: u32 = 800;
-/// The middle of where the picture is drawn.
+/// The middle of where the picture is drawn, near enough that of the screen.
 fn middle() -> (i32, i32) {
-    (rd_sdk::across(360) as i32, rd_sdk::sized(696) as i32)
+    let area = rd_sdk::area();
+    (area.width as i32 / 2, area.height as i32 / 2)
 }
 
 /// The pictures of a list, one at a time.
@@ -49,7 +50,7 @@ fn middle() -> (i32, i32) {
 pub struct Viewer {
     pictures: Rc<Vec<PathBuf>>,
     pub at: usize,
-    pub picture: Option<Same<Picture>>,
+    pub picture: Option<Image>,
     /// Percent of the size that fits.
     pub zoom: u32,
     /// How far the picture is moved from the middle.
@@ -80,7 +81,7 @@ impl Viewer {
 
     fn load(&mut self) {
         let item = Item::at(self.path());
-        self.picture = item.as_ref().and_then(picture).map(Same::new);
+        self.picture = item.as_ref().and_then(picture).map(Image::new);
         self.zoom = FITTED;
         self.moved = (0, 0);
     }
@@ -240,10 +241,10 @@ impl Editor {
         self.changed += 1;
     }
 
-    /// Puts the cursor where the screen was tapped.
+    /// Puts the cursor where the text was tapped, measured from its top left corner.
     pub fn place_cursor(&mut self, x: i32, y: i32) {
         let window = self.window.borrow();
-        let down = (y - crate::view::page_top() as i32 + window.down).max(0) as u32;
+        let down = (y + window.down).max(0) as u32;
         let line = window
             .lines
             .get((down / crate::view::line_height()) as usize);

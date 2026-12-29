@@ -105,7 +105,6 @@ impl Files {
             "Select" => self.selecting = true,
             "View as grid" | "View as list" => {
                 self.rows = !self.rows;
-                self.scroll = 0;
             }
             "Sort by name" | "Sort by size" | "Sort by date" => {
                 self.sort = match self.sort {

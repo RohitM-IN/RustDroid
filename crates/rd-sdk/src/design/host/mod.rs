@@ -57,7 +57,7 @@ impl<A: App> Host<A> {
             return Some(PAGE);
         }
         let chosen = self.focus.filter(|&at| typed_into(page, at).is_some());
-        chosen.or_else(|| {
+        chosen.or(page.focus).or_else(|| {
             let mut blocks = page.blocks.iter();
             blocks.position(|b| matches!(b, Block::Editor { .. }))
         })
@@ -181,7 +181,7 @@ impl<A: App> crate::App for Host<A> {
     fn back(&mut self) -> bool {
         let page = self.app.page();
         let back = match page.dialog {
-            Some(dialog) => Some(dialog.cancel.1),
+            Some(dialog) => Some(dialog.dismiss.unwrap_or(dialog.cancel.1)),
             None => page.back,
         };
         let went = back.is_some();

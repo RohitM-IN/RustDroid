@@ -2,7 +2,7 @@
 
 use super::*;
 use disk::{Item, Root};
-use rd_sdk::Picture;
+use rd_sdk::design::Image;
 use std::path::PathBuf;
 use std::rc::Rc;
 
@@ -97,7 +97,7 @@ impl Kind {
 #[derive(Clone, PartialEq)]
 pub(super) enum Preview {
     None,
-    Picture(Same<Picture>),
+    Picture(Image),
     Lines(Rc<Vec<String>>),
 }
 

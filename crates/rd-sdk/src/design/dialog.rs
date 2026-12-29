@@ -18,6 +18,8 @@ pub struct Dialog<M> {
     /// Out of 1000, of work under way.
     pub(crate) progress: Option<u32>,
     pub(crate) cancel: (String, M),
+    /// What back and a tap outside give, if not the cancel.
+    pub(crate) dismiss: Option<M>,
     pub(crate) choices: Vec<(String, M, Tone)>,
 }
 
@@ -40,6 +42,7 @@ pub fn menu<M>(title: impl Into<String>, cancel: (&str, M)) -> Dialog<M> {
         text: String::new(),
         input: None,
         progress: None,
+        dismiss: None,
         cancel: (cancel.0.into(), cancel.1),
         choices: Vec::new(),
     }
@@ -54,6 +57,13 @@ impl<M> Dialog<M> {
 
     pub fn choice(mut self, label: impl Into<String>, message: M, tone: Tone) -> Self {
         self.choices.push((label.into(), message, tone));
+        self
+    }
+
+    /// Gives back, and a tap outside, a message of their own: for a question whose cancel
+    /// does something that is not to happen by accident.
+    pub fn dismiss(mut self, message: M) -> Self {
+        self.dismiss = Some(message);
         self
     }
 

@@ -36,6 +36,8 @@ pub struct Page<M> {
     pub(crate) chosen: Option<usize>,
     pub(crate) toast: String,
     pub(crate) keys: Option<Keys<M>>,
+    /// The block typed into before any is chosen.
+    pub(crate) focus: Option<usize>,
     pub(crate) dialog: Option<Dialog<M>>,
 }
 
@@ -53,6 +55,7 @@ impl<M> Page<M> {
             chosen: None,
             toast: String::new(),
             keys: None,
+            focus: None,
             dialog: None,
         }
     }
@@ -127,6 +130,12 @@ impl<M> Page<M> {
     /// Brings up the keyboard for the page itself, as an editor the application draws needs.
     pub fn typing(mut self, multiline: bool, typed: fn(Typed) -> M) -> Self {
         self.keys = Some(Keys { typed, multiline });
+        self
+    }
+
+    /// Brings up the keyboard for the box just added, without it being tapped first.
+    pub fn focus(mut self) -> Self {
+        self.focus = self.blocks.len().checked_sub(1);
         self
     }
 

@@ -114,8 +114,10 @@ impl<M: Clone> Layout<'_, M> {
             if let Some(choice) = at.choices.iter().position(|a| a.contains(x, y)) {
                 return message(&dialog.choices[choice].1);
             }
-            return if at.cancel.contains(x, y) || !at.panel.contains(x, y) {
+            return if at.cancel.contains(x, y) {
                 message(&dialog.cancel.1)
+            } else if !at.panel.contains(x, y) {
+                message(dialog.dismiss.as_ref().unwrap_or(&dialog.cancel.1))
             } else {
                 None
             };

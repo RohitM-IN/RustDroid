@@ -7,13 +7,16 @@ mod model;
 mod storage;
 mod view;
 
+use view::Msg;
+
 use content::{browse, doc, open};
 use storage::{disk, jobs};
 
 use disk::{Item, Root, Roots};
 use jobs::Job;
 use open::{Editor, Opened, Viewer};
-use rd_sdk::{Canvas, Device, HEIGHT, Permission, Picture, Rect, Storage, keyboard_top};
+use rd_sdk::design::Image;
+use rd_sdk::{Canvas, Device, Permission, Picture, Rect, Storage};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
@@ -36,11 +39,11 @@ struct Files {
     roots: Rc<Roots>,
     at: At,
     items: Rc<Vec<Item>>,
-    previews: BTreeMap<PathBuf, (u64, Preview)>,
+    /// Read as they come into view.
+    previews: browse::Previews,
     summary: Summary,
     usage: Usage,
     open: Option<Opened>,
-    scroll: u32,
     /// What is chosen, to act on together.
     selected: BTreeSet<PathBuf>,
     selecting: bool,
@@ -68,5 +71,5 @@ struct Files {
 }
 
 fn main() {
-    rd_sdk::run(Files::default())
+    rd_sdk::design::run(Files::default())
 }
