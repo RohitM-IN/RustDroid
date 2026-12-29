@@ -7,4 +7,3 @@ pub mod layout;
 pub mod menu;
 pub mod motion;
 pub mod ribbon;
-mod styles;

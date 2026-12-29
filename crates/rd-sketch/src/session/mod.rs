@@ -1,12 +1,13 @@
 //! The drawing window and what fingers do in it.
 
-use crate::sketch::{
-    Action, Drawing, action_at, decode, draw, draw_gallery, draw_segment, encode, export,
-    most_scroll, new, on_its_own, paper, thumbnail,
-};
+mod book;
+mod gallery;
+
+use crate::sketch::{Action, action_at, draw, draw_gallery, draw_segment, paper};
+pub use book::Book;
+use gallery::Gallery;
 use rd_interfaces::apps;
 use rd_interfaces::window::{Event, Placement};
-use rd_sdk::{Device, Picture, Storage};
 use rd_ui::theme::{self, Theme};
 use rd_ui::{Canvas, Fonts, Ink, Window};
 use std::convert::Infallible;
@@ -14,86 +15,6 @@ use std::convert::Infallible;
 /// The system's theme, or the default if it cannot be asked.
 fn chosen_theme() -> Theme {
     theme::current().unwrap_or(theme::DARK)
-}
-
-/// The drawings kept, each a file named by a number, and the one being worked on.
-pub struct Book {
-    drawing: Drawing,
-    number: u32,
-    storage: Storage,
-}
-
-impl Book {
-    /// The newest drawing, as it was left.
-    pub fn open() -> Self {
-        let mut book = Self {
-            drawing: Drawing::default(),
-            number: 1,
-            storage: Device.storage(),
-        };
-        if let Some(&newest) = book.numbers().first() {
-            book.take(newest);
-        }
-        book
-    }
-
-    /// The newest first.
-    fn numbers(&self) -> Vec<u32> {
-        let names = self.storage.names().unwrap_or_default();
-        let mut numbers: Vec<u32> = names.iter().filter_map(|n| n.parse().ok()).collect();
-        numbers.sort_unstable_by(|a, b| b.cmp(a));
-        numbers
-    }
-
-    fn read(&self, number: u32) -> Vec<u8> {
-        let found = self.storage.read(&number.to_string());
-        found.ok().flatten().unwrap_or_default()
-    }
-
-    fn take(&mut self, number: u32) {
-        self.number = number;
-        self.drawing.show(decode(&self.read(number)));
-    }
-
-    fn another(&mut self) {
-        self.number = self.numbers().first().map_or(1, |n| n + 1);
-        self.drawing.show(Vec::new());
-    }
-
-    /// Copies the drawing to the shared folder, as a picture.
-    fn export(&self) {
-        let Some(shared) = Device.shared() else {
-            return;
-        };
-        let picture = Picture::of(&on_its_own(&self.drawing.strokes), paper());
-        let name = shared.unused(&format!("Drawing {}", self.number), "bmp");
-        match shared.write(&name, &picture.encode()) {
-            Ok(()) => println!("[SKETCH] exported {name}"),
-            Err(error) => println!("[SKETCH] cannot export: {error}"),
-        }
-    }
-
-    /// Keeps the drawing as it is now. An empty one is not kept.
-    fn save(&self) {
-        let name = self.number.to_string();
-        let saved = if self.drawing.strokes.is_empty() {
-            self.storage.remove(&name)
-        } else {
-            self.storage.write(&name, &encode(&self.drawing.strokes))
-        };
-        if let Err(error) = saved {
-            println!("[SKETCH] cannot save: {error}");
-        }
-    }
-}
-
-/// The gallery while it is showing.
-struct Gallery {
-    numbers: Vec<u32>,
-    drawings: Vec<Vec<crate::sketch::Stroke>>,
-    scroll: u32,
-    /// Where the finger landed and was last, and whether it has become a drag.
-    finger: Option<(i32, i32, bool)>,
 }
 
 /// The window and what is on it. The drawing outlives it, so that a new window shows the
@@ -161,76 +82,6 @@ impl Page<'_> {
             Action::Gallery => self.open_gallery(),
         }
         self.redraw();
-    }
-
-    fn open_gallery(&mut self) {
-        let numbers = self.book.numbers();
-        let drawings = numbers
-            .iter()
-            .map(|&n| decode(&self.book.read(n)))
-            .collect();
-        println!("[SKETCH] gallery: {}", numbers.len());
-        self.gallery = Some(Gallery {
-            numbers,
-            drawings,
-            scroll: 0,
-            finger: None,
-        });
-    }
-
-    /// Scrolls the gallery, or chooses in it. Says whether the picture changed.
-    fn browse(&mut self, event: Event) -> bool {
-        let Some(gallery) = &mut self.gallery else {
-            return false;
-        };
-        match event {
-            Event::Button {
-                y, pressed: true, ..
-            } => gallery.finger = Some((y, y, false)),
-            Event::Motion { y, .. } => {
-                let Some((from, last, dragging)) = &mut gallery.finger else {
-                    return false;
-                };
-                *dragging |= (y - *from).abs() > rd_sdk::sized(16) as i32;
-                if *dragging {
-                    let to = i64::from(gallery.scroll) + i64::from(*last - y);
-                    let most = i64::from(most_scroll(gallery.numbers.len()));
-                    gallery.scroll = to.clamp(0, most) as u32;
-                    *last = y;
-                    self.redraw();
-                    return true;
-                }
-            }
-            Event::Button {
-                x,
-                y,
-                pressed: false,
-                ..
-            } => {
-                let Some((.., false)) = gallery.finger.take() else {
-                    return false;
-                };
-                let chosen = (0..gallery.numbers.len())
-                    .find(|&i| thumbnail(i, gallery.scroll).is_some_and(|a| a.contains(x, y)));
-                if export().contains(x, y) && gallery.scroll == 0 {
-                    self.book.export();
-                    return false;
-                } else if new().contains(x, y) {
-                    self.book.another();
-                } else if let Some(at) = chosen {
-                    let number = gallery.numbers[at];
-                    self.book.take(number);
-                } else {
-                    return false;
-                }
-                self.gallery = None;
-                self.strokes_changed();
-                self.redraw();
-                return true;
-            }
-            _ => {}
-        }
-        false
     }
 
     /// The application came onto the screen or left it.

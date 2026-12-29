@@ -1,12 +1,14 @@
 //! The home screen: the header of the chosen style, applications and a dock, and the drawer
 //! with all of them. Everything that can be is drawn once, so that a moving frame is copies.
 
+mod paint;
+mod styles;
+
 use crate::layout;
 use crate::motion::Motion;
-use crate::styles;
+use paint::{bare_header, header, icon, tile, wallpaper};
 use rd_interfaces::apps::App;
 use rd_interfaces::device::{sized, sizedf};
-use rd_ui::icons::AppIcon;
 use rd_ui::theme::Theme;
 use rd_ui::{Canvas, Fonts, Rect, Sprite, centred, keyboard, screen_size};
 
@@ -37,78 +39,6 @@ pub fn listed(apps: &[App], query: &str) -> Vec<usize> {
         .collect();
     found.sort_by_key(|&i| apps[i].name.to_lowercase());
     found
-}
-
-fn short(name: &str) -> String {
-    name.chars().take(11).collect()
-}
-
-fn icon(canvas: &mut Canvas, fonts: &Fonts, theme: &Theme, app: &App, area: Rect) {
-    canvas.shadow(area, sizedf(36.0), sized(16), 60);
-    let symbol = AppIcon::of(&app.id, &app.icon);
-    canvas.app_icon(fonts, theme, symbol, &app.name, area);
-}
-
-/// An icon with its name, in a tile.
-fn tile(canvas: &mut Canvas, fonts: &Fonts, theme: &Theme, app: &App, at: (u32, u32)) {
-    let middle = at.0 + layout::tile_size().0 / 2;
-    let area = Rect::new(
-        middle - layout::icon() / 2,
-        at.1 + sized(8),
-        layout::icon(),
-        layout::icon(),
-    );
-    icon(canvas, fonts, theme, app, area);
-    let name = short(&app.name);
-    centred(
-        canvas,
-        &fonts.regular,
-        &name,
-        middle,
-        at.1 + sized(132),
-        sizedf(24.0),
-        theme.text,
-    );
-}
-
-fn wallpaper(theme: &Theme) -> Canvas {
-    let mut canvas = Canvas::new(screen_size().0, screen_size().1);
-    canvas.gradient(theme.top, theme.bottom);
-    canvas.glow(
-        (rd_ui::across(660) as i32, sized(160) as i32),
-        sized(520),
-        theme.cool,
-        theme.glow_alpha,
-    );
-    canvas.glow(
-        (rd_ui::across(20) as i32, sized(900) as i32),
-        sized(480),
-        theme.warm,
-        theme.glow_alpha,
-    );
-    canvas.shadow(layout::dock_panel(), sizedf(56.0), sized(24), 40);
-    canvas.round(
-        layout::dock_panel(),
-        sizedf(56.0),
-        theme.card,
-        theme.card_alpha,
-    );
-    canvas
-}
-
-/// The first page above its applications: at rest, comets and all.
-fn header(fonts: &Fonts, home: &Home) -> Sprite {
-    Sprite::render(screen_size().0, styles::height(), |canvas| {
-        styles::header(canvas, fonts, home);
-        styles::comets(canvas, home, 0.0);
-    })
-}
-
-/// The same without the comets, to draw them under way.
-fn bare_header(fonts: &Fonts, home: &Home) -> Sprite {
-    Sprite::render(screen_size().0, styles::height(), |canvas| {
-        styles::header(canvas, fonts, home);
-    })
 }
 
 /// The pictures kept for one theme and one list of applications.
@@ -211,55 +141,6 @@ impl Art {
             self.searched = search.clone();
             self.draw_drawer(fonts);
         }
-    }
-
-    /// The drawer's panel, with its field, and the grid that scrolls in it.
-    fn draw_drawer(&mut self, fonts: &Fonts) {
-        let theme = self.home.theme;
-        let height = screen_size().1 - layout::drawer_top();
-        let mut panel = Canvas::new(screen_size().0, height);
-        panel.fill(Rect::new(0, 0, screen_size().0, height), theme.top);
-        panel.round(
-            Rect::new(rd_ui::across(320), sized(24), sized(80), sized(8)),
-            sizedf(4.0),
-            theme.muted,
-            160,
-        );
-        let field = layout::field();
-        panel.round(field, sizedf(44.0), theme.card, theme.card_alpha);
-        let query = self.searched.query.as_str();
-        let (text, colour) = if query.is_empty() {
-            ("Search apps", theme.muted)
-        } else {
-            (query, theme.text)
-        };
-        panel.text(
-            &fonts.regular,
-            text,
-            field.x + sized(40),
-            field.y + sized(26),
-            sizedf(30.0),
-            colour,
-        );
-        self.drawer = panel;
-
-        let found = listed(&self.home.apps, query);
-        let rows = found.len().div_ceil(layout::COLUMNS).max(1) as u32;
-        // At least as tall as the window it shows through.
-        let tall = (rows * layout::row_height()).max(layout::grid_height(0));
-        let mut grid = Canvas::new(screen_size().0, tall);
-        grid.fill(Rect::new(0, 0, screen_size().0, tall), theme.top);
-        for (at, &app) in found.iter().enumerate() {
-            let area = layout::tile(at, 0);
-            tile(
-                &mut grid,
-                fonts,
-                &theme,
-                &self.home.apps[app],
-                (area.x, area.y),
-            );
-        }
-        self.grid = grid;
     }
 
     /// Puts a frame together. `intro` runs from 0 to 1 as the orbit comes to rest, and
