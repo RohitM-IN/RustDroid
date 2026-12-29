@@ -73,6 +73,9 @@ Done: a status bar with a pull-down panel of quick settings, apps animating as t
 close, the panel following the finger, and lists in applications carrying on after a flick.
 How it feels has not been judged by eye yet.
 
+Done since, not yet tried: in applications written with the design system, a highlight under the
+finger (not yet on tiles) and pages sliding in (from the right, going back too).
+
 Next, to feel closer to Android, in this order:
 
 1. A press highlight or ripple on whatever is tapped. Settings and the launcher highlight what is
