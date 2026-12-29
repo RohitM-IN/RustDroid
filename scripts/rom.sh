@@ -16,5 +16,10 @@ if [[ ! -f $KEY ]]; then
     tool rd-package rd-pack keygen "$KEY"
     echo "New developer key $KEY: keep it; a device accepts updates only from the key it knows."
 fi
-tool rd-rom rd-rom build "$KERNEL" "$INITRAMFS" "$KEY" "$OUT" ${2:+"$2"}
+# The web browser goes in too, so that the ROM is all a device needs. `RD_BROWSER=0` leaves it out.
+BROWSER=()
+if [[ ${RD_BROWSER:-1} != 0 && -s dist/rustdroid-browser.img ]]; then
+    BROWSER=(--browser dist/rustdroid-browser.img)
+fi
+tool rd-rom rd-rom build "$KERNEL" "$INITRAMFS" "$KEY" "$OUT" ${2:+"$2"} ${BROWSER[@]+"${BROWSER[@]}"}
 tool rd-rom rd-rom verify "$OUT"

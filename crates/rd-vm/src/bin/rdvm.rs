@@ -52,7 +52,15 @@ fn run(device: &mut Device, slot: Slot, until_ready: bool) -> Result<bool> {
     // What an earlier boot reported must not be read as this one's.
     fs::write(&control, "")?;
     let cmdline = fs::read_to_string(device.path(slot.directory()).join("cmdline"))?;
+    // A device has the browser of the system flashed into it, never one lying about in `dist/`.
+    let browser = device.path(slot.directory()).join("browser.img");
+    let browser = if browser.is_file() {
+        browser.into_os_string()
+    } else {
+        "none".into()
+    };
     let mut qemu = Command::new("scripts/qemu.sh")
+        .env("RD_BROWSER_DISK", browser)
         .env("RD_KERNEL", device.path(slot.directory()).join("kernel"))
         .env(
             "RD_INITRAMFS",

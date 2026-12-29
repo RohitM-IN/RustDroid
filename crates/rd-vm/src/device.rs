@@ -143,6 +143,9 @@ impl Device {
         fs::create_dir(&part)?;
         write_through(&part.join("kernel"), rom.kernel)?;
         write_through(&part.join("initramfs"), rom.initramfs)?;
+        if let Some(browser) = rom.browser {
+            write_through(&part.join("browser.img"), browser)?;
+        }
         write_through(&part.join("cmdline"), about.cmdline.as_bytes())?;
         sync_directory(&part)?;
         fs::rename(part, place)?;
@@ -193,7 +196,7 @@ mod tests {
             cmdline: "quiet".into(),
         };
         let key = SigningKey::from_bytes(&[seed; 32]);
-        rd_rom::build(&about, version.as_bytes(), b"initramfs", &key).unwrap()
+        rd_rom::build(&about, version.as_bytes(), b"initramfs", None, &key).unwrap()
     }
 
     #[test]
@@ -212,6 +215,7 @@ mod tests {
         assert!(flash(&mut device, rom("2", "other", 1)).is_err());
         assert!(flash(&mut device, rom("2", PROFILE.0, 2)).is_err());
         assert_eq!(fs::read(device.path("a/kernel")).unwrap(), b"1");
+        assert!(!device.path("a/browser.img").exists(), "none in the ROM");
 
         // What was saved is what was done.
         let saved = device.state.clone();

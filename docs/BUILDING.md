@@ -110,6 +110,7 @@ keeping most compiled objects.
 - `dist/rustdroid-kernel`
 - `dist/rustdroid-initramfs.cpio.gz`
 - `dist/rustdroid-browser.img`, the web browser; `RD_BROWSER=0` leaves it out of a build
+- `dist/rustdroid.rdrom`, from `scripts/rom.sh`: all of the above in one signed file, for flashing
 - `dist/qemu-*.log`
 
 ## Clean rebuild

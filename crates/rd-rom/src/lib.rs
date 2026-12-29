@@ -1,4 +1,5 @@
-//! A `.rdrom` file: a signed manifest followed by the kernel and the initramfs (see README.md).
+//! A `.rdrom` file: a signed manifest followed by the kernel, the initramfs and, unless left
+//! out, the web browser's disk (see README.md).
 //!
 //! Nothing in a file is believed before the signature on its manifest has been checked.
 
@@ -57,6 +58,8 @@ pub struct Rom<'a> {
     pub developer: [u8; 32],
     pub kernel: &'a [u8],
     pub initramfs: &'a [u8],
+    /// The web browser's disk, if the system has it.
+    pub browser: Option<&'a [u8]>,
 }
 
 #[derive(Deserialize)]
@@ -69,6 +72,7 @@ struct Manifest {
     cmdline: String,
     kernel: Image,
     initramfs: Image,
+    browser: Option<Image>,
 }
 
 #[derive(Deserialize)]
@@ -111,6 +115,7 @@ pub fn build(
     about: &About,
     kernel: &[u8],
     initramfs: &[u8],
+    browser: Option<&[u8]>,
     key: &SigningKey,
 ) -> Result<Vec<u8>, Error> {
     about.check()?;
@@ -122,13 +127,14 @@ pub fn build(
         )
     };
     let manifest = format!(
-        "format = 1\nversion = \"{}\"\narchitecture = \"{}\"\nprofile = \"{}\"\ncmdline = \"{}\"\n{}{}",
+        "format = 1\nversion = \"{}\"\narchitecture = \"{}\"\nprofile = \"{}\"\ncmdline = \"{}\"\n{}{}{}",
         about.version,
         about.architecture,
         about.profile,
         about.cmdline,
         image("kernel", kernel),
         image("initramfs", initramfs),
+        browser.map_or_else(String::new, |bytes| image("browser", bytes)),
     );
     let signature = key.sign(&[CONTEXT, manifest.as_bytes()].concat());
     let rom = [
@@ -139,6 +145,7 @@ pub fn build(
         &signature.to_bytes(),
         kernel,
         initramfs,
+        browser.unwrap_or_default(),
     ]
     .concat();
     verify(&rom)?;
@@ -184,15 +191,25 @@ pub fn verify(rom: &[u8]) -> Result<Rom<'_>, Error> {
     if digest(kernel) != manifest.kernel.sha256 {
         return Err(Error::Damaged("kernel"));
     }
-    // Nothing may follow it.
-    if rest.len() != manifest.initramfs.size || digest(rest) != manifest.initramfs.sha256 {
+    let (initramfs, rest) = rest
+        .split_at_checked(manifest.initramfs.size)
+        .ok_or(Error::Damaged("initramfs"))?;
+    if digest(initramfs) != manifest.initramfs.sha256 {
         return Err(Error::Damaged("initramfs"));
     }
+    // Nothing may follow the last image.
+    let browser = match manifest.browser {
+        Some(image) if rest.len() == image.size && digest(rest) == image.sha256 => Some(rest),
+        Some(_) => return Err(Error::Damaged("browser")),
+        None if rest.is_empty() => None,
+        None => return Err(Error::Damaged("initramfs")),
+    };
     Ok(Rom {
         about,
         developer: *developer,
         kernel,
-        initramfs: rest,
+        initramfs,
+        browser,
     })
 }
 
@@ -211,7 +228,7 @@ mod tests {
 
     fn rom() -> Vec<u8> {
         let key = SigningKey::from_bytes(&[7; 32]);
-        build(&about(), b"kernel", b"initramfs", &key).unwrap()
+        build(&about(), b"kernel", b"initramfs", Some(b"browser"), &key).unwrap()
     }
 
     #[test]
@@ -223,9 +240,19 @@ mod tests {
             (read.kernel, read.initramfs),
             (&b"kernel"[..], &b"initramfs"[..])
         );
+        assert_eq!(read.browser, Some(&b"browser"[..]));
     }
 
     #[test]
+    fn the_browser_may_be_left_out() {
+        let key = SigningKey::from_bytes(&[7; 32]);
+        let file = build(&about(), b"kernel", b"initramfs", None, &key).unwrap();
+        assert_eq!(verify(&file).unwrap().browser, None);
+        assert!(verify(&[&file[..], b"x"].concat()).is_err());
+    }
+
+    #[test]
+
     fn any_change_is_refused() {
         let file = rom();
         for at in 0..file.len() {
@@ -242,6 +269,6 @@ mod tests {
         let mut bad = about();
         bad.version = "1\"\nprofile = \"other".into();
         let key = SigningKey::from_bytes(&[7; 32]);
-        assert!(build(&bad, b"k", b"i", &key).is_err());
+        assert!(build(&bad, b"k", b"i", None, &key).is_err());
     }
 }

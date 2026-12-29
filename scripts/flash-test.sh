@@ -18,8 +18,10 @@ scripts/rom.sh "$work/good.rdrom" 1.0 >>"$LOG" 2>&1 || fail "cannot build the RO
 rdvm create phone || fail "create"
 rdvm flash phone "$work/good.rdrom" || fail "flash"
 status "pending  slot a (1.0)"
+[[ ! -s dist/rustdroid-browser.img || -s $RD_DEVICES/phone/a/browser.img ]] || fail "the browser was not flashed"
 rdvm boot phone --until-ready || fail "the first boot"
 status "active   slot a (1.0)"
+[[ ! -s dist/rustdroid-browser.img ]] || grep -Fq "[BOOT] Browser mounted" "$LOG" || fail "the flashed browser was not mounted"
 
 echo "[TEST] flash: a system that does not boot"
 echo "not an initramfs" >"$work/broken"
