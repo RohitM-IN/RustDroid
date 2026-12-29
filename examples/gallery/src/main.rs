@@ -53,6 +53,8 @@ impl Gallery {
             .item(item("Airplane mode").switch(self.switched, Msg::Switch))
             .header("Check: one of several choices")
             .item(item("Include pictures").check(self.checked, Msg::Check))
+            .header("Radio: the one chosen of several")
+            .item(item("Automatic").radio(!self.checked, Msg::Check))
             .header("Buttons: one main action to a page")
             .button(format!("Pressed {}", self.presses), Msg::Press, Tone::Usual)
             .button("Beside the main choice", Msg::Press, Tone::Quiet)

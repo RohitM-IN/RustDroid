@@ -39,6 +39,7 @@ pub use crate::ui::{TextStyle, Tone};
 pub use cache::Cache;
 pub use host::{App, run};
 pub use layout::{Hit, Layout};
+pub use rd_ui::icons::{AppIcon, Glyph};
 pub use units::Units;
 
 use crate::Typed;
@@ -57,6 +58,16 @@ pub(crate) enum Accessory {
     None,
     Switch(bool),
     Check(bool),
+    Radio(bool),
+}
+
+/// The picture at the left end of an item.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Art {
+    /// A symbol in a circle of a colour, `0xRRGGBB`.
+    Symbol(Glyph, u32),
+    /// An application's, as the launcher shows it.
+    App(AppIcon),
 }
 
 /// One row of a list.
@@ -65,6 +76,8 @@ pub struct Item<M> {
     pub(crate) title: String,
     pub(crate) detail: String,
     pub(crate) accessory: Accessory,
+    pub(crate) art: Option<Art>,
+    pub(crate) progress: Option<u32>,
     pub(crate) tap: Option<M>,
     pub(crate) hold: Option<M>,
 }
@@ -74,6 +87,8 @@ pub fn item<M>(title: impl Into<String>) -> Item<M> {
         title: title.into(),
         detail: String::new(),
         accessory: Accessory::None,
+        art: None,
+        progress: None,
         tap: None,
         hold: None,
     }
@@ -106,11 +121,30 @@ impl<M> Item<M> {
         self.accessory = Accessory::Check(on);
         self.tap(message)
     }
+
+    /// The one chosen of several.
+    pub fn radio(mut self, on: bool, message: M) -> Self {
+        self.accessory = Accessory::Radio(on);
+        self.tap(message)
+    }
+
+    pub fn art(mut self, art: Art) -> Self {
+        self.art = Some(art);
+        self
+    }
+
+    /// How much of something is used, out of 1000, under the words.
+    pub fn progress(mut self, done: u32) -> Self {
+        self.progress = Some(done);
+        self
+    }
 }
 
 #[derive(Debug, Clone)]
 pub(crate) enum Block<M> {
     Header(String),
+    /// Room between groups.
+    Gap,
     Item(Item<M>),
     Button {
         label: String,
@@ -225,6 +259,12 @@ impl<M> Page<M> {
 
     pub fn header(mut self, text: impl Into<String>) -> Self {
         self.blocks.push(Block::Header(text.into()));
+        self
+    }
+
+    /// Room between groups that have no header.
+    pub fn gap(mut self) -> Self {
+        self.blocks.push(Block::Gap);
         self
     }
 

@@ -71,8 +71,9 @@ impl<'a, M: Clone> Layout<'a, M> {
                 let rest = view.height.saturating_sub(y + px(12));
                 let (height, gap) = match block {
                     Block::Header(_) | Block::Note(_) => (px(28), px(4)),
-                    Block::Item(item) if item.detail.is_empty() => (px(56), px(4)),
-                    Block::Item(_) => (px(72), px(4)),
+                    Block::Item(item) if item.progress.is_some() => (px(72), px(2)),
+                    Block::Item(_) => (px(56), px(2)),
+                    Block::Gap => (px(10), 0),
                     Block::Button { .. } => (px(48), px(8)),
                     Block::Input { .. } => (px(56), px(8)),
                     Block::Editor { .. } => (rest.max(px(120)), 0),
@@ -153,6 +154,20 @@ impl<'a, M: Clone> Layout<'a, M> {
             Block::Input { .. } | Block::Editor { .. } => Some(Hit::Focus(at)),
             _ => None,
         }
+    }
+
+    /// The block under a finger that would answer it, to be drawn as pressed.
+    pub fn touched(&self, x: i32, y: i32) -> Option<usize> {
+        if self.dialog.is_some() {
+            return None;
+        }
+        let at = self.block_at(x, y)?;
+        let answers = match &self.page.blocks[at] {
+            Block::Item(item) => item.tap.is_some(),
+            Block::Button { .. } => true,
+            _ => false,
+        };
+        answers.then_some(at)
     }
 
     /// The message of what a finger is resting on.

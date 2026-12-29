@@ -1,13 +1,14 @@
 //! The window and the page on it: moving between pages, drawing, and doing what a row says.
 
-use rd_interfaces::window::Placement;
+use rd_interfaces::window::{BAR_HEIGHT, Placement};
 use rd_interfaces::{apps, config};
-use rd_sdk::design::{Cache, Hit, Layout};
+use rd_sdk::design::{self, Cache, Hit, Layout};
 use rd_service::Error;
 use rd_settings::search::Index;
 use rd_settings::sections::{self, ROOT};
-use rd_settings::view::{BACK, Block, Drawn, Frame, Placed, Typed, block_at, layout, view_height};
+use rd_settings::view::{Msg, Shown};
 use rd_settings_kit::{Action, Outcome, Panel};
+use rd_ui::keyboard::Typed;
 use rd_ui::theme::Theme;
 use rd_ui::{Canvas, Fonts, Rect, Window, screen_size};
 
@@ -26,16 +27,11 @@ impl Page {
     }
 }
 
-/// A page written with the design system; its messages are what to do, `None` going back.
-type Designed = rd_sdk::design::Page<Option<Action>>;
-
-fn lay(page: &Designed, scroll: u32) -> Layout<'_, Option<Action>> {
-    Layout::new(
-        page,
-        Rect::new(0, 0, screen_size().0, view_height()),
-        scroll,
-        0,
-    )
+fn lay(page: &design::Page<Msg>, scroll: u32, typing: bool) -> Layout<'_, Msg> {
+    let (width, height) = screen_size();
+    let area = Rect::new(0, 0, width, height - BAR_HEIGHT);
+    let keyboard = if typing { rd_ui::keyboard::HEIGHT } else { 0 };
+    Layout::new(page, area, scroll, keyboard)
 }
 
 /// A section's failure, as this program reports failures.
@@ -58,15 +54,13 @@ pub struct Screen {
     fonts: Fonts,
     pub window: Window,
     canvas: Canvas,
-    drawn: Drawn,
     theme: Theme,
-    /// The page showing, if it is written with the design system.
-    designed: Option<Designed>,
-    pictures: Cache,
     /// The pages gone through to get here, each with how far it was scrolled. The last is
     /// showing; the first is always the home page.
     path: Vec<(Page, u32)>,
-    placed: Vec<Placed>,
+    /// What is showing, as the design system takes it.
+    shown: design::Page<Msg>,
+    pictures: Cache,
     title: String,
     query: String,
     /// A dot for each character of a password.
@@ -77,44 +71,23 @@ pub struct Screen {
     pub pressed: Option<usize>,
 }
 
-/// Everything about the screen that a picture is drawn from. A macro rather than a method, so
-/// that only these fields are borrowed and the canvas can be drawn on meanwhile.
-macro_rules! frame {
-    ($screen:ident) => {{
-        let hint = $screen.hint();
-        let shown = if $screen.prompting() {
-            $screen.masked.as_str()
-        } else {
-            $screen.query.as_str()
-        };
-        Frame {
-            placed: &$screen.placed,
-            scroll: $screen.scroll,
-            pressed: $screen.pressed,
-            title: &$screen.title,
-            back: $screen.path.len() > 1,
-            query: hint.map(|hint| (shown, hint)),
-        }
-    }};
-}
-
 impl Screen {
     pub fn open() -> Result<Self, Box<dyn std::error::Error>> {
+        let (width, height) = screen_size();
+        let height = height - BAR_HEIGHT;
         let mut screen = Self {
             fonts: Fonts::load()?,
             window: Window::open(Placement {
                 x: 0,
                 y: 0,
-                width: screen_size().0,
-                height: view_height(),
+                width,
+                height,
             })?,
-            canvas: Canvas::new(screen_size().0, view_height()),
-            drawn: Drawn::default(),
+            canvas: Canvas::new(width, height),
             theme: rd_ui::theme::DARK,
-            designed: None,
-            pictures: Cache::default(),
             path: Vec::new(),
-            placed: Vec::new(),
+            shown: design::Page::new(""),
+            pictures: Cache::default(),
             title: String::new(),
             query: String::new(),
             masked: String::new(),
@@ -148,12 +121,13 @@ impl Screen {
         self.hint().is_some()
     }
 
+    fn lay(&self) -> Layout<'_, Msg> {
+        lay(&self.shown, self.scroll, self.typing())
+    }
+
     /// How far the list can be scrolled.
     pub fn most(&self) -> u32 {
-        match &self.designed {
-            Some(page) => lay(page, self.scroll).most(),
-            None => frame!(self).most(),
-        }
+        self.lay().most()
     }
 
     /// Reads the page's data again and draws it, as it may have changed.
@@ -172,35 +146,47 @@ impl Screen {
             return Ok(());
         };
         self.title = page.title();
-        self.designed = match page {
-            Page::Panel(panel) => panel.designed(),
-            Page::Search(_) => None,
+        let field = self.hint().map(|hint| {
+            let value = if self.prompting() {
+                self.masked.as_str()
+            } else {
+                self.query.as_str()
+            };
+            (value, hint)
+        });
+        let (searching, sections) = match page {
+            Page::Search(index) => (true, index.find(&self.query)),
+            Page::Panel(panel) => (false, panel.sections()),
         };
-        self.placed = match page {
-            Page::Search(index) => layout(None, false, index.find(&self.query)),
-            Page::Panel(panel) => layout(Some(&self.title), home, panel.sections()),
+        let shown = Shown {
+            title: &self.title,
+            back: !home,
+            search: home && !searching,
+            field,
         };
+        self.shown = rd_settings::view::page(&shown, sections);
         self.scroll = self.scroll.min(self.most());
         self.pressed = None;
         self.show()
     }
 
-    /// Draws what has changed: blocks drawn before are only copied.
+    /// Draws the page; blocks drawn before are only copied.
     pub fn show(&mut self) -> Result<(), Error> {
-        let theme = self.theme;
-        if let Some(page) = &self.designed {
-            let mut screen = rd_sdk::Screen {
-                canvas: &mut self.canvas,
-                fonts: &self.fonts,
-                theme,
-            };
-            lay(page, self.scroll).draw(&mut screen, None, &mut self.pictures);
-        } else {
-            let frame = frame!(self);
-            frame.draw(&mut self.canvas, &self.fonts, theme, &mut self.drawn);
-        }
-        self.window.show(&self.canvas)?;
         let typing = self.typing();
+        let mut screen = rd_sdk::Screen {
+            canvas: &mut self.canvas,
+            fonts: &self.fonts,
+            theme: self.theme,
+        };
+        // The box is the first block, and always the one typed into.
+        let focus = typing.then_some(0);
+        lay(&self.shown, self.scroll, typing).draw(
+            &mut screen,
+            focus,
+            self.pressed,
+            &mut self.pictures,
+        );
+        self.window.show(&self.canvas)?;
         self.window.typing(typing)
     }
 
@@ -308,10 +294,13 @@ impl Screen {
             // Chooses what was searched for: the first found.
             Typed::Enter if secret => return self.enter(),
             Typed::Enter => {
-                let first = self.placed.iter().find_map(|placed| match &placed.block {
-                    Block::Row { row, .. } => row.action.clone(),
+                let first = match self.path.last() {
+                    Some((Page::Search(index), _)) => {
+                        let mut rows = index.find(&self.query).into_iter().flat_map(|s| s.rows);
+                        rows.find_map(|row| row.action)
+                    }
                     _ => None,
-                });
+                };
                 return match first {
                     Some(action) if !self.query.is_empty() => self.act(action),
                     _ => Ok(()),
@@ -337,7 +326,12 @@ impl Screen {
         if secret {
             return Ok(());
         }
-        let results = self.placed.len();
+        let results = match self.path.last() {
+            Some((Page::Search(index), _)) => {
+                index.find(&self.query).iter().map(|s| s.rows.len()).sum()
+            }
+            _ => 0,
+        };
         println!("[SETTINGS] search: {} ({results})", self.query);
         Ok(())
     }
@@ -362,38 +356,16 @@ impl Screen {
     }
 
     pub fn tap(&mut self, x: i32, y: i32) -> Result<(), Error> {
-        if let Some(page) = &self.designed {
-            return match lay(page, self.scroll).tapped(x, y) {
-                Some(Hit::Message(Some(action))) => self.act(action),
-                Some(Hit::Message(None)) => self.back(),
-                Some(Hit::Focus(_)) | None => Ok(()),
-            };
+        match self.lay().tapped(x, y) {
+            Some(Hit::Message(Msg::Act(action))) => self.act(action),
+            Some(Hit::Message(Msg::Back)) => self.back(),
+            Some(Hit::Message(Msg::Search)) => self.search(),
+            Some(Hit::Message(Msg::Typed) | Hit::Focus(_)) | None => Ok(()),
         }
-        if self.path.len() > 1 && BACK.contains(x, y) {
-            return self.back();
-        }
-        match self.block_under(x, y).map(|i| self.placed[i].block.clone()) {
-            Some(Block::SearchBar) => self.search(),
-            Some(Block::Row { row, .. }) => row.action.map_or(Ok(()), |a| self.act(a)),
-            _ => Ok(()),
-        }
-    }
-
-    fn block_under(&self, x: i32, y: i32) -> Option<usize> {
-        let bottom = frame!(self).bottom();
-        block_at(&self.placed, x, y, self.scroll, bottom)
     }
 
     /// What lights up under a finger: only what does something when chosen.
     pub fn touched(&self, x: i32, y: i32) -> Option<usize> {
-        if self.designed.is_some() {
-            return None;
-        }
-        self.block_under(x, y)
-            .filter(|&i| match &self.placed[i].block {
-                Block::SearchBar => true,
-                Block::Row { row, .. } => row.action.is_some(),
-                _ => false,
-            })
+        self.lay().touched(x, y)
     }
 }

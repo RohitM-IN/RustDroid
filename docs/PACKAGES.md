@@ -151,9 +151,11 @@ fn main() {
 |---|---|
 | `Page::new(title)` | One screen. `back` gives it a way back, `action` and `danger` buttons in the bar (two beside back) |
 | `tabs` | Ways of looking at the same thing |
-| `header`, `item`, `items`, `section` | Many of the same thing. An item has `detail`, `tap`, `hold` |
+| `header`, `item`, `items`, `section` | Many of the same thing. An item has `detail`, `art`, `progress`, `tap`, `hold` |
 | `item(..).switch` | A setting that takes effect at once |
-| `item(..).check` | One of several choices |
+| `item(..).check` | Something included or not |
+| `item(..).radio` | The one chosen of several |
+| `gap` | Room between groups that have no header |
 | `button` | The one main action of a page (`Tone::Usual`), another beside it (`Quiet`), what cannot be undone (`Danger`) |
 | `input`, `editor` | One line, or all the rest of the screen |
 | `note`, `progress`, `empty` | How something went, how far it is, that there is nothing yet |

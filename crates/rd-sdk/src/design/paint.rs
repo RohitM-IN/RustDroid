@@ -1,7 +1,7 @@
 //! What a page looks like. Every control is painted by the theme's look.
 
 use super::cache::Seen;
-use super::{Accessory, Block, Cache, Item, Layout, TextStyle, Tone, Units};
+use super::{Accessory, Art, Block, Cache, Item, Layout, TextStyle, Tone, Units};
 use crate::{Canvas, Font, Rect, Screen, wrap};
 use rd_ui::skin::{Brush, Skin};
 
@@ -38,14 +38,61 @@ fn line(brush: &mut Brush, units: Units, area: Rect, line: Line) {
     brush.canvas.text(font, &text, x, y, size, line.colour);
 }
 
-fn item<M>(brush: &mut Brush, skin: &dyn Skin, units: Units, area: Rect, item: &Item<M>) {
+fn art(brush: &mut Brush, units: Units, (x, y): (u32, u32), art: Art, name: &str) {
+    let theme = brush.theme;
+    let radius = units.px(16);
+    match art {
+        Art::Symbol(glyph, colour) => {
+            let style = theme.icon_style(colour);
+            if let Some(border) = style.border {
+                brush.canvas.circle(x, y, radius, border);
+                brush.canvas.circle(x, y, radius - 2, style.tile);
+            } else {
+                brush.canvas.circle(x, y, radius, style.tile);
+            }
+            brush
+                .canvas
+                .glyph(glyph, (x, y), radius * 2, style.ink, style.tile);
+        }
+        Art::App(app) => {
+            let area = Rect::new(x - radius, y - radius, radius * 2, radius * 2);
+            brush.canvas.app_icon(brush.fonts, &theme, app, name, area);
+        }
+    }
+}
+
+fn item<M>(
+    brush: &mut Brush,
+    skin: &dyn Skin,
+    units: Units,
+    area: Rect,
+    item: &Item<M>,
+    pressed: bool,
+) {
     let theme = brush.theme;
     let px = |u| units.px(u);
     skin.card(brush, area);
-    let room = match item.accessory {
-        Accessory::None => area.width.saturating_sub(px(32)),
-        _ => area.width.saturating_sub(px(96)),
+    if pressed {
+        skin.pressed(brush, area);
+    }
+    // The words and what goes with them sit in the first 56 units; a bar goes under.
+    let middle = area.y + px(28);
+    let mut x = area.x + px(16);
+    if let Some(picture) = item.art {
+        art(
+            brush,
+            units,
+            (area.x + px(28), middle),
+            picture,
+            &item.title,
+        );
+        x = area.x + px(56);
+    }
+    let taken = match item.accessory {
+        Accessory::None => px(16),
+        _ => px(76),
     };
+    let room = (area.x + area.width).saturating_sub(x + taken);
     let title = Line {
         text: &item.title,
         style: TextStyle::Body,
@@ -53,14 +100,13 @@ fn item<M>(brush: &mut Brush, skin: &dyn Skin, units: Units, area: Rect, item: &
         colour: theme.text,
         centred: false,
     };
-    let x = area.x + px(16);
     if item.detail.is_empty() {
-        line(brush, units, Rect::new(x, area.y, room, area.height), title);
+        line(brush, units, Rect::new(x, area.y, room, px(56)), title);
     } else {
         line(
             brush,
             units,
-            Rect::new(x, area.y + px(10), room, px(28)),
+            Rect::new(x, area.y + px(6), room, px(26)),
             title,
         );
         let detail = Line {
@@ -73,12 +119,11 @@ fn item<M>(brush: &mut Brush, skin: &dyn Skin, units: Units, area: Rect, item: &
         line(
             brush,
             units,
-            Rect::new(x, area.y + px(40), room, px(22)),
+            Rect::new(x, area.y + px(31), room, px(20)),
             detail,
         );
     }
     let end = area.x + area.width - px(16);
-    let middle = area.y + area.height / 2;
     match item.accessory {
         Accessory::None => {}
         Accessory::Switch(on) => {
@@ -89,11 +134,31 @@ fn item<M>(brush: &mut Brush, skin: &dyn Skin, units: Units, area: Rect, item: &
             let square = Rect::new(end - px(24), middle - px(12), px(24), px(24));
             skin.checkbox(brush, square, on);
         }
+        Accessory::Radio(on) => {
+            let square = Rect::new(end - px(22), middle - px(11), px(22), px(22));
+            skin.radio(brush, square, on);
+        }
+    }
+    if let Some(done) = item.progress {
+        let track = Rect::new(
+            area.x + px(16),
+            area.y + px(56),
+            area.width.saturating_sub(px(32)),
+            px(7),
+        );
+        skin.bar(brush, track, done, theme.accent, 0);
     }
 }
 
 /// Draws one block into `area` of whatever `brush` paints on.
-fn block<M>(brush: &mut Brush, units: Units, area: Rect, part: &Block<M>, focused: bool) {
+fn block<M>(
+    brush: &mut Brush,
+    units: Units,
+    area: Rect,
+    part: &Block<M>,
+    focused: bool,
+    pressed: bool,
+) {
     let theme = brush.theme;
     let skin = theme.look.skin();
     let px = |u| units.px(u);
@@ -108,8 +173,14 @@ fn block<M>(brush: &mut Brush, units: Units, area: Rect, part: &Block<M>, focuse
         Block::Header(text) | Block::Note(text) => {
             line(brush, units, area, quiet(text, TextStyle::Caption, false));
         }
-        Block::Item(row) => item(brush, skin, units, area, row),
-        Block::Button { label, tone, .. } => skin.button(brush, area, label, *tone),
+        Block::Item(row) => item(brush, skin, units, area, row, pressed),
+        Block::Gap => {}
+        Block::Button { label, tone, .. } => {
+            skin.button(brush, area, label, *tone);
+            if pressed {
+                skin.pressed(brush, area);
+            }
+        }
         Block::Input { value, hint, .. } => {
             skin.field(brush, area, value, hint, focused);
         }
@@ -147,8 +218,15 @@ fn block<M>(brush: &mut Brush, units: Units, area: Rect, part: &Block<M>, focuse
 }
 
 impl<M: Clone> Layout<'_, M> {
-    /// Draws the page, with `focus` the block being typed into.
-    pub fn draw(&self, screen: &mut Screen, focus: Option<usize>, cache: &mut Cache) {
+    /// Draws the page, with `focus` the block being typed into and `pressed` the one under a
+    /// finger.
+    pub fn draw(
+        &self,
+        screen: &mut Screen,
+        focus: Option<usize>,
+        pressed: Option<usize>,
+        cache: &mut Cache,
+    ) {
         let theme = screen.theme;
         let fonts = screen.fonts;
         let units = self.units;
@@ -165,7 +243,8 @@ impl<M: Clone> Layout<'_, M> {
                 continue;
             }
             let focused = focus == Some(at);
-            let seen = Seen::of(part, (area.width, area.height), focused);
+            let pressed = pressed == Some(at);
+            let seen = Seen::of(part, (area.width, area.height), focused, pressed);
             let picture = cache.picture(seen, || {
                 let mut own = Canvas::new(area.width, area.height);
                 let whole = Rect::new(0, 0, area.width, area.height);
@@ -175,7 +254,7 @@ impl<M: Clone> Layout<'_, M> {
                     fonts,
                     theme,
                 };
-                block(&mut brush, units, whole, part, focused);
+                block(&mut brush, units, whole, part, focused, pressed);
                 own
             });
             let canvas = &mut screen.canvas;

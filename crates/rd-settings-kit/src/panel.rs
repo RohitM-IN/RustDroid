@@ -1,7 +1,6 @@
 //! A page, and a section's row on the home page.
 
-use crate::{Action, Icon, Row, Section};
-use rd_sdk::design::Page;
+use crate::{Icon, Row, Section};
 
 pub type Error = Box<dyn std::error::Error>;
 
@@ -23,13 +22,6 @@ pub trait Panel {
 
     /// What the page lists, group by group.
     fn sections(&self) -> Vec<Section>;
-
-    /// The page written with the design system, which then draws it and answers touches. Its
-    /// messages are what to do, `None` going back. [`Panel::sections`] is still what search
-    /// looks through.
-    fn designed(&self) -> Option<Page<Option<Action>>> {
-        None
-    }
 
     /// Does what a row asked for with [`crate::Action::Do`].
     fn act(&mut self, _command: &str) -> Result<Outcome, Error> {

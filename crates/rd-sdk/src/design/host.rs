@@ -105,7 +105,7 @@ impl<A: App> crate::App for Host<A> {
         let page = self.app.page();
         let mut cache = self.pictures.0.borrow_mut();
         self.lay(&page)
-            .draw(screen, self.focused(&page), &mut cache);
+            .draw(screen, self.focused(&page), None, &mut cache);
     }
 
     fn tap(&mut self, x: i32, y: i32, device: &mut Device) {

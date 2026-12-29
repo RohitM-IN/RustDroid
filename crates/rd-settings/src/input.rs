@@ -4,7 +4,7 @@ use crate::screen::Screen;
 use rd_interfaces::window::Event;
 use rd_service::Error;
 use rd_settings::scroll::Fling;
-use rd_settings::view::Typed;
+use rd_ui::keyboard::Typed;
 use std::convert::Infallible;
 use std::time::{Duration, Instant};
 

@@ -965,7 +965,6 @@ name = "rd-settings-battery"
 version = "0.5.0"
 dependencies = [
  "rd-interfaces",
- "rd-sdk",
  "rd-service",
  "rd-settings-kit",
 ]
@@ -985,7 +984,6 @@ name = "rd-settings-kit"
 version = "0.5.0"
 dependencies = [
  "rd-interfaces",
- "rd-sdk",
  "rd-ui",
 ]
 

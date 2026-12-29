@@ -113,6 +113,15 @@ fn cut(font: &Font, text: &str, size: f32, width: u32) -> String {
     format!("{cut}…")
 }
 
+/// The sizes below are for a screen of two pixels to a unit; this is them on this device.
+fn sized(pixels: f32) -> f32 {
+    pixels * rd_interfaces::device::profile().scale / 2.0
+}
+
+fn across(pixels: u32) -> u32 {
+    sized(pixels as f32).round() as u32
+}
+
 pub trait Skin: Sync {
     fn design(&self) -> &'static Design {
         &Design::STANDARD
@@ -121,16 +130,37 @@ pub trait Skin: Sync {
     /// What holds a group of things.
     fn card(&self, brush: &mut Brush, area: Rect) {
         let theme = brush.theme;
-        let radius = self.design().card_radius;
+        let radius = sized(self.design().card_radius);
         brush
             .canvas
             .round(area, radius, theme.card, theme.card_alpha);
     }
 
+    /// Laid over a control while a finger is on it.
+    fn pressed(&self, brush: &mut Brush, area: Rect) {
+        let (text, radius) = (brush.theme.text, sized(self.design().card_radius));
+        brush.canvas.round(area, radius, text, 28);
+    }
+
+    /// The one chosen of several.
+    fn radio(&self, brush: &mut Brush, area: Rect, on: bool) {
+        let theme = brush.theme;
+        let (x, y) = (area.x + area.width / 2, area.y + area.height / 2);
+        let radius = area.width / 2;
+        let ring = if on { theme.accent } else { theme.muted };
+        brush.canvas.circle(x, y, radius, ring);
+        brush
+            .canvas
+            .circle(x, y, radius.saturating_sub(4), theme.bottom);
+        if on {
+            brush.canvas.circle(x, y, radius / 2, theme.accent);
+        }
+    }
+
     /// What comes up over a screen.
     fn panel(&self, brush: &mut Brush, area: Rect) {
-        let (theme, radius) = (brush.theme, self.design().panel_radius);
-        brush.canvas.shadow(area, radius, 48, 110);
+        let (theme, radius) = (brush.theme, sized(self.design().panel_radius));
+        brush.canvas.shadow(area, radius, across(48), 110);
         brush.canvas.round(area, radius, theme.bottom, 255);
         brush
             .canvas
@@ -140,7 +170,9 @@ pub trait Skin: Sync {
     /// Darkens everything but `area`.
     fn dim(&self, brush: &mut Brush, area: Rect) {
         let design = self.design();
-        brush.canvas.veil(area, design.panel_radius, design.dim);
+        brush
+            .canvas
+            .veil(area, sized(design.panel_radius), design.dim);
     }
 
     fn button(&self, brush: &mut Brush, area: Rect, label: &str, tone: Tone) {
@@ -153,8 +185,8 @@ pub trait Skin: Sync {
         let radius = area.height as f32 / 2.0;
         brush.canvas.round(area, radius, fill, alpha);
         let font = &brush.fonts.semibold;
-        let size = self.design().action;
-        let label = cut(font, label, size, area.width.saturating_sub(16));
+        let size = sized(self.design().action);
+        let label = cut(font, label, size, area.width.saturating_sub(across(16)));
         let x = area.x + area.width.saturating_sub(font.width(&label, size)) / 2;
         let y = area.y + area.height.saturating_sub((size * 1.2) as u32) / 2;
         brush.canvas.text(font, &label, x, y, size, ink);
@@ -170,9 +202,9 @@ pub trait Skin: Sync {
         };
         brush
             .canvas
-            .round(area, self.design().key_radius, fill, alpha);
+            .round(area, sized(self.design().key_radius), fill, alpha);
         let font = &brush.fonts.semibold;
-        let size = self.design().title;
+        let size = sized(self.design().title);
         let x = area.x + area.width.saturating_sub(font.width(label, size)) / 2;
         let y = area.y + area.height.saturating_sub((size * 1.25) as u32) / 2;
         brush.canvas.text(font, label, x, y, size, ink);
@@ -181,7 +213,9 @@ pub trait Skin: Sync {
     /// Where typing goes on.
     fn cursor(&self, brush: &mut Brush, x: u32, y: u32) {
         let accent = brush.theme.accent;
-        brush.canvas.fill(Rect::new(x, y, 3, 40), accent);
+        brush
+            .canvas
+            .fill(Rect::new(x, y, across(3), across(40)), accent);
     }
 
     /// A box holding one line of text, showing `hint` while empty.
@@ -189,12 +223,12 @@ pub trait Skin: Sync {
         self.card(brush, area);
         let theme = brush.theme;
         let font = &brush.fonts.regular;
-        let size = self.design().body;
-        let x = area.x + 32;
+        let size = sized(self.design().body);
+        let x = area.x + across(32);
         let y = area.y + area.height.saturating_sub((size * 1.2) as u32) / 2;
         // The end of a long line, where the typing is.
         let mut shown = text;
-        while font.width(shown, size) > area.width.saturating_sub(64) {
+        while font.width(shown, size) > area.width.saturating_sub(across(64)) {
             let mut rest = shown.chars();
             rest.next();
             shown = rest.as_str();
@@ -235,16 +269,16 @@ pub trait Skin: Sync {
     fn checkbox(&self, brush: &mut Brush, area: Rect, on: bool) {
         let theme = brush.theme;
         if on {
-            brush.canvas.round(area, 8.0, theme.accent, 255);
+            brush.canvas.round(area, sized(8.0), theme.accent, 255);
             let inner = Rect::new(
                 area.x + area.width / 4,
                 area.y + area.height / 4,
                 area.width / 2,
                 area.height / 2,
             );
-            brush.canvas.round(inner, 4.0, theme.on_accent, 255);
+            brush.canvas.round(inner, sized(4.0), theme.on_accent, 255);
         } else {
-            brush.canvas.round(area, 8.0, theme.muted, 90);
+            brush.canvas.round(area, sized(8.0), theme.muted, 90);
         }
     }
 

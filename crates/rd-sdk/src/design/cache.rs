@@ -1,6 +1,6 @@
 //! Blocks already drawn, so that scrolling only copies them.
 
-use super::{Accessory, Block, Layout};
+use super::{Accessory, Art, Block, Layout};
 use crate::{Canvas, Theme};
 use std::collections::HashMap;
 
@@ -14,12 +14,19 @@ pub(super) struct Seen {
     pub(super) words: [String; 2],
     /// An accessory, a tone or how far done.
     pub(super) state: u32,
+    pub(super) art: Option<Art>,
+    pub(super) progress: Option<u32>,
+    pub(super) pressed: bool,
     pub(super) size: (u32, u32),
     pub(super) focused: bool,
 }
 
 impl Seen {
-    pub(super) fn of<M>(block: &Block<M>, size: (u32, u32), focused: bool) -> Self {
+    pub(super) fn of<M>(block: &Block<M>, size: (u32, u32), focused: bool, pressed: bool) -> Self {
+        let (art, progress) = match block {
+            Block::Item(item) => (item.art, item.progress),
+            _ => (None, None),
+        };
         let none = String::new;
         let (kind, words, state) = match block {
             Block::Header(text) => (0, [text.clone(), none()], 0),
@@ -30,6 +37,7 @@ impl Seen {
                     Accessory::None => 0,
                     Accessory::Switch(on) => 1 + u32::from(on),
                     Accessory::Check(on) => 3 + u32::from(on),
+                    Accessory::Radio(on) => 5 + u32::from(on),
                 };
                 (2, words, accessory)
             }
@@ -38,6 +46,7 @@ impl Seen {
             Block::Editor { value, .. } => (5, [value.clone(), none()], 0),
             Block::Progress(done) => (6, [none(), none()], *done),
             Block::Empty { title, hint } => (7, [title.clone(), hint.clone()], 0),
+            Block::Gap => (8, [none(), none()], 0),
         };
         Self {
             kind,
@@ -45,6 +54,9 @@ impl Seen {
             state,
             size,
             focused,
+            art,
+            progress,
+            pressed,
         }
     }
 }

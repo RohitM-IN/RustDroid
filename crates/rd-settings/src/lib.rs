@@ -6,7 +6,7 @@
 //! - [`sections`]: the list of them, the home page and the routes into them.
 //! - `about`: the About phone page.
 //! - [`search`]: finding a setting by name.
-//! - [`view`]: how a page looks on screen.
+//! - [`view`]: a page, made with the design system.
 //! - [`scroll`]: how a list keeps moving after a flick.
 
 mod about;
