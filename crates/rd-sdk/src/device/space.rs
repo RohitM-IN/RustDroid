@@ -5,7 +5,7 @@ use rd_interfaces::storage;
 use rd_service::connect;
 
 impl Device {
-    /// Every volume and the bytes free on it. `None` without [`Permission::StorageInfo`].
+    /// Every volume and the bytes free on it. `None` without [`crate::Permission::StorageInfo`].
     pub fn volumes(&mut self) -> Option<Vec<(String, u64)>> {
         let found = connect(storage::NAME)
             .and_then(|mut c| Ok(c.invoke::<storage::Volumes>(&())?))
@@ -18,7 +18,7 @@ impl Device {
         )
     }
 
-    /// Bytes free for data. `None` without [`Permission::StorageInfo`].
+    /// Bytes free for data. `None` without [`crate::Permission::StorageInfo`].
     pub fn free_storage(&mut self) -> Option<u64> {
         let data = self.volumes()?.into_iter().find(|(at, _)| at == "/data")?;
         Some(data.1)

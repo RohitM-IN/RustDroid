@@ -1,8 +1,10 @@
 //! Where each part of a page goes, and what touching it means. It depends only on the page and
 //! the screen, so that drawing and touch cannot disagree.
 
-use super::{Block, Page, Units};
 use crate::Rect;
+use crate::design::Block;
+use crate::design::Page;
+use crate::design::Units;
 
 /// What a touch landed on.
 #[derive(Debug, Clone, PartialEq)]
@@ -116,121 +118,8 @@ impl<'a, M: Clone> Layout<'a, M> {
     pub fn most(&self) -> u32 {
         self.most
     }
-
-    /// The block under a point of the screen.
-    fn block_at(&self, x: i32, y: i32) -> Option<usize> {
-        if !self.view.contains(x, y) {
-            return None;
-        }
-        let y = y - self.view.y as i32 + self.scroll as i32;
-        self.blocks.iter().position(|area| area.contains(x, y))
-    }
-
-    pub fn tapped(&self, x: i32, y: i32) -> Option<Hit<M>> {
-        let message = |m: &M| Some(Hit::Message(m.clone()));
-        // While a question is up, nothing else is touched.
-        if let (Some(dialog), Some([panel, cancel, confirm])) = (&self.page.dialog, self.dialog) {
-            return if confirm.contains(x, y) {
-                message(&dialog.confirm.1)
-            } else if cancel.contains(x, y) || !panel.contains(x, y) {
-                message(&dialog.cancel.1)
-            } else {
-                None
-            };
-        }
-        if self.back.is_some_and(|a| a.contains(x, y)) {
-            return self.page.back.as_ref().and_then(message);
-        }
-        if let Some(at) = self.actions.iter().position(|a| a.contains(x, y)) {
-            return message(&self.page.actions[at].message);
-        }
-        if let Some(at) = self.tabs.iter().position(|a| a.contains(x, y)) {
-            return message(&self.page.tabs[at].1);
-        }
-        let at = self.block_at(x, y)?;
-        match &self.page.blocks[at] {
-            Block::Item(item) => item.tap.as_ref().and_then(message),
-            Block::Button { message: m, .. } => message(m),
-            Block::Input { .. } | Block::Editor { .. } => Some(Hit::Focus(at)),
-            _ => None,
-        }
-    }
-
-    /// The block under a finger that would answer it, to be drawn as pressed.
-    pub fn touched(&self, x: i32, y: i32) -> Option<usize> {
-        if self.dialog.is_some() {
-            return None;
-        }
-        let at = self.block_at(x, y)?;
-        let answers = match &self.page.blocks[at] {
-            Block::Item(item) => item.tap.is_some(),
-            Block::Button { .. } => true,
-            _ => false,
-        };
-        answers.then_some(at)
-    }
-
-    /// The message of what a finger is resting on.
-    pub fn held(&self, x: i32, y: i32) -> Option<M> {
-        if self.dialog.is_some() {
-            return None;
-        }
-        match &self.page.blocks[self.block_at(x, y)?] {
-            Block::Item(item) => item.hold.clone(),
-            _ => None,
-        }
-    }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::super::{dialog, item};
-    use super::*;
-    use crate::ui::Tone;
-
-    const PHONE: Rect = Rect::new(0, 0, 720, 1368);
-
-    fn list() -> Page<u32> {
-        Page::new("List")
-            .back(100)
-            .action("New", 101)
-            .items((0..30).map(|i| item(format!("{i}")).tap(i)))
-    }
-
-    #[test]
-    fn rows_scroll_under_the_bar_and_answer_where_they_are_shown() {
-        let page = list();
-        let at = |scroll, x, y| Layout::new(&page, PHONE, scroll, 0).tapped(x, y);
-        assert_eq!(at(0, 116, 96), Some(Hit::Message(100)));
-        assert_eq!(at(0, 640, 96), Some(Hit::Message(101)));
-        assert_eq!(at(0, 360, 170), Some(Hit::Message(0)));
-        assert_eq!(at(120, 360, 170), Some(Hit::Message(1)));
-        assert!(Layout::new(&page, PHONE, 0, 0).most() > 0);
-    }
-
-    #[test]
-    fn parts_are_as_large_in_the_hand_on_a_denser_screen() {
-        let page = list();
-        let units = Units {
-            scale: 4.0,
-            area: Rect::new(0, 0, 1440, 2736),
-        };
-        let dense = Layout::in_units(&page, units, 0, 0);
-        assert_eq!(dense.tapped(720, 340), Some(Hit::Message(0)));
-    }
-
-    #[test]
-    fn a_question_takes_every_touch() {
-        let page = list().dialog(Some(dialog(
-            "Sure?",
-            "",
-            ("No", 1),
-            ("Yes", 2, Tone::Danger),
-        )));
-        let layout = Layout::new(&page, PHONE, 0, 0);
-        assert_eq!(layout.tapped(116, 96), Some(Hit::Message(1)));
-        let [_, _, confirm] = layout.dialog.unwrap();
-        let inside = (confirm.x as i32 + 1, confirm.y as i32 + 1);
-        assert_eq!(layout.tapped(inside.0, inside.1), Some(Hit::Message(2)));
-    }
-}
+mod tests;
+mod touch;

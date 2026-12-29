@@ -1,0 +1,178 @@
+//! Pixels being drawn on.
+
+mod effects;
+mod paint;
+mod sprite;
+#[cfg(test)]
+mod tests;
+
+pub use paint::Ink;
+pub use sprite::Sprite;
+
+use super::font::Font;
+use super::rect::Rect;
+
+/// Unchanged rows that two changed areas may have between them and still be taken as one.
+pub(super) const NEAR: u32 = 48;
+
+/// The areas in which two pictures of a `size` differ: one for each run of changed rows.
+/// All of it, if there was no picture before.
+pub fn changes(before: &[u8], after: &[u8], size: (u32, u32)) -> Vec<Rect> {
+    if before.len() != after.len() {
+        return vec![Rect::new(0, 0, size.0, size.1)];
+    }
+    let row = size.0 as usize * 4;
+    let mut areas: Vec<Rect> = Vec::new();
+    for (y, (old, new)) in (0..).zip(before.chunks_exact(row).zip(after.chunks_exact(row))) {
+        if old == new {
+            continue;
+        }
+        let differs = |(a, b): (&[u8], &[u8])| a != b;
+        let pairs = || old.chunks_exact(4).zip(new.chunks_exact(4));
+        let left = pairs().position(differs).unwrap_or(0) as u32;
+        let right = size.0 - pairs().rev().position(differs).unwrap_or(0) as u32;
+        match areas.last_mut() {
+            // Areas close together are sent as one: each one sent costs a picture of its own,
+            // which is far more than a few unchanged rows.
+            Some(last) if y - (last.y + last.height) <= NEAR => {
+                let start = last.x.min(left);
+                last.width = (last.x + last.width).max(right) - start;
+                last.x = start;
+                last.height = y - last.y + 1;
+            }
+            _ => areas.push(Rect::new(left, y, right - left, 1)),
+        }
+    }
+    areas
+}
+
+/// XRGB8888 pixels, little-endian.
+#[derive(Clone)]
+pub struct Canvas {
+    width: u32,
+    height: u32,
+    pixels: Vec<u8>,
+}
+
+/// `colour` over `under`, with `coverage` out of 255.
+pub(super) fn blend(under: u8, colour: u8, coverage: u8) -> u8 {
+    let (under, colour, coverage) = (u32::from(under), u32::from(colour), u32::from(coverage));
+    ((colour * coverage + under * (255 - coverage) + 127) / 255) as u8
+}
+
+impl Canvas {
+    pub fn new(width: u32, height: u32) -> Self {
+        Self {
+            width,
+            height,
+            pixels: vec![0; width as usize * height as usize * 4],
+        }
+    }
+
+    pub fn size(&self) -> (u32, u32) {
+        (self.width, self.height)
+    }
+
+    pub fn pixels(&self) -> &[u8] {
+        &self.pixels
+    }
+
+    fn paint(&mut self, x: i64, y: i64, rgb: u32, coverage: u8) {
+        // Most of a letter's box is empty.
+        if coverage == 0
+            || x < 0
+            || y < 0
+            || x >= i64::from(self.width)
+            || y >= i64::from(self.height)
+        {
+            return;
+        }
+        let at = (y as usize * self.width as usize + x as usize) * 4;
+        for (target, colour) in self.pixels[at..at + 3].iter_mut().zip(rgb.to_le_bytes()) {
+            *target = blend(*target, colour, coverage);
+        }
+    }
+
+    /// The picture at another size, each pixel the mean of four from where it came.
+    pub fn shrunk(&self, width: u32, height: u32) -> Canvas {
+        let mut small = Canvas::new(width, height);
+        let from = |at: u32, size: u32, full: u32| {
+            [1, 3].map(|quarter| ((at * 4 + quarter) * full / (size * 4)) as usize)
+        };
+        for y in 0..height {
+            let rows = from(y, height, self.height);
+            for x in 0..width {
+                let columns = from(x, width, self.width);
+                let target = (y * width + x) as usize * 4;
+                for channel in 0..4 {
+                    let sum: u32 = rows
+                        .iter()
+                        .flat_map(|row| columns.map(|column| row * self.width as usize + column))
+                        .map(|at| u32::from(self.pixels[at * 4 + channel]))
+                        .sum();
+                    small.pixels[target + channel] = (sum / 4) as u8;
+                }
+            }
+        }
+        small
+    }
+
+    /// Copies another canvas so that its top left corner is at `x`, `y`, keeping to the rows
+    /// from `top` up to `bottom`. `y` may be above the canvas.
+    pub fn blit(&mut self, from: &Canvas, x: u32, y: i32, top: u32, bottom: u32) {
+        let width = from.width.min(self.width.saturating_sub(x)) as usize * 4;
+        let first = i64::from(top).max(i64::from(y));
+        let last = i64::from(bottom.min(self.height)).min(i64::from(y) + i64::from(from.height));
+        for row in first..last {
+            let source = (row - i64::from(y)) as usize * from.width as usize * 4;
+            let target = (row as usize * self.width as usize + x as usize) * 4;
+            self.pixels[target..target + width]
+                .copy_from_slice(&from.pixels[source..source + width]);
+        }
+    }
+
+    /// The colour of a pixel on the canvas.
+    pub fn colour_at(&self, x: u32, y: u32) -> u32 {
+        let at = (y as usize * self.width as usize + x as usize) * 4;
+        let pixel = &self.pixels[at..at + 3];
+        u32::from_le_bytes([pixel[0], pixel[1], pixel[2], 0])
+    }
+
+    pub fn fill(&mut self, rect: Rect, rgb: u32) {
+        let right = rect.x.saturating_add(rect.width).min(self.width) as usize;
+        let [b, g, r, _] = rgb.to_le_bytes();
+        for y in rect.y..rect.y.saturating_add(rect.height).min(self.height) {
+            let row = y as usize * self.width as usize;
+            let (start, end) = (row + rect.x as usize, row + right);
+            if start < end {
+                for pixel in self.pixels[start * 4..end * 4].chunks_exact_mut(4) {
+                    pixel[..3].copy_from_slice(&[b, g, r]);
+                }
+            }
+        }
+    }
+
+    /// Draws one line of text with its top left corner at `x`, `y`.
+    pub fn text(&mut self, font: &Font, text: &str, x: u32, y: u32, size: f32, rgb: u32) {
+        let ascent = font
+            .font
+            .horizontal_line_metrics(size)
+            .map_or(size, |m| m.ascent);
+        let baseline = i64::from(y) + ascent.round() as i64;
+        let mut pen = x as f32;
+        for character in text.chars() {
+            let drawn = font.glyph(character, size);
+            let (glyph, coverage) = &*drawn;
+            if glyph.width > 0 {
+                let left = pen.round() as i64 + i64::from(glyph.xmin);
+                let top = baseline - glyph.height as i64 - i64::from(glyph.ymin);
+                for (row, line) in (top..).zip(coverage.chunks_exact(glyph.width)) {
+                    for (column, &value) in (left..).zip(line) {
+                        self.paint(column, row, rgb, value);
+                    }
+                }
+            }
+            pen += glyph.advance_width;
+        }
+    }
+}

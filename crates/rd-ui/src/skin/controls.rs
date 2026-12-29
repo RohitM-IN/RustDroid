@@ -1,118 +1,12 @@
-//! How controls are shaped and painted, apart from their colours, which are the [`Theme`]'s.
-//!
-//! - [`Design`] holds the figures: corner shapes and text sizes.
-//! - [`Skin`] paints each control. Every method has a default, so a new look overrides only what
-//!   it changes.
-//! - [`Look`] names the looks there are.
-//!
-//! **A new look** is a type that implements [`Skin`], and one line each in [`Look`] and
-//! [`Look::skin`]. No application changes.
+//! How each control is painted. A look changes what it likes.
 
-use crate::theme::Theme;
-use crate::{Canvas, Font, Fonts, Rect};
-use rd_interfaces::device::{sized, sizedf};
-
-/// What a piece of text is for. The look decides how large that is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum TextStyle {
-    /// Figures that fill the screen, as a clock's.
-    Display,
-    /// A large figure, as a calculator's sum.
-    Figure,
-    /// The name of a screen.
-    Title,
-    /// What a figure comes to.
-    Result,
-    /// The top of a panel.
-    Heading,
-    Subtitle,
-    Body,
-    /// On a control, or a row that is chosen.
-    Action,
-    Detail,
-    Caption,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct Design {
-    /// Of a card's corners, and of a raised panel's.
-    pub card_radius: f32,
-    pub panel_radius: f32,
-    pub key_radius: f32,
-    /// How dark everything around what dims the screen becomes, out of 255.
-    pub dim: u8,
-    pub display: f32,
-    pub figure: f32,
-    pub title: f32,
-    pub result: f32,
-    pub heading: f32,
-    pub subtitle: f32,
-    pub body: f32,
-    pub action: f32,
-    pub detail: f32,
-    pub caption: f32,
-}
-
-impl Design {
-    pub const STANDARD: Self = Self {
-        card_radius: 36.0,
-        panel_radius: 48.0,
-        key_radius: 48.0,
-        dim: 140,
-        display: 140.0,
-        figure: 72.0,
-        title: 48.0,
-        result: 44.0,
-        heading: 38.0,
-        subtitle: 36.0,
-        body: 32.0,
-        action: 30.0,
-        detail: 28.0,
-        caption: 26.0,
-    };
-
-    pub fn size(&self, style: TextStyle) -> f32 {
-        match style {
-            TextStyle::Display => self.display,
-            TextStyle::Figure => self.figure,
-            TextStyle::Title => self.title,
-            TextStyle::Result => self.result,
-            TextStyle::Heading => self.heading,
-            TextStyle::Subtitle => self.subtitle,
-            TextStyle::Body => self.body,
-            TextStyle::Action => self.action,
-            TextStyle::Detail => self.detail,
-            TextStyle::Caption => self.caption,
-        }
-    }
-}
-
-/// How much a control is meant to stand out.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Tone {
-    Usual,
-    /// Beside the main choice, as "Cancel" is.
-    Quiet,
-    /// It cannot be undone.
-    Danger,
-}
-
-/// What a control is painted on and with.
-pub struct Brush<'a> {
-    pub canvas: &'a mut Canvas,
-    pub fonts: &'a Fonts,
-    pub theme: Theme,
-}
-
-/// `text` shortened with an ellipsis to fit `width`.
-fn cut(font: &Font, text: &str, size: f32, width: u32) -> String {
-    if font.width(text, size) <= width {
-        return text.into();
-    }
-    let mut cut = text.to_owned();
-    while cut.pop().is_some() && font.width(&format!("{cut}…"), size) > width {}
-    format!("{cut}…")
-}
+use super::brush::Brush;
+use super::brush::cut;
+use super::style::Design;
+use super::style::Tone;
+use crate::Rect;
+use rd_interfaces::device::sized;
+use rd_interfaces::device::sizedf;
 
 pub trait Skin: Sync {
     fn design(&self) -> &'static Design {
@@ -287,25 +181,6 @@ pub trait Skin: Sync {
         if knob > 0 {
             let middle = area.y + area.height / 2;
             brush.canvas.circle(area.x + filled, middle, knob, colour);
-        }
-    }
-}
-
-struct Standard;
-
-impl Skin for Standard {}
-
-/// The looks there are.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Look {
-    #[default]
-    Standard,
-}
-
-impl Look {
-    pub fn skin(self) -> &'static dyn Skin {
-        match self {
-            Self::Standard => &Standard,
         }
     }
 }

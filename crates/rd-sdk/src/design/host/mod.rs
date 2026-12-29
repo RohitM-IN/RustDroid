@@ -1,53 +1,20 @@
 //! Running an application written with the design system: the host looks after scrolling, what
 //! is typed into, the keyboard and back, so that the application only changes its state.
 
-use super::{Block, Cache, Hit, Layout, Page};
-use crate::{Device, Screen, Typed};
-use std::cell::RefCell;
-use std::rc::Rc;
+mod app;
+mod pictures;
+
+pub use app::App;
+
+use self::pictures::Pictures;
+use crate::Device;
+use crate::Screen;
+use crate::Typed;
+use crate::design::Block;
+use crate::design::Hit;
+use crate::design::Layout;
+use crate::design::Page;
 use std::time::Duration;
-
-/// An application: its state, the page that shows it and what a message does to it.
-pub trait App: Clone + PartialEq {
-    type Msg: Clone;
-
-    fn page(&self) -> Page<Self::Msg>;
-
-    /// Something was chosen or typed.
-    fn update(&mut self, message: Self::Msg, device: &mut Device);
-
-    /// Called once, before the first page: the place to read what was saved.
-    fn start(&mut self, _device: &mut Device) {}
-
-    /// Where the user is, as the application leaves the screen. See [`crate::App::save`].
-    fn save(&self) -> Option<Vec<u8>> {
-        None
-    }
-
-    fn restore(&mut self, _saved: &[u8]) {}
-
-    /// Called after input, and about once a second otherwise, while on screen.
-    fn tick(&mut self, _device: &mut Device) {}
-
-    /// How often [`App::tick`] is wanted, for what moves by itself.
-    fn every(&self) -> Option<Duration> {
-        None
-    }
-
-    /// The application came on screen, or is leaving it.
-    fn visibility(&mut self, _visible: bool, _device: &mut Device) {}
-}
-
-/// Pictures kept from one frame to the next. They are no part of the application's state, so they
-/// never make two states differ.
-#[derive(Clone, Default)]
-struct Pictures(Rc<RefCell<Cache>>);
-
-impl PartialEq for Pictures {
-    fn eq(&self, _: &Self) -> bool {
-        true
-    }
-}
 
 #[derive(Clone, PartialEq)]
 struct Host<A: App> {
