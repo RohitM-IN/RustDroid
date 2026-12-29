@@ -28,7 +28,7 @@ pub const HEIGHT: u32 = SCREEN.1 - BAR_HEIGHT;
 /// The bar at the top, which stays; the list scrolls beneath it.
 pub const BAR: u32 = 112;
 pub const BACK: Rect = Rect::new(24, STATUS_HEIGHT, 64, 64);
-/// The search box in the bar of the search page.
+/// The box typed into, in the bar.
 const FIELD: Rect = Rect::new(120, STATUS_HEIGHT, 576, 64);
 /// Where the system's keyboard begins.
 const KEYBOARD: u32 = HEIGHT - rd_ui::keyboard::HEIGHT;
@@ -64,8 +64,9 @@ pub struct Frame<'a> {
     pub pressed: Option<usize>,
     pub title: &'a str,
     pub back: bool,
-    /// What has been typed, on the search page.
-    pub query: Option<&'a str>,
+    /// What the box in the bar shows, if the page is typed into: what has been typed, and
+    /// what to say before anything has.
+    pub query: Option<(&'a str, &'a str)>,
 }
 
 impl Frame<'_> {
@@ -112,10 +113,10 @@ impl Frame<'_> {
             canvas.round(BACK, 32.0, colours.card, 255);
             canvas.chevron_left(BACK, theme.text);
         }
-        if let Some(query) = self.query {
+        if let Some((query, hint)) = self.query {
             canvas.round(FIELD, 32.0, colours.card, 255);
             let (text, colour) = if query.is_empty() {
-                ("Search settings", theme.muted)
+                (hint, theme.muted)
             } else {
                 (query, theme.text)
             };

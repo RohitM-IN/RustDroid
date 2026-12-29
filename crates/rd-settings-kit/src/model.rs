@@ -29,6 +29,8 @@ pub enum Icon {
     Display,
     Time,
     About,
+    Battery,
+    Sensors,
     /// An application's, as the launcher shows it.
     App(AppIcon),
 }

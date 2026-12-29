@@ -27,6 +27,8 @@ pub const LOCK: u32 = 922;
 pub const NOTIFICATIONS: u32 = 923;
 pub const KEYBOARD: u32 = 924;
 pub const BROWSER: u32 = 925;
+pub const POWER: u32 = 926;
+pub const SENSORS: u32 = 927;
 /// The group of the folder applications share.
 pub const SHARED_FILES: u32 = 950;
 /// Applications that are part of the system: always running, and only shown or hidden.
@@ -51,6 +53,8 @@ pub fn owner(name: &str) -> Option<u32> {
         super::window::NAME => Some(COMPOSITOR),
         super::storage::NAME => Some(STORAGE),
         super::network::NAME => Some(NETWORK),
+        super::power::NAME => Some(POWER),
+        super::sensors::NAME => Some(SENSORS),
         super::packages::NAME => Some(PACKAGES),
         super::apps::NAME => Some(APPS),
         super::time::NAME => Some(TIME),

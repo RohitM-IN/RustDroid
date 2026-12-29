@@ -151,13 +151,13 @@ fn handle(screen: &mut Screen, touch: &mut Touch, event: Event) -> Result<(), Er
         Event::Key { code, value, .. } => {
             // Zero is a key being let go.
             if value != 0
-                && screen.searching()
+                && screen.typing()
                 && let Some(key) = typed(code)
             {
                 screen.key(key)?;
             }
         }
-        Event::Typed { typed, .. } if screen.searching() => {
+        Event::Typed { typed, .. } if screen.typing() => {
             screen.key(typed)?;
             screen.show()?;
         }

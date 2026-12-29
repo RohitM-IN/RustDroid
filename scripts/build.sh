@@ -20,7 +20,8 @@ make -C /opt/buildroot O="$OUT" qemu_x86_64_defconfig
 cat board/qemu-x86_64/rustdroid.fragment >> "$OUT/.config"
 make -C "$OUT" olddefconfig
 # olddefconfig silently drops symbols it does not recognise.
-for key in BR2_TOOLCHAIN_EXTERNAL_BOOTLIN_X86_64_GLIBC_STABLE=y BR2_CCACHE=y BR2_TARGET_ROOTFS_CPIO=y BR2_TARGET_ROOTFS_CPIO_GZIP=y post-build.sh; do
+for key in BR2_TOOLCHAIN_EXTERNAL_BOOTLIN_X86_64_GLIBC_STABLE=y BR2_CCACHE=y BR2_TARGET_ROOTFS_CPIO=y BR2_TARGET_ROOTFS_CPIO_GZIP=y post-build.sh \
+    BR2_PACKAGE_WPA_SUPPLICANT=y BR2_PACKAGE_HOSTAPD=y BR2_PACKAGE_IW=y BR2_PACKAGE_IPROUTE2=y; do
     grep -q -- "$key" "$OUT/.config" || { echo "Buildroot config lost: $key"; exit 1; }
 done
 

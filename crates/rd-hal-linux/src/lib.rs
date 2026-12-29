@@ -3,13 +3,17 @@
 #![cfg(target_os = "linux")]
 
 mod audio;
+mod iio;
 mod input;
 mod kms;
 pub mod netlink;
+mod power;
 
 pub use audio::AlsaAudio;
+pub use iio::Iio;
 pub use input::Evdev;
 pub use kms::Kms;
+pub use power::SysfsPower;
 
 use nix::sys::statvfs::statvfs;
 use rd_hal::{NetworkHal, StorageHal};
@@ -85,10 +89,10 @@ impl NetworkHal for SysfsNetwork {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
-    fn directory(name: &str, files: &[(&str, &str)]) -> PathBuf {
+    pub(crate) fn directory(name: &str, files: &[(&str, &str)]) -> PathBuf {
         let root = std::env::temp_dir().join(format!("rd-hal-{}-{name}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         for (path, contents) in files {

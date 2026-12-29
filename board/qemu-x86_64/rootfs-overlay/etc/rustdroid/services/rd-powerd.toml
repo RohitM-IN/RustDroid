@@ -1,0 +1,4 @@
+name = "rd-powerd"
+exec = "/usr/bin/rd-powerd"
+uid = 926
+after = ["rd-logd"]

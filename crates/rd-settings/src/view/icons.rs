@@ -27,6 +27,8 @@ pub(super) fn draw(
         Icon::Display => (Glyph::Weather, 0xD9_5B35),
         Icon::Time => (Glyph::Clock, Glyph::Clock.colour()),
         Icon::About => (Glyph::Info, 0x6A_6478),
+        Icon::Battery => (Glyph::Tally, 0x2F_9E6B),
+        Icon::Sensors => (Glyph::Maps, Glyph::Maps.colour()),
         Icon::App(app) => {
             let side = RADIUS * 2;
             let area = Rect::new(x - RADIUS, y - RADIUS, side, side);

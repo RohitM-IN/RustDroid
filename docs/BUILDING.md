@@ -77,6 +77,17 @@ The machine gets an address from QEMU and reaches the internet through this comp
 reach this computer (`10.0.2.2`) and the local network; `RD_RESTRICT=on` prevents both, and the
 boot tests set it.
 
+## Simulated Wi-Fi
+
+`RD_WIFI=1` takes the wired interface away from the system and puts it behind a pretend access
+point. In Settings, under Network & internet, join `RustDroid` with the password `rustdroid`.
+
+```sh
+docker compose run --rm -e RD_WIFI=1 -e RD_VNC=1 --publish 127.0.0.1:5999:5900 dev scripts/qemu.sh
+```
+
+`RD_WIFI=1 python scripts/run.py` does the same. Without it there are no radios.
+
 ## Seeing the screen
 
 ```sh

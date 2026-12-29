@@ -1,6 +1,8 @@
 //! Hardware interfaces. Services depend on these traits, never on a particular driver.
 
 use rd_interfaces::network::Interface;
+use rd_interfaces::power::Battery;
+use rd_interfaces::sensors::Reading;
 use rd_interfaces::storage::Volume;
 use rd_interfaces::window::{Phase, Placement};
 use std::io;
@@ -95,6 +97,16 @@ pub trait StorageHal: Send + Sync {
 
 pub trait NetworkHal: Send + Sync {
     fn interfaces(&self) -> io::Result<Vec<Interface>>;
+}
+
+pub trait PowerHal: Send + Sync {
+    /// Nothing, if the machine has no battery.
+    fn battery(&self) -> io::Result<Option<Battery>>;
+}
+
+pub trait SensorHal: Send + Sync {
+    /// What the sensors measure now; empty if the machine has none.
+    fn read(&self) -> io::Result<Vec<Reading>>;
 }
 
 /// A playback stream of interleaved signed 16-bit samples.

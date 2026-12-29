@@ -11,6 +11,7 @@ use signal_hook::consts::{SIGINT, SIGTERM, SIGUSR1, SIGUSR2};
 use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::Path;
+use std::process::Command;
 use std::sync::Arc;
 use std::sync::atomic::AtomicUsize;
 use std::thread;
@@ -80,6 +81,23 @@ pub fn load_services() -> Vec<ServiceSpec> {
         println!("[ERROR] {error}");
     }
     services
+}
+
+/// Sets up the pretend access point, if the machine was started with simulated Wi-Fi.
+pub fn start_wifi_router() {
+    let asked = fs::read_to_string("/proc/cmdline")
+        .is_ok_and(|line| line.split_whitespace().any(|word| word == "rd.wifi=1"));
+    if !asked {
+        return;
+    }
+    match Command::new("/bin/sh")
+        .arg("/etc/rustdroid/wifi-ap.sh")
+        .status()
+    {
+        Ok(status) if status.success() => println!("[BOOT] Simulated Wi-Fi router started"),
+        Ok(status) => println!("[ERROR] Simulated Wi-Fi router failed: {status}"),
+        Err(e) => println!("[ERROR] Cannot start the simulated Wi-Fi router: {e}"),
+    }
 }
 
 /// Where services put their sockets. Sticky, so that one cannot remove another's.

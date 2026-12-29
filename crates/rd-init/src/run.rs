@@ -48,6 +48,7 @@ pub fn run() -> ! {
     boot::link_control_port();
     let services = boot::load_services();
     boot::create_runtime_directory();
+    boot::start_wifi_router();
 
     // What has to be unmounted again, what is mounted inside first.
     let mut mounted = Vec::new();

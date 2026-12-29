@@ -1,4 +1,4 @@
-//! Network service: keeps the wired interface configured, and lists interfaces.
+//! Network service: keeps the interfaces configured, lists them, and joins Wi-Fi networks.
 //!
 //! Init starts it as root with the user and group to become, `rd-netd UID GID`, so that it can
 //! keep the right to configure the network and nothing else.
@@ -7,14 +7,20 @@
 fn main() -> std::io::Result<()> {
     use rd_hal::NetworkHal;
     use rd_hal_linux::SysfsNetwork;
+    use rd_hal_services::wifi::Supplicant;
     use rd_hal_services::{Current, allow, hardware_error, keep_connected, keep_network};
-    use rd_interfaces::network::{Interfaces, NAME};
+    use rd_interfaces::network::{Forget, Interfaces, Join, NAME, Scan, Status};
     use rd_interfaces::permissions::NETWORK_STATE;
-    use rd_ipc_core::dispatch;
+    use rd_ipc_core::{CallError, Method, dispatch};
+    use std::path::Path;
     use std::sync::PoisonError;
 
     /// The interface QEMU's network card appears as.
     const WIRED: &str = "eth0";
+    /// The first Wi-Fi radio.
+    const WIRELESS: &str = "wlan0";
+    /// Where the networks joined are kept, or only until restart without a data partition.
+    const KEPT: &str = "/data/rd-netd";
 
     let ids: Vec<u32> = std::env::args()
         .skip(1)
@@ -25,20 +31,70 @@ fn main() -> std::io::Result<()> {
     };
     keep_network(uid, gid)?;
 
-    let current = Current::default();
-    keep_connected(WIRED, current.clone());
+    let mut links = vec![(WIRED, Current::default())];
+    let radio = Path::new("/sys/class/net").join(WIRELESS).exists();
+    let supplicant = radio
+        .then(|| {
+            let kept = Path::new(KEPT);
+            let folder = if kept.is_dir() {
+                kept
+            } else {
+                Path::new("/run/rd")
+            };
+            Supplicant::start(WIRELESS, &folder.join("wpa.conf"))
+                .inspect_err(|e| println!("[NETD] cannot start Wi-Fi: {e}"))
+                .ok()
+        })
+        .flatten();
+    if supplicant.is_some() {
+        links.push((WIRELESS, Current::default()));
+    }
+    for (interface, current) in &links {
+        keep_connected(interface, current.clone());
+    }
 
+    // Asking and answering share one socket, so one at a time.
+    let supplicant = std::sync::Mutex::new(supplicant);
     let network = SysfsNetwork::default();
     rd_service::publish_to_apps(NAME, move |peer, request, _| {
-        allow(peer.uid, NETWORK_STATE)?;
-        dispatch::<Interfaces>(request, |()| {
-            let mut found = network.interfaces().map_err(hardware_error)?;
-            let lease = current.lock().unwrap_or_else(PoisonError::into_inner);
-            if let Some(wired) = found.iter_mut().find(|i| i.name == WIRED) {
-                wired.address = lease.as_ref().map(|l| l.address.to_string());
-            }
-            Ok(found)
-        })
+        if request.method == Interfaces::ID {
+            allow(peer.uid, NETWORK_STATE)?;
+            return dispatch::<Interfaces>(request, |()| {
+                let mut found = network.interfaces().map_err(hardware_error)?;
+                for (name, current) in &links {
+                    let lease = current.lock().unwrap_or_else(PoisonError::into_inner);
+                    if let Some(interface) = found.iter_mut().find(|i| i.name == *name) {
+                        interface.address = lease.as_ref().map(|l| l.address.to_string());
+                    }
+                }
+                Ok(found)
+            });
+        }
+        if !rd_service::is_system(peer.uid) {
+            return Err(CallError::PermissionDenied);
+        }
+        let supplicant = supplicant.lock().unwrap_or_else(PoisonError::into_inner);
+        let radio = || {
+            supplicant
+                .as_ref()
+                .ok_or_else(|| CallError::Failed("there is no Wi-Fi".into()))
+        };
+        match request.method {
+            Status::ID => dispatch::<Status>(request, |()| {
+                let status = supplicant.as_ref().map(Supplicant::status);
+                status.transpose().map_err(hardware_error)
+            }),
+            Scan::ID => dispatch::<Scan>(request, |()| radio()?.scan().map_err(hardware_error)),
+            Join::ID => dispatch::<Join>(request, |(ssid, password)| {
+                println!("[NETD] joining {ssid}");
+                radio()?
+                    .join(&ssid, password.as_deref())
+                    .map_err(hardware_error)
+            }),
+            _ => dispatch::<Forget>(request, |ssid| {
+                radio()?.forget(&ssid).map_err(hardware_error)
+            }),
+        }
     })
 }
 

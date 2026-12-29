@@ -22,6 +22,8 @@ rd-settings-display = { path = "crates/rd-settings-display" }
 rd-settings-kit = { path = "crates/rd-settings-kit" }
 rd-settings-network = { path = "crates/rd-settings-network" }
 rd-settings-privacy = { path = "crates/rd-settings-privacy" }
+rd-settings-battery = { path = "crates/rd-settings-battery" }
+rd-settings-sensors = { path = "crates/rd-settings-sensors" }
 rd-settings-storage = { path = "crates/rd-settings-storage" }
 rd-settings-time = { path = "crates/rd-settings-time" }
 rd-package = { path = "crates/rd-package" }

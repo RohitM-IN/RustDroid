@@ -1,7 +1,9 @@
 //! Network & internet.
 
-use rd_interfaces::network::Interface;
-use rd_settings_kit::{Entry, Error, Icon, Panel, Row, Section, group};
+use rd_interfaces::network::{Interface, Wifi};
+use rd_settings_kit::{Entry, Error, Icon, Outcome, Panel, Row, Section, group};
+
+mod wifi;
 
 pub const ENTRY: Entry = Entry {
     title: "Network & internet",
@@ -25,6 +27,9 @@ fn interfaces() -> Result<Vec<Interface>, Error> {
 }
 
 pub fn summary() -> String {
+    if let Some(name) = wifi::status().ok().flatten().and_then(|w| w.connected) {
+        return name;
+    }
     match interfaces() {
         Ok(found) if found.iter().any(|i| i.up && i.address.is_some()) => "Connected".into(),
         Ok(_) => "Offline".into(),
@@ -32,14 +37,19 @@ pub fn summary() -> String {
     }
 }
 
+/// `""` for the section's page, or `wifi/NAME` for one Wi-Fi network's.
 pub fn open(rest: &str) -> Option<Box<dyn Panel>> {
-    rest.is_empty()
-        .then(|| Box::<Network>::default() as Box<dyn Panel>)
+    if rest.is_empty() {
+        return Some(Box::<Network>::default());
+    }
+    let ssid = rest.strip_prefix("wifi/")?;
+    Some(Box::new(wifi::Page::new(ssid)))
 }
 
 #[derive(Default)]
 struct Network {
     interfaces: Vec<Interface>,
+    wifi: Option<Wifi>,
 }
 
 impl Panel for Network {
@@ -49,12 +59,15 @@ impl Panel for Network {
 
     fn load(&mut self) -> Result<(), Error> {
         self.interfaces = interfaces()?;
+        self.wifi = wifi::status()?;
         Ok(())
     }
 
     fn sections(&self) -> Vec<Section> {
+        let mut sections = self.wifi.as_ref().map(wifi::sections).unwrap_or_default();
         if self.interfaces.is_empty() {
-            return group(vec![Row::new("No interfaces", "")]);
+            sections.extend(group(vec![Row::new("No interfaces", "")]));
+            return sections;
         }
         let rows = self
             .interfaces
@@ -69,6 +82,12 @@ impl Panel for Network {
                     .found_by("ethernet mac ip address")
             })
             .collect();
-        vec![Section::new("Interfaces", rows)]
+        sections.push(Section::new("Interfaces", rows));
+        sections
+    }
+
+    fn act(&mut self, _command: &str) -> Result<Outcome, Error> {
+        wifi::scan()?;
+        Ok(Outcome::Stay)
     }
 }

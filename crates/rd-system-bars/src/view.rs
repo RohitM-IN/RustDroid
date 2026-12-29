@@ -1,6 +1,7 @@
 //! What the status bar, the Home bar and the panel pulled down from the top look like.
 
 use rd_interfaces::notifications::Notification;
+use rd_interfaces::power::Battery;
 use rd_interfaces::window::{BAR_HEIGHT, STATUS_HEIGHT};
 use rd_ui::notices;
 use rd_ui::theme::Theme;
@@ -11,8 +12,11 @@ use rd_ui::{Canvas, Fonts, Rect, SCREEN, centred};
 pub struct Status {
     pub time: String,
     pub date: String,
-    /// The address of the wired network, if it has one.
+    /// The address of the network, if there is one.
     pub address: Option<String>,
+    /// The Wi-Fi network joined.
+    pub wifi: Option<String>,
+    pub battery: Option<Battery>,
     /// Whether there is any notification.
     pub notified: bool,
 }
@@ -44,6 +48,20 @@ fn network_icon(canvas: &mut Canvas, x: u32, y: u32, colour: u32) {
     }
 }
 
+/// The battery's charge, as a figure and a filled outline ending at `right`.
+fn battery_level(canvas: &mut Canvas, fonts: &Fonts, theme: &Theme, battery: Battery, right: u32) {
+    let body = Rect::new(right - 36, 13, 32, 18);
+    canvas.round(body, 4.0, theme.muted, 255);
+    canvas.fill(Rect::new(right - 4, 18, 4, 8), theme.muted);
+    let filled = 28 * u32::from(battery.percent) / 100;
+    canvas.fill(Rect::new(body.x + 2, body.y + 2, filled, 14), theme.text);
+    let sign = if battery.charging { "+" } else { "" };
+    let figure = format!("{sign}{}%", battery.percent);
+    let width = fonts.semibold.width(&figure, 22.0);
+    let x = body.x - 8 - width;
+    canvas.text(&fonts.semibold, &figure, x, 9, 22.0, theme.text);
+}
+
 pub fn status(canvas: &mut Canvas, fonts: &Fonts, theme: &Theme, status: &Status) {
     canvas.fill(Rect::new(0, 0, SCREEN.0, STATUS_HEIGHT), theme.top);
     canvas.text(&fonts.semibold, &status.time, 32, 8, 24.0, theme.text);
@@ -56,7 +74,11 @@ pub fn status(canvas: &mut Canvas, fonts: &Fonts, theme: &Theme, status: &Status
         let after = 32 + fonts.semibold.width(&status.time, 24.0);
         canvas.circle(after + 24, STATUS_HEIGHT / 2, 6, theme.accent);
     }
-    let x = SCREEN.0 - 58;
+    if let Some(battery) = status.battery {
+        battery_level(canvas, fonts, theme, battery, SCREEN.0 - 24);
+    }
+    // Left of the battery, where there is one.
+    let x = SCREEN.0 - if status.battery.is_some() { 180 } else { 58 };
     network_icon(canvas, x, 9, colour);
     if status.address.is_none() {
         canvas.text(&fonts.semibold, "!", x + 32, 8, 24.0, colour);
@@ -109,7 +131,10 @@ pub fn panel(
         theme,
         NETWORK,
         network.is_some(),
-        ("Ethernet", network.unwrap_or("Not connected")),
+        match &status.wifi {
+            Some(name) => ("Wi-Fi", name.as_str()),
+            None => ("Ethernet", network.unwrap_or("Not connected")),
+        },
     );
     let dark = !theme.is_light();
     let detail = if dark { "On" } else { "Off" };

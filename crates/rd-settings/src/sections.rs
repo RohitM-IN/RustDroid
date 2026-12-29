@@ -5,10 +5,12 @@
 
 use crate::about;
 use rd_settings_apps as apps;
+use rd_settings_battery as battery;
 use rd_settings_display as display;
 use rd_settings_kit::{Entry, Panel, Section};
 use rd_settings_network as network;
 use rd_settings_privacy as privacy;
+use rd_settings_sensors as sensors;
 use rd_settings_storage as storage;
 use rd_settings_time as time;
 
@@ -28,12 +30,14 @@ macro_rules! known {
     };
 }
 
-const SECTIONS: [Known; 7] = [
+const SECTIONS: [Known; 9] = [
     known!(network),
     known!(apps),
     known!(privacy),
     known!(storage),
     known!(display),
+    known!(battery),
+    known!(sensors),
     known!(time),
     known!(about),
 ];
@@ -42,8 +46,8 @@ const SECTIONS: [Known; 7] = [
 const HOME: [&[&str]; 4] = [
     &["network"],
     &["apps", "privacy"],
-    &["storage", "display"],
-    &["time", "about"],
+    &["storage", "display", "battery"],
+    &["time", "sensors", "about"],
 ];
 
 /// The home page's route.

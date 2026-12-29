@@ -1,0 +1,4 @@
+name = "rd-sensord"
+exec = "/usr/bin/rd-sensord"
+uid = 927
+after = ["rd-logd"]

@@ -36,6 +36,8 @@ pub mod network;
 pub mod notifications;
 pub mod packages;
 pub mod permissions;
+pub mod power;
+pub mod sensors;
 pub mod storage;
 pub mod time;
 pub mod window;

@@ -22,3 +22,17 @@ CONFIG_SECCOMP_FILTER=y
 CONFIG_VFAT_FS=y
 CONFIG_NLS_CODEPAGE_437=y
 CONFIG_NLS_ISO8859_1=y
+# Simulated Wi-Fi: radios that exist only in software, and a bridge for the pretend router.
+# There are no radios unless the command line asks for them.
+CONFIG_PACKET=y
+CONFIG_WIRELESS=y
+CONFIG_CFG80211=y
+CONFIG_MAC80211=y
+CONFIG_WLAN=y
+CONFIG_MAC80211_HWSIM=y
+CONFIG_BRIDGE=y
+CONFIG_CMDLINE_BOOL=y
+CONFIG_CMDLINE="mac80211_hwsim.radios=0"
+# Simulated battery and charger.
+CONFIG_POWER_SUPPLY=y
+CONFIG_TEST_POWER=y

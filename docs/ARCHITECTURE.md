@@ -39,7 +39,9 @@ QEMU x86-64
             ├── rd-eventd          publish and poll events
             ├── rd-compositor      owns screen and input; windows
             ├── rd-storaged        space on volumes
-            ├── rd-netd            network interface list
+            ├── rd-netd            network interfaces and Wi-Fi
+            ├── rd-powerd          the battery
+            ├── rd-sensord         sensors
             ├── rd-packaged        installs, updates and removes packages
             ├── rd-appmanager      opens applications and keeps one on screen
             ├── rd-system-bars     status bar, quick settings and Home bar
@@ -187,6 +189,14 @@ it halfway through the lease. Init starts it as root (`network_admin = true` in 
 and it at once becomes its own user, keeping only the capabilities to change network settings, use
 the DHCP port and choose the interface. The DNS servers are written to
 `/run/rd/resolv.conf`, which `/etc/resolv.conf` points to.
+
+With a Wi-Fi radio, `rd-netd` also starts `wpa_supplicant` on `wlan0`, which inherits its right to
+configure the network, and drives it through its control socket. Networks joined are kept in
+`/data/rd-netd`.
+
+QEMU has no radio, so `RD_WIFI=1` makes two in software. Before services start, init runs
+`wifi-ap.sh`, which moves the second radio and the wired port into a network namespace and bridges
+them there with `hostapd`. That is the router, not part of the device, and so runs as root.
 
 ## Sandbox
 

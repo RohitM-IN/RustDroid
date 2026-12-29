@@ -7,8 +7,10 @@ pub mod dhcp;
 mod player;
 #[cfg(target_os = "linux")]
 mod privilege;
+pub mod recording;
 #[cfg(target_os = "linux")]
 mod sound;
+pub mod wifi;
 #[cfg(target_os = "linux")]
 pub use connect::{Current, keep_connected};
 #[cfg(target_os = "linux")]

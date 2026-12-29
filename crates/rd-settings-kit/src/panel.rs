@@ -28,6 +28,16 @@ pub trait Panel {
         Ok(Outcome::Stay)
     }
 
+    /// What to ask for, if the page takes a password typed on the keyboard.
+    fn prompt(&self) -> Option<&'static str> {
+        None
+    }
+
+    /// Takes what was typed for [`Panel::prompt`].
+    fn enter(&mut self, _text: &str) -> Result<Outcome, Error> {
+        Ok(Outcome::Stay)
+    }
+
     /// Whether search should look through this page. Not for a list of choices.
     fn searchable(&self) -> bool {
         true

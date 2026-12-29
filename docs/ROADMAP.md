@@ -62,9 +62,9 @@ the intended ones; none has been tried yet.
 |---|---|---|
 | 1 | Done: an audio service and a Music app, for the common sound formats | `virtio-sound`; VNC clients mostly carry no sound, so tests record to a WAV file |
 | 2 | Done: display and multi-touch, pinch to zoom pictures in Files | `virtio-gpu` and `virtio-multitouch` |
-| 3 | Wi-Fi. Done first: the wired interface gets online over DHCP | The kernel's `mac80211_hwsim` radios |
-| 4 | Power and battery | The kernel's `test_power` supply |
-| 5 | Sensors | The kernel's IIO dummy driver, or a service that replays recorded values |
+| 3 | Done, not yet tried: Wi-Fi, listed and joined in Settings (`RD_WIFI=1`). The wired interface gets online over DHCP | The kernel's `mac80211_hwsim` radios, and `hostapd` as the router |
+| 4 | Done, not yet tried: power and battery, in the status bar and Settings | The kernel's `test_power` supply |
+| 5 | Done, not yet tried: sensors, shown in Settings. Reads the kernel's industrial I/O devices where there are any | The service replays recorded values |
 | 6 | ARM64 build and boot | `qemu-system-aarch64 -machine virt`, emulated on an x86-64 host and so slower |
 
 ## Look and feel: brought forward
@@ -85,10 +85,9 @@ Next, to feel closer to Android, in this order:
 Done, brought forward from v0.10: a basic lock screen, shown at start and from the panel, swiped
 up to unlock, with a ripple under the finger. It has no PIN or password yet.
 
-Notifications (v0.7 step 3) and a battery figure (v0.6 step 4) will join the status bar.
+Notifications (v0.7 step 3) and the battery figure (v0.6 step 4) are in the status bar.
 
-After these, v0.6 continues with step 3, Wi-Fi: `mac80211_hwsim` radios, one of them a virtual
-access point that forwards to the wired interface.
+Of v0.6, only step 6, ARM64, is left.
 
 ## Internal services first
 

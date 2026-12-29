@@ -17,7 +17,7 @@ its drivers, firmware, and probably a browser engine.
 | Updates with two system slots and rollback | Partly: in the virtual machine only; real device 0.10 |
 | Verified boot | 0.10 |
 | Ending applications when memory is short, resource limits | Partly: fixed limits per application; 0.10 |
-| Power and battery | 0.6, simulated |
+| Power and battery | Partly: the battery's state, simulated; no suspend or wake locks |
 
 ## Applications
 
@@ -73,9 +73,9 @@ its drivers, firmware, and probably a browser engine.
 |---|---|
 | List of network interfaces | Done |
 | Internet for applications, network setup | 0.8 |
-| Wi-Fi | 0.6 simulated, settings 0.8 |
+| Wi-Fi | Partly: simulated; open and WPA2 networks, chosen in Settings. More settings 0.8 |
 | Bluetooth, location, telephony and SMS | 0.11 |
-| Sensors | 0.6, simulated |
+| Sensors | Partly: accelerometer and light, recorded values; nothing acts on them yet |
 | Fingerprint and face unlock | 0.11; face not scheduled |
 | NFC, USB modes | Not scheduled |
 

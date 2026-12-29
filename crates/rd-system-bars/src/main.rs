@@ -17,7 +17,7 @@ fn main() {}
 mod linux {
     use crate::view::{self, Status};
     use rd_interfaces::window::{BAR_HEIGHT, Event, Placement, STATUS_HEIGHT};
-    use rd_interfaces::{apps, lock, network, notifications};
+    use rd_interfaces::{apps, lock, network, notifications, power};
     use rd_service::{Error, connect};
     use rd_ui::notices::Notices;
     use rd_ui::sheet::Sheet;
@@ -38,6 +38,19 @@ mod linux {
             .and_then(|mut n| Ok(n.invoke::<network::Interfaces>(&())?))
             .ok()?;
         found.into_iter().find_map(|i| i.address)
+    }
+
+    fn wifi() -> Option<String> {
+        let found = connect(network::NAME)
+            .and_then(|mut n| Ok(n.invoke::<network::Status>(&())?))
+            .ok()?;
+        found?.connected
+    }
+
+    fn battery() -> Option<power::Battery> {
+        connect(power::NAME)
+            .and_then(|mut p| Ok(p.invoke::<power::Status>(&())?))
+            .ok()?
     }
 
     struct Bars {
@@ -76,6 +89,8 @@ mod linux {
                     time: now,
                     date,
                     address: address(),
+                    wifi: wifi(),
+                    battery: battery(),
                     notified: false,
                 },
                 looked: Instant::now(),
@@ -251,6 +266,8 @@ mod linux {
                 self.status.notified = !self.notices.list.is_empty();
                 if self.looked.elapsed() >= LOOK {
                     self.status.address = address();
+                    self.status.wifi = wifi();
+                    self.status.battery = battery();
                     self.looked = Instant::now();
                 }
                 self.draw()?;

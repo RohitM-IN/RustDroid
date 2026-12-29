@@ -15,6 +15,9 @@ INITRAMFS=${RD_INITRAMFS:-dist/rustdroid-initramfs.cpio.gz}
 [[ -s $KERNEL && -s $INITRAMFS ]] || { echo "Image missing: run scripts/build.sh"; exit 1; }
 
 CMDLINE=${RD_CMDLINE:-console=ttyS0 rdinit=/usr/bin/rd-init panic=1}
+# `RD_WIFI=1` reaches the network over simulated Wi-Fi, through a pretend access point named
+# RustDroid with the password rustdroid. It is chosen in Settings, under Network & internet.
+[[ ${RD_WIFI:-0} == 1 ]] && CMDLINE+=" rd.wifi=1 mac80211_hwsim.radios=2"
 (($#)) && CMDLINE+=" -- $*"
 
 # The data partition keeps its contents between boots; delete the file to reset it.

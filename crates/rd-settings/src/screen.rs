@@ -38,6 +38,8 @@ fn open(route: &str) -> Result<Page, Error> {
 }
 
 const LONGEST_QUERY: usize = 24;
+/// As long as a Wi-Fi password may be.
+const LONGEST_PASSWORD: usize = 63;
 
 pub struct Screen {
     fonts: Fonts,
@@ -51,6 +53,8 @@ pub struct Screen {
     placed: Vec<Placed>,
     title: String,
     query: String,
+    /// A dot for each character of a password.
+    masked: String,
     /// How far down the list is.
     pub scroll: u32,
     /// The block lit up under a finger.
@@ -61,14 +65,19 @@ pub struct Screen {
 /// that only these fields are borrowed and the canvas can be drawn on meanwhile.
 macro_rules! frame {
     ($screen:ident) => {{
-        let searching = $screen.searching();
+        let hint = $screen.hint();
+        let shown = if $screen.prompting() {
+            $screen.masked.as_str()
+        } else {
+            $screen.query.as_str()
+        };
         Frame {
             placed: &$screen.placed,
             scroll: $screen.scroll,
             pressed: $screen.pressed,
             title: &$screen.title,
             back: $screen.path.len() > 1,
-            query: searching.then_some($screen.query.as_str()),
+            query: hint.map(|hint| (shown, hint)),
         }
     }};
 }
@@ -90,6 +99,7 @@ impl Screen {
             placed: Vec::new(),
             title: String::new(),
             query: String::new(),
+            masked: String::new(),
             scroll: 0,
             pressed: None,
         };
@@ -98,8 +108,26 @@ impl Screen {
         Ok(screen)
     }
 
-    pub fn searching(&self) -> bool {
+    fn searching(&self) -> bool {
         matches!(self.path.last(), Some((Page::Search(_), _)))
+    }
+
+    /// What the box in the bar says before anything is typed, if this page has one.
+    fn hint(&self) -> Option<&'static str> {
+        match self.path.last() {
+            Some((Page::Search(_), _)) => Some("Search settings"),
+            Some((Page::Panel(panel), _)) => panel.prompt(),
+            None => None,
+        }
+    }
+
+    fn prompting(&self) -> bool {
+        !self.searching() && self.hint().is_some()
+    }
+
+    /// Whether the keyboard is wanted.
+    pub fn typing(&self) -> bool {
+        self.hint().is_some()
     }
 
     /// How far the list can be scrolled.
@@ -138,8 +166,8 @@ impl Screen {
         let frame = frame!(self);
         frame.draw(&mut self.canvas, &self.fonts, theme, &mut self.drawn);
         self.window.show(&self.canvas)?;
-        let searching = self.searching();
-        self.window.typing(searching)
+        let typing = self.typing();
+        self.window.typing(typing)
     }
 
     pub fn scroll_to(&mut self, to: u32) -> Result<(), Error> {
@@ -158,6 +186,9 @@ impl Screen {
             *scroll = self.scroll;
         }
         self.path.push((page, 0));
+        if self.prompting() {
+            self.clear_typed();
+        }
         self.scroll = 0;
         self.arrange()
     }
@@ -168,6 +199,10 @@ impl Screen {
     }
 
     fn back(&mut self) -> Result<(), Error> {
+        // A password is not left for another page to show.
+        if self.prompting() {
+            self.clear_typed();
+        }
         // The page left is dropped, with everything it read.
         self.path.pop();
         self.scroll = self.path.last().map_or(0, |(_, scroll)| *scroll);
@@ -203,18 +238,41 @@ impl Screen {
     pub fn reset(&mut self) -> Result<(), Error> {
         self.path.clear();
         self.path.push((open(ROOT)?, 0));
-        self.query.clear();
+        self.clear_typed();
         self.scroll = 0;
         self.arrange()
     }
 
-    /// Types on the search page.
+    fn clear_typed(&mut self) {
+        self.query.clear();
+        self.masked.clear();
+    }
+
+    /// Gives a page what was typed for it.
+    fn enter(&mut self) -> Result<(), Error> {
+        let Some((Page::Panel(panel), _)) = self.path.last_mut() else {
+            return Ok(());
+        };
+        match panel.enter(&self.query).map_err(failed)? {
+            Outcome::Stay => self.refresh(),
+            Outcome::Leave => self.back(),
+        }
+    }
+
+    /// Types on the search page, or into a page's password box.
     pub fn key(&mut self, typed: Typed) -> Result<(), Error> {
+        let secret = self.prompting();
+        let longest = if secret {
+            LONGEST_PASSWORD
+        } else {
+            LONGEST_QUERY
+        };
         match typed {
             Typed::Delete => {
                 self.query.pop();
             }
             // Chooses what was searched for: the first found.
+            Typed::Enter if secret => return self.enter(),
             Typed::Enter => {
                 let first = self.placed.iter().find_map(|placed| match &placed.block {
                     Block::Row { row, .. } => row.action.clone(),
@@ -225,8 +283,10 @@ impl Screen {
                     _ => Ok(()),
                 };
             }
-            Typed::Char(_) if self.query.chars().count() >= LONGEST_QUERY => return Ok(()),
+            Typed::Char(_) if self.query.chars().count() >= longest => return Ok(()),
             Typed::Char(c) => self.query.push(c),
+            // A password is never put on the clipboard.
+            Typed::Copy if secret => return Ok(()),
             Typed::Copy => {
                 self.window.copy(&self.query);
                 return Ok(());
@@ -237,8 +297,12 @@ impl Screen {
                 return typed.try_for_each(|typed| self.key(typed));
             }
         }
+        self.masked = "\u{2022}".repeat(self.query.chars().count());
         self.scroll = 0;
         self.arrange()?;
+        if secret {
+            return Ok(());
+        }
         let results = self.placed.len();
         println!("[SETTINGS] search: {} ({results})", self.query);
         Ok(())

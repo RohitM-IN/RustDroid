@@ -17,3 +17,11 @@ BR2_CCACHE_DIR="/work/ccache"
 # and the system boots from the initramfs.
 # BR2_PACKAGE_HOST_QEMU is not set
 # BR2_TARGET_ROOTFS_EXT2 is not set
+# Wi-Fi: the program that joins networks, and for the pretend router, the access point and the
+# tools that set it up. `ip netns` is in iproute2, which BusyBox hides by default.
+BR2_PACKAGE_WPA_SUPPLICANT=y
+BR2_PACKAGE_WPA_SUPPLICANT_NL80211=y
+BR2_PACKAGE_HOSTAPD=y
+BR2_PACKAGE_IW=y
+BR2_PACKAGE_BUSYBOX_SHOW_OTHERS=y
+BR2_PACKAGE_IPROUTE2=y

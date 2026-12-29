@@ -8,6 +8,9 @@ services:
       - ${RD_KVM:-/dev/kvm}:/dev/kvm
     group_add:
       - "${RD_KVM_GID:-993}"
+    environment:
+      # Set to 1 for simulated Wi-Fi; see docs/BUILDING.md.
+      - RD_WIFI=${RD_WIFI:-0}
     volumes:
       - .:/src
       # Buildroot needs a case-sensitive Linux filesystem, so build output stays out of /src.
