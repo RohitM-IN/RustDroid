@@ -106,5 +106,6 @@ fn what_fills_takes_the_room_left() {
     let layout = Layout::new(&page, &Fixed, PHONE, 0, 0);
     assert_eq!(layout.most(), 0);
     let button = layout.blocks[2];
-    assert!(layout.view.y + button.y + button.height + 24 >= PHONE.height);
+    // The room under it is the gap after a button and the margin of the page.
+    assert_eq!(layout.view.y + button.y + button.height + 40, PHONE.height);
 }

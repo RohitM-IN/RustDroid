@@ -20,6 +20,18 @@ impl Files {
         }
     }
 
+    /// What tells one list from another.
+    pub(crate) fn place(&self) -> String {
+        match &self.at {
+            At::Home => "home".into(),
+            At::Folder(root, rest) => format!("{} {}", root.name(), rest.display()),
+            At::Category(category) => category.name().into(),
+            At::Favourites => "favourites".into(),
+            At::Bin => "bin".into(),
+            At::Storage => "storage".into(),
+        }
+    }
+
     /// The way to where this is, from the home screen: how deep in its place each part is
     /// (`None` for home) and its name.
     pub(crate) fn crumbs(&self) -> Vec<(Option<usize>, String)> {

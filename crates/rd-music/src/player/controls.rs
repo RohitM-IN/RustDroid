@@ -131,7 +131,7 @@ impl Music {
 
     /// How much of the full screen is up, 0 to 1.
     pub fn raised(&self) -> f32 {
-        let pulled = self.pulled as f32 / rd_sdk::HEIGHT as f32;
+        let pulled = self.pulled as f32 / rd_sdk::area().height as f32;
         (self.motion.sheet.at(self.motion.now()) - pulled).clamp(0.0, 1.0)
     }
 

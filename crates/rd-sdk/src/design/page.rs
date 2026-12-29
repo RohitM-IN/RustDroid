@@ -60,7 +60,8 @@ impl<M> Page<M> {
         }
     }
 
-    /// Tells apart pages of one title, so that each starts at its top.
+    /// What tells this page from another, instead of its title: a page starts at its top only
+    /// when this changes.
     pub fn key(mut self, key: impl Into<String>) -> Self {
         self.key = key.into();
         self

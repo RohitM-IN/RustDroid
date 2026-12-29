@@ -110,7 +110,7 @@ impl App for Music {
         let now = Instant::now();
         self.motion.now = Some(now);
         // From where the finger left it.
-        let left = 1.0 - pulled as f32 / rd_sdk::HEIGHT as f32;
+        let left = 1.0 - pulled as f32 / rd_sdk::area().height as f32;
         self.motion.sheet.run(left.clamp(0.0, 1.0), 1.0, 240, now);
         if pulled > rd_sdk::sized(PULL as u32) as i32 {
             self.show(false);

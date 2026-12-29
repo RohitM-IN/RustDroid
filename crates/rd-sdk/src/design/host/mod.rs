@@ -28,8 +28,8 @@ struct Host<A: App> {
     scroll: u32,
     /// The block chosen to be typed into.
     focus: Option<usize>,
-    /// The title, key and tab of the page showing, so that another starts at its top.
-    showing: (String, String, usize),
+    /// What tells the page showing from another, so that another starts at its top.
+    showing: (String, usize),
     /// The slider a finger has hold of.
     sliding: Option<usize>,
 }
@@ -76,7 +76,13 @@ impl<A: App> Host<A> {
     /// Starts another page at its top, with nothing chosen to type into.
     fn follow(&mut self) {
         let page = self.app.page();
-        let showing = (page.title, page.key, page.tab);
+        // A key says so by itself: the title may change on the same page, as with a count.
+        let name = if page.key.is_empty() {
+            page.title
+        } else {
+            page.key
+        };
+        let showing = (name, page.tab);
         if showing != self.showing {
             (self.showing, self.scroll, self.focus) = (showing, 0, None);
         }
@@ -165,17 +171,19 @@ impl<A: App> crate::App for Host<A> {
     }
 
     fn drag(&mut self, dy: i32) {
-        if self.gesture(Gesture::Pan(0, dy)) {
-            return;
-        }
         let page = self.app.page();
-        if let Some(message) = self.lay(&page).dragged(dy) {
-            self.send(message, &mut Device);
-            return;
+        let layout = self.lay(&page);
+        // A picture moves, or what was drawn takes it; otherwise the page scrolls.
+        let gesture = layout.gesture(Gesture::Pan(0, dy));
+        let message = gesture.or_else(|| layout.dragged(dy));
+        let most = layout.most();
+        match message {
+            Some(message) => self.send(message, &mut Device),
+            None => {
+                let to = i64::from(self.scroll) - i64::from(dy);
+                self.scroll = to.clamp(0, i64::from(most)) as u32;
+            }
         }
-        let most = self.lay(&page).most();
-        let to = i64::from(self.scroll) - i64::from(dy);
-        self.scroll = to.clamp(0, i64::from(most)) as u32;
     }
 
     fn back(&mut self) -> bool {

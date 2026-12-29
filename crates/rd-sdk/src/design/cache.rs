@@ -90,15 +90,6 @@ impl Seen {
             Block::Progress(done) => words(8, Vec::new(), u64::from(*done)),
             Block::Empty { title, hint } => words(9, vec![title, hint], 0),
             Block::Gap | Block::Space(_) => words(10, Vec::new(), 0),
-            Block::Figures {
-                lines, align, card, ..
-            } => {
-                let style = lines.iter().fold(0, |all, line| {
-                    all * 32 + line.style as u64 * 2 + u64::from(line.muted)
-                });
-                let state = style * 8 + *align as u64 * 2 + u64::from(*card);
-                words(11, lines.iter().map(|l| &l.text).collect(), state)
-            }
             Block::Grid(grid) => {
                 let labels = grid.cells.iter().map(|c| &c.label).collect();
                 Self {
@@ -117,8 +108,11 @@ impl Seen {
                 ..words(17, Vec::new(), 0)
             },
             Block::Drawing(drawing) => words(18, Vec::new(), drawing.key?),
-            // Moved every frame, or made of parts that are kept one by one.
-            Block::Viewer(_) | Block::List(_) | Block::Tiles(_) => return None,
+            // Changes or moves too often to be worth keeping, as a stopwatch's figures do, or is
+            // made of parts that are kept one by one.
+            Block::Figures { .. } | Block::Viewer(_) | Block::List(_) | Block::Tiles(_) => {
+                return None;
+            }
         })
     }
 }

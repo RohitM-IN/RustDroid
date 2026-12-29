@@ -95,13 +95,8 @@ impl Listing {
 }
 
 pub(super) fn page(files: &Files) -> Page<Msg> {
-    let key = format!("{:?} {}", files.folder(), files.title());
-    let mut page = Page::new(files.title()).key(if files.selecting {
-        // Choosing does not move the list.
-        format!("{:?}", files.folder())
-    } else {
-        key
-    });
+    // Not the title, which counts what is chosen: choosing does not move the list.
+    let mut page = Page::new(files.title()).key(files.place());
     page = if files.selecting {
         page.action("All", Msg::SelectAll)
     } else {
