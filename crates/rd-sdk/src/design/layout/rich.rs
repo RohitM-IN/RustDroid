@@ -21,6 +21,18 @@ pub(super) fn set<M>(
     let (mut runs, mut x, mut y) = (Vec::<Run>::new(), 0, 0);
     for (piece, part) in pieces.iter().enumerate() {
         let wide = |text: &str| measure.width(text, TextStyle::Body, part.strong);
+        if part.picture.is_some() {
+            if x > 0 && x + step > width {
+                (x, y) = (0, y + step);
+            }
+            runs.push(Run {
+                piece,
+                text: String::new(),
+                at: Rect::new(x, y, step.min(width), step),
+            });
+            x += step;
+            continue;
+        }
         for (nth, written) in part.text.split('\n').enumerate() {
             if nth > 0 {
                 (x, y) = (0, y + step);

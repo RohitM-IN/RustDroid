@@ -1,6 +1,6 @@
 //! Symbol buttons, and text of more than one style.
 
-use crate::design::{Block, Icon, Page};
+use crate::design::{Block, Icon, Image, Page};
 
 /// A run of a [`Page::rich`] paragraph.
 #[derive(Debug, Clone)]
@@ -10,6 +10,8 @@ pub struct Piece<M> {
     pub(crate) muted: bool,
     /// What tapping it gives; such a piece is in the accent colour.
     pub(crate) tap: Option<M>,
+    /// Shown in place of words, as tall as a line.
+    pub(crate) picture: Option<Image>,
 }
 
 impl<M> Piece<M> {
@@ -19,6 +21,15 @@ impl<M> Piece<M> {
             strong: false,
             muted: false,
             tap: None,
+            picture: None,
+        }
+    }
+
+    /// A small picture among the words.
+    pub fn picture(picture: Image) -> Self {
+        Self {
+            picture: Some(picture),
+            ..Self::new("")
         }
     }
 

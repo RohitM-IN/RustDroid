@@ -22,5 +22,7 @@ pub(crate) struct Node<M> {
     pub(crate) id: Id,
     pub(crate) style: Style,
     pub(crate) block: Block<M>,
+    /// What a finger resting on it says about it, where nothing else comes of that.
+    pub(crate) tip: Option<String>,
     pub(crate) children: Vec<Node<M>>,
 }

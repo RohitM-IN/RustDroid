@@ -39,6 +39,7 @@ impl<M> Tree<M> {
             id: Id::new(hasher.finish()),
             style: Style::of(&block),
             block,
+            tip: None,
             children: Vec::new(),
         }
     }

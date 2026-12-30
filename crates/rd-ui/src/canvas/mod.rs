@@ -156,6 +156,32 @@ impl Canvas {
         self.fill(Rect::new(left, area.y, moved, area.height), rgb);
     }
 
+    /// As [`Canvas::shift`], `dy` pixels down, or up if negative.
+    pub fn shift_down(&mut self, area: Rect, dy: i32, rgb: u32) {
+        let right = area.x.saturating_add(area.width).min(self.width);
+        let width = right.saturating_sub(area.x) as usize * 4;
+        let end = area.y.saturating_add(area.height).min(self.height);
+        let moved = dy.unsigned_abs().min(end.saturating_sub(area.y));
+        let kept = end.saturating_sub(area.y) - moved;
+        for step in 0..kept {
+            // From the far side, so that no row is read after it is written.
+            let (from, to) = if dy > 0 {
+                let from = area.y + kept - 1 - step;
+                (from, from + moved)
+            } else {
+                (area.y + moved + step, area.y + step)
+            };
+            let start = (from * self.width + area.x) as usize * 4;
+            let target = (to * self.width + area.x) as usize * 4;
+            self.pixels.copy_within(start..start + width, target);
+        }
+        let top = if dy > 0 { area.y } else { area.y + kept };
+        self.fill(
+            Rect::new(area.x, top, right.saturating_sub(area.x), moved),
+            rgb,
+        );
+    }
+
     /// Lays the rightmost `shown` columns of another canvas against the left edge, with its top
     /// at row `y`: a panel part of the way in from the side.
     pub fn slide_in(&mut self, from: &Canvas, shown: u32, y: u32) {

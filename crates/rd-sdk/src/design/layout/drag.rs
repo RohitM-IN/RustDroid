@@ -71,26 +71,38 @@ impl<M: Clone> Layout<'_, M> {
         (self.on_screen(at), (to != at).then_some(line))
     }
 
+    /// The part of the screen that scrolls.
+    pub(crate) fn view(&self) -> Rect {
+        self.view
+    }
+
+    /// Where on the screen a block is, or of a long list only its `row`.
+    pub(crate) fn pressed(&self, at: usize, row: usize) -> Rect {
+        let shown = self.on_screen(at);
+        let Block::List(rows) = &self.nodes[at].block else {
+            return shown;
+        };
+        let (height, gap) = self.row_of(rows.detailed);
+        let area = self.blocks[at];
+        let top = self.view.y as i32 + area.y as i32 - self.shift[at] - self.scroll as i32
+            + (row as u32 * (height + gap)) as i32;
+        let (from, below) = self.seen_between(at);
+        let start = top.max(from as i32);
+        let end = (top + height as i32).min(below as i32).max(start);
+        Rect::new(shown.x, start as u32, shown.width, (end - start) as u32)
+    }
+
     /// The part of the screen that a sideways drag from a point moves: a row that is swiped
     /// away, or else what scrolls, where there is a tab to go to by it.
     pub(crate) fn swipes(&self, x: i32, y: i32, dx: i32) -> Option<Rect> {
         if self.dismissed(x, y).is_some() {
             let (at, _, within) = self.block_at(x, y)?;
             let block = &self.nodes[at].block;
-            let mut shown = self.on_screen(at);
-            // Of a long list only the row under the finger moves.
-            if let Block::List(rows) = block {
-                let row = self.entry(block, shown.width, 0, within)? as u32;
-                let (height, gap) = self.row_of(rows.detailed);
-                let area = self.blocks[at];
-                let top = self.view.y as i32 + area.y as i32 - self.shift[at] - self.scroll as i32
-                    + (row * (height + gap)) as i32;
-                let (from, below) = self.seen_between(at);
-                let start = top.max(from as i32);
-                let end = (top + height as i32).min(below as i32).max(start);
-                shown = Rect::new(shown.x, start as u32, shown.width, (end - start) as u32);
-            }
-            return Some(shown);
+            let row = match block {
+                Block::List(_) => self.entry(block, self.blocks[at].width, 0, within)?,
+                _ => 0,
+            };
+            return Some(self.pressed(at, row));
         }
         let by = if dx < 0 { 1 } else { -1 };
         self.beside(by).map(|_| self.view)

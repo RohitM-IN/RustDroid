@@ -18,7 +18,16 @@ pub(super) struct Motion {
     /// The side panel is wanted out, and how many pictures of its way there it has made.
     open: bool,
     drawn: u32,
+    /// How many pictures the ripple under a finger has spread, while one is down.
+    ripple: Option<u32>,
+    /// How far the page is stretched past an end, in pixels down, and whether a finger still
+    /// holds it there.
+    stretch: i32,
+    stretching: bool,
 }
+
+/// How many pictures a ripple takes to cover what is pressed.
+const RIPPLE: u32 = 12;
 
 /// How many pictures the side panel takes to come or go.
 const SLIDE: u32 = 10;
@@ -45,6 +54,27 @@ impl Motion {
         self.open
     }
 
+    /// A finger came down, or lifted.
+    pub(super) fn press(&mut self, down: bool) {
+        self.ripple = down.then_some(0);
+        self.stretching &= down;
+    }
+
+    /// How far the ripple has spread, out of 1000.
+    pub(super) fn ripple(&self) -> u32 {
+        self.ripple.map_or(0, |drawn| drawn * 1000 / RIPPLE)
+    }
+
+    /// Pulls the page `by` pixels further past its end, no further than `most`.
+    pub(super) fn pull_past(&mut self, by: i32, most: i32) {
+        self.stretch = (self.stretch + by).clamp(-most, most);
+        self.stretching = true;
+    }
+
+    pub(super) fn stretch(&self) -> i32 {
+        self.stretch
+    }
+
     /// How much of the side panel is out, out of 1000: quickly at first, then slowing.
     pub(super) fn panel(&self) -> u32 {
         let to_go = SLIDE - self.drawn;
@@ -57,6 +87,11 @@ impl Motion {
 
     pub(super) fn step(&mut self, spinning: bool) {
         self.left = self.left.saturating_sub(1);
+        self.ripple = self.ripple.map(|drawn| (drawn + 1).min(RIPPLE));
+        // Let go, it springs back.
+        if !self.stretching {
+            self.stretch = self.stretch * 2 / 3;
+        }
         if self.sliding() {
             self.drawn = if self.open {
                 self.drawn + 1
@@ -71,7 +106,9 @@ impl Motion {
 
     /// How often a picture is wanted, if anything moves.
     pub(super) fn every(&self, spinning: bool) -> Option<Duration> {
-        if self.left > 0 || self.sliding() {
+        let spreading = self.ripple.is_some_and(|drawn| drawn < RIPPLE);
+        let springing = !self.stretching && self.stretch != 0;
+        if self.left > 0 || self.sliding() || spreading || springing {
             Some(FRAME)
         } else {
             spinning.then_some(STEP)

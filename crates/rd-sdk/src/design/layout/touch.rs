@@ -285,6 +285,20 @@ impl<M: Clone> Layout<'_, M> {
         matches!(self.nodes[at].block, Block::Icon { .. }).then_some(at)
     }
 
+    /// The part under a finger that has something to say of itself, and what it says.
+    pub(crate) fn tip_at(&self, x: i32, y: i32) -> Option<usize> {
+        if self.covered() {
+            return None;
+        }
+        let (at, ..) = self.block_at(x, y)?;
+        self.rising(at, |of| self.tip_of(of)).map(|(of, _)| of)
+    }
+
+    /// What the part at `at` says of itself.
+    pub(crate) fn tip_of(&self, at: usize) -> Option<&str> {
+        self.nodes.get(at)?.tip.as_deref()
+    }
+
     /// The slider under a finger.
     pub(crate) fn slider_at(&self, x: i32, y: i32) -> Option<usize> {
         if self.covered() {

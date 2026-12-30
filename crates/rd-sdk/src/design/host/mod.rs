@@ -169,6 +169,7 @@ impl<A: App> crate::App for Host<A> {
     }
 
     fn tap(&mut self, x: i32, y: i32, device: &mut Device) {
+        self.motion.press(false);
         self.finger = None;
         self.pull = Default::default();
         self.picked = None;
@@ -209,6 +210,12 @@ impl<A: App> crate::App for Host<A> {
             return true;
         }
         let held = layout.held(x, y);
+        if held.is_none()
+            && let Some(at) = layout.tip_at(x, y)
+        {
+            self.tip = page.tree.get(at).map(|node| node.id);
+            return true;
+        }
         let took = held.is_some();
         if let Some(message) = held {
             self.send(message, device);
@@ -222,6 +229,7 @@ impl<A: App> crate::App for Host<A> {
         self.sliding = layout.slider_at(x, y);
         self.moving = layout.handle_at(x, y).map(|at| (at, y));
         self.stretching = self.end_at(&page, x, y);
+        self.motion.press(true);
         let taken = self.sliding.is_some() || self.moving.is_some() || self.stretching.is_some();
         self.pull = drag::Pull {
             held: !taken,
@@ -249,6 +257,7 @@ impl<A: App> crate::App for Host<A> {
     }
 
     fn release(&mut self, x: i32, y: i32, device: &mut Device) {
+        self.motion.press(false);
         crate::App::slide(self, x, y, device);
         self.sliding = None;
         self.stretching = None;
@@ -276,6 +285,7 @@ impl<A: App> crate::App for Host<A> {
     }
 
     fn swiped(&mut self, dx: i32, dy: i32) {
+        self.motion.press(false);
         self.finger = None;
         let drawn = self.drawn_out(&self.app.page());
         let refresh = self.let_go(&self.app.page());
@@ -346,6 +356,12 @@ impl<A: App> crate::App for Host<A> {
                     self.pull.down = down.max(0) as u32;
                 }
                 let to = i64::from(self.scroll) - i64::from(dy);
+                // Past an end it stretches a little, under a finger. The top of a page that
+                // is pulled to refresh has its own mark.
+                let past_top = to < 0 && page.refresh.is_none();
+                if self.pull.held && most > 0 && (past_top || to > i64::from(most)) {
+                    self.motion.pull_past(dy / 4, crate::sized(64) as i32);
+                }
                 self.scroll = to.clamp(0, i64::from(most)) as u32;
             }
             None => {}

@@ -203,6 +203,10 @@ pub(super) fn block<M>(
                     theme.text
                 };
                 let at = Rect::new(area.x + run.x, area.y + run.y, run.width, run.height);
+                if let Some(picture) = &part.picture {
+                    picture.0.draw(brush.canvas, at);
+                    continue;
+                }
                 let words = Line {
                     text: text.trim_end(),
                     style: TextStyle::Body,

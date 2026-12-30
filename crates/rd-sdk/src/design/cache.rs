@@ -113,6 +113,8 @@ impl Seen {
             Block::Divider => words(20, Vec::new(), 0),
             Block::Icon { icon, .. } => words(22, Vec::new(), *icon as u64),
             // A mark before each tells its style.
+            // A paragraph with pictures is drawn each time.
+            Block::Rich(pieces) if pieces.iter().any(|p| p.picture.is_some()) => return None,
             Block::Rich(pieces) => Self {
                 words: pieces
                     .iter()

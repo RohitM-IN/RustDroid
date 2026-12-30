@@ -105,6 +105,15 @@ impl<M> Page<M> {
         self.group(Group::Sheet, parts)
     }
 
+    /// Says something about the part just added while a finger rests on it, unless it does
+    /// something of its own then.
+    pub fn tip(mut self, text: impl Into<String>) -> Self {
+        if let Some(node) = self.tree.last_mut() {
+            node.tip = Some(text.into());
+        }
+        self
+    }
+
     /// What tapping the group just added does, wherever in it no part answers by itself.
     pub fn tap(mut self, message: M) -> Self {
         if let Some(Block::Group { tap, .. }) = self.tree.last_mut().map(|n| &mut n.block) {

@@ -62,9 +62,14 @@ impl<M: Clone> Layout<'_, M> {
                 .shadow(area, area.height as f32 / 2.0, units.px(12), 110);
             skin.button(brush, area, label, Tone::Usual);
         }
-        if let Some(at) = self.tip
-            && let Some(Block::Icon { name, .. }) = self.nodes.get(at).map(|node| &node.block)
-        {
+        let named = self.tip.and_then(|at| {
+            let said = match &self.nodes.get(at)?.block {
+                Block::Icon { name, .. } => name.as_str(),
+                _ => self.tip_of(at)?,
+            };
+            Some((at, said))
+        });
+        if let Some((at, name)) = named {
             let area = self.blocks[at];
             let y = self.view.y as i32 + area.y as i32 - self.shift[at] - self.scroll as i32;
             let size = units.text(skin.design().size(TextStyle::Caption));
