@@ -5,6 +5,7 @@ use crate::design::{Block, Height, Label, Page, TextStyle};
 
 mod collections;
 mod controls;
+mod dial;
 mod figures;
 mod groups;
 mod pickers;

@@ -444,12 +444,15 @@ impl<A: App> crate::App for Host<A> {
     }
 
     fn every(&self) -> Option<Duration> {
-        let moving = self.motion.every(spins(&self.app.page()));
+        // A row held at the edge scrolls the page as long as it stays there.
+        let edge = (self.edge() != 0).then_some(Duration::from_millis(16));
+        let moving = self.motion.every(spins(&self.app.page())).or(edge);
         [moving, self.app.every()].into_iter().flatten().min()
     }
 
     fn update(&mut self, device: &mut Device) {
         self.motion.step(spins(&self.app.page()));
+        self.edge_scroll();
         self.app.tick(device);
         self.follow();
     }

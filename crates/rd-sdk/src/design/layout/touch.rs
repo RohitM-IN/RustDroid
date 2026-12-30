@@ -42,7 +42,7 @@ impl<M: Clone> Layout<'_, M> {
     }
 
     /// The row or tile of a long list under a point of its block.
-    fn entry(&self, block: &Block<M>, width: u32, x: i32, y: i32) -> Option<usize> {
+    pub(super) fn entry(&self, block: &Block<M>, width: u32, x: i32, y: i32) -> Option<usize> {
         let (x, y) = (x.max(0) as u32, y.max(0) as u32);
         match block {
             Block::List(rows) => {

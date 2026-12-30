@@ -24,6 +24,10 @@ struct Gallery {
     asking: bool,
     presses: u32,
     choosing: bool,
+    sheet: bool,
+    refreshing: bool,
+    panes: bool,
+    detail: bool,
     volume: u32,
     size: u32,
     way: usize,
@@ -64,6 +68,11 @@ enum Msg {
     Cancel,
     Reset,
     Choose,
+    Sheet(bool),
+    Refresh,
+    Refreshed,
+    Panes(bool),
+    Detail(bool),
     Volume(u32),
     Size(u32),
     Way(usize),
@@ -265,6 +274,9 @@ impl Gallery {
             .time(self.alarm, Msg::Alarm)
             .date(self.date.unwrap_or(FIRST_DAY), Msg::Day)
             .header("Waiting")
+            .dial(self.alarm, Msg::Alarm)
+            .button("A sheet", Msg::Sheet(true), Tone::Quiet)
+            .button("Two panes", Msg::Panes(true), Tone::Quiet)
             .spinner()
             .button("A list of choices", Msg::Choose, Tone::Quiet)
             .toast(if self.presses > 0 { "A toast" } else { "" })
@@ -285,10 +297,28 @@ impl Gallery {
     }
 }
 
+impl Gallery {
+    fn two_panes(&self) -> Page<Msg> {
+        let back = if self.detail {
+            Msg::Detail(false)
+        } else {
+            Msg::Panes(false)
+        };
+        Page::new("Panes").back(back).panes(
+            self.detail,
+            |list| list.item(item("Open the detail").tap(Msg::Detail(true))),
+            |detail| detail.text("The detail, beside the list where there is room."),
+        )
+    }
+}
+
 impl App for Gallery {
     type Msg = Msg;
 
     fn page(&self) -> Page<Msg> {
+        if self.panes {
+            return self.two_panes();
+        }
         let tabs = [
             ("Controls", Msg::Show(Tab::Controls)),
             ("Lists", Msg::Show(Tab::Lists)),
@@ -304,6 +334,20 @@ impl App for Gallery {
             Tab::Parts => self.parts(page),
             Tab::Long => Self::long(page),
         };
+        let page = page.refresh(self.refreshing, Msg::Refresh);
+        let page = if self.refreshing {
+            page.snackbar("Pulled to refresh", "Done", Msg::Refreshed)
+        } else {
+            page
+        };
+        if self.sheet {
+            return page.sheet(Msg::Sheet(false), |sheet| {
+                sheet
+                    .label("A sheet", TextStyle::Subtitle)
+                    .text("It holds any parts. Tap outside it to put it away.")
+                    .button("Done", Msg::Sheet(false), Tone::Usual)
+            });
+        }
         if self.choosing {
             return page.dialog(Some(
                 menu("Choose one", ("Cancel", Msg::Cancel))
@@ -331,6 +375,11 @@ impl App for Gallery {
             Msg::Ask => self.asking = true,
             Msg::Cancel => (self.asking, self.choosing) = (false, false),
             Msg::Choose => self.choosing = true,
+            Msg::Sheet(up) => self.sheet = up,
+            Msg::Refresh => self.refreshing = true,
+            Msg::Refreshed => self.refreshing = false,
+            Msg::Panes(panes) => (self.panes, self.detail) = (panes, false),
+            Msg::Detail(open) => self.detail = open,
             Msg::Volume(volume) => self.volume = volume,
             Msg::Size(size) => self.size = size,
             Msg::Way(way) => self.way = way,

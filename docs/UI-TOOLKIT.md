@@ -34,7 +34,7 @@ What `rd_sdk::design` has beside Android's Views, Compose and Material component
 | Dialog, menu | Yes; a menu comes up from the bottom, as a sheet |
 | Drop-down, search bar | `dropdown`, which opens in place; `search`, a field with a way to clear it |
 | Two panes | `panes`, side by side from 600 units wide |
-| Date and time pickers | Stepped with `date` and `time`; `calendar` and `clock`, grids to choose from |
+| Date and time pickers | Stepped with `date` and `time`; `calendar` and `clock`, grids to choose from; `dial`, clock faces |
 | Icon buttons and tooltips | `icon`; its name shows while a finger rests on it |
 | Text of several styles | `rich`, with links |
 | Bottom sheet | `sheet`, of any parts |
@@ -50,7 +50,6 @@ In the order worth doing them:
    dragging from either end. `input`, `editor` and the field of a dialog still type at the end only.
 2. **Accessibility**: descriptions for a screen reader, larger text, high contrast.
 3. **Languages**: translated strings, right-to-left, scripts beyond those of the fonts.
-4. **Motion**: ripples, rows of a long `list` that follow the finger, stretch at the end of a
-   list, the list scrolling while a row is dragged to reorder.
-5. **Parts**: a clock face, tooltips on anything but `icon` buttons, pictures within rich text.
+4. **Motion**: ripples, stretch at the end of a list.
+5. **Parts**: tooltips on anything but `icon` buttons, pictures within rich text.
 6. **GPU drawing**, on the roadmap for 0.10.

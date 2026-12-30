@@ -33,6 +33,31 @@ impl Pull {
 }
 
 impl<A: App> Host<A> {
+    /// Which way the page is to scroll for a row held near its top (-1) or bottom (1).
+    pub(super) fn edge(&self) -> i32 {
+        let Some((_, y)) = self.moving else {
+            return 0;
+        };
+        let area = crate::area();
+        let near = crate::sized(160) as i32;
+        if y < area.y as i32 + near + crate::sized(120) as i32 {
+            -1
+        } else {
+            i32::from(y > (area.y + area.height) as i32 - near)
+        }
+    }
+
+    /// Scrolls a step that way, as far as there is page to see.
+    pub(super) fn edge_scroll(&mut self) {
+        let way = self.edge();
+        if way == 0 {
+            return;
+        }
+        let most = self.lay(&self.app.page()).most();
+        let to = i64::from(self.scroll) + i64::from(way) * i64::from(crate::sized(12));
+        self.scroll = to.clamp(0, i64::from(most)) as u32;
+    }
+
     /// How far out a finger has drawn the side panel, out of 1000.
     pub(super) fn drawn_out(&self, page: &Page<A::Msg>) -> u32 {
         let dx = self.pull.sideways();
