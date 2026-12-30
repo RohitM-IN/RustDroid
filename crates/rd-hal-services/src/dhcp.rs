@@ -121,7 +121,14 @@ pub fn parse(packet: &[u8], id: u32, mac: [u8; 6]) -> Option<(Kind, Lease)> {
                         lease.prefix = u32::from(address(value)?).leading_ones() as u8;
                     }
                     ROUTER => lease.gateway = address(value),
-                    DNS => lease.dns = value.chunks_exact(4).filter_map(address).collect(),
+                    DNS => {
+                        lease.dns = value
+                            .as_chunks::<4>()
+                            .0
+                            .iter()
+                            .filter_map(|at| address(at))
+                            .collect()
+                    }
                     SERVER => lease.server = address(value)?,
                     LEASE_TIME => {
                         lease.seconds = u32::from_be_bytes(value.try_into().ok()?);

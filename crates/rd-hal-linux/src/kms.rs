@@ -132,7 +132,10 @@ fn paint(frame: &mut [u8], info: DisplayInfo, area: Placement, rgb: u32) {
     let rows = frame.chunks_exact_mut(info.stride as usize);
     for row in rows.skip(area.y as usize).take(area.height as usize) {
         let start = area.x as usize * 4;
-        for target in row[start..start + area.width as usize * 4].chunks_exact_mut(4) {
+        for target in row[start..start + area.width as usize * 4]
+            .as_chunks_mut::<4>()
+            .0
+        {
             target.copy_from_slice(&pixel);
         }
     }
@@ -208,7 +211,7 @@ fn blit_moved(frame: &mut [u8], info: DisplayInfo, area: Placement, layer: &Laye
             continue;
         }
         let mut at = (from_x - left) * step;
-        for pixel in target.chunks_exact_mut(4) {
+        for pixel in target.as_chunks_mut::<4>().0 {
             let column = ((at >> 16) as usize).min(layer.width as usize - 1) * 4;
             let over = &source[column..column + 3];
             for (t, &p) in pixel.iter_mut().zip(over) {
@@ -223,7 +226,12 @@ fn blit_moved(frame: &mut [u8], info: DisplayInfo, area: Placement, layer: &Laye
 
 /// Lays translucent pixels over opaque ones.
 fn mix(under: &mut [u8], over: &[u8]) {
-    for (target, pixel) in under.chunks_exact_mut(4).zip(over.chunks_exact(4)) {
+    for (target, pixel) in under
+        .as_chunks_mut::<4>()
+        .0
+        .iter_mut()
+        .zip(over.as_chunks::<4>().0.iter())
+    {
         let alpha = u32::from(pixel[3]);
         for (t, &p) in target.iter_mut().zip(&pixel[..3]) {
             *t = ((u32::from(p) * alpha + u32::from(*t) * (255 - alpha) + 127) / 255) as u8;

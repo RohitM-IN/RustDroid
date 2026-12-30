@@ -20,7 +20,12 @@ impl Sprite {
         white.pixels.fill(255);
         draw(&mut white);
         let mut pixels = black.pixels;
-        for (pixel, other) in pixels.chunks_exact_mut(4).zip(white.pixels.chunks_exact(4)) {
+        for (pixel, other) in pixels
+            .as_chunks_mut::<4>()
+            .0
+            .iter_mut()
+            .zip(white.pixels.as_chunks::<4>().0.iter())
+        {
             pixel[3] = 255 - other[1].saturating_sub(pixel[1]);
         }
         Self {
@@ -51,7 +56,12 @@ impl Canvas {
             let length = columns.len() * 4;
             let source = &sprite.pixels[from..from + length];
             let target = &mut self.pixels[to..to + length];
-            for (under, over) in target.chunks_exact_mut(4).zip(source.chunks_exact(4)) {
+            for (under, over) in target
+                .as_chunks_mut::<4>()
+                .0
+                .iter_mut()
+                .zip(source.as_chunks::<4>().0.iter())
+            {
                 match over[3] {
                     0 => {}
                     255 => under[..3].copy_from_slice(&over[..3]),

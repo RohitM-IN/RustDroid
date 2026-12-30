@@ -175,7 +175,9 @@ pub fn decode(bytes: &[u8]) -> Vec<Stroke> {
         }
         let numbers: Vec<i32> = words.map(str::parse).collect::<Result<_, _>>().ok()?;
         let points: Vec<_> = numbers
-            .chunks_exact(2)
+            .as_chunks::<2>()
+            .0
+            .iter()
             .map(|p| on_paper((p[0], p[1]), radius))
             .collect();
         (!points.is_empty()).then_some(Stroke {

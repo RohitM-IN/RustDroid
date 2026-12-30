@@ -1,7 +1,7 @@
 //! A calendar and a choice of the time of day.
 
 use crate::design::steps::{self, Date};
-use crate::design::{Cell, Height, Page, TextStyle, Tone};
+use crate::design::{Align, Cell, Height, Justify, Page, TextStyle, Tone};
 
 impl<M> Page<M> {
     /// A month to choose a day from, `chosen` marked. `shown` says which month, whatever its
@@ -43,9 +43,13 @@ impl<M> Page<M> {
             row.button("<", turn(before), Tone::Quiet)
                 .weight(0)
                 .label(name, TextStyle::Subtitle)
+                .weight(0)
+                .margin(0)
                 .button(">", turn(after), Tone::Quiet)
                 .weight(0)
         })
+        .align(Align::Middle)
+        .justify(Justify::Between)
         .grid(7, Height::Units(rows * 44), cells)
     }
 

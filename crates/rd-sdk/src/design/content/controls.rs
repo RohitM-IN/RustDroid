@@ -37,7 +37,7 @@ impl<M> Page<M> {
                     } else {
                         Tone::Quiet
                     };
-                    row = row.button(label, message, tone);
+                    row = row.button(label, message, tone).margin(0);
                 }
                 row
             })
@@ -51,12 +51,16 @@ impl<M> Page<M> {
         self.card(|card| {
             card.row(|row| {
                 row.label(title, TextStyle::Body)
+                    .margin(0)
                     .button("−", less, Tone::Quiet)
                     .weight(0)
+                    .margin(0)
                     .label(value, TextStyle::Body)
                     .weight(0)
+                    .margin(0)
                     .button("+", more, Tone::Quiet)
                     .weight(0)
+                    .margin(0)
             })
             .align(Align::Middle)
         })

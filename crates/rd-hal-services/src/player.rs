@@ -512,7 +512,7 @@ fn mix(into: &mut [i16], rate: u32, mixed: &Mixed, volume: u8) -> io::Result<boo
     let first = at(0);
     let wanted = at(frames - 1) - first + 1;
     let added = decoder(&mixed.sound).read(first, wanted, (volume, volume))?;
-    for (frame, out) in (0..).zip(into.chunks_exact_mut(2)) {
+    for (frame, out) in (0..).zip(into.as_chunks_mut::<2>().0.iter_mut()) {
         let from = (at(frame) - first) as usize * 2;
         if let Some(added) = added.get(from..from + 2) {
             out[0] = out[0].saturating_add(added[0]);

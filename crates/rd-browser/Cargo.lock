@@ -1784,7 +1784,7 @@ dependencies = [
  "gobject-sys",
  "libc",
  "system-deps",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -4758,6 +4758,7 @@ dependencies = [
  "rd-service",
  "rd-ui",
  "rustix",
+ "taffy 0.17.0",
  "zune-jpeg",
 ]
 
@@ -5886,7 +5887,7 @@ dependencies = [
  "stylo",
  "stylo_atoms",
  "stylo_traits",
- "taffy",
+ "taffy 0.16.1",
  "unicode-bidi",
  "unicode-script",
  "unicode_categories",
@@ -5973,7 +5974,7 @@ dependencies = [
  "stylo",
  "stylo_dom",
  "stylo_malloc_size_of",
- "taffy",
+ "taffy 0.16.1",
  "tendril",
  "time",
  "tokio",
@@ -7420,6 +7421,17 @@ dependencies = [
  "serde",
  "slotmap",
  "smallvec",
+]
+
+[[package]]
+name = "taffy"
+version = "0.17.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "53d148f24fdaab91dc43a46c92c0f7e5723ed36d5a6b1f3c7bda93203420a574"
+dependencies = [
+ "rustc-hash",
+ "serde",
+ "slotmap",
 ]
 
 [[package]]

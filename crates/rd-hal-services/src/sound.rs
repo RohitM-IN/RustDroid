@@ -332,7 +332,9 @@ impl Sound {
         let gain = |volume: u8| i64::from(volume.min(100)).pow(2);
         let (start, end) = (gain(volume.0), gain(volume.1));
         Ok(self.pcm[skip..skip + frames * 2]
-            .chunks_exact(2)
+            .as_chunks::<2>()
+            .0
+            .iter()
             .enumerate()
             .flat_map(|(at, frame)| {
                 let gain = start + (end - start) * (at as i64 + 1) / frames as i64;

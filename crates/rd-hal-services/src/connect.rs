@@ -132,7 +132,7 @@ fn connect(interface: &str, id: u32, current: &Current) -> io::Result<Duration> 
 pub fn keep_connected(interface: &'static str, current: Current) {
     thread::spawn(move || {
         let mut failing = false;
-        for id in std::process::id().. {
+        for id in std::process::id()..=u32::MAX {
             let wait = match connect(interface, id, &current) {
                 Ok(good) => {
                     failing = false;

@@ -27,8 +27,13 @@ pub fn changes(before: &[u8], after: &[u8], size: (u32, u32)) -> Vec<Rect> {
         if old == new {
             continue;
         }
-        let differs = |(a, b): (&[u8], &[u8])| a != b;
-        let pairs = || old.chunks_exact(4).zip(new.chunks_exact(4));
+        let differs = |(a, b): (&[u8; 4], &[u8; 4])| a != b;
+        let pairs = || {
+            old.as_chunks::<4>()
+                .0
+                .iter()
+                .zip(new.as_chunks::<4>().0.iter())
+        };
         let left = pairs().position(differs).unwrap_or(0) as u32;
         let right = size.0 - pairs().rev().position(differs).unwrap_or(0) as u32;
         match areas.last_mut() {
@@ -210,7 +215,11 @@ impl Canvas {
             let row = y as usize * self.width as usize;
             let (start, end) = (row + rect.x as usize, row + right);
             if start < end {
-                for pixel in self.pixels[start * 4..end * 4].chunks_exact_mut(4) {
+                for pixel in self.pixels[start * 4..end * 4]
+                    .as_chunks_mut::<4>()
+                    .0
+                    .iter_mut()
+                {
                     pixel[..3].copy_from_slice(&[b, g, r]);
                 }
             }

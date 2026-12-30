@@ -302,13 +302,15 @@ impl<M: Clone> Layout<'_, M> {
     }
 
     /// The message of a drag, if what the application drew takes it.
-    pub(crate) fn dragged(&self, dy: i32) -> Option<M> {
+    pub(crate) fn dragged(&self, x: i32, y: i32, dy: i32) -> Option<M> {
         if self.covered() || self.sheet().is_some() {
             return None;
         }
-        self.nodes.iter().find_map(|node| match &node.block {
+        // Only a finger that landed on it: elsewhere the page scrolls.
+        let (at, ..) = self.block_at(x, y)?;
+        match &self.nodes[at].block {
             Block::Drawing(drawing) => drawing.drag.map(|drag| drag(dy)),
             _ => None,
-        })
+        }
     }
 }

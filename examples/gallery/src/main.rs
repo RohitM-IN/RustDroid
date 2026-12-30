@@ -1,10 +1,14 @@
 //! The design system, shown. Nothing here has a coordinate or a size.
 
-use rd_sdk::Device;
+mod pictures;
+mod screens;
+
+use pictures::Photo;
 use rd_sdk::design::{
-    Align, App, Art, Cell, Date, Drawing, Figures, Height, Icon, Justify, Page, Paint, Piece,
-    Shows, TextStyle, Tile, Tone, dialog, item, menu, run,
+    Align, App, AppIcon, Art, Cell, Date, Drawing, Figures, Gesture, Glyph, Height, Icon, Justify,
+    Page, Paint, Piece, Shows, TextStyle, Tile, Tone, item, run,
 };
+use rd_sdk::{Device, Keys, Typed};
 
 #[derive(Clone, Copy, PartialEq, Default)]
 enum Tab {
@@ -13,7 +17,30 @@ enum Tab {
     Lists,
     Writing,
     Parts,
+    Pictures,
+    Screens,
     Long,
+}
+
+/// What takes the whole page, left with the back button.
+#[derive(Clone, Copy, PartialEq)]
+enum Screen {
+    Places,
+    Tools,
+    Panes,
+    Empty,
+    Keys,
+    French,
+    Viewer,
+}
+
+/// Which dialog is up.
+#[derive(Clone, Copy, PartialEq)]
+enum Ask {
+    Reset,
+    Menu,
+    Name,
+    Job,
 }
 
 #[derive(Clone, PartialEq, Default)]
@@ -21,13 +48,22 @@ struct Gallery {
     tab: Tab,
     switched: bool,
     checked: bool,
-    asking: bool,
+    asking: Option<Ask>,
     presses: u32,
-    choosing: bool,
     sheet: bool,
     refreshing: bool,
-    panes: bool,
+    screen: Option<Screen>,
     detail: bool,
+    place: usize,
+    email: String,
+    message: String,
+    /// What was typed on the page with no box.
+    raw: String,
+    photo: Photo,
+    zoom: u32,
+    moved: (i32, i32),
+    dragged: i32,
+    picks: [bool; 2],
     volume: u32,
     size: u32,
     way: usize,
@@ -67,11 +103,21 @@ enum Msg {
     Ask,
     Cancel,
     Reset,
-    Choose,
+    Dialog(Ask),
+    /// Opens a whole page.
+    Go(Screen),
+    Leave,
+    Place(usize),
+    Email(String),
+    Message(String),
+    Send,
+    Key(Typed),
+    Gesture(Gesture),
+    Dragged(i32),
+    Select(usize),
     Sheet(bool),
     Refresh,
     Refreshed,
-    Panes(bool),
     Detail(bool),
     Volume(u32),
     Size(u32),
@@ -149,6 +195,53 @@ impl Gallery {
             .scroll(160, |within| {
                 within.items((1..=8).map(|n| item(format!("Inside {n}")).tap(Msg::Press)))
             })
+            .header("Column, spacing and margin")
+            .row(|row| {
+                row.column(|column| {
+                    column.button("Above", Msg::Press, Tone::Quiet).button(
+                        "Below",
+                        Msg::Press,
+                        Tone::Quiet,
+                    )
+                })
+                .button("Beside", Msg::Press, Tone::Usual)
+            })
+            .spacing(24)
+            .margin(24)
+            .header("Spread apart, at the start and at the end")
+            .row(|row| {
+                row.button("First", Msg::Press, Tone::Quiet)
+                    .weight(0)
+                    .button("Last", Msg::Press, Tone::Quiet)
+                    .weight(0)
+            })
+            .justify(Justify::Between)
+            .row(|row| {
+                row.button("Middle", Msg::Press, Tone::Quiet)
+                    .weight(0)
+                    .label("at the start", TextStyle::Detail)
+                    .weight(0)
+            })
+            .justify(Justify::Middle)
+            .align(Align::Start)
+            .row(|row| {
+                row.button("End", Msg::Press, Tone::Quiet)
+                    .label("of the row", TextStyle::Detail)
+            })
+            .align(Align::End)
+            .header("Hold a group, or rest on a part for its tip")
+            .card(|card| card.text("Hold this card."))
+            .hold(Msg::Dialog(Ask::Menu))
+            .button("Rest a finger here", Msg::Press, Tone::Quiet)
+            .tip("A tip says what a part does")
+            .header("Crumbs: the way to here")
+            .crumbs([
+                ("Home".to_string(), Msg::Show(Tab::Controls)),
+                ("Lists".to_string(), Msg::Show(Tab::Lists)),
+                ("Here".to_string(), Msg::Press),
+            ])
+            .gap()
+            .space(Height::Units(16))
             .divider()
             .header("Progress")
             .progress((self.presses * 100).min(1000))
@@ -179,6 +272,35 @@ impl Gallery {
                 ],
             )
             .section(
+                "Art",
+                [
+                    ("Symbol", Art::Symbol(Glyph::Settings, 0x6D_5BD0)),
+                    (
+                        "Application",
+                        Art::App(AppIcon {
+                            glyph: None,
+                            colour: 0x2F_7DD1,
+                        }),
+                    ),
+                    ("Tag", Art::Tag("PDF".into(), 0xE5_484D)),
+                    ("Folder", Art::Folder(0x17_9C8B)),
+                    ("Picture", Art::Image(self.photo.0.clone())),
+                ]
+                .map(|(name, art)| item(name).art(art).tap(Msg::Press)),
+            )
+            .section(
+                "Chosen among others",
+                [0, 1].map(|n| {
+                    item(format!("Choice {}", n + 1))
+                        .selected(self.picks[n])
+                        .tap(Msg::Select(n))
+                }),
+            )
+            .section(
+                "How much is used",
+                [item("Storage").detail("6 of 10 GB").progress(600)],
+            )
+            .section(
                 "Enough to scroll",
                 (1..=12).map(|n| item(format!("Row {n}"))),
             )
@@ -199,6 +321,11 @@ impl Gallery {
                 Msg::Open,
                 Msg::Pick,
             )
+            .field(&self.email, "An address", Msg::Email)
+            .keyboard(Keys::Email)
+            .field(&self.message, "Enter sends it", Msg::Message)
+            .keyboard(Keys::Send)
+            .submit(Msg::Send)
             .header("Editor: fills what is left")
             .text_area(&self.text, Msg::Text)
     }
@@ -212,7 +339,20 @@ impl Gallery {
             .line(self.presses.to_string(), TextStyle::Figure)
             .muted("presses", TextStyle::Caption)
             .card();
+        let buttons = vec![
+            Cell::word("Cells"),
+            Cell::blank(),
+            Cell::button("Button", Msg::Press, Tone::Usual).hold(Msg::Ask),
+            Cell::chip("Chip", Art::Folder(0x6D_5BD0), Msg::Press),
+        ];
+        let ended = Figures::default()
+            .line("12:30", TextStyle::Display)
+            .at_end()
+            .height(Height::Units(100))
+            .hold(Msg::Ask);
         page.figures(figures)
+            .figures(ended)
+            .grid(4, Height::Units(100), buttons)
             .grid(3, Height::Units(100), keys.collect())
             .segmented(
                 self.way,
@@ -232,16 +372,18 @@ impl Gallery {
             ])
             .row(|row| {
                 row.icon(Icon::Add, "Add", Msg::Press)
+                    .icon(Icon::Close, "Close", Msg::Press)
+                    .icon(Icon::Check, "Done", Msg::Press)
+                    .icon(Icon::Menu, "Menu", Msg::Press)
+            })
+            .row(|row| {
+                row.icon(Icon::More, "More", Msg::Press)
                     .icon(Icon::Search, "Search", Msg::Press)
-                    .icon(Icon::More, "More", Msg::Press)
+                    .icon(Icon::Previous, "Previous", Msg::Press)
+                    .icon(Icon::Next, "Next", Msg::Press)
             })
             .clock(self.alarm, Msg::Alarm)
-            .calendar(
-                self.date.unwrap_or(FIRST_DAY),
-                self.month.unwrap_or(FIRST_DAY),
-                Msg::Month,
-                Msg::Day,
-            )
+            .calendar(self.day(), self.shown(), Msg::Month, Msg::Day)
             .reorderable(self.order.unwrap_or(NAMES).map(item), Msg::Move)
             .slider(self.volume, Msg::Volume)
             .stepper(
@@ -261,13 +403,11 @@ impl Gallery {
                 .tap(|_| Msg::Press),
             )
             .time(self.alarm, Msg::Alarm)
-            .date(self.date.unwrap_or(FIRST_DAY), Msg::Day)
-            .header("Waiting")
+            .date(self.day(), Msg::Day)
             .dial(self.alarm, Msg::Alarm)
             .button("A sheet", Msg::Sheet(true), Tone::Quiet)
-            .button("Two panes", Msg::Panes(true), Tone::Quiet)
+            .header("Waiting")
             .spinner()
-            .button("A list of choices", Msg::Choose, Tone::Quiet)
             .toast(if self.presses > 0 { "A toast" } else { "" })
     }
 
@@ -287,17 +427,13 @@ impl Gallery {
 }
 
 impl Gallery {
-    fn two_panes(&self) -> Page<Msg> {
-        let back = if self.detail {
-            Msg::Detail(false)
-        } else {
-            Msg::Panes(false)
-        };
-        Page::new("Panes").back(back).panes(
-            self.detail,
-            |list| list.item(item("Open the detail").tap(Msg::Detail(true))),
-            |detail| detail.text("The detail, beside the list where there is room."),
-        )
+    fn day(&self) -> Date {
+        self.date.unwrap_or(FIRST_DAY)
+    }
+
+    /// The month the calendar shows.
+    fn shown(&self) -> Date {
+        self.month.unwrap_or(FIRST_DAY)
     }
 }
 
@@ -305,14 +441,25 @@ impl App for Gallery {
     type Msg = Msg;
 
     fn page(&self) -> Page<Msg> {
-        if self.panes {
-            return self.two_panes();
+        if let Some(screen) = self.screen {
+            let page = match screen {
+                Screen::Places => self.places(),
+                Screen::Tools => self.tools(),
+                Screen::Panes => self.two_panes(),
+                Screen::Empty => Self::empty(),
+                Screen::Keys => self.keys(),
+                Screen::French => self.french(),
+                Screen::Viewer => self.viewer(),
+            };
+            return page.dialog(self.asked());
         }
         let tabs = [
             ("Controls", Msg::Show(Tab::Controls)),
             ("Lists", Msg::Show(Tab::Lists)),
             ("Writing", Msg::Show(Tab::Writing)),
             ("Parts", Msg::Show(Tab::Parts)),
+            ("Pictures", Msg::Show(Tab::Pictures)),
+            ("Screens", Msg::Show(Tab::Screens)),
             ("Long", Msg::Show(Tab::Long)),
         ];
         let page = Page::new("Gallery").drawer(self.tab as usize, tabs);
@@ -321,6 +468,8 @@ impl App for Gallery {
             Tab::Lists => self.lists(page),
             Tab::Writing => self.writing(page),
             Tab::Parts => self.parts(page),
+            Tab::Pictures => self.pictures(page),
+            Tab::Screens => self.screens(page),
             Tab::Long => Self::long(page),
         };
         let page = page.refresh(self.refreshing, Msg::Refresh);
@@ -337,22 +486,7 @@ impl App for Gallery {
                     .button("Done", Msg::Sheet(false), Tone::Usual)
             });
         }
-        if self.choosing {
-            return page.dialog(Some(
-                menu("Choose one", ("Cancel", Msg::Cancel))
-                    .choice("This", Msg::Cancel, Tone::Usual)
-                    .choice("That", Msg::Cancel, Tone::Usual),
-            ));
-        }
-        // A question is for what cannot be undone.
-        page.dialog(self.asking.then(|| {
-            dialog(
-                "Reset the gallery?",
-                "Everything typed is lost.",
-                ("Cancel", Msg::Cancel),
-                ("Reset", Msg::Reset, Tone::Danger),
-            )
-        }))
+        page.dialog(self.asked())
     }
 
     fn update(&mut self, message: Msg, _device: &mut Device) {
@@ -361,13 +495,23 @@ impl App for Gallery {
             Msg::Switch => self.switched = !self.switched,
             Msg::Check => self.checked = !self.checked,
             Msg::Press => self.presses += 1,
-            Msg::Ask => self.asking = true,
-            Msg::Cancel => (self.asking, self.choosing) = (false, false),
-            Msg::Choose => self.choosing = true,
+            Msg::Ask => self.asking = Some(Ask::Reset),
+            Msg::Cancel => self.asking = None,
+            Msg::Dialog(ask) => self.asking = Some(ask),
+            Msg::Go(screen) => (self.screen, self.detail) = (Some(screen), false),
+            Msg::Leave => self.screen = None,
+            Msg::Place(place) => self.place = place,
+            Msg::Email(email) => self.email = email,
+            Msg::Message(message) => self.message = message,
+            Msg::Send => self.message.clear(),
+            Msg::Key(key) => self.typed(key),
+            Msg::Gesture(gesture) => self.gesture(gesture),
+            // Each step says how far it went.
+            Msg::Dragged(by) => self.dragged = (self.dragged + by).clamp(0, 230),
+            Msg::Select(at) => self.picks[at] = !self.picks[at],
             Msg::Sheet(up) => self.sheet = up,
             Msg::Refresh => self.refreshing = true,
             Msg::Refreshed => self.refreshing = false,
-            Msg::Panes(panes) => (self.panes, self.detail) = (panes, false),
             Msg::Detail(open) => self.detail = open,
             Msg::Volume(volume) => self.volume = volume,
             Msg::Size(size) => self.size = size,

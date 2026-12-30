@@ -118,7 +118,9 @@ impl Picture {
         let pixels = decoder
             .decode()
             .ok()?
-            .chunks_exact(3)
+            .as_chunks::<3>()
+            .0
+            .iter()
             .map(|p| u32::from_be_bytes([0, p[0], p[1], p[2]]))
             .collect();
         Some(Self::fitted(width as u32, height as u32, pixels))
@@ -161,7 +163,7 @@ impl Picture {
         let pixels = body
             .chunks_exact(stride(width))
             .rev()
-            .flat_map(|row| row[..width as usize * 3].chunks_exact(3))
+            .flat_map(|row| row[..width as usize * 3].as_chunks::<3>().0.iter())
             .map(|p| u32::from_le_bytes([p[0], p[1], p[2], 0]))
             .collect();
         Some(Self {

@@ -1,6 +1,6 @@
 use super::*;
 use crate::design::Tone;
-use crate::design::{Cell, Height, Justify, Measure, TextStyle, dialog, item, menu};
+use crate::design::{Cell, Drawing, Height, Justify, Measure, TextStyle, dialog, item, menu};
 
 const PHONE: Rect = Rect::new(0, 0, 720, 1368);
 
@@ -136,10 +136,22 @@ fn the_parts_of_a_block_answer_where_they_are() {
     assert_eq!(tapped(0, 25, 25), Some(Hit::Message(1)));
     assert_eq!(tapped(0, 75, 75), Some(Hit::Message(4)));
     assert_eq!(tapped(1, 75, 50), Some(Hit::Message(11)));
-    // The buttons at the end of a stepper, the one that adds last.
-    assert_eq!(tapped(2, 96, 50), Some(Hit::Message(21)));
-    assert_eq!(tapped(2, 60, 50), Some(Hit::Message(20)));
-    assert_eq!(tapped(2, 20, 50), None);
+    // The buttons at the end of a stepper, the one that adds last. A segmented control and a
+    // stepper are each a card holding a row of parts, so the stepper's card is the sixth.
+    assert_eq!(tapped(5, 96, 50), Some(Hit::Message(21)));
+    assert_eq!(tapped(5, 60, 50), Some(Hit::Message(20)));
+    assert_eq!(tapped(5, 20, 50), None);
+}
+
+#[test]
+fn a_drawing_takes_only_the_drag_that_lands_on_it() {
+    let drawing = Drawing::new(Height::Units(100), |_| {}).drag(|dy| dy as u32);
+    let page: Page<u32> = Page::new("Draw").text("Above").drawing(drawing);
+    let layout = Layout::new(&page, &Fixed, PHONE, 0, 0);
+    let (x, y) = within(&layout, 1, 50, 50);
+    assert_eq!(layout.dragged(x, y, 7), Some(7));
+    let (x, y) = within(&layout, 0, 50, 50);
+    assert_eq!(layout.dragged(x, y, 7), None);
 }
 
 #[test]

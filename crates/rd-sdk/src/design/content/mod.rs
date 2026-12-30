@@ -1,7 +1,7 @@
 //! What goes on a page.
 
 use crate::design::parts::{Drawing, Gesture, Image, Viewer};
-use crate::design::{Block, Height, Label, Page, TextStyle, Tone};
+use crate::design::{Align, Block, Height, Label, Page, TextStyle, Tone};
 
 mod collections;
 mod controls;
@@ -107,6 +107,7 @@ impl<M> Page<M> {
             row
         })
         .spacing(4)
+        .align(Align::Middle)
     }
 
     /// A paragraph, on as many lines as it needs.

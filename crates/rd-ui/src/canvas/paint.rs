@@ -161,7 +161,12 @@ impl Canvas {
         for (row, line) in (y..down).zip(rows) {
             let at = (row as usize * across as usize + x as usize) * 4;
             let target = &mut self.pixels[at..at + shown * 4];
-            for (to, from) in target.chunks_exact_mut(4).zip(line.chunks_exact(4)) {
+            for (to, from) in target
+                .as_chunks_mut::<4>()
+                .0
+                .iter_mut()
+                .zip(line.as_chunks::<4>().0.iter())
+            {
                 to[..3].copy_from_slice(&[from[2], from[1], from[0]]);
             }
         }
@@ -204,14 +209,13 @@ impl Canvas {
             let colour = mix(top, bottom, y as f32 / height as f32);
             // The dithering repeats every four pixels, so those are worked out once a row.
             let mut four = [0; 16];
-            for (x, pixel) in (0..4).zip(four.chunks_exact_mut(4)) {
+            for (x, pixel) in (0..4).zip(four.as_chunks_mut::<4>().0.iter_mut()) {
                 pixel.copy_from_slice(&dithered(colour, x, y).to_le_bytes());
             }
-            let mut parts = pixels.chunks_exact_mut(16);
-            for part in &mut parts {
-                part.copy_from_slice(&four);
+            let (parts, rest) = pixels.as_chunks_mut::<16>();
+            for part in parts {
+                *part = four;
             }
-            let rest = parts.into_remainder();
             rest.copy_from_slice(&four[..rest.len()]);
         }
     }

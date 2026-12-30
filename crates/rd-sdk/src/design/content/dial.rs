@@ -2,7 +2,7 @@
 
 use crate::design::parts::{Drawing, Paint, Point};
 use crate::design::{Height, Page, TextStyle};
-use rd_ui::Ink;
+use rd_ui::{Ink, Rect};
 use std::f32::consts::TAU;
 use std::rc::Rc;
 
@@ -31,7 +31,9 @@ fn face(paint: Paint<'_>, rings: &[[u32; 12]], chosen: u32) {
     } = paint;
     let (x, y) = (area.width / 2, area.height / 2);
     let radius = area.width.min(area.height) / 2;
-    canvas.circle(x, y, radius, theme.card);
+    // The card's colour shows through, as it does on a card.
+    let disc = Rect::new(x - radius, y - radius, 2 * radius, 2 * radius);
+    canvas.round(disc, radius as f32, theme.card, theme.card_alpha);
     let size = units.text(theme.look.skin().design().size(TextStyle::Caption));
     let (width, height) = canvas.size();
     let mut ink = Ink::new(width, height);

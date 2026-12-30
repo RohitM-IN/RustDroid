@@ -344,7 +344,7 @@ impl<A: App> crate::App for Host<A> {
         }
         // A picture moves, or what was drawn takes it; otherwise the page scrolls.
         let gesture = layout.gesture(Gesture::Pan(0, dy));
-        let message = gesture.or_else(|| layout.dragged(dy));
+        let message = gesture.or_else(|| layout.dragged(x, y, dy));
         let most = layout.most();
         match message {
             Some(message) => self.send(message, &mut Device),

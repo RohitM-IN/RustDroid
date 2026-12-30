@@ -105,7 +105,7 @@ impl Canvas {
     /// Turns light drawn on black into a picture to lay over another: black lets everything
     /// through. `opacity` out of 255 fades the whole.
     pub fn key_out(&mut self, opacity: u8) {
-        for pixel in self.pixels.chunks_exact_mut(4) {
+        for pixel in self.pixels.as_chunks_mut::<4>().0.iter_mut() {
             let strength = pixel[0].max(pixel[1]).max(pixel[2]);
             if strength > 0 {
                 for channel in &mut pixel[..3] {
