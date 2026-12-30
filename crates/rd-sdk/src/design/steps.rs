@@ -46,21 +46,6 @@ fn days(year: u32, month: u32) -> u32 {
     }
 }
 
-pub(super) const MONTHS: [&str; 12] = [
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
-];
-
 /// How many days of the week before the month begins, Monday being the first, and how many
 /// days the month has.
 pub(super) fn month(year: u32, month: u32) -> (u32, u32) {

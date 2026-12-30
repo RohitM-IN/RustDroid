@@ -46,7 +46,9 @@ impl<M> Page<M> {
     /// A time of day, its hours and minutes stepped apart. `minutes` count from midnight, and
     /// `set` is given what a step makes of them.
     pub fn time(mut self, minutes: u32, set: impl Fn(u32) -> M) -> Self {
-        for (title, value, less, more) in steps::time(minutes) {
+        let words = self.words;
+        let names = [words.hour, words.minute];
+        for (title, (_, value, less, more)) in names.into_iter().zip(steps::time(minutes)) {
             self = self.stepper(title, value, set(less), set(more));
         }
         self
@@ -55,7 +57,9 @@ impl<M> Page<M> {
     /// A date, its year, month and day stepped apart. A day the new month lacks becomes its
     /// last.
     pub fn date(mut self, date: Date, set: impl Fn(Date) -> M) -> Self {
-        for (title, value, less, more) in steps::date(date) {
+        let words = self.words;
+        let names = [words.year, words.month, words.day];
+        for (title, (_, value, less, more)) in names.into_iter().zip(steps::date(date)) {
             self = self.stepper(title, value, set(less), set(more));
         }
         self

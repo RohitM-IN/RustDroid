@@ -3,8 +3,6 @@
 use crate::design::steps::{self, Date};
 use crate::design::{Cell, Height, Page, TextStyle, Tone};
 
-const WEEK: [&str; 7] = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
-
 impl<M> Page<M> {
     /// A month to choose a day from, `chosen` marked. `shown` says which month, whatever its
     /// day; `turn` is given another to show, and `pick` the day tapped.
@@ -27,9 +25,9 @@ impl<M> Page<M> {
         } else {
             of(shown.year, month + 1, 1)
         };
-        let name = format!("{} {}", steps::MONTHS[month as usize - 1], shown.year);
+        let name = format!("{} {}", self.words.months[month as usize - 1], shown.year);
         let (empty, days) = steps::month(shown.year, month);
-        let mut cells: Vec<Cell<M>> = WEEK.iter().map(|day| Cell::word(*day)).collect();
+        let mut cells: Vec<Cell<M>> = self.words.week.iter().map(|day| Cell::word(*day)).collect();
         cells.extend((0..empty).map(|_| Cell::blank()));
         cells.extend((1..=days).map(|day| {
             let date = of(shown.year, month, day);
@@ -66,9 +64,10 @@ impl<M> Page<M> {
             .step_by(5)
             .map(|m| cell(format!(":{m:02}"), m == minute, hour * 60 + m))
             .collect();
-        self.header("Hour")
+        let words = self.words;
+        self.header(words.hour)
             .grid(6, Height::Units(176), hours)
-            .header("Minute")
+            .header(words.minute)
             .grid(6, Height::Units(88), fives)
     }
 }

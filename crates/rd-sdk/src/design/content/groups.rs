@@ -62,12 +62,15 @@ impl<M> Page<M> {
 
     /// A field to search with, and a way to clear it once something is in it.
     pub fn search(self, value: &str, changed: fn(String) -> M) -> Self {
+        let words = self.words;
         self.row(|row| {
-            let row = row.field(value, "Search", changed).keyboard(Keys::Search);
+            let row = row
+                .field(value, words.search, changed)
+                .keyboard(Keys::Search);
             if value.is_empty() {
                 return row;
             }
-            row.button("Clear", changed(String::new()), Tone::Quiet)
+            row.button(words.clear, changed(String::new()), Tone::Quiet)
                 .weight(0)
         })
     }

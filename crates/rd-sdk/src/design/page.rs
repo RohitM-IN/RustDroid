@@ -2,7 +2,7 @@
 
 use super::Tone;
 use super::dialog::Dialog;
-use super::{Id, Tree};
+use super::{Id, Tree, Words};
 use crate::Typed;
 
 /// A button in the top bar or the bottom one.
@@ -24,6 +24,7 @@ pub(crate) struct Keys<M> {
 #[derive(Debug, Clone)]
 pub struct Page<M> {
     pub(crate) title: String,
+    pub(crate) words: &'static Words,
     /// Another one starts at its top.
     pub(crate) key: String,
     pub(crate) back: Option<M>,
@@ -57,6 +58,7 @@ impl<M> Page<M> {
     pub fn new(title: impl Into<String>) -> Self {
         Self {
             title: title.into(),
+            words: &Words::ENGLISH,
             key: String::new(),
             back: None,
             actions: Vec::new(),
@@ -76,6 +78,12 @@ impl<M> Page<M> {
             lowered: None,
             refresh: None,
         }
+    }
+
+    /// The language of what the system writes on the page. Say so before adding parts.
+    pub fn language(mut self, words: &'static Words) -> Self {
+        self.words = words;
+        self
     }
 
     /// What tells this page from another, instead of its title: a page starts at its top only

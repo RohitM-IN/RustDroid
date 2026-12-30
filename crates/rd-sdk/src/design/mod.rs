@@ -49,6 +49,7 @@ mod parts;
 mod steps;
 mod tree;
 mod units;
+mod words;
 
 pub use block::{Align, Height, Justify};
 pub use cache::Cache;
@@ -67,6 +68,7 @@ pub use rd_ui::icons::{AppIcon, Glyph};
 pub use rd_ui::skin::{TextStyle, Tone};
 pub use steps::Date;
 pub use units::Units;
+pub use words::Words;
 
 pub(crate) use block::{Block, Chip, Group, Label, Typing};
 pub(crate) use item::Accessory;
