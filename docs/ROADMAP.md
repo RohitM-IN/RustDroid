@@ -15,13 +15,42 @@
 | 0.10 | Real device | ARM64, a first phone, GPU drawing, memory limits, lock screen, encrypted data, verified boot, updates |
 | 0.11 | Phone hardware | Camera, location, Bluetooth, telephony, fingerprint |
 | 1.0 | Usable as a daily phone | Browser, accessibility, languages, stability and security review |
-| Later | Android applications | ART and Android framework bridge |
+| Later | [AOSP parity](#aosp-parity-the-end-goal) | Android applications, and the rest of what AOSP does |
 
 Versions after 0.7 are an order of work, not a promise of dates, and will change as we learn.
 [FEATURES.md](FEATURES.md) compares what there is with Android, feature by feature.
 
 v0.2 is done when independent processes can register, discover and call each other through typed
 interfaces.
+
+## AOSP parity: the end goal
+
+The aim is to match AOSP. 1.0, a phone usable every day, is a stage on the way and not the end.
+
+Get these right early, as each costs more to change the more is built on it:
+
+| Area | Why early | Planned |
+|---|---|---|
+| A real device and ARM64 | QEMU does not show how drivers, the GPU, power or memory pressure behave. Phone drivers are mostly written for Android's interfaces, so the choice of the first phone matters | 0.6 step 6, 0.10 |
+| GPU drawing | The system draws in software, and changing that touches the compositor and the SDK | 0.10 |
+| Services that behave as Android's do | Android applications will need them behind the framework bridge | From 0.7 |
+| A stable platform API | Applications from others must not break between versions | Not scheduled |
+
+What AOSP has that no version above covers:
+
+| Gap | Contents |
+|---|---|
+| Android applications | ART, the framework bridge and the framework services behind it |
+| Compatibility testing | A measure of how close we are, such as parts of Android's compatibility tests |
+| Screens and windows | Rotation, other sizes, several screens, split screen, home screen widgets |
+| Media | Video, and the codecs that go with it |
+| Connections | NFC, USB modes |
+| Security | An SELinux-like policy, face unlock |
+| Users | Several users, work profile |
+| Applications from others | A store and automatic updates, which AOSP itself leaves to others |
+
+"Partly" in [FEATURES.md](FEATURES.md) is a gap too: many such features are simulated or cover
+only the simplest case.
 
 ## Before v0.6
 
