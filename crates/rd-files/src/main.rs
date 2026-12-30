@@ -68,6 +68,8 @@ struct Files {
     index: Option<(u64, Same<Vec<Item>>)>,
     /// Whether the screen is behind the index.
     stale: bool,
+    /// Counts the thumbnails that have arrived, so that the screen is drawn with them.
+    thumbnails: u32,
 }
 
 fn main() {

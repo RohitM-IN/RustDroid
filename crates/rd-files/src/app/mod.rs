@@ -60,7 +60,8 @@ impl App for Files {
     }
 
     fn every(&self) -> Option<Duration> {
-        self.job.as_ref().map(|_| Duration::from_millis(1))
+        // Quickly while there is work, or a thumbnail on the way.
+        (self.job.is_some() || self.previews.waiting()).then(|| Duration::from_millis(1))
     }
 
     // Others add to the folders while this one is away.
@@ -68,6 +69,9 @@ impl App for Files {
         if self.job.is_some() {
             self.work();
             return;
+        }
+        if self.previews.fetch(device) {
+            self.thumbnails = self.thumbnails.wrapping_add(1);
         }
         self.consult(device);
         let still = self.open.is_none() && self.dialog.is_none() && self.query.is_none();

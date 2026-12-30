@@ -9,18 +9,18 @@ pub(crate) fn picture(item: &Item) -> Option<Picture> {
         .and_then(|bytes| Picture::decode(&bytes))
 }
 
+/// A picture as a tile shows it: on white, at the size of the tile's top.
+fn framed(full: &Picture) -> Preview {
+    let area = Rect::new(0, 0, rd_sdk::sized(256), rd_sdk::sized(148));
+    let mut canvas = Canvas::new(area.width, area.height);
+    canvas.fill(area, view::WHITE);
+    full.draw(&mut canvas, area);
+    Preview::Picture(Image::new(Picture::of(&canvas, area)))
+}
+
 fn preview(item: &Item) -> Preview {
     match Kind::of(item) {
-        Kind::Picture => {
-            let Some(full) = picture(item) else {
-                return Preview::None;
-            };
-            let area = Rect::new(0, 0, rd_sdk::sized(256), rd_sdk::sized(148));
-            let mut canvas = Canvas::new(area.width, area.height);
-            canvas.fill(area, view::WHITE);
-            full.draw(&mut canvas, area);
-            Preview::Picture(Image::new(Picture::of(&canvas, area)))
-        }
+        Kind::Picture => picture(item).map_or(Preview::None, |full| framed(&full)),
         Kind::Text => {
             // Only the beginning, however long it is.
             let mut start = Vec::new();
@@ -37,10 +37,33 @@ fn preview(item: &Item) -> Preview {
     }
 }
 
-/// The previews read so far, each with when its file last changed. They say nothing about the
-/// state, so never make two states differ.
+/// Whether the media service has thumbnails of files here: the places applications share.
+fn in_library(path: &Path) -> bool {
+    path.starts_with("/shared") || path.starts_with("/sdcard")
+}
+
+#[derive(Default)]
+struct Kept {
+    /// The previews read so far, each with when its file last changed.
+    known: BTreeMap<PathBuf, (u64, Preview)>,
+    /// Pictures on screen whose thumbnail is still to be asked for.
+    wanted: Vec<Item>,
+}
+
+impl Kept {
+    fn keep(&mut self, item: &Item, preview: Preview) {
+        if self.known.len() > 200 {
+            self.known.clear();
+        }
+        self.known
+            .insert(item.path.clone(), (item.changed, preview));
+    }
+}
+
+/// What the files on screen look like. They say nothing about the state, so never make two
+/// states differ.
 #[derive(Clone, Default)]
-pub(crate) struct Previews(Rc<RefCell<BTreeMap<PathBuf, (u64, Preview)>>>);
+pub(crate) struct Previews(Rc<RefCell<Kept>>);
 
 impl PartialEq for Previews {
     fn eq(&self, _: &Self) -> bool {
@@ -49,20 +72,49 @@ impl PartialEq for Previews {
 }
 
 impl Previews {
-    /// What `item` looks like, read the first time it is asked for.
+    /// What `item` looks like. A shared picture has none until [`Previews::fetch`] has asked for
+    /// it, as drawing cannot; anything else is read the first time it is asked for.
     pub(crate) fn of(&self, item: &Item) -> Preview {
-        let mut known = self.0.borrow_mut();
-        if let Some((when, preview)) = known.get(&item.path)
+        let mut kept = self.0.borrow_mut();
+        if let Some((when, preview)) = kept.known.get(&item.path)
             && *when == item.changed
         {
             return preview.clone();
         }
-        if known.len() > 200 {
-            known.clear();
+        if Kind::of(item) == Kind::Picture && in_library(&item.path) {
+            if !kept.wanted.iter().any(|wanted| wanted.path == item.path) {
+                kept.wanted.push(item.clone());
+            }
+            return Preview::None;
         }
         let preview = preview(item);
-        known.insert(item.path.clone(), (item.changed, preview.clone()));
+        kept.keep(item, preview.clone());
         preview
+    }
+
+    /// Whether a thumbnail is still to be asked for.
+    pub(crate) fn waiting(&self) -> bool {
+        !self.0.borrow().wanted.is_empty()
+    }
+
+    /// Gets one of the thumbnails wanted, so that the screen is not kept waiting. `true` if
+    /// there is now more to show.
+    pub(crate) fn fetch(&self, device: &mut Device) -> bool {
+        let mut kept = self.0.borrow_mut();
+        let Some(item) = kept.wanted.pop() else {
+            return false;
+        };
+        let small = item.path.to_str().and_then(|path| device.thumbnail(path));
+        // The service may not know a file only just made, so it is read here instead.
+        let preview = match small {
+            Some(small) => {
+                println!("[FILES] thumbnail of {}", item.name);
+                framed(&small)
+            }
+            None => preview(&item),
+        };
+        kept.keep(&item, preview);
+        true
     }
 }
 

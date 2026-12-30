@@ -40,6 +40,9 @@ def pinch(start, end):
 tap(441, 764, "[APPS] opened com.rustdroid.files")
 time.sleep(1.5)
 tap(360, 864, "[FILES] place: SD card")
+# Its tile shows a thumbnail from the media service.
+wait_for("the thumbnail", logged("[FILES] thumbnail of picture.png"))
+save("touch-thumbnail")
 tap(192, 400, "[FILES] opened picture.png")
 wait_for("the picture", shows({(360, 696): RED, BESIDE: BLUE}))
 save("touch-picture")
