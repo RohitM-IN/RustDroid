@@ -245,3 +245,37 @@ notifications, so the rest wait until the panel can scroll.
 - [x] Ten-minute stability test passes
 - [x] Clean rebuild succeeds
 - [ ] CI passes on GitHub
+
+## Known issues and where to carry on
+
+As of 30 December 2026, on branch `v0.7`.
+
+Checked: the unit tests of the crates that were changed, Clippy on the workspace, and the
+`hardware`, `sdk`, `touch` and `music` screen tests. The `audio` boot test passed after audio
+focus and before the design system changes. The full suite has not been run.
+
+Left of v0.7: the media library (step 5), the file picker and "Save to" (step 6; sharing text
+works) and background work (step 10). Do the media library first, as the picker builds on it.
+
+Design system ([UI-TOOLKIT.md](UI-TOOLKIT.md) lists what is missing beside Android's):
+
+- [ ] A drawer with more places than fit the screen cannot be scrolled
+- [ ] A drawer opens from its button only; it cannot be dragged out or away
+- [ ] Only the gallery uses `drawer`; Clock keeps tabs, whose new look has not been looked at
+- [ ] Not tried on screen: closing the drawer by back or by tapping outside, tapping chips,
+  typing a password, and badges (nothing shows one)
+- [ ] No screen test covers the gallery or any of the new parts
+- [ ] A row swiped away, and a page swiped to the next tab, do not follow the finger
+
+Audio focus:
+
+- [ ] Nothing calls `chime` yet, so lowering is covered by a unit test only
+- [ ] A chime is cut off if the track under it ends first
+- [ ] While an alarm rings, Music and the media controls show it as what is playing
+- [ ] Not yet listened to by ear
+
+Building on Windows with Podman:
+
+- [ ] `scripts/run.py`, and so `run.bat`, calls `docker` by name
+- [ ] Screen tests time out when run from the mounted Windows folder; run them from a copy on
+  the container's own disk
