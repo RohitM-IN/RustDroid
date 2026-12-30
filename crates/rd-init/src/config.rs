@@ -142,7 +142,7 @@ mod tests {
         assert!(uids.iter().all(|&uid| uid != 0));
         assert!(
             uids.iter()
-                .all(|&uid| ids::is_system(uid) || uid >= ids::FIRST_APP)
+                .all(|&uid| ids::is_system(uid) || uid == ids::BROWSER || uid >= ids::FIRST_APP)
         );
     }
 }

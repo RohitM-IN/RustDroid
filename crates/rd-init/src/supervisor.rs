@@ -126,11 +126,11 @@ impl<P: Platform> Supervisor<P> {
                 continue;
             }
             let spec = &service.spec;
-            // Root keeps its group and applications get their own, so that only system services
-            // share one.
+            // Root keeps its group, and applications and the browser get their own, so that only
+            // system services share one.
             let gid = match spec.uid {
                 0 => 0,
-                uid if uid >= FIRST_APP => uid,
+                uid if uid >= FIRST_APP || uid == ids::BROWSER => uid,
                 _ => SERVICE_GROUP,
             };
             // Granted on every start: a device may appear, or be recreated, after boot.
@@ -353,6 +353,15 @@ mod tests {
         assert_eq!((launch.program.as_str(), launch.uid), (RUN_AS, 0));
         let group = ids::SHARED_FILES.to_string();
         assert_eq!(launch.args, ["1", "900", group.as_str(), "/a", "-v"]);
+    }
+
+    #[test]
+    fn the_browser_is_not_in_the_services_group() {
+        let spec = "name='a'\nexec='/a'\nuid=925";
+        let now = Instant::now();
+        let mut s = Supervisor::new(Fake::default(), vec![toml::from_str(spec).unwrap()], now);
+        s.tick(now);
+        assert_eq!(s.platform.last.take().unwrap().gid, ids::BROWSER);
     }
 
     #[test]

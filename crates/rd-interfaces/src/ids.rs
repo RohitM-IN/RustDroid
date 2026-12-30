@@ -37,9 +37,10 @@ pub const SYSTEM_APPS: [u32; 3] = [SETTINGS, THEMES, BROWSER];
 pub const FIRST_APP: u32 = 10_000;
 /// Installed applications start here; those below are shipped with the system.
 pub const FIRST_INSTALLED: u32 = 10_100;
-
+/// Whether a user is part of the system, and may call what is kept from applications. The browser
+/// is shipped with the system but is not: it runs whatever pages from anywhere make of it.
 pub fn is_system(uid: u32) -> bool {
-    uid == 0 || (MANAGER..1000).contains(&uid)
+    uid == 0 || ((MANAGER..1000).contains(&uid) && uid != BROWSER)
 }
 
 /// The only user, besides root, that may register a service name.
@@ -64,5 +65,16 @@ pub fn owner(name: &str) -> Option<u32> {
         super::notifications::NAME => Some(NOTIFICATIONS),
         super::permissions::NAME => Some(PERMISSIONS),
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod system_tests {
+    use super::*;
+
+    #[test]
+    fn the_browser_and_applications_are_not_the_system() {
+        assert!(is_system(0) && is_system(SETTINGS) && is_system(MEDIA));
+        assert!(!is_system(BROWSER) && !is_system(FIRST_APP) && !is_system(FIRST_INSTALLED));
     }
 }

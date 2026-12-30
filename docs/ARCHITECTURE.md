@@ -181,7 +181,9 @@ user ID on the data partition.
 
 `rd-browser` is the one program that is not static: Servo needs glibc and Mesa. It and its
 libraries are on a disk of its own, found by its serial number and mounted read only at
-`/opt/browser`. It runs as a system application with its own user, **outside the sandbox**, and
+`/opt/browser`. It is always running, as system applications are, but **is not trusted as part of
+the system**: services refuse it what they refuse applications, and it has a group of its own. It
+still runs **outside the sandbox** ([SECURITY-PLAN.md](SECURITY-PLAN.md)), and
 saves to `/data/rd-browser`. Without the disk the launcher does not list it.
 
 ## Network
