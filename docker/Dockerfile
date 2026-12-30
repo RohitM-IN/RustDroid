@@ -1,6 +1,6 @@
 FROM ubuntu:24.04
 
-ARG RUST_VERSION=1.96.0
+ARG RUST_VERSION=stable
 ARG BUILDROOT_VERSION=2026.02.3
 
 RUN apt-get update && apt-get install -y --no-install-recommends \

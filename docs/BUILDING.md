@@ -3,7 +3,7 @@
 ## Environment
 
 Everything runs in the container defined by [docker/Dockerfile](../docker/Dockerfile):
-Ubuntu 24.04, Rust 1.96.0, Buildroot 2026.02.3 and QEMU. CI uses the same image.
+Ubuntu 24.04, stable Rust, Buildroot 2026.02.3 and QEMU. CI uses the same image.
 
 Build output (Cargo target, Buildroot tree, downloads) lives in the `work` Docker volume, because
 Buildroot needs a case-sensitive Linux filesystem. Only final artifacts are written to `dist/`.
