@@ -17,7 +17,7 @@ What `rd_sdk::design` has beside Android's Views, Compose and Material component
 |---|---|
 | Rows, columns and cards | `row`, `column`, `card`, with `weight`, `margin`, `spacing`, `align` and `justify`; a group can be tapped and held |
 | Text of your own | `label` |
-| A box that scrolls by itself | `scroll`, up and down only, with no mark of how far |
+| A box that scrolls by itself | `scroll`, up and down only, with a mark of how far |
 | Button, switch, checkbox, radio button, slider, progress, spinner | Yes |
 | Disabled state | Rows and buttons only |
 | Filter chips | `chips` |
@@ -33,15 +33,15 @@ What `rd_sdk::design` has beside Android's Views, Compose and Material component
 | Lists and grids that make only what shows | `list`, `tiles` |
 | Dialog, menu | Yes |
 | Date and time pickers | Stepped up and down only; no calendar or clock face |
-| Text field | One line, several lines, password |
+| Text field | One line, several lines, password; `field` and `text_area` have a cursor a tap moves; `keyboard` asks for numbers or email |
 
 ## Missing
 
 In the order worth doing them:
 
-1. **Text editing**: a cursor that can be moved, selection, and cut and copy of a part. The
-   keyboard and every field type at the end only.
-2. **Keyboard kinds** (number, email) and what Enter is called (search, send).
+1. **Text editing**: selection, and cut and copy of a part. `input`, `editor` and the field of
+   a dialog still type at the end only.
+2. **What Enter is called** (search, send) on the keyboard.
 3. **Layouts**: two panes on wide
    screens.
 4. **Accessibility**: descriptions for a screen reader, larger text, high contrast.

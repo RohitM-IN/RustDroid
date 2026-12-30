@@ -22,11 +22,13 @@ pub enum Kind {
     },
     /// A picture, as large as fits its frame with its shape kept.
     Image(Image),
-    /// One line that is typed into. The maker holds what it says.
+    /// Text that is typed into, on one line or many. The maker holds what it says.
     Input {
         value: String,
         hint: String,
         focused: bool,
+        /// Broken into lines, of which the last that fit show.
+        multiline: bool,
     },
     /// A box whose views are moved up and down by [`super::Views::scroll_by`], and cut off
     /// at its top and bottom.

@@ -1,6 +1,7 @@
 //! The boxes within a page that scroll by themselves.
 
 use super::{Layout, flex};
+use crate::Rect;
 use crate::design::Id;
 
 /// How far the content of the box at `at` can be scrolled.
@@ -42,6 +43,29 @@ impl<M: Clone> Layout<'_, M> {
         let id = self.nodes[at].id;
         let asked = to.iter().find(|(of, _)| *of == id).map_or(0, |&(_, to)| to);
         asked.min(most(self, at))
+    }
+
+    /// Where on the screen the mark of how far the box at `at` is scrolled goes, if there is
+    /// more in it than shows.
+    pub(crate) fn box_mark(&self, at: usize) -> Option<Rect> {
+        if !flex::scrolls(self.nodes[at]) {
+            return None;
+        }
+        let most = most(self, at);
+        let area = self.blocks[at];
+        let held = self.parents.iter().position(|&above| above == Some(at))?;
+        let scrolled = (self.shift[held] - self.shift[at]).max(0) as u32;
+        let long = (u64::from(area.height).pow(2) / u64::from(area.height + most.max(1))) as u32;
+        let long = long.max(self.units.px(24)).min(area.height);
+        let down = u64::from(scrolled) * u64::from(area.height - long) / u64::from(most.max(1));
+        let from = self.view.y as i32 + area.y as i32 - self.shift[at] - self.scroll as i32;
+        let from = from + down as i32;
+        let (top, below) = self.seen_between(at);
+        let to = (from + long as i32).min(below as i32);
+        let from = from.max(top as i32);
+        let wide = self.units.px(4);
+        let x = (area.x + area.width).saturating_sub(wide);
+        (most > 0 && to > from).then(|| Rect::new(x, from as u32, wide, (to - from) as u32))
     }
 
     /// The rows of the screen between which the node at `at` can be seen.

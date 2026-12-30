@@ -168,6 +168,10 @@ impl<M: Clone> Layout<'_, M> {
                 }
             }
         }
+        for mark in (0..self.nodes.len()).filter_map(|at| self.box_mark(at)) {
+            let round = mark.width as f32 / 2.0;
+            screen.canvas.round(mark, round, theme.muted, 160);
+        }
         self.light(screen, pressed);
     }
 

@@ -1,7 +1,7 @@
 //! Drawing the views, finding what a touch landed on, and measuring text for their maker.
 
 use super::{Kind, ROOT, Tag, View, Views};
-use crate::{Canvas, Fonts, Rect, Screen, wrap};
+use crate::{Canvas, Fonts, Rect, Screen, sized, sizedf, wrap};
 
 /// Where a view is on the screen.
 struct Shown {
@@ -75,8 +75,44 @@ fn paint(screen: &mut Screen, kind: &Kind, at: Rect) {
             value,
             hint,
             focused,
+            multiline: false,
         } => screen.field(at, value, hint, *focused),
+        Kind::Input {
+            value,
+            hint,
+            focused,
+            multiline: true,
+        } => lines(screen, at, value, hint, *focused),
         Kind::Scroll => {}
+    }
+}
+
+/// A box of many lines, showing the end of them, where the typing is.
+fn lines(screen: &mut Screen, at: Rect, value: &str, hint: &str, focused: bool) {
+    screen.card(at);
+    let skin = screen.theme.look.skin();
+    let size = sizedf(skin.design().body);
+    let (font, step) = (&screen.fonts.regular, line_height(size).max(1));
+    let (x, top) = (at.x + sized(16), at.y + sized(12));
+    let width = at.width.saturating_sub(sized(32));
+    let all = wrap(value, width, |line| font.width(line, size));
+    let room = (at.height.saturating_sub(sized(24)) / step).max(1) as usize;
+    let shown = &all[all.len().saturating_sub(room)..];
+    if value.is_empty() {
+        let colour = screen.theme.muted;
+        screen.canvas.text(font, hint, x, top, size, colour);
+    }
+    for (row, line) in (0u32..).zip(shown) {
+        let y = top + row * step;
+        screen
+            .canvas
+            .text(font, line, x, y, size, screen.theme.text);
+    }
+    if focused {
+        let last = shown.last().map_or("", String::as_str);
+        let after = x + font.width(last, size) + 2;
+        let y = top + (shown.len() as u32).saturating_sub(1) * step;
+        skin.cursor(&mut screen.brush(), after, y);
     }
 }
 
