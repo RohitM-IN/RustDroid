@@ -16,6 +16,7 @@
 | 0.11 | Phone hardware | Camera, location, Bluetooth, telephony, fingerprint |
 | 1.0 | Usable as a daily phone | Browser, accessibility, languages, stability and security review |
 | Later | [AOSP parity](#aosp-parity-the-end-goal) | Android applications, and the rest of what AOSP does |
+| Later | [React Native](#react-native-applications) | Applications written with React Native |
 
 Versions after 0.7 are an order of work, not a promise of dates, and will change as we learn.
 [FEATURES.md](FEATURES.md) compares what there is with Android, feature by feature.
@@ -51,6 +52,19 @@ What AOSP has that no version above covers:
 
 "Partly" in [FEATURES.md](FEATURES.md) is a gap too: many such features are simulated or cover
 only the simplest case.
+
+## React Native applications
+
+The aim is to support applications written with React Native. It is not scheduled. Today
+applications are Rust programs built on `rd_sdk`, and there is no React Native port for them.
+
+| Step | Contents |
+|---|---|
+| 1 | Layouts in the design system: parts side by side and nested ([UI-TOOLKIT.md](UI-TOOLKIT.md)), then what React Native's flexbox styles need |
+| 2 | A JavaScript engine, such as Hermes, built for the system and packaged for applications |
+| 3 | A renderer from React components to `rd_sdk::design` |
+| 4 | Bridges to the system APIs, under the same permissions as Rust applications. [Craby](https://github.com/leegeunhyeok/craby), which makes bindings for native modules in Rust, is a candidate, not yet tried |
+| 5 | Packaging and developer tools, so that a React Native project builds into a package |
 
 ## Before v0.6
 
