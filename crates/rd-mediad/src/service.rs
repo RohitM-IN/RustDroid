@@ -59,7 +59,8 @@ impl Shared {
     fn guarded<T>(&self, path: &str, with: impl FnOnce() -> T) -> T {
         let _one = lock(&self.reading);
         let marker = format!("{DATA}/reading");
-        if let Err(error) = write(&marker, path.as_bytes()) {
+        // Not forced to the disk: it is for when this service ends, not for a power loss.
+        if let Err(error) = fs::write(&marker, path) {
             println!("[MEDIA] cannot note what is read: {error}");
         }
         let done = with();
