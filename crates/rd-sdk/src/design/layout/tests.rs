@@ -341,3 +341,21 @@ fn a_sheet_takes_every_touch_while_it_is_up() {
     assert_eq!(layout.tapped(middle, on), Some(Hit::Message(2)));
     assert_eq!(layout.tapped(middle, 200), Some(Hit::Message(9)));
 }
+
+#[test]
+fn a_handle_under_a_sheet_is_not_taken() {
+    let rows = || Page::new("Order").reorderable([item("One")], |_, _| 1);
+    let alone = rows();
+    let layout = Layout::new(&alone, &Fixed, PHONE, 0, 0);
+    let row = layout.blocks[1];
+    let (x, y) = (
+        (row.x + row.width - 20) as i32,
+        (layout.view.y + row.y + row.height / 2) as i32,
+    );
+    assert_eq!(layout.handle_at(x, y), Some(1));
+    let page = rows().sheet(9, |sheet| sheet.button("On it", 2, Tone::Usual));
+    assert_eq!(
+        Layout::new(&page, &Fixed, PHONE, 0, 0).handle_at(x, y),
+        None
+    );
+}

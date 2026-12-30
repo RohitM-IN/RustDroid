@@ -32,11 +32,10 @@ impl<M: Clone> Layout<'_, M> {
         if self.covered() {
             return None;
         }
-        (0..self.nodes.len()).find(|&at| {
-            let row = self.on_screen(at);
-            let from = (row.x + row.width).saturating_sub(self.units.px(64));
-            self.movable(at).is_some() && row.contains(x, y) && x >= from as i32
-        })
+        // Only what a touch reaches: not what is under a sheet, or cannot be used.
+        let (at, x, _) = self.block_at(x, y)?;
+        let from = self.blocks[at].width.saturating_sub(self.units.px(64));
+        (self.movable(at).is_some() && x >= from as i32).then_some(at)
     }
 
     /// The row that the one at `at` would change places with, were it let go at `y`.

@@ -58,7 +58,8 @@ impl<A: App> Host<A> {
             }
         }
         let dx = self.pull.sideways();
-        let (x, y, _) = self.from;
+        let (x, y, scrolled) = self.from;
+        let y = y - (i64::from(self.scroll) - i64::from(scrolled)) as i32;
         // Nothing is beside a place of the side panel, so only rows move there.
         if dx != 0
             && let Some(area) = layout.swipes(x, y, dx)

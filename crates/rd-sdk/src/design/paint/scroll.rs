@@ -9,6 +9,7 @@ use crate::design::cache::Seen;
 use crate::design::{Art, Block, Cache, Group, Layout, Paint};
 use crate::{Canvas, Rect, Screen};
 use rd_ui::skin::Brush;
+use std::ops::Range;
 
 impl<M: Clone> Layout<'_, M> {
     pub(super) fn scrolling(
@@ -52,6 +53,7 @@ impl<M: Clone> Layout<'_, M> {
             // How much of the block has scrolled away above.
             let gone = (top as i32 - y).max(0) as u32;
             if sheet_at == Some(at) {
+                self.finish(screen, 0..at);
                 // The page is dimmed, and the sheet laid over it.
                 screen.canvas.round(view, 0.0, 0, 150);
                 let shown = Rect::new(area.x, y.max(0) as u32, area.width, area.height);
@@ -188,17 +190,23 @@ impl<M: Clone> Layout<'_, M> {
                 }
             }
         }
-        self.fade(screen);
-        for mark in (0..self.nodes.len()).filter_map(|at| self.box_mark(at)) {
-            let round = mark.width as f32 / 2.0;
-            screen.canvas.round(mark, round, theme.muted, 160);
-        }
+        self.finish(screen, sheet_at.unwrap_or(0)..self.nodes.len());
         self.light(screen, pressed);
     }
 
+    /// What goes over the blocks of `of` once they are drawn.
+    fn finish(&self, screen: &mut Screen, of: Range<usize>) {
+        self.fade(screen, of.clone());
+        for mark in of.filter_map(|at| self.box_mark(at)) {
+            let round = mark.width as f32 / 2.0;
+            let colour = screen.theme.muted;
+            screen.canvas.round(mark, round, colour, 160);
+        }
+    }
+
     /// Fades what cannot be used, over what was drawn of it.
-    fn fade(&self, screen: &mut Screen) {
-        for at in 0..self.nodes.len() {
+    fn fade(&self, screen: &mut Screen, of: Range<usize>) {
+        for at in of {
             if !self.nodes[at].style.disabled {
                 continue;
             }

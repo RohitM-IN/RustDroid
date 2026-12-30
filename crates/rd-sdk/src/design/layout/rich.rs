@@ -31,19 +31,23 @@ pub(super) fn set<M>(
                 if x > 0 && x + wide(word.trim_end()) > width {
                     (x, y) = (0, y + step);
                 }
-                let at = Rect::new(x, y, long.min(width), step);
                 match runs.last_mut() {
+                    // Measured together, as it is drawn: the words one by one can come short.
                     Some(run) if run.piece == piece && run.at.y == y => {
                         run.text.push_str(word);
-                        run.at.width = (at.x + at.width).saturating_sub(run.at.x);
+                        let whole = wide(&run.text);
+                        run.at.width = whole;
+                        x = run.at.x + whole;
                     }
-                    _ => runs.push(Run {
-                        piece,
-                        text: word.into(),
-                        at,
-                    }),
+                    _ => {
+                        runs.push(Run {
+                            piece,
+                            text: word.into(),
+                            at: Rect::new(x, y, long.min(width), step),
+                        });
+                        x += long;
+                    }
                 }
-                x += long;
             }
         }
     }
