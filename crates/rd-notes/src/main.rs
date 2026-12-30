@@ -22,7 +22,7 @@ impl App for Notes {
                 .action("Export", Message::Export)
                 .danger("Delete", Message::Delete)
                 .note(word)
-                .editor(&note.text, Message::Typed);
+                .text_area(&note.text, Message::Changed);
         }
         let page = Page::new("Notes").action("New", Message::New).note(word);
         if self.notes.is_empty() {
@@ -55,8 +55,8 @@ impl App for Notes {
                 println!("[NOTES] deleted: {}", self.notes.len());
             }
             (Message::Export | Message::Delete, None) => {}
-            (Message::Typed(typed), _) => {
-                self.write(typed);
+            (Message::Changed(text), _) => {
+                self.write(text);
                 println!("[NOTES] typed");
             }
         }

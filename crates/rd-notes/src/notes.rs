@@ -1,7 +1,7 @@
 //! The notes, and keeping each as a file.
 
 use rd_sdk::nav::Stack;
-use rd_sdk::{Device, Storage, Typed};
+use rd_sdk::{Device, Storage};
 use std::time::{Duration, Instant};
 
 pub(crate) const LONGEST: usize = 4000;
@@ -37,14 +37,14 @@ pub(crate) struct Notes {
 }
 
 /// What can be chosen on the screen.
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub(crate) enum Message {
     New,
     Open(usize),
     Back,
     Export,
     Delete,
-    Typed(Typed),
+    Changed(String),
 }
 
 impl Notes {
@@ -148,19 +148,15 @@ impl Notes {
         self.show(0);
     }
 
-    pub(crate) fn write(&mut self, typed: Typed) {
+    /// Takes the open note's new text, unless it has grown too long.
+    pub(crate) fn write(&mut self, text: String) {
         let Some(note) = self.open().and_then(|at| self.notes.get_mut(at)) else {
             return;
         };
-        match typed {
-            Typed::Delete => {
-                note.text.pop();
-            }
-            Typed::Copy | Typed::Paste => return,
-            _ if note.text.chars().count() >= LONGEST => return,
-            Typed::Char(c) => note.text.push(c),
-            Typed::Enter => note.text.push('\n'),
+        if text.chars().count() > LONGEST && text.len() >= note.text.len() {
+            return;
         }
+        note.text = text;
         self.unsaved = Some(Instant::now());
     }
 

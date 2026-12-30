@@ -47,7 +47,9 @@ pub(super) fn dialog(files: &Files) -> Option<design::Dialog<Msg>> {
                 Naming::Archive(_) => ("Compress to zip", "Compress"),
             };
             let cancel = ("Cancel", Msg::Dismiss);
-            ask(title, "", cancel, (yes, Msg::Yes, Tone::Usual)).input(name, "Name", Msg::Name)
+            ask(title, "", cancel, (yes, Msg::Yes, Tone::Usual))
+                .field(name, "Name", Msg::Name)
+                .submit(Msg::Yes)
         }
         Dialog::Confirm(sure) => {
             let (title, yes) = match sure {

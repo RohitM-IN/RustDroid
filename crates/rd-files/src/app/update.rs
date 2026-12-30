@@ -2,20 +2,16 @@
 
 use crate::view::Msg;
 use crate::*;
-use rd_sdk::Typed;
 use rd_sdk::design::Gesture;
 
 /// The longest name or search typed.
 const LONGEST: usize = 60;
 
 /// A key into a name or a search. Enter is seen to by who asks.
-fn write(text: &mut String, typed: Typed) {
-    match typed {
-        Typed::Char(c) if text.chars().count() < LONGEST => text.push(c),
-        Typed::Delete => {
-            text.pop();
-        }
-        _ => {}
+/// Takes a field's new text, unless it has grown too long.
+fn write(text: &mut String, new: String) {
+    if new.chars().count() <= LONGEST || new.len() < text.len() {
+        *text = new;
     }
 }
 
@@ -47,14 +43,13 @@ impl Files {
                 self.query = self.query.is_none().then(String::new);
                 self.reload();
             }
-            Msg::Query(typed) => {
-                if typed == Typed::Enter {
-                    self.typing = false;
-                } else if let Some(query) = &mut self.query {
-                    write(query, typed);
+            Msg::Query(new) => {
+                if let Some(query) = &mut self.query {
+                    write(query, new);
                     self.reload();
                 }
             }
+            Msg::Searched => self.typing = false,
             Msg::More => {
                 self.typing = false;
                 self.dialog = Some(Dialog::Menu(self.menu()));
@@ -89,11 +84,9 @@ impl Files {
                 self.dialog = None;
                 self.typing = false;
             }
-            Msg::Name(typed) => {
-                if typed == Typed::Enter {
-                    self.confirm();
-                } else if let Some(Dialog::Name(_, name)) = &mut self.dialog {
-                    write(name, typed);
+            Msg::Name(new) => {
+                if let Some(Dialog::Name(_, name)) = &mut self.dialog {
+                    write(name, new);
                 }
             }
             Msg::FreeSpace => {

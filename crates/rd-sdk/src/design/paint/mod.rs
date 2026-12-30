@@ -45,7 +45,8 @@ impl<M: Clone> Layout<'_, M> {
     /// Draws only the question, over what is on the screen already.
     pub(crate) fn draw_dialog(&self, screen: &mut Screen, typing: bool) {
         if let (Some(question), Some(at)) = (&self.page.dialog, &self.dialog) {
-            dialog(&mut screen.brush(), self.units, question, at, typing);
+            let cursor = typing.then_some((self.caret, self.picked));
+            dialog(&mut screen.brush(), self.units, question, at, cursor);
         }
     }
 }

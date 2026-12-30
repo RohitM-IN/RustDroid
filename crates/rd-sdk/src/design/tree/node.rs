@@ -9,6 +9,9 @@ use crate::design::Block;
 pub(crate) struct Id(u64);
 
 impl Id {
+    /// The line typed into in a dialog, which is no node.
+    pub(crate) const DIALOG: Self = Self(u64::MAX);
+
     pub(super) fn new(named: u64) -> Self {
         Self(named)
     }

@@ -4,6 +4,7 @@ use super::{Msg, kind_colour};
 use crate::browse::Previews;
 use crate::disk::{Item, Roots};
 use crate::{At, Files, Kind, Preview, Sort, date, size};
+use rd_sdk::Keys;
 use rd_sdk::design::{self, Art, Page, Shows, Tile, Tone};
 use std::collections::BTreeSet;
 use std::path::PathBuf;
@@ -112,7 +113,10 @@ pub(super) fn page(files: &Files) -> Page<Msg> {
     }
     page = match &files.query {
         Some(query) => {
-            let page = page.input(query, "Search here and below", Msg::Query);
+            let page = page
+                .field(query, "Search here and below", Msg::Query)
+                .keyboard(Keys::Search)
+                .submit(Msg::Searched);
             if files.typing { page.focus() } else { page }
         }
         None => page.crumbs(

@@ -8,41 +8,20 @@ use rd_ui::skin::{Look, TextStyle, field_inset, field_window};
 impl<M: Clone> Layout<'_, M> {
     /// The byte of the text under a point of the screen, if a field or an editor is there.
     pub(in crate::design) fn caret_at(&self, fonts: &Fonts, x: i32, y: i32) -> Option<usize> {
+        // The line of a dialog, over everything.
+        if let (Some(dialog), Some(at)) = (&self.page.dialog, &self.dialog) {
+            let area = at.input.filter(|area| area.contains(x, y))?;
+            let value = &dialog.input.as_ref()?.0;
+            let x = x - area.x as i32;
+            return Some(self.field_caret(fonts, value, false, area.width, x));
+        }
         let (at, x, y) = self.block_at(x, y)?;
         let width = self.blocks[at].width;
         let body = Look::default().skin().design().size(TextStyle::Body);
         let font = &fonts.regular;
         match &self.nodes[at].block {
             Block::Input { value, secret, .. } => {
-                let dots;
-                let shown = if *secret {
-                    dots = "•".repeat(value.chars().count());
-                    &dots
-                } else {
-                    value
-                };
-                let size = crate::sizedf(body);
-                let measure = |t: &str| font.width(t, size);
-                let caret = self.caret.map_or(value.len(), |c| edit::boundary(value, c));
-                // The same place, in what is shown.
-                let caret = if *secret {
-                    value[..caret].chars().count() * '•'.len_utf8()
-                } else {
-                    caret
-                };
-                let room = width.saturating_sub(field_inset() * 2);
-                let window = field_window(shown, caret, room, measure);
-                let x = (x - field_inset() as i32).max(0) as u32;
-                let hit = window.start + edit::nearest(&shown[window], x, measure);
-                Some(if *secret {
-                    let before = shown[..hit].chars().count();
-                    value
-                        .char_indices()
-                        .nth(before)
-                        .map_or(value.len(), |(at, _)| at)
-                } else {
-                    hit
-                })
+                Some(self.field_caret(fonts, value, *secret, width, x))
             }
             Block::Editor { value, .. } => {
                 let lines = self.editor_lines(fonts, value, self.blocks[at], self.caret);
@@ -58,6 +37,39 @@ impl<M: Clone> Layout<'_, M> {
             }
             _ => None,
         }
+    }
+
+    /// The byte of a one line field's text `x` pixels into it, `width` pixels wide.
+    fn field_caret(&self, fonts: &Fonts, value: &str, secret: bool, width: u32, x: i32) -> usize {
+        let dots;
+        let shown = if secret {
+            dots = "•".repeat(value.chars().count());
+            &dots
+        } else {
+            value
+        };
+        let body = Look::default().skin().design().size(TextStyle::Body);
+        let size = crate::sizedf(body);
+        let measure = |t: &str| fonts.regular.width(t, size);
+        let caret = self.caret.map_or(value.len(), |c| edit::boundary(value, c));
+        // The same place, in what is shown.
+        let caret = if secret {
+            value[..caret].chars().count() * '•'.len_utf8()
+        } else {
+            caret
+        };
+        let room = width.saturating_sub(field_inset() * 2);
+        let window = field_window(shown, caret, room, measure);
+        let x = (x - field_inset() as i32).max(0) as u32;
+        let hit = window.start + edit::nearest(&shown[window], x, measure);
+        if !secret {
+            return hit;
+        }
+        let before = shown[..hit].chars().count();
+        value
+            .char_indices()
+            .nth(before)
+            .map_or(value.len(), |(at, _)| at)
     }
 
     /// The lines of an editor in `area`, showing the cursor's.

@@ -1,6 +1,9 @@
 //! What a question over a page looks like.
 
 use super::text::{Line, line};
+use crate::design::edit;
+/// Where the cursor was put, and what is selected.
+pub(super) type Cursor = (Option<usize>, Option<(usize, usize)>);
 use crate::design::layout::DialogAt;
 use crate::design::{Dialog, TextStyle, Tone, Units};
 use rd_ui::skin::Brush;
@@ -10,7 +13,7 @@ pub(super) fn dialog<M>(
     units: Units,
     dialog: &Dialog<M>,
     at: &DialogAt,
-    typing: bool,
+    cursor: Option<Cursor>,
 ) {
     let theme = brush.theme;
     let skin = theme.look.skin();
@@ -38,7 +41,11 @@ pub(super) fn dialog<M>(
         skin.bar(brush, area, done, theme.accent, 0);
     }
     if let (Some((value, hint, _)), Some(area)) = (&dialog.input, at.input) {
-        skin.field(brush, area, value, hint, typing);
+        let place = |at: usize| edit::boundary(value, at);
+        let caret = cursor.map(|(caret, _)| caret.map_or(value.len(), place));
+        let picked = cursor.and_then(|(_, picked)| picked);
+        let picked = picked.map_or(0..0, |(from, to)| place(from)..place(to));
+        skin.field_at(brush, area, value, hint, caret, picked);
     }
     skin.button(brush, at.cancel, &dialog.cancel.0, Tone::Quiet);
     for (area, (label, _, tone)) in at.choices.iter().zip(&dialog.choices) {

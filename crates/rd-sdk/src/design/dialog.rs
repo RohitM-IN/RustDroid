@@ -1,10 +1,10 @@
 //! A question over a page.
 
-use super::Tone;
+use super::{Tone, Typing};
 use crate::Typed;
 
-/// A line to type into: what is in it, its hint and the message for each key.
-pub(crate) type Entry<M> = (String, String, fn(Typed) -> M);
+/// A line to type into: what is in it, its hint and what typing tells.
+pub(crate) type Entry<M> = (String, String, Typing<M>);
 
 /// A question over the page. Back, or a tap outside, gives its `cancel`.
 ///
@@ -15,6 +15,8 @@ pub struct Dialog<M> {
     pub(crate) title: String,
     pub(crate) text: String,
     pub(crate) input: Option<Entry<M>>,
+    /// What Enter gives in it.
+    pub(crate) submit: Option<M>,
     /// Out of 1000, of work under way.
     pub(crate) progress: Option<u32>,
     pub(crate) cancel: (String, M),
@@ -41,6 +43,7 @@ pub fn menu<M>(title: impl Into<String>, cancel: (&str, M)) -> Dialog<M> {
         title: title.into(),
         text: String::new(),
         input: None,
+        submit: None,
         progress: None,
         dismiss: None,
         cancel: (cancel.0.into(), cancel.1),
@@ -75,7 +78,19 @@ impl<M> Dialog<M> {
 
     /// One line to type into, as for a name. The keyboard comes up with the dialog.
     pub fn input(mut self, value: &str, hint: &str, typed: fn(Typed) -> M) -> Self {
-        self.input = Some((value.into(), hint.into(), typed));
+        self.input = Some((value.into(), hint.into(), Typing::Keys(typed)));
+        self
+    }
+
+    /// As [`Dialog::input`], with a cursor a tap moves. `changed` is given the new text.
+    pub fn field(mut self, value: &str, hint: &str, changed: fn(String) -> M) -> Self {
+        self.input = Some((value.into(), hint.into(), Typing::Whole(changed)));
+        self
+    }
+
+    /// What Enter gives in the line typed into.
+    pub fn submit(mut self, message: M) -> Self {
+        self.submit = Some(message);
         self
     }
 }

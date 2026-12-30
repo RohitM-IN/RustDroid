@@ -8,7 +8,7 @@ use crate::design::{Block, DIALOG, Hit, Id, Page, Typing, edit};
 pub(super) fn typed_into<M>(page: &Page<M>, at: usize) -> Option<Typing<M>> {
     if at == DIALOG {
         let input = page.dialog.as_ref()?.input.as_ref();
-        return input.map(|input| Typing::Keys(input.2));
+        return input.map(|input| input.2);
     }
     if at == PAGE {
         return page.keys.as_ref().map(|keys| Typing::Keys(keys.typed));
@@ -19,10 +19,42 @@ pub(super) fn typed_into<M>(page: &Page<M>, at: usize) -> Option<Typing<M>> {
     }
 }
 
+/// What holds the cursor when `at` is typed into.
+pub(super) fn id_of<M>(page: &Page<M>, at: usize) -> Option<Id> {
+    if at == DIALOG {
+        return Some(Id::DIALOG);
+    }
+    page.tree.get(at).map(|node| node.id)
+}
+
+/// The text at `at`, whether it is secret, and whether it has lines.
+pub(super) fn text_of<M>(page: &Page<M>, at: usize) -> Option<(&str, bool, bool)> {
+    if at == DIALOG {
+        let input = page.dialog.as_ref()?.input.as_ref()?;
+        return Some((&input.0, false, false));
+    }
+    match &page.tree.get(at)?.block {
+        Block::Input { value, secret, .. } => Some((value, *secret, false)),
+        Block::Editor { value, .. } => Some((value, false, true)),
+        _ => None,
+    }
+}
+
+/// What Enter gives at `at`, if it is not typed.
+fn submit_of<M: Clone>(page: &Page<M>, at: usize) -> Option<M> {
+    if at == DIALOG {
+        return page.dialog.as_ref()?.submit.clone();
+    }
+    match &page.tree.get(at)?.block {
+        Block::Input { submit, .. } => submit.clone(),
+        _ => None,
+    }
+}
+
 impl<A: App> Host<A> {
     /// Where the cursor was put in the block `at`, if it was.
     pub(super) fn caret_in(&self, page: &Page<A::Msg>, at: usize) -> Option<usize> {
-        let id = page.tree.get(at)?.id;
+        let id = id_of(page, at)?;
         self.caret
             .filter(|(of, _)| *of == id)
             .map(|(_, caret)| caret)
@@ -30,7 +62,7 @@ impl<A: App> Host<A> {
 
     /// What is selected in the block `at`, if anything is.
     pub(super) fn picked_in(&self, page: &Page<A::Msg>, at: usize) -> Option<(usize, usize)> {
-        let id = page.tree.get(at)?.id;
+        let id = id_of(page, at)?;
         let (_, from, to) = self.picked.filter(|(of, ..)| *of == id)?;
         Some((from, to))
     }
@@ -42,13 +74,11 @@ impl<A: App> Host<A> {
         let Some(Hit::Focus(at)) = layout.tapped(x, y) else {
             return false;
         };
-        let (Some(Typing::Whole(_)), Some(node)) = (typed_into(page, at), page.tree.get(at)) else {
+        let (Some(Typing::Whole(_)), Some(id)) = (typed_into(page, at), id_of(page, at)) else {
             return false;
         };
-        let (value, secret) = match &node.block {
-            Block::Input { value, secret, .. } => (value, *secret),
-            Block::Editor { value, .. } => (value, false),
-            _ => return false,
+        let Some((value, secret, _)) = text_of(page, at) else {
+            return false;
         };
         let shown = (self.focused(page) == Some(at))
             .then(|| self.caret_in(page, at))
@@ -61,39 +91,32 @@ impl<A: App> Host<A> {
         } else {
             edit::word(value, caret.unwrap_or(value.len()))
         };
-        self.focus = Some(node.id);
-        self.caret = Some((node.id, picked.end));
-        self.picked = (!picked.is_empty()).then_some((node.id, picked.start, picked.end));
+        self.focus = Some(id);
+        self.caret = Some((id, picked.end));
+        self.picked = (!picked.is_empty()).then_some((id, picked.start, picked.end));
         true
     }
 
     /// What a key makes of the block `at`: a message, if it changes anything.
     pub(super) fn key(&mut self, page: &Page<A::Msg>, at: usize, typed: Typed) -> Option<A::Msg> {
         if typed == Typed::Enter
-            && let Some(Block::Input {
-                submit: Some(submit),
-                ..
-            }) = page.tree.get(at).map(|node| &node.block)
+            && let Some(submit) = submit_of(page, at)
         {
-            return Some(submit.clone());
+            return Some(submit);
         }
         let changed = match typed_into(page, at)? {
             Typing::Keys(make) => return Some(make(typed)),
             Typing::Whole(changed) => changed,
         };
-        let node = page.tree.get(at)?;
-        let (value, lines) = match &node.block {
-            Block::Input { value, .. } => (value, false),
-            Block::Editor { value, .. } => (value, true),
-            _ => return None,
-        };
+        let id = id_of(page, at)?;
+        let (value, _, lines) = text_of(page, at)?;
         let caret = self.caret_in(page, at).unwrap_or(value.len());
         let (value, caret) = match self.picked_in(page, at) {
             Some((from, to)) => edit::replace(value, from..to, typed, lines)?,
             None => edit::apply(value, caret, typed, lines)?,
         };
         self.picked = None;
-        self.caret = Some((node.id, caret));
+        self.caret = Some((id, caret));
         Some(changed(value))
     }
 

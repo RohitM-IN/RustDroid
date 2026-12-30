@@ -135,6 +135,10 @@ impl<A: App> Host<A> {
     fn send(&mut self, message: A::Msg, device: &mut Device) {
         self.app.update(message, device);
         self.follow();
+        // A dialog gone takes its cursor with it.
+        if !self.app.page().dialog_is_up() {
+            self.caret = self.caret.filter(|(of, _)| *of != Id::DIALOG);
+        }
     }
 }
 
@@ -184,7 +188,7 @@ impl<A: App> crate::App for Host<A> {
                     .flatten();
                 let fonts = crate::fonts();
                 let caret = self.lay(&page).cursor(shown).caret_at(&fonts, x, y);
-                self.focus = page.tree.get(at).map(|node| node.id);
+                self.focus = typing::id_of(&page, at);
                 self.caret = self.focus.zip(caret);
             }
             None => {}
@@ -387,22 +391,17 @@ impl<A: App> crate::App for Host<A> {
         if at == PAGE {
             return None;
         }
-        if let Some(input) = page.dialog.as_ref().and_then(|d| d.input.as_ref()) {
-            return Some(input.0.clone());
+        let (value, secret, _) = typing::text_of(&page, at)?;
+        if secret {
+            return None;
         }
-        match &page.tree.get(at)?.block {
-            Block::Input { secret: true, .. } => None,
-            Block::Input { value, .. } | Block::Editor { value, .. } => {
-                Some(match self.picked_in(&page, at) {
-                    Some((from, to)) => {
-                        let (from, to) = (edit::boundary(value, from), edit::boundary(value, to));
-                        value[from..to].to_owned()
-                    }
-                    None => value.clone(),
-                })
+        Some(match self.picked_in(&page, at) {
+            Some((from, to)) => {
+                let (from, to) = (edit::boundary(value, from), edit::boundary(value, to));
+                value[from..to].to_owned()
             }
-            _ => None,
-        }
+            None => value.to_owned(),
+        })
     }
 
     fn multiline(&self) -> bool {

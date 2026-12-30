@@ -30,7 +30,9 @@ pub enum Msg {
     Entry(usize),
     Hold(usize),
     Search,
-    Query(Typed),
+    Query(String),
+    /// Enter, in the search field.
+    Searched,
     More,
     SelectAll,
     /// One of the actions of the bottom bar.
@@ -41,7 +43,7 @@ pub enum Msg {
     No,
     /// Leaves a question without answering it.
     Dismiss,
-    Name(Typed),
+    Name(String),
     StopJob,
     FreeSpace,
     /// One of what takes the most room.
