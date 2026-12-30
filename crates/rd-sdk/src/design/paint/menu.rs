@@ -39,6 +39,9 @@ impl<M: Clone> Layout<'_, M> {
         );
         line(&mut brush, units, top, name);
         for (at, (row, (label, _))) in self.tabs.iter().zip(&self.page.tabs).enumerate() {
+            if row.height == 0 {
+                continue;
+            }
             let row = Rect::new(row.x - panel.x, row.y - panel.y, row.width, row.height);
             let on = at == self.page.tab;
             if on {

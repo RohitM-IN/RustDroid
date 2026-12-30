@@ -33,6 +33,8 @@ struct Host<A: App> {
     scroll: u32,
     /// How far the boxes within the page are scrolled.
     boxes: Vec<(Id, u32)>,
+    /// How far the side panel is scrolled.
+    menu: u32,
     /// What was chosen to be typed into.
     focus: Option<Id>,
     /// Where the cursor was put, and in what. Elsewhere it is at the end.
@@ -77,7 +79,7 @@ impl<A: App> Host<A> {
         };
         Layout::new(page, &ruler, area, self.scroll, keyboard)
             .scrolled(&self.boxes)
-            .opened(self.motion.panel())
+            .opened(self.motion.panel(), self.menu)
     }
 
     /// Starts another page at its top, with nothing chosen to type into.
@@ -153,7 +155,10 @@ impl<A: App> crate::App for Host<A> {
                 self.motion.open(false);
                 self.send(message, device);
             }
-            Some(Hit::Menu) => self.motion.open(!self.motion.is_open()),
+            Some(Hit::Menu) => {
+                self.menu = 0;
+                self.motion.open(!self.motion.is_open());
+            }
             Some(Hit::Focus(at)) => {
                 // The cursor goes where the finger did, in the text as it was shown.
                 let shown = (self.focused(&page) == Some(at))
@@ -218,6 +223,13 @@ impl<A: App> crate::App for Host<A> {
         if dx.abs() <= crate::sized(120) as i32 || dx.abs() <= dy.abs() * 2 {
             return;
         }
+        // The side panel is swiped away, and nothing under it is.
+        if self.motion.is_open() {
+            if dx < 0 {
+                self.motion.open(false);
+            }
+            return;
+        }
         let by = if dx < 0 { 1 } else { -1 };
         if self.gesture(Gesture::Swipe(by)) {
             return;
@@ -237,6 +249,8 @@ impl<A: App> crate::App for Host<A> {
         self.finger = None;
         let page = self.app.page();
         if self.motion.is_open() {
+            let most = i64::from(self.lay(&page).menu_room().0);
+            self.menu = (i64::from(self.menu) - i64::from(dy)).clamp(0, most) as u32;
             return;
         }
         let layout = self.lay(&page);
@@ -372,6 +386,7 @@ pub fn run(app: impl App) -> ! {
         pictures: Pictures::default(),
         scroll: 0,
         boxes: Vec::new(),
+        menu: 0,
         focus: None,
         caret: None,
         showing: Default::default(),

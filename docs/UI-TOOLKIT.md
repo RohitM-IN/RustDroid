@@ -22,7 +22,7 @@ What `rd_sdk::design` has beside Android's Views, Compose and Material component
 | Disabled state | Rows and buttons only |
 | Filter chips | `chips` |
 | Segmented buttons, tabs, navigation bar | Yes |
-| Navigation drawer | `drawer`, from a button; it cannot be dragged out |
+| Navigation drawer | `drawer`, from a button; it scrolls and is swiped away, but cannot be dragged out |
 | Badge | On the navigation bar |
 | Floating action button | `floating`, with a word rather than an icon |
 | Snackbar | `snackbar`; the application takes it away |

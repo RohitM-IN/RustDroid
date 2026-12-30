@@ -241,7 +241,7 @@ fn the_side_panel_holds_the_places_and_covers_the_page() {
     let (x, y) = within(&shut, 0, 50, 50);
     assert_eq!(shut.tapped(x, y), Some(Hit::Message(1)));
 
-    let open = Layout::new(&page, &Fixed, PHONE, 0, 0).opened(1000);
+    let open = Layout::new(&page, &Fixed, PHONE, 0, 0).opened(1000, 0);
     let (x, y) = middle(open.tabs[1]);
     assert_eq!(open.tapped(x, y), Some(Hit::Message(11)));
     assert_eq!(open.tapped(PHONE.width as i32 - 5, y), Some(Hit::Menu));

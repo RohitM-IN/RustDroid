@@ -177,22 +177,37 @@ impl<'a, M: Clone> Layout<'a, M> {
         .scrolled(&[])
     }
 
+    /// How far the side panel can be scrolled, and where its places begin.
+    pub(super) fn menu_room(&self) -> (u32, u32) {
+        let (area, units) = (self.units.area, self.units);
+        let from = units.px(84);
+        let tall = self.page.tabs.len() as u32 * units.px(56) + units.px(12);
+        let most = tall.saturating_sub(area.height.saturating_sub(from));
+        (most, area.y + from)
+    }
+
     /// Brings the side panel out, `slid` out of 1000 of the way; none of it leaves it away.
-    pub(super) fn opened(mut self, slid: u32) -> Self {
+    pub(super) fn opened(mut self, slid: u32, scrolled: u32) -> Self {
         if !self.page.side || slid == 0 {
             return self;
         }
         let (area, units) = (self.units.area, self.units);
         let wide = units.px(280).min(area.width * 4 / 5);
         self.slid = slid.min(1000);
+        let (most, from) = self.menu_room();
+        let scrolled = scrolled.min(most);
         self.panel = Some(Rect::new(area.x, area.y, wide, area.height));
+        // A row gone above where they begin is not there to be seen or touched.
         self.tabs = (0..self.page.tabs.len() as u32)
             .map(|at| {
+                let y = i64::from(from + at * units.px(56)) - i64::from(scrolled);
+                let gone = y < i64::from(from);
+                let height = if gone { 0 } else { units.px(52) };
                 Rect::new(
                     area.x + units.px(12),
-                    area.y + units.px(84) + at * units.px(56),
+                    y.max(i64::from(from)) as u32,
                     wide.saturating_sub(units.px(24)),
-                    units.px(52),
+                    height,
                 )
             })
             .collect();
