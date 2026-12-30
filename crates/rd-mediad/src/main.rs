@@ -3,6 +3,7 @@
 // Only the unit tests use these outside Linux.
 #![cfg_attr(not(target_os = "linux"), allow(dead_code))]
 
+mod cache;
 mod library;
 mod read;
 

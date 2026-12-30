@@ -1,6 +1,7 @@
 //! Follows the index in one thread, reading what is new a file at a time, and answers from what
 //! it has so far.
 
+use crate::cache;
 use crate::library::{Library, Read, kind_of};
 use crate::read;
 use nix::libc;
@@ -14,7 +15,7 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
 use std::os::fd::{AsRawFd, OwnedFd};
 use std::os::unix::fs::OpenOptionsExt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -28,12 +29,16 @@ const IDLE: Duration = Duration::from_millis(500);
 const TELL: Duration = Duration::from_millis(500);
 /// Bytes of items in one reply, well within a message.
 const PAGE: usize = 48 * 1024;
+/// Bytes of thumbnails kept, some 2500 of them.
+const MOST_KEPT: u64 = 32 << 20;
 
 struct Shared {
     library: Mutex<(u64, Library)>,
     /// Held while a file is read, so that the one marked is the only one.
     reading: Mutex<()>,
     changes: Changes,
+    /// Bytes of thumbnails kept, or more where some have since been removed.
+    taken: Mutex<u64>,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -76,6 +81,22 @@ fn write(path: &str, bytes: &[u8]) -> io::Result<()> {
     file.write_all(bytes)?;
     file.sync_all()?;
     fs::rename(temporary, path)
+}
+
+fn thumbnails() -> PathBuf {
+    Path::new(DATA).join("thumbnails")
+}
+
+/// Counts a thumbnail just kept, and makes room if there is now too much.
+fn count(shared: &Shared, size: usize) {
+    let mut taken = lock(&shared.taken);
+    *taken += size as u64;
+    if *taken > MOST_KEPT {
+        match cache::trim(&thumbnails(), MOST_KEPT) {
+            Ok(left) => *taken = left,
+            Err(error) => println!("[MEDIA] cannot remove old thumbnails: {error}"),
+        }
+    }
 }
 
 /// Opens a file of the library for reading. Applications can write where these are, so what is
@@ -208,6 +229,8 @@ fn thumbnail_of(shared: &Shared, path: &str) -> Option<Vec<u8>> {
         let made = made.unwrap_or_default();
         if let Err(error) = write(&cache, &made) {
             println!("[MEDIA] cannot keep a thumbnail: {error}");
+        } else {
+            count(shared, made.len());
         }
         made
     }))
@@ -258,6 +281,7 @@ pub fn run() -> io::Result<()> {
         library: Mutex::new((version, restore()?)),
         reading: Mutex::new(()),
         changes: Changes::new(version),
+        taken: Mutex::new(cache::trim(&thumbnails(), MOST_KEPT)?),
     });
     let following = Arc::clone(&shared);
     thread::spawn(move || follow(&following));
