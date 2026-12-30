@@ -144,7 +144,7 @@ Rules for every such service:
 | 6 | File picker, "Save to" and "Share": the user's choice gives access to one file | Storage Access Framework, intents |
 | 7 | Done: clipboard, read only by the application on screen | `ClipboardManager` |
 | 8 | Done: one system keyboard | Input method service |
-| 9 | Audio focus: one application's sound pauses or lowers another's | `AudioManager` |
+| 9 | Done: audio focus: an alarm pauses other sound, which carries on after it; a short sound can lower it instead | `AudioManager` |
 | 10 | Background work the system schedules, and keeping the device awake for it | `WorkManager`, wake locks |
 
 Already in place in some form: packages (`PackageManager`), permissions asked when first used,

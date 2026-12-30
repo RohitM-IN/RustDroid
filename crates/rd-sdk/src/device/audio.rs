@@ -2,7 +2,7 @@
 
 use super::kept::Kept;
 use crate::Device;
-use rd_interfaces::audio::{self, Playback};
+use rd_interfaces::audio::{self, Over, Playback};
 use std::fs::File;
 use std::os::fd::{AsFd, BorrowedFd};
 use std::path::Path;
@@ -23,6 +23,13 @@ fn call<M: rd_ipc_core::Method>(args: &M::Args) -> Result<M::Reply, rd_service::
     call_with::<M>(args, &[])
 }
 
+fn play_over(path: &Path, title: &str, how: Over) -> bool {
+    let Ok(file) = File::open(path) else {
+        return false;
+    };
+    call_with::<audio::PlayOver>(&(title.to_owned(), how), &[file.as_fd()]).is_ok()
+}
+
 impl Device {
     /// Plays a sound file, in place of whatever was playing. It goes on while another
     /// application is on screen. `false` if it cannot be played.
@@ -31,6 +38,18 @@ impl Device {
             return false;
         };
         call_with::<audio::Play>(&title.to_owned(), &[file.as_fd()]).is_ok()
+    }
+
+    /// Rings a sound file: what is playing waits for it, and then carries on. For what must be
+    /// heard, such as an alarm. `false` if it cannot be played.
+    pub fn ring(&mut self, path: &Path, title: &str) -> bool {
+        play_over(path, title, Over::Pause)
+    }
+
+    /// Sounds a short sound file over what is playing, which is lowered meanwhile. `false` if
+    /// it cannot be played.
+    pub fn chime(&mut self, path: &Path, title: &str) -> bool {
+        play_over(path, title, Over::Lower)
     }
 
     /// How long a sound file lasts, in milliseconds. `None` if it cannot be played.

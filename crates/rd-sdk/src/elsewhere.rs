@@ -85,6 +85,14 @@ impl Device {
         false
     }
 
+    pub fn ring(&mut self, _path: &std::path::Path, _title: &str) -> bool {
+        false
+    }
+
+    pub fn chime(&mut self, _path: &std::path::Path, _title: &str) -> bool {
+        false
+    }
+
     pub fn pause(&mut self, _pause: bool) {}
 
     pub fn seek(&mut self, _ms: u64) {}

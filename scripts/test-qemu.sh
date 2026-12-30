@@ -141,7 +141,9 @@ case $MODE in
     audio)
         (($(count "[AUDIO] cannot") == 0)) || fail "the audio service reported an error"
         grep -Eq "\[PROBE\] audio: paused true, finished true, at 2000 of 2000 ms" "$LOG" || fail "playback"
-        # Two seconds of 440 Hz at the default volume, however the pause divides it.
+        grep -Fq "[PROBE] audio focus: rang true, resumed true" "$LOG" || fail "audio focus"
+        # Six seconds of 440 Hz at the default volume, however the pauses divide it: the tone,
+        # then the tone again with itself rung over the middle of it.
         python3 -c 'import array, sys, wave
 with wave.open(sys.argv[1], "rb") as w:
     rate, samples = w.getframerate(), array.array("h", w.readframes(w.getnframes()))[::w.getnchannels()]
@@ -150,7 +152,7 @@ rises = sum(1 for a, b in zip(samples, samples[1:]) if a < 0 <= b)
 peak = max(map(abs, samples), default=0)
 seconds = len(loud) / rate
 print(f"[TEST] recorded {seconds:.2f} s loud, {rises} cycles, peak {peak}")
-sys.exit(not (1.5 < seconds < 2.2 and 820 < rises < 960 and 7500 < peak < 9000))
+sys.exit(not (4.6 < seconds < 5.5 and 2450 < rises < 2850 and 7500 < peak < 9000))
 ' "$RD_AUDIO_OUT" || fail "what was recorded is not the tone"
         ;;
     soak)

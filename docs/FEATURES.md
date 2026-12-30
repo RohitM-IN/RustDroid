@@ -62,7 +62,8 @@ its drivers, firmware, and probably a browser engine.
 | Media library with track details and thumbnails | 0.7 |
 | File picker | 0.7 |
 | Sound playback | Done: common formats |
-| Audio focus, media controls | 0.7 and 0.9 |
+| Audio focus | Done: sound waits for an alarm, or is lowered under a short sound |
+| Media controls | 0.9 |
 | Sound recording | 0.11 |
 | Video | Not scheduled |
 | Camera | 0.11 |

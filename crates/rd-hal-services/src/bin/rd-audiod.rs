@@ -4,15 +4,22 @@
 fn main() -> std::io::Result<()> {
     use rd_hal_linux::AlsaAudio;
     use rd_hal_services::{Player, Sound, hardware_error};
-    use rd_interfaces::audio::{NAME, Pause, Play, Probe, Seek, SetVolume, Status, Stop};
+    use rd_interfaces::audio::{NAME, Pause, Play, PlayOver, Probe, Seek, SetVolume, Status, Stop};
     use rd_ipc_core::{CallError, Method, dispatch};
 
-    // Every application may play sound, as on a phone, and the latest request wins.
+    // Every application may play sound, as on a phone. The latest request wins, and one made
+    // over what is playing gives it back afterwards.
     let player = Player::new(AlsaAudio);
     rd_service::publish_to_apps(NAME, move |_, request, mut files| match request.method {
         Play::ID => dispatch::<Play>(request, |title| {
             let file = files.pop().ok_or(CallError::InvalidArguments)?;
             player.play(&title, file.into()).map_err(hardware_error)
+        }),
+        PlayOver::ID => dispatch::<PlayOver>(request, |(title, over)| {
+            let file = files.pop().ok_or(CallError::InvalidArguments)?;
+            player
+                .play_over(&title, file.into(), over)
+                .map_err(hardware_error)
         }),
         Pause::ID => dispatch::<Pause>(request, |pause| {
             player.pause(pause);

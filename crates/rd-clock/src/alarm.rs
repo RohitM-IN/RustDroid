@@ -33,7 +33,7 @@ pub(super) fn ring(device: &mut Device) {
     // Kept in the directory only this application can write to.
     let storage = device.storage();
     if storage.write("ring.wav", &beeps()).is_ok() {
-        device.play(std::path::Path::new("/data/ring.wav"), "Timer");
+        device.ring(std::path::Path::new("/data/ring.wav"), "Timer");
     }
 }
 

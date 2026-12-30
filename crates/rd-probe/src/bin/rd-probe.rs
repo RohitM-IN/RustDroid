@@ -51,6 +51,23 @@ fn main() {
             now.position_ms,
             now.duration_ms
         );
+        // Played again, with the same sound rung over it part way.
+        player.invoke_with_files::<audio::Play>(&"tone".into(), &[file.as_fd()])?;
+        thread::sleep(Duration::from_millis(700));
+        let again = File::open(path)?;
+        let bell = ("bell".to_owned(), audio::Over::Pause);
+        player.invoke_with_files::<audio::PlayOver>(&bell, &[again.as_fd()])?;
+        let rang = player.invoke::<audio::Status>(&())?.title == "bell";
+        let mut resumed = false;
+        for _ in 0..100 {
+            thread::sleep(Duration::from_millis(100));
+            now = player.invoke::<audio::Status>(&())?;
+            resumed |= now.title == "tone" && now.playing;
+            if now.title == "tone" && !now.playing {
+                break;
+            }
+        }
+        println!("[PROBE] audio focus: rang {rang}, resumed {resumed}");
         Ok(())
     }
 

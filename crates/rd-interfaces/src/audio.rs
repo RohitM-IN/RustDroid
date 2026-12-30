@@ -1,4 +1,5 @@
-//! Playing sound files. One plays at a time: the latest one asked for.
+//! Playing sound files. One plays at a time, the latest one asked for, unless it is one played
+//! over what there is: that pauses or lowers the other, which carries on afterwards.
 
 use super::*;
 
@@ -16,6 +17,15 @@ pub struct Playback {
     pub volume: u8,
 }
 
+/// What a sound played over another does to it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Over {
+    /// The other waits, as music does while an alarm rings.
+    Pause,
+    /// The other goes on more quietly, under a short sound.
+    Lower,
+}
+
 methods!("rustdroid.audio" version 1 {
     // Plays the sound file sent with the call, under this title.
     Play = 0 (String) -> ();
@@ -27,4 +37,6 @@ methods!("rustdroid.audio" version 1 {
     Status = 5 (()) -> Playback;
     // How long the sound file sent with the call lasts, in milliseconds.
     Probe = 6 (()) -> u64;
+    // Plays the sound file sent with the call over what is playing, which carries on after it.
+    PlayOver = 7 ((String, Over)) -> ();
 });
