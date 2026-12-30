@@ -92,6 +92,8 @@ docker compose run --rm dev scripts/test-qemu.sh    # automated boot and restart
 - [Building and testing](docs/BUILDING.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Features, compared with Android](docs/FEATURES.md)
+- [UI toolkit, compared with Android's](docs/UI-TOOLKIT.md)
+- [React Native plan](docs/REACT-NATIVE-PLAN.md)
 - [Decisions](docs/DECISIONS.md)
 - [IPC protocol](docs/IPC.md)
 - [Application packages](docs/PACKAGES.md)

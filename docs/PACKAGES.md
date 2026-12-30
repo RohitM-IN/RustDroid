@@ -157,7 +157,13 @@ fn main() {
 | `item(..).radio` | The one chosen of several |
 | `gap` | Room between groups that have no header |
 | `button` | The one main action of a page (`Tone::Usual`), another beside it (`Quiet`), what cannot be undone (`Danger`) |
-| `input`, `editor` | One line, or all the rest of the screen |
+| `field`, `secret_field`, `text_area` | One line, a password, or several lines, with a cursor. `keyboard` and `submit` say what is typed and what Enter does |
+| `dropdown`, `search`, `chips` | One of many, something to look for, filters |
+| `row`, `column`, `card`, `scroll`, `panes` | Parts side by side, together, in a box of their own, or in two panes |
+| `sheet`, `drawer`, `floating`, `snackbar` | What lies over the page |
+| `refresh`, `reorderable` | Pulled down to fetch again, dragged into another order |
+| `calendar`, `clock`, `dial` | A date or time chosen from a grid or a clock face |
+| `icon`, `rich`, `tip` | A symbol button, text of several styles, a name shown under a resting finger |
 | `note`, `progress`, `empty` | How something went, how far it is, that there is nothing yet |
 | `dialog` | A question before what cannot be undone |
 | `text`, `note` | A paragraph, and a quiet line. Both wrap |
@@ -190,7 +196,8 @@ A game or a drawing application implements `rd_sdk::App` instead and draws for i
 
 ## Looks
 
-An application says what a thing is, such as a heading or a dangerous button, not how it looks.
+The user may also ask for larger text or high contrast, which applications get without doing
+anything. An application says what a thing is, such as a heading or a dangerous button, not how it looks.
 Colours are the theme's (`rd_ui::theme`); corners and text sizes are a `Design`, and each control
 is painted by a `Skin` (`rd_ui::skin`). A new look implements `Skin`, overriding only what differs,
 and is listed in `Look`; applications do not change.

@@ -33,7 +33,7 @@ its drivers, firmware, and probably a browser engine.
 | Alarms | Done: they ring although the application is stopped |
 | Background work, wake locks | 0.7 |
 | Notifications | Partly: a title and a line of text, in the panel and on the lock screen; turned off per application. No sound, buttons or pop-up |
-| SDK for developers | Partly: native Rust only, few controls |
+| SDK for developers | Partly: native Rust only ([UI toolkit](UI-TOOLKIT.md)) |
 | Store and automatic updates | Not scheduled |
 | Running Android applications | Later |
 
@@ -46,8 +46,8 @@ its drivers, firmware, and probably a browser engine.
 | Gestures | Partly: home, back, the panel and unlock |
 | Recent applications | 0.9 |
 | Status bar and quick settings | Partly: time, network and a few settings |
-| Keyboard | Partly: one for the system; English only, no suggestions or moving the cursor |
-| Clipboard | Partly: text only; copy takes the whole field, as there is no selection |
+| Keyboard | Partly: one for the system; English only, no suggestions |
+| Clipboard | Partly: text only |
 | Themes | Done |
 | GPU drawing | 0.10 |
 | Rotation, other screen sizes, several screens | Not scheduled |
@@ -88,6 +88,6 @@ its drivers, firmware, and probably a browser engine.
 | SELinux-like policy | Not scheduled |
 | Backup, restore, factory reset | 0.9 |
 | Developer tool like `adb`, logs, crash reports | Partly: logs and crashes are kept; no tool to read them (0.9) |
-| Accessibility | 1.0 |
+| Accessibility | Partly: larger text and high contrast; no screen reader (1.0) |
 | Other languages, scripts and input methods | 1.0 |
 | Several users, work profile | Not scheduled |

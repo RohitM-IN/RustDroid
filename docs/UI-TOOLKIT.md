@@ -35,19 +35,26 @@ What `rd_sdk::design` has beside Android's Views, Compose and Material component
 | Drop-down, search bar | `dropdown`, which opens in place; `search`, a field with a way to clear it |
 | Two panes | `panes`, side by side from 600 units wide |
 | Date and time pickers | Stepped with `date` and `time`; `calendar` and `clock`, grids to choose from; `dial`, clock faces |
-| Icon buttons and tooltips | `icon`; its name shows while a finger rests on it |
-| Text of several styles | `rich`, with links |
+| Icon buttons and tooltips | `icon`, whose name shows while a finger rests on it; `tip` on any part |
+| Text of several styles | `rich`, with links and pictures |
 | Bottom sheet | `sheet`, of any parts |
 | Pull to refresh | `refresh` |
 | Drag to reorder | `reorderable` |
-| Text field | One line, several lines, password; `field` and `text_area` have a cursor a tap moves, and select a word under a resting finger; `keyboard` asks for numbers or email |
+| Text field | One line, several lines, password; `field` and `text_area` have a cursor a tap moves, and select a word under a resting finger; `keyboard` asks for numbers, email, search or send; `submit` answers Enter; selected text has handles and can be cut and copied |
+| Ripple and overscroll stretch | On what is pressed, and at the ends of a page |
+| Larger text, high contrast | Chosen under Display settings; applications do nothing |
+| String resources | `language` with `Words`, for the system's own words only; set it before adding parts |
 
 ## Missing
 
-1. **Text editing**: nothing for `field`, `text_area` or `Dialog::field`. The deprecated
-   `input`, `editor` and `Dialog::input` type at the end only.
-2. **Accessibility**: descriptions for a screen reader, which needs speech the system lacks.
-   Larger text and high contrast are chosen under Display settings.
-3. **Languages**: `words` gives the system's own words in another language. Right-to-left and
-   scripts beyond Latin need text shaping and fonts.
+1. **Old fields**: the deprecated `input`, `password`, `editor` and `Dialog::input` type at the end
+   only. Use `field`, `secret_field`, `text_area` and `Dialog::field`.
+2. **Screen reader**: descriptions read aloud need speech, which the system lacks.
+3. **Languages**: an application translates its own words itself, and the keyboard is English only.
+   Right-to-left and scripts beyond Latin need text shaping and fonts.
 4. **GPU drawing**, on the roadmap for 0.10.
+
+## Not yet seen on screen
+
+Much of what is above has only been built and linted. [ROADMAP.md](ROADMAP.md#known-issues-and-where-to-carry-on)
+lists what to try.

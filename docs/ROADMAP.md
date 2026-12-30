@@ -123,10 +123,10 @@ finger (not yet on tiles) and pages sliding in (from the right, going back too).
 Next, to feel closer to Android, in this order:
 
 1. A press highlight or ripple on whatever is tapped. Settings and the launcher highlight what is
-   pressed.
+   pressed; the design system has a ripple, not yet tried.
 2. Pages sliding in and out within Settings and Files.
 3. Applications opening out of the icon that was tapped.
-4. A stretch at the end of a list.
+4. A stretch at the end of a list. Done in the design system, not yet tried.
 5. Swiping up to go home, following the finger.
 
 Done, brought forward from v0.10: a basic lock screen, shown at start and from the panel, swiped
@@ -265,9 +265,10 @@ notifications, so the rest wait until the panel can scroll.
 
 As of 30 December 2026, on branch `v0.7`.
 
-Checked: the unit tests of the crates that were changed, Clippy on the workspace, and the
-`hardware`, `sdk`, `touch` and `music` screen tests. The `audio` boot test passed after audio
-focus and before the design system changes. The full suite has not been run.
+Checked for the design system work: Clippy on the workspace and the gallery, and a build of every
+target. No test has been run since, so no unit, boot or screen test covers it, and the system
+image has not been built. The window interface is now at version 14, so build the whole image
+again.
 
 Left of v0.7: the media library (step 5), the file picker and "Save to" (step 6; sharing text
 works) and background work (step 10). Do the media library first, as the picker builds on it.
@@ -290,8 +291,7 @@ Audio focus:
 - [ ] While an alarm rings, Music and the media controls show it as what is playing
 - [ ] Not yet listened to by ear
 
-Building on Windows with Podman:
+Building on Windows:
 
-- [ ] `scripts/run.py`, and so `run.bat`, calls `docker` by name
 - [ ] Screen tests time out when run from the mounted Windows folder; run them from a copy on
   the container's own disk
