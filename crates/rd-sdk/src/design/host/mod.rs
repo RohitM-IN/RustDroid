@@ -25,7 +25,6 @@ use crate::design::Page;
 use crate::design::Ruler;
 use crate::design::edit;
 use crate::design::layout::PAGE;
-use rd_ui::skin::Look;
 use std::time::Duration;
 
 #[derive(Clone, PartialEq)]
@@ -88,7 +87,7 @@ impl<A: App> Host<A> {
         let fonts = crate::fonts();
         let ruler = Ruler {
             fonts: &fonts,
-            look: Look::default(),
+            look: rd_ui::theme::look(),
         };
         Layout::new(page, &ruler, area, self.scroll, keyboard)
             .scrolled(&self.boxes)

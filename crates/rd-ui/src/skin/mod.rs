@@ -20,17 +20,28 @@ struct Standard;
 
 impl Skin for Standard {}
 
+/// The standard look with larger text.
+struct Large;
+
+impl Skin for Large {
+    fn design(&self) -> &'static Design {
+        &Design::LARGE
+    }
+}
+
 /// The looks there are.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Look {
     #[default]
     Standard,
+    Large,
 }
 
 impl Look {
     pub fn skin(self) -> &'static dyn Skin {
         match self {
             Self::Standard => &Standard,
+            Self::Large => &Large,
         }
     }
 }

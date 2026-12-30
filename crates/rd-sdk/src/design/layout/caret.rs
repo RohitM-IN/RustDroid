@@ -3,7 +3,7 @@
 use super::Layout;
 use crate::Fonts;
 use crate::design::{Block, edit};
-use rd_ui::skin::{Look, TextStyle, field_inset, field_window};
+use rd_ui::skin::{TextStyle, field_inset, field_window};
 
 impl<M: Clone> Layout<'_, M> {
     /// The byte of the text under a point of the screen, if a field or an editor is there.
@@ -17,7 +17,7 @@ impl<M: Clone> Layout<'_, M> {
         }
         let (at, x, y) = self.block_at(x, y)?;
         let width = self.blocks[at].width;
-        let body = Look::default().skin().design().size(TextStyle::Body);
+        let body = rd_ui::theme::look().skin().design().size(TextStyle::Body);
         let font = &fonts.regular;
         match &self.nodes[at].block {
             Block::Input { value, secret, .. } => {
@@ -48,7 +48,7 @@ impl<M: Clone> Layout<'_, M> {
         } else {
             value
         };
-        let body = Look::default().skin().design().size(TextStyle::Body);
+        let body = rd_ui::theme::look().skin().design().size(TextStyle::Body);
         let size = crate::sizedf(body);
         let measure = |t: &str| fonts.regular.width(t, size);
         let caret = self.caret.map_or(value.len(), |c| edit::boundary(value, c));
@@ -80,7 +80,7 @@ impl<M: Clone> Layout<'_, M> {
         area: crate::Rect,
         caret: Option<usize>,
     ) -> edit::Lines {
-        let body = Look::default().skin().design().size(TextStyle::Body);
+        let body = rd_ui::theme::look().skin().design().size(TextStyle::Body);
         let size = self.units.text(body);
         let room = area.height.saturating_sub(self.units.px(24)) / self.units.px(24).max(1);
         let width = area.width.saturating_sub(self.units.px(32));

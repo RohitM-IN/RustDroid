@@ -59,6 +59,21 @@ impl Design {
         caption: 26.0,
     };
 
+    /// As [`Design::STANDARD`], with text a quarter larger, for those who need it.
+    pub const LARGE: Self = Self {
+        display: 140.0,
+        figure: 80.0,
+        title: 56.0,
+        result: 52.0,
+        heading: 46.0,
+        subtitle: 44.0,
+        body: 40.0,
+        action: 36.0,
+        detail: 34.0,
+        caption: 32.0,
+        ..Self::STANDARD
+    };
+
     pub fn size(&self, style: TextStyle) -> f32 {
         match style {
             TextStyle::Display => self.display,

@@ -6,7 +6,7 @@ pub const ENTRY: Entry = Entry {
     title: "Display",
     icon: Icon::Display,
     route: "display",
-    keywords: "screen theme dark",
+    keywords: "screen theme dark text contrast accessibility",
 };
 
 /// Whether the dark theme is chosen, which it is unless the light one was.
@@ -15,12 +15,32 @@ pub fn dark() -> Result<bool, Error> {
     Ok(!rd_ui::theme::current()?.is_light())
 }
 
+/// Whether larger text and more contrast are asked for.
 #[cfg(target_os = "linux")]
-fn choose(dark: bool) -> Result<(), Error> {
-    use rd_ui::theme::{self, Theme};
-    let chosen: Theme = theme::current()?.with_light(!dark);
+fn eased() -> Result<(bool, bool), Error> {
+    let theme = rd_ui::theme::current()?;
+    Ok((theme.large_text(), theme.contrast))
+}
+
+/// Turns over what `command` names.
+#[cfg(target_os = "linux")]
+fn choose(command: &str) -> Result<(), Error> {
+    use rd_ui::theme;
+    let now = theme::current()?;
+    let chosen = match command {
+        "large" => now.with_large_text(!now.large_text()),
+        "contrast" => now.with_contrast(!now.contrast),
+        _ => now.with_light(!now.is_light()),
+    };
     theme::choose(chosen)?;
-    println!("[SETTINGS] theme = {}", if dark { "dark" } else { "light" });
+    match command {
+        "large" => println!("[SETTINGS] large text = {}", chosen.large_text()),
+        "contrast" => println!("[SETTINGS] high contrast = {}", chosen.contrast),
+        _ => {
+            let mode = if chosen.is_light() { "light" } else { "dark" };
+            println!("[SETTINGS] theme = {mode}");
+        }
+    }
     Ok(())
 }
 
@@ -30,7 +50,12 @@ pub fn dark() -> Result<bool, Error> {
 }
 
 #[cfg(not(target_os = "linux"))]
-fn choose(_dark: bool) -> Result<(), Error> {
+fn eased() -> Result<(bool, bool), Error> {
+    Ok((false, false))
+}
+
+#[cfg(not(target_os = "linux"))]
+fn choose(_command: &str) -> Result<(), Error> {
     Ok(())
 }
 
@@ -44,11 +69,14 @@ pub fn summary() -> String {
 
 pub fn open(rest: &str) -> Option<Box<dyn Panel>> {
     rest.is_empty()
-        .then(|| Box::new(Display { dark: true }) as Box<dyn Panel>)
+        .then(|| Box::new(Display::default()) as Box<dyn Panel>)
 }
 
+#[derive(Default)]
 struct Display {
     dark: bool,
+    large: bool,
+    contrast: bool,
 }
 
 impl Panel for Display {
@@ -58,6 +86,7 @@ impl Panel for Display {
 
     fn load(&mut self) -> Result<(), Error> {
         self.dark = dark()?;
+        (self.large, self.contrast) = eased()?;
         Ok(())
     }
 
@@ -66,11 +95,32 @@ impl Panel for Display {
             .control(Control::Switch(self.dark))
             .does("theme")
             .found_by("light mode appearance colour");
-        vec![Section::new("Appearance", vec![theme])]
+        let switch = |name, on: bool, does, words| {
+            Row::new(name, if on { "On" } else { "Off" })
+                .control(Control::Switch(on))
+                .does(does)
+                .found_by(words)
+        };
+        let large = switch(
+            "Larger text",
+            self.large,
+            "large",
+            "size font accessibility",
+        );
+        let contrast = switch(
+            "High contrast",
+            self.contrast,
+            "contrast",
+            "accessibility eyes",
+        );
+        vec![
+            Section::new("Appearance", vec![theme]),
+            Section::new("Easier to see", vec![large, contrast]),
+        ]
     }
 
-    fn act(&mut self, _command: &str) -> Result<Outcome, Error> {
-        choose(!self.dark)?;
+    fn act(&mut self, command: &str) -> Result<Outcome, Error> {
+        choose(command)?;
         Ok(Outcome::Stay)
     }
 }

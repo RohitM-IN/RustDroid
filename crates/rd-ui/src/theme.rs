@@ -3,6 +3,7 @@
 
 use crate::icons::Pack;
 use crate::skin::Look;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// `0xRRGGBB` values; `card_alpha` is out of 255.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -28,6 +29,8 @@ pub struct Theme {
     pub pack: Pack,
     /// How the home screen is laid out.
     pub style: HomeStyle,
+    /// Text and cards stand out as far as they can.
+    pub contrast: bool,
 }
 
 /// The layouts of the home screen.
@@ -93,6 +96,7 @@ pub const DARK: Theme = Theme {
     look: Look::Standard,
     pack: Pack::Orbit,
     style: HomeStyle::Ribbon,
+    contrast: false,
 };
 
 pub const LIGHT: Theme = Theme {
@@ -112,6 +116,7 @@ pub const LIGHT: Theme = Theme {
     look: Look::Standard,
     pack: Pack::Orbit,
     style: HomeStyle::Ribbon,
+    contrast: false,
 };
 
 impl Theme {
@@ -129,9 +134,38 @@ impl Theme {
         Self { style, ..self }
     }
 
+    /// The same theme with text as large as `large` says.
+    pub fn with_large_text(self, large: bool) -> Self {
+        let look = if large { Look::Large } else { Look::Standard };
+        Self { look, ..self }
+    }
+
+    pub fn large_text(&self) -> bool {
+        self.look == Look::Large
+    }
+
+    /// The same theme with more or less contrast.
+    pub fn with_contrast(self, contrast: bool) -> Self {
+        let plain = if self.is_light() { LIGHT } else { DARK };
+        let (text, muted, card_alpha) = match (contrast, self.is_light()) {
+            (false, _) => (plain.text, plain.muted, plain.card_alpha),
+            (true, false) => (0xFF_FFFF, 0xE4_E0EE, 56),
+            (true, true) => (0x00_0000, 0x26_2230, 255),
+        };
+        Self {
+            text,
+            muted,
+            card_alpha,
+            contrast,
+            ..self
+        }
+    }
+
     /// The same icons and home screen in the other colours.
     pub fn with_light(self, light: bool) -> Self {
-        let other = Self::new(light, self.pack).with_style(self.style);
+        let other = Self::new(light, self.pack)
+            .with_style(self.style)
+            .with_contrast(self.contrast);
         Self {
             look: self.look,
             ..other
@@ -145,13 +179,33 @@ impl Theme {
         let light = parts.next() == Some("light");
         let pack = parts.next().and_then(Pack::named).unwrap_or(Pack::Orbit);
         let style = parts.next().and_then(HomeStyle::named);
-        Self::new(light, pack).with_style(style.unwrap_or(HomeStyle::Ribbon))
+        // What helps the eyes follows, each by its name.
+        let asked: Vec<&str> = parts.collect();
+        Self::new(light, pack)
+            .with_style(style.unwrap_or(HomeStyle::Ribbon))
+            .with_large_text(asked.contains(&"large"))
+            .with_contrast(asked.contains(&"contrast"))
     }
 
     /// As the setting holds it.
     pub fn value(&self) -> String {
         let mode = if self.is_light() { "light" } else { "dark" };
-        format!("{mode}:{}:{}", self.pack.name(), self.style.name())
+        let large = if self.large_text() { ":large" } else { "" };
+        let contrast = if self.contrast { ":contrast" } else { "" };
+        let (pack, style) = (self.pack.name(), self.style.name());
+        format!("{mode}:{pack}:{style}{large}{contrast}")
+    }
+}
+
+/// Whether the theme last read asks for larger text.
+static LARGE: AtomicBool = AtomicBool::new(false);
+
+/// The look of the theme last read, for laying out what is not being drawn just now.
+pub fn look() -> Look {
+    if LARGE.load(Ordering::Relaxed) {
+        Look::Large
+    } else {
+        Look::Standard
     }
 }
 
@@ -160,7 +214,9 @@ impl Theme {
 pub fn current() -> Result<Theme, rd_service::Error> {
     use rd_interfaces::config::{Get, NAME, THEME};
     let chosen = rd_service::connect(NAME)?.invoke::<Get>(&THEME.into())?;
-    Ok(Theme::named(chosen.as_deref()))
+    let theme = Theme::named(chosen.as_deref());
+    LARGE.store(theme.large_text(), Ordering::Relaxed);
+    Ok(theme)
 }
 
 /// Changes the system's theme, and has every window redraw at once. For system programs.
@@ -187,6 +243,9 @@ mod tests {
                 }
             }
         }
+        let eased = LIGHT.with_large_text(true).with_contrast(true);
+        assert_eq!(Theme::named(Some(&eased.value())), eased);
+        assert_eq!(eased.with_light(false).with_light(true), eased);
         assert_eq!(Theme::named(Some("light")), LIGHT);
         assert_eq!(Theme::named(Some("x:y")), DARK);
         assert_eq!(Theme::named(None), DARK);
