@@ -1,6 +1,7 @@
 //! Shutting an application in, and then becoming it.
 
 use crate::filter;
+use crate::limits::{self, Limits};
 use crate::view::{self, lend, show};
 use nix::sched::{CloneFlags, unshare};
 use nix::sys::prctl::set_no_new_privs;
@@ -47,6 +48,14 @@ fn own_data(id: &str, uid: u32) -> Result<String, Box<dyn Error>> {
 /// The one application that may look at the system's files.
 const FILES: &str = "com.rustdroid.files";
 
+/// What every application may use. What Files copies into the shared folder counts as its own, so
+/// it alone may keep any amount.
+const MOST: Limits = Limits {
+    memory: 384 << 20,
+    tasks: 64,
+    storage: Some(512 << 20),
+};
+
 /// What applications that ask for it read and write together.
 const SHARED: &str = "/data/shared";
 
@@ -81,6 +90,9 @@ fn confine(id: &str, uid: u32) -> Result<(), Box<dyn Error>> {
     if !plain(id) || uid == 0 {
         return Err("refused".into());
     }
+    // Before the view is built, as what sets them is not in it.
+    let storage = MOST.storage.filter(|_| id != FILES);
+    limits::apply(id, uid, Limits { storage, ..MOST })?;
     unshare(
         CloneFlags::CLONE_NEWNS
             | CloneFlags::CLONE_NEWNET

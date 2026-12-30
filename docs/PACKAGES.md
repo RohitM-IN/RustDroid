@@ -114,6 +114,7 @@ version or a different key is refused.
 The program runs as `/app/app`, with its assets in `/app/assets`, inside a sandbox
 ([ARCHITECTURE.md](ARCHITECTURE.md#sandbox)): it has no other files to read, none to write but its own saved data, and
 is ended by a system call the sandbox does not allow. It gets no environment variables.
+It may use 384 MB of memory, and is ended if it takes more, 64 threads, and 512 MB of storage.
 
 A permission must be listed in the manifest. Call `Device::ask` when the user does something that
 needs it, and `Device::access` to look without asking. Expect it to be taken away later.

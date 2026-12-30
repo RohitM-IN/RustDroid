@@ -3,6 +3,7 @@
 //! and the system calls that would change the system itself.
 
 use crate::filter;
+use crate::limits::{self, Limits};
 use crate::view::{self, ROOT, lend, show};
 use nix::mount::{MsFlags, mount};
 use nix::sched::{CloneFlags, unshare};
@@ -27,6 +28,7 @@ struct Profile {
     network: bool,
     /// Whether it sees the processes of other users, as one checking a caller's groups must.
     sees_others: bool,
+    limits: Option<Limits>,
 }
 
 /// Every service has these: the system's own programs and libraries, which are the same on
@@ -41,6 +43,7 @@ fn profile(name: &str) -> Option<Profile> {
         scratch: &[],
         network: false,
         sees_others: false,
+        limits: None,
     };
     Some(match name {
         // Pages from anywhere run in it.
@@ -58,6 +61,11 @@ fn profile(name: &str) -> Option<Profile> {
             write: &["/data/rd-browser"],
             scratch: &["/tmp", "/dev/shm"],
             network: true,
+            limits: Some(Limits {
+                memory: 1200 << 20,
+                tasks: 512,
+                storage: Some(512 << 20),
+            }),
             ..closed
         },
         "mediad" => Profile {
@@ -84,6 +92,7 @@ fn profile(name: &str) -> Option<Profile> {
             scratch: &["/tmp"],
             network: true,
             sees_others: true,
+            limits: None,
         },
         _ => return None,
     })
@@ -144,6 +153,9 @@ pub struct User {
 pub fn run(name: &str, user: &User, program: &str, args: &[String]) -> String {
     let prepared = || -> Result<_, Box<dyn Error>> {
         let profile = profile(name).ok_or("there is no such profile")?;
+        if let Some(limits) = profile.limits {
+            limits::apply(name, user.uid, limits)?;
+        }
         build(&profile)?;
         setrlimit(Resource::RLIMIT_CORE, 0, 0)?;
         if user.uid != 0 {

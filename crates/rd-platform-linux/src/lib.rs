@@ -33,6 +33,7 @@ impl Platform for Linux {
             ("proc", "/proc"),
             ("sysfs", "/sys"),
             ("tmpfs", "/run"),
+            ("cgroup2", "/sys/fs/cgroup"),
         ] {
             fs::create_dir_all(target)?;
             let flags = MsFlags::MS_NOSUID;
@@ -82,7 +83,9 @@ impl Platform for Linux {
         }
         fs::create_dir_all(target)?;
         let flags = MsFlags::MS_NOSUID | MsFlags::MS_NODEV | MsFlags::MS_NOEXEC;
-        mount(Some(device), target, Some("ext4"), flags, None::<&str>)?;
+        // Without `usrquota`, what each user has is counted but no limit is enforced.
+        let limits = Some("usrquota");
+        mount(Some(device), target, Some("ext4"), flags, limits)?;
         Ok(true)
     }
 

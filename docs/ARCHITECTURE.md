@@ -228,7 +228,7 @@ the image's `/etc` and `/usr`, read only, under `/system`.
 Every such application can read and change all of it, and it is granted by installing, not asked
 for; Settings shows which have it.
 
-Saved data has no size limit yet. What an uninstalled application saved is removed when any
+Saved data is limited by the quota above. What an uninstalled application saved is removed when any
 application next starts, and a reinstalled one never sees it. Settings shows how much each takes:
 init, which alone can look, reports sizes and nothing else.
 
@@ -281,7 +281,10 @@ A service that exits is restarted after 1 s, doubling to 30 s while it keeps fai
   cannot mount, trace or load anything. Unlike an application, one may still make any other system
   call. Other system services are separated by user ID alone. System services
   trust each other with configuration and events. There is no SELinux.
-- The sandbox has no process namespace or control groups: CPU and total memory are not limited.
+- Each application has a control group of its own, with at most 384 MB of memory and 64 processes
+  and threads, and 512 MB of storage by a quota for its user (Files: any amount, as what it copies
+  into the shared folder counts as its own). The browser may use 1.2 GB of memory and 512 MB of
+  storage. There is no process namespace, and no limit of its own on processor time.
 - Services refuse applications unless they admit them: applications may look services up, use
   windows, read the theme setting, and use what the user has permitted.
 - The root filesystem is in memory; only `/data` (a virtio disk) survives a reboot.

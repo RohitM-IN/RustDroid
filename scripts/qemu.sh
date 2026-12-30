@@ -28,13 +28,18 @@ exec 8>"$DATA.lock"
 flock -n 8 || { echo "[FAIL] Another VM is using $DATA"; exit 1; }
 if [[ ! -f $DATA ]]; then
     truncate -s "$SIZE" "$DATA"
-    mkfs.ext4 -q -F "$DATA"
+    mkfs.ext4 -q -F -O quota "$DATA"
 elif (($(stat -c %s "$DATA") < $(numfmt --from=iec "$SIZE"))); then
     echo "[DATA] Growing $DATA to $SIZE"
     # resize2fs wants a checked file system; 1 means that errors were put right.
     e2fsck -f -p "$DATA" >/dev/null || (($? == 1))
     truncate -s "$SIZE" "$DATA"
     resize2fs "$DATA" >/dev/null 2>&1
+fi
+# A disk made before storage was limited is given quotas, which applications' limits need.
+if ! dumpe2fs -h "$DATA" 2>/dev/null | grep -q '^Filesystem features:.*\bquota\b'; then
+    e2fsck -f -p "$DATA" >/dev/null || (($? == 1))
+    tune2fs -O quota "$DATA" >/dev/null
 fi
 
 # A FAT disk standing in for an SD card, kept up to date with dist/sdcard/ (or `RD_SD_FILES`)

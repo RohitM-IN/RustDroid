@@ -9,7 +9,7 @@ workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 libc.workspace = true
-nix = { workspace = true, features = ["resource", "sched", "user", "process"] }
+nix = { workspace = true, features = ["resource", "sched", "user", "process", "quota"] }
 seccompiler.workspace = true
 rd-interfaces.workspace = true
 rd-package.workspace = true
