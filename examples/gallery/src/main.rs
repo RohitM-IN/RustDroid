@@ -1,10 +1,10 @@
 //! The design system, shown. Nothing here has a coordinate or a size.
 
+use rd_sdk::Device;
 use rd_sdk::design::{
     Align, App, Art, Cell, Date, Drawing, Figures, Height, Icon, Justify, Page, Paint, Piece,
     Shows, TextStyle, Tile, Tone, dialog, item, menu, run,
 };
-use rd_sdk::{Device, Typed};
 
 #[derive(Clone, Copy, PartialEq, Default)]
 enum Tab {
@@ -80,27 +80,16 @@ enum Msg {
     Day(Date),
     Month(Date),
     Move(usize, usize),
-    Name(Typed),
+    Name(String),
     Text(String),
     Number(String),
     Query(String),
     Open,
     Pick(usize),
-    Secret(Typed),
+    Secret(String),
     Chip(usize),
     Away(u32),
     Undo,
-}
-
-fn write(into: &mut String, typed: Typed) {
-    match typed {
-        Typed::Char(c) => into.push(c),
-        Typed::Enter => into.push('\n'),
-        Typed::Delete => {
-            into.pop();
-        }
-        Typed::Copy | Typed::Paste | Typed::Cut => {}
-    }
 }
 
 impl Gallery {
@@ -139,7 +128,7 @@ impl Gallery {
             })
             .header("Weight, justify and align")
             .row(|row| {
-                row.input(&self.name, "A wide box", Msg::Name)
+                row.field(&self.name, "A wide box", Msg::Name)
                     .weight(3)
                     .button("Go", Msg::Press, Tone::Usual)
             })
@@ -197,8 +186,8 @@ impl Gallery {
 
     fn writing(&self, page: Page<Msg>) -> Page<Msg> {
         page.header("Input: one line")
-            .input(&self.name, "Your name", Msg::Name)
-            .password(&self.secret, "A password", Msg::Secret)
+            .field(&self.name, "Your name", Msg::Name)
+            .secret_field(&self.secret, "A password", Msg::Secret)
             .field(&self.number, "A number", Msg::Number)
             .keyboard(rd_sdk::Keys::Number)
             .search(&self.query, Msg::Query)
@@ -386,8 +375,7 @@ impl App for Gallery {
             Msg::Alarm(minutes) => self.alarm = minutes,
             Msg::Day(date) => self.date = Some(date),
             Msg::Reset => *self = Self::default(),
-            Msg::Name(Typed::Enter) => {}
-            Msg::Name(typed) => write(&mut self.name, typed),
+            Msg::Name(name) => self.name = name,
             Msg::Text(text) => self.text = text,
             Msg::Number(number) => self.number = number,
             Msg::Query(query) => self.query = query,
@@ -403,8 +391,7 @@ impl App for Gallery {
             }
             Msg::Open => self.open = !self.open,
             Msg::Pick(at) => (self.picked, self.open) = (at, false),
-            Msg::Secret(Typed::Enter) => {}
-            Msg::Secret(typed) => write(&mut self.secret, typed),
+            Msg::Secret(secret) => self.secret = secret,
             Msg::Chip(at) => self.chips[at] = !self.chips[at],
             Msg::Away(n) => {
                 self.gone |= 1 << n;

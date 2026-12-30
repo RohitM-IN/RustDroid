@@ -2,6 +2,7 @@
 
 use rd_interfaces::window::{Placement, bar_height};
 use rd_interfaces::{apps, config};
+use rd_sdk::design::type_at;
 use rd_sdk::design::{self, Cache, Hit, Layout, Ruler};
 use rd_service::Error;
 use rd_settings::search::Index;
@@ -73,6 +74,8 @@ pub struct Screen {
     pictures: Cache,
     title: String,
     query: String,
+    /// Where in it the cursor was put; at the end if not.
+    caret: Option<usize>,
     /// A dot for each character of a password.
     masked: String,
     /// How far down the list is.
@@ -100,6 +103,7 @@ impl Screen {
             pictures: Cache::default(),
             title: String::new(),
             query: String::new(),
+            caret: None,
             masked: String::new(),
             scroll: 0,
             pressed: None,
@@ -186,9 +190,35 @@ impl Screen {
         self.show()
     }
 
+    /// Where the cursor is in what the box shows, where a password is all dots.
+    fn shown_caret(&self) -> Option<usize> {
+        let caret = self.caret?;
+        Some(if self.prompting() {
+            self.query[..caret].chars().count() * '\u{2022}'.len_utf8()
+        } else {
+            caret
+        })
+    }
+
+    /// Puts the cursor where the box was tapped.
+    fn place_cursor(&mut self, x: i32, y: i32) {
+        let shown = self.shown_caret();
+        let Some(at) = self.lay().cursor(shown).caret_at(&self.fonts, x, y) else {
+            return;
+        };
+        self.caret = Some(if self.prompting() {
+            let before = at / '\u{2022}'.len_utf8();
+            let mut places = self.query.char_indices();
+            places.nth(before).map_or(self.query.len(), |(at, _)| at)
+        } else {
+            at
+        });
+    }
+
     /// Draws the page; blocks drawn before are only copied.
     pub fn show(&mut self) -> Result<(), Error> {
         let typing = self.typing();
+        let caret = self.shown_caret();
         let mut screen = rd_sdk::Screen {
             canvas: &mut self.canvas,
             fonts: &self.fonts,
@@ -196,12 +226,9 @@ impl Screen {
         };
         // The box is the first block, and always the one typed into.
         let focus = typing.then_some(0);
-        lay(&self.shown, &self.fonts, self.theme, self.scroll, typing).draw(
-            &mut screen,
-            focus,
-            self.pressed,
-            &mut self.pictures,
-        );
+        lay(&self.shown, &self.fonts, self.theme, self.scroll, typing)
+            .cursor(caret)
+            .draw(&mut screen, focus, self.pressed, &mut self.pictures);
         self.window.show(&self.canvas)?;
         self.window.typing(typing)
     }
@@ -231,6 +258,7 @@ impl Screen {
 
     fn search(&mut self) -> Result<(), Error> {
         self.query.clear();
+        self.caret = None;
         self.push(Page::Search(Index::build(ROOT, sections::open)))
     }
 
@@ -281,6 +309,7 @@ impl Screen {
 
     fn clear_typed(&mut self) {
         self.query.clear();
+        self.caret = None;
         self.masked.clear();
     }
 
@@ -304,8 +333,13 @@ impl Screen {
             LONGEST_QUERY
         };
         match typed {
-            Typed::Delete => {
-                self.query.pop();
+            Typed::Char(_) if self.query.chars().count() >= longest => return Ok(()),
+            Typed::Char(_) | Typed::Delete => {
+                let caret = self.caret.unwrap_or(self.query.len());
+                let Some((query, caret)) = type_at(&self.query, caret, typed, false) else {
+                    return Ok(());
+                };
+                (self.query, self.caret) = (query, Some(caret));
             }
             // Chooses what was searched for: the first found.
             Typed::Enter if secret => return self.enter(),
@@ -322,8 +356,6 @@ impl Screen {
                     _ => Ok(()),
                 };
             }
-            Typed::Char(_) if self.query.chars().count() >= longest => return Ok(()),
-            Typed::Char(c) => self.query.push(c),
             // A password is never put on the clipboard.
             Typed::Copy if secret => return Ok(()),
             // There is nothing to select here, so there is nothing to cut.
@@ -378,7 +410,11 @@ impl Screen {
             Some(Hit::Message(Msg::Act(action))) => self.act(action),
             Some(Hit::Message(Msg::Back)) => self.back(),
             Some(Hit::Message(Msg::Search)) => self.search(),
-            Some(Hit::Message(Msg::Typed) | Hit::Focus(_) | Hit::Menu) | None => Ok(()),
+            Some(Hit::Focus(_)) => {
+                self.place_cursor(x, y);
+                Ok(())
+            }
+            Some(Hit::Message(Msg::Typed) | Hit::Menu) | None => Ok(()),
         }
     }
 

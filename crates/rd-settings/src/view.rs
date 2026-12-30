@@ -67,7 +67,7 @@ pub fn page(shown: &Shown, sections: Vec<Section>) -> Page<Msg> {
         page = page.back(Msg::Back);
     }
     if let Some((value, hint)) = shown.field {
-        page = page.input(value, hint, |_| Msg::Typed);
+        page = page.field(value, hint, |_| Msg::Typed);
     }
     if shown.search {
         page = page.item(item("Search settings").tap(Msg::Search)).gap();

@@ -62,11 +62,13 @@ impl<M> Page<M> {
     }
 
     /// One line to type into. `typed` makes the message for each key.
+    #[deprecated(note = "use `field`, which has a cursor")]
     pub fn input(self, value: &str, hint: &str, typed: fn(Typed) -> M) -> Self {
         self.line(value, hint, Typing::Keys(typed), false)
     }
 
     /// An [`Page::input`] for what is not to be seen or copied.
+    #[deprecated(note = "use `secret_field`, which has a cursor")]
     pub fn password(self, value: &str, hint: &str, typed: fn(Typed) -> M) -> Self {
         self.line(value, hint, Typing::Keys(typed), true)
     }
@@ -112,6 +114,7 @@ impl<M> Page<M> {
     }
 
     /// Lines to type into, filling what is left of the screen. The keyboard comes up with it.
+    #[deprecated(note = "use `text_area`, which has a cursor")]
     pub fn editor(self, value: &str, typed: fn(Typed) -> M) -> Self {
         self.lines(value, Typing::Keys(typed))
     }

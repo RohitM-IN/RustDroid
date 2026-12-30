@@ -228,7 +228,7 @@ pub(super) fn block<M>(
             let (x, top) = (area.x + px(16), area.y + px(12));
             let shown = lines.all.iter().skip(lines.first).take(room);
             for (y, range) in (top..).step_by(step as usize).zip(shown) {
-                if let Some((from, to)) = picked {
+                if let Some(picked @ (from, to)) = picked {
                     let from = edit::boundary(value, from.clamp(range.start, range.end));
                     let to = edit::boundary(value, to.clamp(range.start, range.end));
                     if to > from {
@@ -236,6 +236,11 @@ pub(super) fn block<M>(
                         let wide = font.width(&value[from..to], size);
                         let mark = Rect::new(left, y, wide, step);
                         brush.canvas.round(mark, 0.0, theme.accent, 90);
+                        for (end, x) in [(picked.0, left), (picked.1, left + wide)] {
+                            if (range.start..=range.end).contains(&end) {
+                                brush.canvas.circle(x, y + step, px(4), theme.accent);
+                            }
+                        }
                     }
                 }
                 let text = &value[range.clone()];

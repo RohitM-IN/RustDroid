@@ -77,6 +77,7 @@ impl<M> Dialog<M> {
     }
 
     /// One line to type into, as for a name. The keyboard comes up with the dialog.
+    #[deprecated(note = "use `field`, which has a cursor")]
     pub fn input(mut self, value: &str, hint: &str, typed: fn(Typed) -> M) -> Self {
         self.input = Some((value.into(), hint.into(), Typing::Keys(typed)));
         self

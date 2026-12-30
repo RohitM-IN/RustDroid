@@ -7,7 +7,7 @@ use rd_ui::skin::{Look, TextStyle, field_inset, field_window};
 
 impl<M: Clone> Layout<'_, M> {
     /// The byte of the text under a point of the screen, if a field or an editor is there.
-    pub(in crate::design) fn caret_at(&self, fonts: &Fonts, x: i32, y: i32) -> Option<usize> {
+    pub fn caret_at(&self, fonts: &Fonts, x: i32, y: i32) -> Option<usize> {
         // The line of a dialog, over everything.
         if let (Some(dialog), Some(at)) = (&self.page.dialog, &self.dialog) {
             let area = at.input.filter(|area| area.contains(x, y))?;

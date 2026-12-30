@@ -246,7 +246,7 @@ impl<'a, M: Clone> Layout<'a, M> {
     }
 
     /// Puts the cursor of what is typed into.
-    pub(super) fn cursor(mut self, caret: Option<usize>) -> Self {
+    pub fn cursor(mut self, caret: Option<usize>) -> Self {
         self.caret = caret;
         self
     }

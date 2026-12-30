@@ -143,6 +143,14 @@ pub trait Skin: Sync {
             let wide = font.width(&text[from..to], size);
             let mark = Rect::new(left, y, wide, sized(40));
             brush.canvas.round(mark, 0.0, theme.accent, 90);
+            // A handle under each end that shows, to drag it by.
+            for (end, x) in [(picked.start, left), (picked.end, left + wide)] {
+                if (window.start..=window.end).contains(&end) {
+                    brush
+                        .canvas
+                        .circle(x, y + sized(46), sized(7), theme.accent);
+                }
+            }
         }
         brush.canvas.text(font, words, x, y, size, ink);
         if caret.is_some() {

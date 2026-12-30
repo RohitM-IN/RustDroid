@@ -14,7 +14,7 @@ pub(super) fn boundary(text: &str, at: usize) -> usize {
 
 /// The text and the cursor after a key, or `None` if the key changes nothing. Where only one
 /// line can be, `lines` is false.
-pub(super) fn apply(text: &str, at: usize, typed: Typed, lines: bool) -> Option<(String, usize)> {
+pub fn apply(text: &str, at: usize, typed: Typed, lines: bool) -> Option<(String, usize)> {
     let mut at = boundary(text, at);
     let mut new = text.to_owned();
     match typed {
