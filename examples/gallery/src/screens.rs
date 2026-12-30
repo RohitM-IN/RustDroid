@@ -48,6 +48,11 @@ impl Gallery {
                 open("Keys of its own", "No box to type into", Screen::Keys),
                 open("En français", "The system's words", Screen::French),
                 open("Picture", "Zoom and move", Screen::Viewer),
+                open(
+                    "Ready to type",
+                    "The keyboard comes up by itself",
+                    Screen::Ready,
+                ),
             ],
         );
         let page = page
@@ -117,6 +122,16 @@ impl Gallery {
         Page::new("Empty")
             .back(Msg::Leave)
             .empty("Nothing here yet", "What is added shows on this page.")
+    }
+
+    /// The box a page is opened for takes what is typed without being tapped first.
+    pub fn ready(&self) -> Page<Msg> {
+        Page::new("Ready to type")
+            .back(Msg::Leave)
+            .text("The second box has the keyboard.")
+            .field(&self.email, "An address", Msg::Email)
+            .field(&self.name, "Your name", Msg::Name)
+            .focus()
     }
 
     /// The keyboard types into the page itself, which keeps the text and where it is.

@@ -32,6 +32,7 @@ enum Screen {
     Keys,
     French,
     Viewer,
+    Ready,
 }
 
 /// Which dialog is up.
@@ -450,6 +451,7 @@ impl App for Gallery {
                 Screen::Keys => self.keys(),
                 Screen::French => self.french(),
                 Screen::Viewer => self.viewer(),
+                Screen::Ready => self.ready(),
             };
             return page.dialog(self.asked());
         }

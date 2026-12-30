@@ -1,9 +1,9 @@
 //! What a finger or the keyboard changes.
 
+use crate::Keys;
 use crate::design::block::Chip;
 use crate::design::steps::{self, Date};
 use crate::design::{Align, Block, Page, TextStyle, Tone, Typing};
-use crate::{Keys, Typed};
 
 impl<M> Page<M> {
     pub fn button(self, label: impl Into<String>, message: M, tone: Tone) -> Self {
@@ -89,18 +89,6 @@ impl<M> Page<M> {
         self
     }
 
-    /// One line to type into. `typed` makes the message for each key.
-    #[deprecated(note = "use `field`, which has a cursor")]
-    pub fn input(self, value: &str, hint: &str, typed: fn(Typed) -> M) -> Self {
-        self.line(value, hint, Typing::Keys(typed), false)
-    }
-
-    /// An [`Page::input`] for what is not to be seen or copied.
-    #[deprecated(note = "use `secret_field`, which has a cursor")]
-    pub fn password(self, value: &str, hint: &str, typed: fn(Typed) -> M) -> Self {
-        self.line(value, hint, Typing::Keys(typed), true)
-    }
-
     /// One line to edit, with a cursor a tap moves. `changed` is given the new text.
     pub fn field(self, value: &str, hint: &str, changed: fn(String) -> M) -> Self {
         self.line(value, hint, Typing::Whole(changed), false)
@@ -141,13 +129,8 @@ impl<M> Page<M> {
         self
     }
 
-    /// Lines to type into, filling what is left of the screen. The keyboard comes up with it.
-    #[deprecated(note = "use `text_area`, which has a cursor")]
-    pub fn editor(self, value: &str, typed: fn(Typed) -> M) -> Self {
-        self.lines(value, Typing::Keys(typed))
-    }
-
-    /// An [`Page::editor`] with a cursor a tap moves. `changed` is given the new text.
+    /// Lines to type into, with a cursor a tap moves, filling what is left of the screen. The
+    /// keyboard comes up with it. `changed` is given the new text.
     pub fn text_area(self, value: &str, changed: fn(String) -> M) -> Self {
         self.lines(value, Typing::Whole(changed))
     }

@@ -149,7 +149,7 @@ impl<M> Page<M> {
     /// what is in it.
     ///
     /// ```ignore
-    /// page.row(|row| row.input(&self.to, "To", Msg::To).weight(3).button("Go", Msg::Go, Tone::Usual))
+    /// page.row(|row| row.field(&self.to, "To", Msg::To).weight(3).button("Go", Msg::Go, Tone::Usual))
     /// ```
     pub fn weight(self, weight: u32) -> Self {
         self.styled(|style| style.weight = Some(weight))

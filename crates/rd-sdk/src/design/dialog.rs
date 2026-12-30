@@ -1,7 +1,6 @@
 //! A question over a page.
 
 use super::{Tone, Typing};
-use crate::Typed;
 
 /// A line to type into: what is in it, its hint and what typing tells.
 pub(crate) type Entry<M> = (String, String, Typing<M>);
@@ -76,14 +75,8 @@ impl<M> Dialog<M> {
         self
     }
 
-    /// One line to type into, as for a name. The keyboard comes up with the dialog.
-    #[deprecated(note = "use `field`, which has a cursor")]
-    pub fn input(mut self, value: &str, hint: &str, typed: fn(Typed) -> M) -> Self {
-        self.input = Some((value.into(), hint.into(), Typing::Keys(typed)));
-        self
-    }
-
-    /// As [`Dialog::input`], with a cursor a tap moves. `changed` is given the new text.
+    /// One line to type into, as for a name, with a cursor a tap moves. The keyboard comes up with
+    /// the dialog. `changed` is given the new text.
     pub fn field(mut self, value: &str, hint: &str, changed: fn(String) -> M) -> Self {
         self.input = Some((value.into(), hint.into(), Typing::Whole(changed)));
         self

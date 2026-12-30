@@ -47,12 +47,10 @@ What `rd_sdk::design` has beside Android's Views, Compose and Material component
 
 ## Missing
 
-1. **Old fields**: the deprecated `input`, `password`, `editor` and `Dialog::input` type at the end
-   only. Use `field`, `secret_field`, `text_area` and `Dialog::field`.
-2. **Screen reader**: descriptions read aloud need speech, which the system lacks.
-3. **Languages**: an application translates its own words itself, and the keyboard is English only.
+1. **Screen reader**: descriptions read aloud need speech, which the system lacks.
+2. **Languages**: an application translates its own words itself, and the keyboard is English only.
    Right-to-left and scripts beyond Latin need text shaping and fonts.
-4. **GPU drawing**, on the roadmap for 0.10.
+3. **GPU drawing**, on the roadmap for 0.10.
 
 ## Not yet seen on screen
 
