@@ -3,3 +3,6 @@ exec = "/usr/bin/rd-permissiond"
 uid = 915
 data = true
 after = ["rd-appmanager", "rd-packaged"]
+
+[test_args]
+hardware = ["--once-lasts", "5"]

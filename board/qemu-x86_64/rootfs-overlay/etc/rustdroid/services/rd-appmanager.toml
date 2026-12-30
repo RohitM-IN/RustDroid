@@ -2,3 +2,6 @@ name = "rd-appmanager"
 exec = "/usr/bin/rd-appmanager"
 uid = 913
 after = ["rd-compositor", "rd-packaged"]
+
+[test_args]
+hardware = ["--forget-soon", "com.rustdroid.notes", "15"]

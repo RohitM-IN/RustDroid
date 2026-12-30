@@ -41,9 +41,16 @@ pub struct Apps {
     /// What each was showing when it left the screen. Outlives the program, not a restart of
     /// the device.
     saved: BTreeMap<String, Vec<u8>>,
+    /// An application stopped sooner than the others, for the boot test.
+    soon: Option<(String, Duration)>,
 }
 
 impl Apps {
+    /// Stops this application once it has been in the background for `after`.
+    pub fn forget_soon(&mut self, id: String, after: Duration) {
+        self.soon = Some((id, after));
+    }
+
     /// The user whose windows belong on screen, if any application's do.
     pub fn foreground_uid(&self) -> Option<u32> {
         let id = self.foreground.as_deref()?;
@@ -102,13 +109,19 @@ impl Apps {
         // Those that exited by themselves.
         self.running.retain(|id, _| running.contains(id));
         self.saved.retain(|id, _| installed.contains(id));
-        let expired = |app: &App| {
+        let expired = |id: &String, app: &App| {
+            let limit = match &self.soon {
+                Some((soon, after)) if soon == id => *after,
+                _ => BACKGROUND_LIMIT,
+            };
             app.left
-                .is_some_and(|left| now.duration_since(left) >= BACKGROUND_LIMIT)
+                .is_some_and(|left| now.duration_since(left) >= limit)
         };
         let stop: Vec<String> = running
             .iter()
-            .filter(|&id| !installed.contains(id) || self.running.get(id).is_none_or(expired))
+            .filter(|&id| {
+                !installed.contains(id) || self.running.get(id).is_none_or(|app| expired(id, app))
+            })
             .cloned()
             .collect();
         self.running.retain(|id, _| !stop.contains(id));

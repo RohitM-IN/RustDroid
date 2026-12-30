@@ -9,14 +9,16 @@ case $MODE in
     restart)  DURATION=60;  ARGS=(--test restart) ;;
     shutdown) DURATION=90;  ARGS=(--test shutdown); EXPECTED=0 ;;
     soak)     DURATION=600; ARGS=() ;;
-    hardware) DURATION=900; ARGS=(--test hardware); EXPECTED=0 ;;
+    hardware-*) DURATION=600; ARGS=(--test hardware); EXPECTED=0 ;;
+    # Its four parts, each on a machine of its own, side by side.
+    hardware) printf "%s\n" look permissions apps background | xargs -P 4 -I{} "scripts/test-qemu.sh" hardware-{}; exit ;;
     persist)  DURATION=90;  ARGS=(--test persist); EXPECTED=0 ;;
     sdk)      DURATION=300; ARGS=(); EXPECTED=0 ;;
     music)    DURATION=150; ARGS=(); EXPECTED=0 ;;
     touch)    DURATION=150; ARGS=(); EXPECTED=0 ;;
     browser)  DURATION=200; ARGS=(); EXPECTED=0 ;;
     audio)    DURATION=90;  ARGS=(--test audio); EXPECTED=0 ;;
-    *) echo "usage: $0 [restart|shutdown|persist|hardware|sdk|audio|browser|music|touch|soak]"; exit 2 ;;
+    *) echo "usage: $0 [restart|shutdown|persist|hardware[-part]|sdk|audio|browser|music|touch|soak]"; exit 2 ;;
 esac
 LOG="dist/qemu-$MODE.log"
 export RD_CONTROL="dist/qemu-$MODE.control"
@@ -32,7 +34,7 @@ export RD_DATA_DISK="dist/test-$MODE.img"
 rm -f "$RD_DATA_DISK"
 export RD_SD_DISK="dist/test-$MODE-sdcard.img"
 rm -f "$RD_SD_DISK"
-export RD_SD_FILES=dist/test-card
+export RD_SD_FILES="dist/test-card-$MODE"
 mkdir -p "$RD_SD_FILES/Photos"
 echo "from the card" >"$RD_SD_FILES/Photos/hello.txt"
 
@@ -58,7 +60,7 @@ starts() { count "[SUPERVISOR] Started $1 "; }
 
 # A card holding only a blue picture with a red square in its middle.
 if [[ $MODE == touch ]]; then
-    export RD_SD_FILES=dist/test-card-touch
+    export RD_SD_FILES=dist/test-card-pinch
     mkdir -p "$RD_SD_FILES"
     python3 -c 'import struct, sys, zlib
 chunk = lambda kind, data: struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
@@ -71,15 +73,15 @@ fi
 
 echo "[TEST] $MODE: running QEMU for up to ${DURATION}s"
 STATUS=0
-if [[ $MODE == hardware || $MODE == sdk || $MODE == music || $MODE == touch || $MODE == browser ]]; then
-    export RD_QMP="unix:/tmp/rd-qmp,server,nowait"
+if [[ $MODE == hardware-* || $MODE == sdk || $MODE == music || $MODE == touch || $MODE == browser ]]; then
+    export RD_QMP="unix:/tmp/rd-qmp-$MODE,server,nowait"
     rm -f "$LOG"
     BOOT=(scripts/qemu.sh)
     # Builds the sample application first, and boots with it installed. A key for this run only.
     [[ $MODE == sdk ]] && BOOT=(env RD_KEY="$(mktemp -u)" scripts/app.sh examples/tally run)
     timeout "$DURATION" "${BOOT[@]}" "${ARGS[@]}" </dev/null >"$LOG" 2>&1 &
     QEMU=$!
-    "scripts/$MODE-test.py" "$LOG" /tmp/rd-qmp || { kill "$QEMU"; fail "$MODE"; }
+    "scripts/$MODE-test.py" "$LOG" "/tmp/rd-qmp-$MODE" || { kill "$QEMU"; fail "$MODE"; }
     wait "$QEMU" || STATUS=$?
 else
     timeout "$DURATION" scripts/qemu.sh "${ARGS[@]}" </dev/null >"$LOG" 2>&1 || STATUS=$?
@@ -108,7 +110,7 @@ fi
 (($(count "uid 901)") >= 1)) || fail "services not unprivileged"
 
 # These run long enough for the boot to be judged; the others power off first.
-if [[ $MODE == restart || $MODE == hardware || $MODE == sdk || $MODE == music || $MODE == touch || $MODE == browser || $MODE == soak ]]; then
+if [[ $MODE == restart || $MODE == hardware-* || $MODE == sdk || $MODE == music || $MODE == touch || $MODE == browser || $MODE == soak ]]; then
     (($(count "[BOOT] Successful") == 1)) || fail "the boot did not succeed"
     grep -Fq '"event":"boot_success"' "$RD_CONTROL" || fail "the host was not told"
 fi
@@ -127,9 +129,10 @@ case $MODE in
         (($(count "[SHUTDOWN] PowerOff") == 1)) || fail "init did not power off"
         (($(count "[SUPERVISOR] Killing") == 0)) || fail "a service ignored SIGTERM"
         ;;
-    hardware)
-        (($(count "[PROBE] network: eth0 hwsim0 lo") == 1)) || fail "network interfaces not listed"
-        (($(count "[PROBE] storage /data:") == 1)) || fail "data volume not reported"
+    hardware-*)
+        # The probe starts its list again if a service is not up yet, so a line may come twice.
+        (($(count "[PROBE] network: eth0 hwsim0 lo") >= 1)) || fail "network interfaces not listed"
+        (($(count "[PROBE] storage /data:") >= 1)) || fail "data volume not reported"
         ;;
     persist)
         (($(count "[PROBE] boot.count = 2") == 1)) || fail "configuration was not kept"

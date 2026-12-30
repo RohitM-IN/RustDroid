@@ -184,6 +184,13 @@ fn load(shared: &Shared) {
 pub fn run() -> io::Result<()> {
     let shared = Arc::new(Shared::default());
     load(&shared);
+    // `--once-lasts SECONDS`, so that a test need not wait a minute.
+    let args: Vec<String> = std::env::args().collect();
+    if let Some([_, seconds]) = args.windows(2).find(|a| a[0] == "--once-lasts")
+        && let Ok(seconds) = seconds.parse()
+    {
+        shared.lock().set_once_lasts(Duration::from_secs(seconds));
+    }
     let watching = Arc::clone(&shared);
     std::thread::spawn(move || watch(&watching));
 

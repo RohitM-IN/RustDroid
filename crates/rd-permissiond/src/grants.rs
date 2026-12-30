@@ -31,9 +31,15 @@ pub struct Grants {
     /// Given for this use only, and never written down.
     once: BTreeMap<(u32, String), Once>,
     pending: Option<Ask>,
+    /// How long "allow one time" lasts, if not [`ONCE_LASTS`]: for the boot test.
+    once_lasts: Option<Duration>,
 }
 
 impl Grants {
+    pub fn set_once_lasts(&mut self, lasts: Duration) {
+        self.once_lasts = Some(lasts);
+    }
+
     /// Lines of `uid permission allowed` or `uid permission refused N`. Anything else grants
     /// nothing.
     pub fn parse(text: &str) -> Self {
@@ -156,12 +162,13 @@ impl Grants {
     /// Takes back what was given for one use, once that use is over. `foreground` is the
     /// application on screen.
     pub fn expire(&mut self, foreground: Option<&str>, now: Instant) {
+        let lasts = self.once_lasts.unwrap_or(ONCE_LASTS);
         self.once.retain(|_, once| {
             if foreground == Some(once.id.as_str()) {
                 once.left = None;
                 return true;
             }
-            now.duration_since(*once.left.get_or_insert(now)) < ONCE_LASTS
+            now.duration_since(*once.left.get_or_insert(now)) < lasts
         });
     }
 }

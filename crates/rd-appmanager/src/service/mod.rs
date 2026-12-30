@@ -27,7 +27,15 @@ fn failed(error: Error) -> CallError {
 }
 
 pub fn run() -> io::Result<()> {
-    let apps = Arc::new(Mutex::new(Apps::default()));
+    let mut apps = Apps::default();
+    // `--forget-soon ID SECONDS`, so that a test need not wait out the background limit.
+    let args: Vec<String> = std::env::args().collect();
+    if let Some([_, id, seconds]) = args.windows(3).find(|a| a[0] == "--forget-soon")
+        && let Ok(seconds) = seconds.parse()
+    {
+        apps.forget_soon(id.clone(), Duration::from_secs(seconds));
+    }
+    let apps = Arc::new(Mutex::new(apps));
     let ticking = Arc::clone(&apps);
     std::thread::spawn(move || {
         loop {

@@ -7,7 +7,7 @@ import sys
 import time
 import zlib
 
-SCREEN = pathlib.Path("/tmp/rd-screen.ppm")
+SCREEN = None
 # The middle of the system bar's handle.
 HANDLE = (360, 1404)
 log = stream = None
@@ -75,8 +75,10 @@ def fingers(phase, at):
 
 def connect(log_path, qmp_path):
     """Waits for the launcher, takes control of the machine and unlocks it."""
-    global log, stream, width, height
+    global log, stream, width, height, SCREEN
     log = pathlib.Path(log_path)
+    # Its own, as tests run side by side.
+    SCREEN = pathlib.Path(f"{qmp_path}.ppm")
     wait_for("the launcher", logged("[LAUNCHER] shown"))
     connection = socket.socket(socket.AF_UNIX)
     connection.connect(qmp_path)

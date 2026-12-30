@@ -20,7 +20,8 @@ Prefix each with `docker compose run --rm dev`.
 | `scripts/test-qemu.sh restart` | 60 s boot test: calls between services, crash recovery |
 | `scripts/test-qemu.sh shutdown` | Boot test ending in an orderly power off |
 | `scripts/test-qemu.sh persist` | Two boots: configuration and an installed package survive |
-| `scripts/test-qemu.sh hardware` | Uses the launcher, settings, applications, permission dialog, notifications, lock screen, clipboard, saved state and sandbox through QMP; saves screenshots to `dist/screens/` |
+| `scripts/test-qemu.sh hardware` | Uses the launcher, settings, applications, permission dialog, notifications, lock screen, clipboard, saved state and sandbox through QMP, in four parts run side by side (`hardware-look`, `-permissions`, `-apps`, `-background`); saves screenshots to `dist/screens/` |
+| `scripts/test-all.sh` | The host checks, a build and every boot test but `soak`, several machines at a time |
 | `scripts/test-qemu.sh sdk` | Builds [examples/tally](../examples/tally/), boots with it installed and uses it |
 | `scripts/test-qemu.sh browser` | Opens the browser, loads a page of its own, and opens and closes a tab |
 | `scripts/rom.sh` | Packs the built system into a signed `dist/rustdroid.rdrom` ([rd-rom](../crates/rd-rom/README.md)) |
