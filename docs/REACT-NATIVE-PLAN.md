@@ -1,0 +1,50 @@
+# React Native plan
+
+The aim is to support React Native applications, with [Craby](https://github.com/leegeunhyeok/craby)
+for native modules in Rust. It is not scheduled. What is scheduled is making the UI and SDK sound,
+in a shape that React Native's renderer, Fabric, can later use.
+
+## What Fabric needs from a platform
+
+Fabric keeps a tree of components, lays it out in C++ with Yoga (flexbox), compares it with the
+tree on screen, and tells the platform what changed: create, update, insert, remove and delete a
+view. See [render, commit and mount](https://reactnative.dev/architecture/render-pipeline).
+
+| Fabric needs | `rd_sdk` today |
+|---|---|
+| Views nested in a tree | `Page` holds a flat list of blocks, one below another |
+| Each view drawn at the position it is given | `Layout` decides every position itself |
+| Views kept between changes, each with an identity | The page is made afresh, and blocks are known by their place |
+| A few general views (`View`, `Text`, `Image`, text input, scroll view) | One kind of block for each finished part |
+| Text measured by the platform | `Measure` gives the width of a line |
+| Events sent back from the view touched | A touch gives a message or the place of a block |
+
+## Making the UI and SDK ready
+
+These are worth doing for Rust applications too. Applications keep the `Page` builder throughout.
+
+| Step | Work | Done when |
+|---|---|---|
+| 1 | A tree of nodes under `Page`: identity, kind, style and children | Every block is built as nodes, and screens look as before |
+| 2 | Flexbox layout of that tree, using a library such as [Taffy](https://github.com/DioxusLabs/taffy) | Rows, columns, nesting and cards work |
+| 3 | Drawing, touch and scrolling that walk the tree | Positions are decided in one place only |
+| 4 | General nodes (view, text, image, input, scroll) that the finished parts are made from | A new part needs no change to layout, drawing and touch |
+| 5 | The five changes above as operations on the tree | Something other than `Page` can drive a screen |
+
+## Supporting React Native and Craby
+
+| Phase | Work | Done when |
+|---|---|---|
+| 0 | Check that Hermes and React Native's C++ core build for Linux musl (x86-64, then ARM64), and measure build space and package size | A written go or no-go |
+| 1 | Build Hermes, embed it in a Rust application and package it | A packaged application runs a JavaScript bundle |
+| 2 | JSI, the module registry and the event loop, without UI | JavaScript calls a C++ module |
+| 3 | Build a `crabygen` module for this system, and add it to Craby's build step | JavaScript calls a Rust function through Craby's bindings |
+| 4 | Craby modules for system APIs, under the existing permissions | A denied permission is refused from JavaScript |
+| 5 | Connect Fabric to the node tree, drawing and touch | `View`, `Text` and `Pressable` work |
+| 6 | Packaging and developer tools | A new React Native project installs and starts |
+
+## Risks
+
+- Craby supports iOS and Android only, so phase 3 may need a fork or a change sent to them.
+- Building Hermes and React Native's C++ code needs much disk space. Phase 0 settles how much.
+- Most "done when" tests need the system to run.

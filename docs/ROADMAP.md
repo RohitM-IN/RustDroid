@@ -57,10 +57,11 @@ only the simplest case.
 
 The aim is to support applications written with React Native. It is not scheduled. Today
 applications are Rust programs built on `rd_sdk`, and there is no React Native port for them.
+[REACT-NATIVE-PLAN.md](REACT-NATIVE-PLAN.md) has the plan.
 
 | Step | Contents |
 |---|---|
-| 1 | Layouts in the design system: parts side by side and nested ([UI-TOOLKIT.md](UI-TOOLKIT.md)), then what React Native's flexbox styles need |
+| 1 | A tree of nodes in the design system, with flexbox layout ([UI-TOOLKIT.md](UI-TOOLKIT.md)) |
 | 2 | A JavaScript engine, such as Hermes, built for the system and packaged for applications |
 | 3 | A renderer from React components to `rd_sdk::design` |
 | 4 | Bridges to the system APIs, under the same permissions as Rust applications. [Craby](https://github.com/leegeunhyeok/craby), which makes bindings for native modules in Rust, is a candidate, not yet tried |
