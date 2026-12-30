@@ -61,7 +61,7 @@ pub(super) fn replace(
     let mut rest = text.to_owned();
     rest.replace_range(start..end, "");
     match typed {
-        Typed::Delete => Some((rest, start)),
+        Typed::Delete | Typed::Cut => Some((rest, start)),
         typed => apply(&rest, start, typed, lines),
     }
 }

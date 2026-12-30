@@ -326,6 +326,8 @@ impl Screen {
             Typed::Char(c) => self.query.push(c),
             // A password is never put on the clipboard.
             Typed::Copy if secret => return Ok(()),
+            // There is nothing to select here, so there is nothing to cut.
+            Typed::Cut => return Ok(()),
             Typed::Copy => {
                 self.window.copy(&self.query);
                 return Ok(());

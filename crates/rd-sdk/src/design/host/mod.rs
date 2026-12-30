@@ -45,6 +45,8 @@ struct Host<A: App> {
     moving: Option<(usize, i32)>,
     /// What is selected, and of what.
     picked: Option<(Id, usize, usize)>,
+    /// The end of the selection that stays while a finger drags the other.
+    stretching: Option<usize>,
     /// What was chosen to be typed into.
     focus: Option<Id>,
     /// Where the cursor was put, and in what. Elsewhere it is at the end.
@@ -219,7 +221,8 @@ impl<A: App> crate::App for Host<A> {
         let layout = self.lay(&page);
         self.sliding = layout.slider_at(x, y);
         self.moving = layout.handle_at(x, y).map(|at| (at, y));
-        let taken = self.sliding.is_some() || self.moving.is_some();
+        self.stretching = self.end_at(&page, x, y);
+        let taken = self.sliding.is_some() || self.moving.is_some() || self.stretching.is_some();
         self.pull = drag::Pull {
             held: !taken,
             ..Default::default()
@@ -232,6 +235,9 @@ impl<A: App> crate::App for Host<A> {
     }
 
     fn slide(&mut self, x: i32, y: i32, device: &mut Device) {
+        if let Some(fixed) = self.stretching {
+            self.stretch(fixed, x, y);
+        }
         if let Some((_, to)) = &mut self.moving {
             *to = y;
         }
@@ -245,6 +251,7 @@ impl<A: App> crate::App for Host<A> {
     fn release(&mut self, x: i32, y: i32, device: &mut Device) {
         crate::App::slide(self, x, y, device);
         self.sliding = None;
+        self.stretching = None;
         if let Some((at, y)) = self.moving.take() {
             let page = self.app.page();
             if let Some(message) = self.lay(&page).dropped(at, y) {
@@ -463,6 +470,7 @@ pub fn run(app: impl App) -> ! {
         pull: Default::default(),
         moving: None,
         picked: None,
+        stretching: None,
         focus: None,
         tip: None,
         caret: None,

@@ -46,8 +46,8 @@ What `rd_sdk::design` has beside Android's Views, Compose and Material component
 
 In the order worth doing them:
 
-1. **Text editing**: handles to stretch a selection, which is a word or everything; a key to
-   cut. `input`, `editor` and the field of a dialog still type at the end only.
+1. **Text editing**: handles to see where a selection is dragged from; it is stretched by
+   dragging from either end. `input`, `editor` and the field of a dialog still type at the end only.
 2. **Accessibility**: descriptions for a screen reader, larger text, high contrast.
 3. **Languages**: translated strings, right-to-left, scripts beyond those of the fonts.
 4. **Motion**: ripples, rows of a long `list` that follow the finger, stretch at the end of a

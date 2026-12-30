@@ -75,7 +75,7 @@ impl Screen {
             Typed::Char(_) if self.search.query.chars().count() >= LONGEST_QUERY => return,
             Typed::Char(c) => self.search.query.push(c),
             // Seen to where the window is.
-            Typed::Copy | Typed::Paste => return,
+            Typed::Copy | Typed::Paste | Typed::Cut => return,
         }
         self.motion.scroll = 0.0;
         println!("[LAUNCHER] search: {}", self.search.query);

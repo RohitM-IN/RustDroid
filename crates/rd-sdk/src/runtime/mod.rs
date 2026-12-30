@@ -182,6 +182,13 @@ impl<A: App> Session<'_, A> {
     /// A key of the keyboard. The clipboard's two are seen to here.
     fn typed(&mut self, typed: Typed) {
         match typed {
+            Typed::Cut => {
+                if let Some(text) = self.app.copy()
+                    && self.window.copy(&text)
+                {
+                    self.app.typed(typed, &mut self.device);
+                }
+            }
             Typed::Copy => {
                 if let Some(text) = self.app.copy() {
                     self.window.copy(&text);

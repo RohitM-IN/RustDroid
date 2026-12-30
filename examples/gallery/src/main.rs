@@ -90,7 +90,7 @@ fn write(into: &mut String, typed: Typed) {
         Typed::Delete => {
             into.pop();
         }
-        Typed::Copy | Typed::Paste => {}
+        Typed::Copy | Typed::Paste | Typed::Cut => {}
     }
 }
 

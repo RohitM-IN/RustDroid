@@ -99,6 +99,7 @@ impl Keyboard {
             Key::Enter => Some(Typed::Enter),
             Key::Copy => Some(Typed::Copy),
             Key::Paste => Some(Typed::Paste),
+            Key::Cut => Some(Typed::Cut),
             Key::Shift => {
                 let twice = self.shifted.is_some_and(|at| now - at < DOUBLE);
                 self.look.shift = match self.look.shift {

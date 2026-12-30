@@ -50,6 +50,7 @@ pub enum Key {
     Layer,
     Copy,
     Paste,
+    Cut,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -125,34 +126,41 @@ fn letter_keys(top: u32, look: Look) -> impl Iterator<Item = (Rect, Key)> {
         let area = Rect::new(edge + sized(x), row(line), sized(width), height);
         (area, key)
     };
-    characters.chain([
-        wide(8, 2, 96, Key::Shift),
-        wide(616, 2, 96, Key::Delete),
-        wide(8, 3, 120, Key::Layer),
-        // Among the symbols the clipboard's keys take the place of the punctuation.
-        wide(
-            136,
-            3,
-            70,
+    characters
+        .chain([
+            wide(8, 2, 96, Key::Shift),
+            wide(616, 2, 96, Key::Delete),
+            wide(8, 3, 120, Key::Layer),
+            // Among the symbols the clipboard's keys take the place of the punctuation.
+            wide(
+                136,
+                3,
+                70,
+                if look.symbols {
+                    Key::Copy
+                } else {
+                    Key::Char(if look.kind == Keys::Email { '@' } else { ',' })
+                },
+            ),
+            // Among the symbols space gives up some of its room to the clipboard's third key.
             if look.symbols {
-                Key::Copy
+                wide(214, 3, 70, Key::Cut)
             } else {
-                Key::Char(if look.kind == Keys::Email { '@' } else { ',' })
+                wide(214, 3, 292, Key::Space)
             },
-        ),
-        wide(214, 3, 292, Key::Space),
-        wide(
-            514,
-            3,
-            70,
-            if look.symbols {
-                Key::Paste
-            } else {
-                Key::Char('.')
-            },
-        ),
-        wide(592, 3, 120, Key::Enter),
-    ])
+            wide(
+                514,
+                3,
+                70,
+                if look.symbols {
+                    Key::Paste
+                } else {
+                    Key::Char('.')
+                },
+            ),
+            wide(592, 3, 120, Key::Enter),
+        ])
+        .chain(look.symbols.then(|| wide(292, 3, 214, Key::Space)))
 }
 
 /// The key under a finger. The gaps between keys belong to the keys beside them.

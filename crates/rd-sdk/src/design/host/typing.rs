@@ -97,6 +97,46 @@ impl<A: App> Host<A> {
         true
     }
 
+    /// The byte of the text being typed into that is under a point, and which block it is.
+    fn under(&self, page: &Page<A::Msg>, x: i32, y: i32) -> Option<(usize, usize)> {
+        let at = self.focused(page)?;
+        let layout = self.lay(page);
+        if !matches!(layout.tapped(x, y), Some(Hit::Focus(found)) if found == at) {
+            return None;
+        }
+        let fonts = crate::fonts();
+        let caret = layout
+            .cursor(self.caret_in(page, at))
+            .caret_at(&fonts, x, y)?;
+        Some((at, caret))
+    }
+
+    /// The other end of the selection, if a finger came down at one of its ends.
+    pub(super) fn end_at(&self, page: &Page<A::Msg>, x: i32, y: i32) -> Option<usize> {
+        self.picked?;
+        let (at, caret) = self.under(page, x, y)?;
+        let (from, to) = self.picked_in(page, at)?;
+        // Near enough is within a character or so.
+        let near = |end: usize| end.abs_diff(caret) <= 2;
+        if near(to) {
+            Some(from)
+        } else {
+            near(from).then_some(to)
+        }
+    }
+
+    /// Selects from `fixed` to what is under a finger.
+    pub(super) fn stretch(&mut self, fixed: usize, x: i32, y: i32) {
+        let page = self.app.page();
+        let Some((at, caret)) = self.under(&page, x, y) else {
+            return;
+        };
+        if let Some(id) = id_of(&page, at) {
+            self.picked = Some((id, fixed.min(caret), fixed.max(caret)));
+            self.caret = Some((id, caret));
+        }
+    }
+
     /// What a key makes of the block `at`: a message, if it changes anything.
     pub(super) fn key(&mut self, page: &Page<A::Msg>, at: usize, typed: Typed) -> Option<A::Msg> {
         if typed == Typed::Enter

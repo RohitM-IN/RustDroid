@@ -25,6 +25,7 @@ pub(super) fn label(look: Look, key: Key) -> String {
         .into(),
         Key::Copy => "copy".into(),
         Key::Paste => "paste".into(),
+        Key::Cut => "cut".into(),
         Key::Shift => match (look.symbols, look.shift) {
             (false, Shift::Locked) => "caps",
             (false, _) => "shift",
