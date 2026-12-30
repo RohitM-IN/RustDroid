@@ -26,6 +26,7 @@
 //! What is where:
 //!
 //! - What a page is made of: `page` (the screen and its bar), `content` (what goes on it),
+//!   `node` (the tree that holds it),
 //!   `item` (a row) and `dialog` (a question over it).
 //! - `units`: sizes that do not depend on the screen.
 //! - `layout/`: where each part goes, and (`touch`) what a touch means.
@@ -40,6 +41,7 @@ mod host;
 mod item;
 mod layout;
 mod measure;
+mod node;
 mod page;
 mod paint;
 mod parts;
@@ -63,3 +65,4 @@ pub use units::Units;
 
 pub(crate) use block::{Block, Chip};
 pub(crate) use item::Accessory;
+pub(crate) use node::{Id, Node, Tree};

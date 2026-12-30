@@ -1,8 +1,8 @@
 //! A screen: a bar with the title, what goes on it, and what lies over it.
 
-use super::Block;
 use super::Tone;
 use super::dialog::Dialog;
+use super::{Id, Tree};
 use crate::Typed;
 
 /// A button in the top bar or the bottom one.
@@ -20,7 +20,7 @@ pub(crate) struct Keys<M> {
     pub(crate) multiline: bool,
 }
 
-/// Everything on a screen: a bar with the title, then blocks, one below another.
+/// Everything on a screen: a bar with the title, then a tree of nodes, one below another.
 #[derive(Debug, Clone)]
 pub struct Page<M> {
     pub(crate) title: String,
@@ -32,7 +32,7 @@ pub struct Page<M> {
     pub(crate) tab: usize,
     /// The places are in a panel at the side rather than in a row under the title.
     pub(crate) side: bool,
-    pub(crate) blocks: Vec<Block<M>>,
+    pub(crate) tree: Tree<M>,
     /// The bottom bar, and which of it is where the user is.
     pub(crate) bar: Vec<Action<M>>,
     pub(crate) chosen: Option<usize>,
@@ -44,8 +44,8 @@ pub struct Page<M> {
     /// How many new things wait at places of the bottom bar.
     pub(crate) badges: Vec<(usize, u32)>,
     pub(crate) keys: Option<Keys<M>>,
-    /// The block typed into before any is chosen.
-    pub(crate) focus: Option<usize>,
+    /// What is typed into before any is chosen.
+    pub(crate) focus: Option<Id>,
     pub(crate) dialog: Option<Dialog<M>>,
 }
 
@@ -59,7 +59,7 @@ impl<M> Page<M> {
             tabs: Vec::new(),
             tab: 0,
             side: false,
-            blocks: Vec::new(),
+            tree: Tree::new(),
             bar: Vec::new(),
             chosen: None,
             toast: String::new(),
@@ -185,7 +185,7 @@ impl<M> Page<M> {
 
     /// Brings up the keyboard for the box just added, without it being tapped first.
     pub fn focus(mut self) -> Self {
-        self.focus = self.blocks.len().checked_sub(1);
+        self.focus = self.tree.last_mut().map(|node| node.id);
         self
     }
 

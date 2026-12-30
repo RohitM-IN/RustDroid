@@ -3,6 +3,7 @@
 
 use crate::Rect;
 use crate::design::Measure;
+use crate::design::Node;
 use crate::design::Page;
 use crate::design::TextStyle;
 use crate::design::Units;
@@ -36,6 +37,8 @@ pub enum Hit<M> {
 /// A page laid out on a screen, scrolled so far.
 pub struct Layout<'a, M> {
     pub(super) page: &'a Page<M>,
+    /// The nodes of the page's tree, from the top down. A block's place is its place here.
+    pub(super) nodes: Vec<&'a Node<M>>,
     pub(super) units: Units,
     pub(super) back: Option<Rect>,
     pub(super) actions: Vec<Rect>,
@@ -163,10 +166,10 @@ impl<'a, M: Clone> Layout<'a, M> {
         let view = Rect::new(area.x, under, area.width, bottom.saturating_sub(under));
 
         // What fills the page shares what the rest leaves of it.
-        let sizes: Vec<_> = page
-            .blocks
+        let nodes: Vec<_> = page.tree.walk().collect();
+        let sizes: Vec<_> = nodes
             .iter()
-            .map(|block| sizes::of(block, units, measure, inner))
+            .map(|node| sizes::of(node, units, measure, inner))
             .collect();
         let taken: u32 = sizes.iter().map(|s| s.height + s.gap).sum();
         let fills = sizes.iter().filter(|s| s.fills).count() as u32;
@@ -227,6 +230,7 @@ impl<'a, M: Clone> Layout<'a, M> {
 
         Self {
             page,
+            nodes,
             units,
             back,
             actions,

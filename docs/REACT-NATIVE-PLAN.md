@@ -12,9 +12,9 @@ view. See [render, commit and mount](https://reactnative.dev/architecture/render
 
 | Fabric needs | `rd_sdk` today |
 |---|---|
-| Views nested in a tree | `Page` holds a flat list of blocks, one below another |
+| Views nested in a tree | `Page` holds a tree, though layout still stacks its nodes one below another |
 | Each view drawn at the position it is given | `Layout` decides every position itself |
-| Views kept between changes, each with an identity | The page is made afresh, and blocks are known by their place |
+| Views kept between changes, each with an identity | The page is made afresh; a node is known by its kind and how many of it come before |
 | A few general views (`View`, `Text`, `Image`, text input, scroll view) | One kind of block for each finished part |
 | Text measured by the platform | `Measure` gives the width of a line |
 | Events sent back from the view touched | A touch gives a message or the place of a block |
@@ -25,7 +25,7 @@ These are worth doing for Rust applications too. Applications keep the `Page` bu
 
 | Step | Work | Done when |
 |---|---|---|
-| 1 | A tree of nodes under `Page`: identity, kind, style and children | Every block is built as nodes, and screens look as before |
+| 1 | Done, not yet checked on screen: a tree of nodes under `Page`, with identity, kind, style and children | Every block is built as nodes, and screens look as before |
 | 2 | Flexbox layout of that tree, using a library such as [Taffy](https://github.com/DioxusLabs/taffy) | Rows, columns, nesting and cards work |
 | 3 | Drawing, touch and scrolling that walk the tree | Positions are decided in one place only |
 | 4 | General nodes (view, text, image, input, scroll) that the finished parts are made from | A new part needs no change to layout, drawing and touch |

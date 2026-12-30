@@ -17,6 +17,7 @@ use crate::design::Block;
 use crate::design::DIALOG;
 use crate::design::Gesture;
 use crate::design::Hit;
+use crate::design::Id;
 use crate::design::Layout;
 use crate::design::Page;
 use crate::design::Ruler;
@@ -29,8 +30,8 @@ struct Host<A: App> {
     pictures: Pictures,
     app: A,
     scroll: u32,
-    /// The block chosen to be typed into.
-    focus: Option<usize>,
+    /// What was chosen to be typed into.
+    focus: Option<Id>,
     /// What tells the page showing from another, so that another starts at its top.
     showing: (String, usize),
     /// The slider a finger has hold of.
@@ -45,12 +46,16 @@ struct Host<A: App> {
 }
 
 fn spins<M>(page: &Page<M>) -> bool {
-    page.blocks.iter().any(|b| matches!(b, Block::Spinner))
+    page.tree.walk().any(|n| matches!(n.block, Block::Spinner))
 }
 
 /// Whether there is a picture that fingers move about.
 fn has_viewer<M>(page: &Page<M>) -> bool {
-    !page.dialog_is_up() && page.blocks.iter().any(|b| matches!(b, Block::Viewer(_)))
+    !page.dialog_is_up()
+        && page
+            .tree
+            .walk()
+            .any(|n| matches!(n.block, Block::Viewer(_)))
 }
 
 fn typed_into<M>(page: &Page<M>, at: usize) -> Option<fn(Typed) -> M> {
@@ -60,7 +65,7 @@ fn typed_into<M>(page: &Page<M>, at: usize) -> Option<fn(Typed) -> M> {
     if at == PAGE {
         return page.keys.as_ref().map(|keys| keys.typed);
     }
-    match page.blocks.get(at)? {
+    match &page.tree.get(at)?.block {
         Block::Input { typed, .. } | Block::Editor { typed, .. } => Some(*typed),
         _ => None,
     }
@@ -79,10 +84,11 @@ impl<A: App> Host<A> {
         if page.keys.is_some() {
             return Some(PAGE);
         }
-        let chosen = self.focus.filter(|&at| typed_into(page, at).is_some());
-        chosen.or(page.focus).or_else(|| {
-            let mut blocks = page.blocks.iter();
-            blocks.position(|b| matches!(b, Block::Editor { .. }))
+        let place = |id: Option<Id>| id.and_then(|id| page.tree.position(id));
+        let chosen = place(self.focus).filter(|&at| typed_into(page, at).is_some());
+        chosen.or_else(|| place(page.focus)).or_else(|| {
+            let mut nodes = page.tree.walk();
+            nodes.position(|n| matches!(n.block, Block::Editor { .. }))
         })
     }
 
@@ -167,7 +173,7 @@ impl<A: App> crate::App for Host<A> {
                 self.send(message, device);
             }
             Some(Hit::Menu) => self.motion.open(!self.motion.is_open()),
-            Some(Hit::Focus(at)) => self.focus = Some(at),
+            Some(Hit::Focus(at)) => self.focus = page.tree.get(at).map(|node| node.id),
             None => {}
         }
     }
@@ -295,7 +301,7 @@ impl<A: App> crate::App for Host<A> {
         if let Some(input) = page.dialog.as_ref().and_then(|d| d.input.as_ref()) {
             return Some(input.0.clone());
         }
-        match page.blocks.get(at)? {
+        match &page.tree.get(at)?.block {
             Block::Input { secret: true, .. } => None,
             Block::Input { value, .. } | Block::Editor { value, .. } => Some(value.clone()),
             _ => None,
@@ -306,8 +312,10 @@ impl<A: App> crate::App for Host<A> {
         let page = self.app.page();
         let at = self.focused(&page);
         at.is_some_and(|at| {
-            matches!(page.blocks.get(at), Some(Block::Editor { .. }))
-                || (at == PAGE && page.keys.as_ref().is_some_and(|keys| keys.multiline))
+            matches!(
+                page.tree.get(at).map(|n| &n.block),
+                Some(Block::Editor { .. })
+            ) || (at == PAGE && page.keys.as_ref().is_some_and(|keys| keys.multiline))
         })
     }
 

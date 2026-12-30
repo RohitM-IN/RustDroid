@@ -75,7 +75,7 @@ impl<M> Figures<M> {
 
 impl<M> Page<M> {
     fn block(mut self, block: Block<M>) -> Self {
-        self.blocks.push(block);
+        self.tree.push(block);
         self
     }
 
@@ -98,13 +98,17 @@ impl<M> Page<M> {
     }
 
     pub fn items(mut self, items: impl IntoIterator<Item = Item<M>>) -> Self {
-        self.blocks.extend(items.into_iter().map(Block::Item));
+        for item in items {
+            self.tree.push(Block::Item(item));
+        }
         self
     }
 
     /// Items under a header.
-    pub fn section(self, header: &str, items: impl IntoIterator<Item = Item<M>>) -> Self {
-        self.header(header).items(items)
+    pub fn section(mut self, header: &str, items: impl IntoIterator<Item = Item<M>>) -> Self {
+        let items = items.into_iter().map(Block::Item);
+        self.tree.push_with(Block::Header(header.into()), items);
+        self
     }
 
     /// A long list: `make` is asked only for the rows on screen. `detailed` rows have a second
@@ -179,7 +183,9 @@ impl<M> Page<M> {
     /// Makes the button just added usable or not. One that is not is faded and answers
     /// nothing. A row has [`Item::enabled`].
     pub fn enabled(mut self, enabled: bool) -> Self {
-        if let Some(Block::Button { enabled: now, .. }) = self.blocks.last_mut() {
+        if let Some(Block::Button { enabled: now, .. }) =
+            self.tree.last_mut().map(|node| &mut node.block)
+        {
             *now = enabled;
         }
         self

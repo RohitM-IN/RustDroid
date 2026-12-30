@@ -37,7 +37,8 @@ impl<M: Clone> Layout<'_, M> {
             own
         };
         let cell_of = |area, columns, count, at| self.cell_of(area, columns, count, at);
-        for (at, (area, part)) in self.blocks.iter().zip(&self.page.blocks).enumerate() {
+        for (at, (area, node)) in self.blocks.iter().zip(&self.nodes).enumerate() {
+            let part = &node.block;
             let y = view.y as i32 + area.y as i32 - self.scroll as i32;
             if y + area.height as i32 <= view.y as i32 || y >= below as i32 || area.height == 0 {
                 continue;

@@ -39,7 +39,7 @@ impl<M: Clone> Layout<'_, M> {
     /// What answers a tap, or a finger resting, at a point of a block.
     fn answer(&self, at: usize, x: i32, y: i32, resting: bool) -> Option<M> {
         let area = self.blocks[at];
-        let block = &self.page.blocks[at];
+        let block = &self.nodes[at].block;
         let pick = |tap: &Option<M>, hold: &Option<M>| {
             if resting { hold.clone() } else { tap.clone() }
         };
@@ -163,7 +163,7 @@ impl<M: Clone> Layout<'_, M> {
             return self.page.floating.as_ref().and_then(|(_, m)| message(m));
         }
         let (at, x, y) = self.block_at(x, y)?;
-        match &self.page.blocks[at] {
+        match &self.nodes[at].block {
             Block::Input { .. } | Block::Editor { .. } => Some(Hit::Focus(at)),
             _ => self.answer(at, x, y, false).map(Hit::Message),
         }
@@ -176,7 +176,7 @@ impl<M: Clone> Layout<'_, M> {
             return None;
         }
         let (at, x, y) = self.block_at(x, y)?;
-        let block = &self.page.blocks[at];
+        let block = &self.nodes[at].block;
         let row = match block {
             Block::Item(item) => item.tap.as_ref().filter(|_| item.enabled).map(|_| 0),
             Block::Button { enabled, .. } => enabled.then_some(0),
@@ -197,7 +197,7 @@ impl<M: Clone> Layout<'_, M> {
             return None;
         }
         let (at, x, y) = self.block_at(x, y)?;
-        let block = &self.page.blocks[at];
+        let block = &self.nodes[at].block;
         match block {
             Block::Item(item) => item.dismiss.clone().filter(|_| item.enabled),
             Block::List(rows) => {
@@ -233,12 +233,12 @@ impl<M: Clone> Layout<'_, M> {
             return None;
         }
         let (at, ..) = self.block_at(x, y)?;
-        matches!(self.page.blocks[at], Block::Slider { .. }).then_some(at)
+        matches!(self.nodes[at].block, Block::Slider { .. }).then_some(at)
     }
 
     /// The message of the slider `at` being set by a finger `x` across the screen.
     pub(crate) fn slide(&self, at: usize, x: i32) -> Option<M> {
-        let Block::Slider { changed, .. } = self.page.blocks.get(at)? else {
+        let Block::Slider { changed, .. } = self.nodes.get(at).map(|node| &node.block)? else {
             return None;
         };
         Some(changed(crate::along(self.blocks[at], x)))
@@ -249,7 +249,7 @@ impl<M: Clone> Layout<'_, M> {
         if self.covered() {
             return None;
         }
-        self.page.blocks.iter().find_map(|block| match block {
+        self.nodes.iter().find_map(|node| match &node.block {
             Block::Viewer(viewer) => Some((viewer.gesture)(gesture)),
             _ => None,
         })
@@ -260,7 +260,7 @@ impl<M: Clone> Layout<'_, M> {
         if self.covered() {
             return None;
         }
-        self.page.blocks.iter().find_map(|block| match block {
+        self.nodes.iter().find_map(|node| match &node.block {
             Block::Drawing(drawing) => drawing.drag.map(|drag| drag(dy)),
             _ => None,
         })

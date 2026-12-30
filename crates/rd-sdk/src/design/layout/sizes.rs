@@ -2,7 +2,7 @@
 
 use super::lines;
 use crate::Rect;
-use crate::design::{Block, Chip, Height, Measure, TextStyle, Units};
+use crate::design::{Block, Chip, Height, Measure, Node, TextStyle, Units};
 
 /// The most lines a row's detail takes.
 const DETAIL_LINES: usize = 3;
@@ -56,7 +56,7 @@ pub(super) fn tile(units: Units, columns: u32, width: u32) -> (u32, u32, u32) {
     (wide, units.px(160), gap)
 }
 
-pub(super) fn of<M>(block: &Block<M>, units: Units, measure: &dyn Measure, inner: u32) -> Size {
+pub(super) fn of<M>(node: &Node<M>, units: Units, measure: &dyn Measure, inner: u32) -> Size {
     let px = |u| units.px(u);
     let mut words = Vec::new();
     let mut fills = false;
@@ -68,16 +68,16 @@ pub(super) fn of<M>(block: &Block<M>, units: Units, measure: &dyn Measure, inner
             px(least)
         }
     };
-    let (height, gap) = match block {
-        Block::Header(_) => (px(28), px(4)),
+    let height = match &node.block {
+        Block::Header(_) => px(28),
         Block::Note(text) => {
             words = lines(measure, text, TextStyle::Caption, inner);
-            (words.len() as u32 * px(20) + px(8), px(4))
+            words.len() as u32 * px(20) + px(8)
         }
         Block::Text(text) => {
             let room = inner.saturating_sub(px(8));
             words = lines(measure, text, TextStyle::Body, room);
-            (words.len() as u32 * px(24) + px(8), px(4))
+            words.len() as u32 * px(24) + px(8)
         }
         Block::Item(item) => {
             if !item.detail.is_empty() {
@@ -90,47 +90,47 @@ pub(super) fn of<M>(block: &Block<M>, units: Units, measure: &dyn Measure, inner
             }
             let more = words.len().saturating_sub(1) as u32 * px(20);
             let bar = if item.progress.is_some() { px(16) } else { 0 };
-            (px(56) + more + bar, px(2))
+            px(56) + more + bar
         }
-        Block::Gap => (px(10), 0),
-        Block::Space(height) => (tall(*height, 0), 0),
-        Block::Button { .. } => (px(48), px(8)),
-        Block::Input { .. } => (px(56), px(8)),
+        Block::Gap => px(10),
+        Block::Space(height) => tall(*height, 0),
+        Block::Button { .. } => px(48),
+        Block::Input { .. } => px(56),
         Block::Chips(all) => {
             let (at, height) = chips(all, units, measure, inner);
             places = at;
-            (height, px(8))
+            height
         }
-        Block::Divider => (px(1).max(1), px(12)),
-        Block::Editor { .. } => (tall(Height::Fill, 120), 0),
-        Block::Progress(_) => (px(8), px(16)),
-        Block::Spinner => (px(48), px(8)),
+        Block::Divider => px(1).max(1),
+        Block::Editor { .. } => tall(Height::Fill, 120),
+        Block::Progress(_) => px(8),
+        Block::Spinner => px(48),
         Block::Empty { hint, .. } => {
             words = lines(measure, hint, TextStyle::Caption, inner);
-            (tall(Height::Fill, 120), 0)
+            tall(Height::Fill, 120)
         }
-        Block::Figures { height, .. } => (tall(*height, 48), px(8)),
-        Block::Grid(grid) => (tall(grid.height, 48), px(8)),
-        Block::Drawing(drawing) => (tall(drawing.height, 48), px(8)),
-        Block::Slider { .. } => (px(40), px(8)),
-        Block::Segmented { .. } => (px(44), px(8)),
-        Block::Stepper { .. } => (px(56), px(2)),
-        Block::Picture { height, .. } => (px(*height), px(8)),
-        Block::Viewer(_) => (tall(Height::Fill, 160), 0),
+        Block::Figures { height, .. } => tall(*height, 48),
+        Block::Grid(grid) => tall(grid.height, 48),
+        Block::Drawing(drawing) => tall(drawing.height, 48),
+        Block::Slider { .. } => px(40),
+        Block::Segmented { .. } => px(44),
+        Block::Stepper { .. } => px(56),
+        Block::Picture { height, .. } => px(*height),
+        Block::Viewer(_) => tall(Height::Fill, 160),
         Block::List(rows) => {
             let (height, gap) = row(units, rows.detailed);
-            (rows.count as u32 * (height + gap), 0)
+            rows.count as u32 * (height + gap)
         }
         Block::Tiles(tiles) => {
             let (_, height, gap) = tile(units, tiles.columns, inner);
             let rows = (tiles.count as u32).div_ceil(tiles.columns);
-            (rows * (height + gap), 0)
+            rows * (height + gap)
         }
-        Block::Crumbs(_) => (px(32), px(8)),
+        Block::Crumbs(_) => px(32),
     };
     Size {
         height,
-        gap,
+        gap: px(node.style.below),
         fills,
         words,
         chips: places,
