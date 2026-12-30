@@ -57,13 +57,32 @@ pub(crate) enum Group {
     Column,
     /// One below another, on a card.
     Card,
+    /// One below another in a box so many units tall, which a finger scrolls.
+    Scroll(u32),
+}
+
+/// A piece of text: a header, a note, a paragraph or one of the application's own.
+#[derive(Debug, Clone)]
+pub(crate) struct Label {
+    pub(crate) text: String,
+    pub(crate) style: TextStyle,
+    pub(crate) muted: bool,
+    /// The height of each line in units, where it goes on to as many as it needs. Without it
+    /// there is one line, cut short where there is not the room.
+    pub(crate) step: Option<u32>,
+    /// Room at each side, in units.
+    pub(crate) inset: u32,
 }
 
 #[derive(Debug, Clone)]
 pub(crate) enum Block<M> {
     /// Holds other nodes, which only a group does.
-    Group(Group),
-    Header(String),
+    Group {
+        kind: Group,
+        tap: Option<M>,
+        hold: Option<M>,
+    },
+    Label(Label),
     /// Room between groups.
     Gap,
     Space(Height),
@@ -91,10 +110,6 @@ pub(crate) enum Block<M> {
         value: String,
         typed: fn(Typed) -> M,
     },
-    /// A paragraph.
-    Text(String),
-    /// A quiet line, such as how saving went.
-    Note(String),
     /// Out of 1000.
     Progress(u32),
     /// Turns while something is waited for.

@@ -17,6 +17,8 @@ pub(super) struct Placed<'a, M> {
     pub(super) rects: Vec<Rect>,
     /// Which are on a card.
     pub(super) carded: Vec<bool>,
+    /// The place of the node holding each.
+    pub(super) parents: Vec<Option<usize>>,
     pub(super) words: Vec<Vec<String>>,
     pub(super) chips: Vec<Vec<Rect>>,
     /// Where the last of them ends, with the room after it.
@@ -32,18 +34,42 @@ struct Build<'a, 'm, M> {
     nodes: Vec<&'a Node<M>>,
     ids: Vec<NodeId>,
     carded: Vec<bool>,
+    parents: Vec<Option<usize>>,
 }
 
 /// Whether it, or anything in it, takes a share of the room left.
 fn fills<M>(node: &Node<M>) -> bool {
     match node.block {
-        Block::Group(_) => node.children.iter().any(fills),
+        // A box that scrolls is as tall as it says, whatever is in it.
+        Block::Group {
+            kind: Group::Scroll(_),
+            ..
+        } => false,
+        Block::Group { .. } => node.children.iter().any(fills),
         _ => sizes::fills(&node.block),
     }
 }
 
+/// Whether it is a box that a finger scrolls.
+pub(super) fn scrolls<M>(node: &Node<M>) -> bool {
+    matches!(
+        node.block,
+        Block::Group {
+            kind: Group::Scroll(_),
+            ..
+        }
+    )
+}
+
 impl<'a, M> Build<'a, '_, M> {
-    fn add(&mut self, node: &'a Node<M>, across: bool, carded: bool) -> NodeId {
+    fn add(
+        &mut self,
+        node: &'a Node<M>,
+        across: bool,
+        carded: bool,
+        parent: Option<usize>,
+    ) -> NodeId {
+        self.parents.push(parent);
         let at = self.nodes.len();
         self.nodes.push(node);
         self.carded.push(carded);
@@ -52,13 +78,13 @@ impl<'a, M> Build<'a, '_, M> {
         let grows = fills(node);
         let mut style = style::of(node, self.units, across, grows);
         let id = match node.block {
-            Block::Group(group) => {
+            Block::Group { kind: group, .. } => {
                 style::group(&mut style, group, node, self.units);
                 let inside = group == Group::Card || carded;
                 let children: Vec<_> = node
                     .children
                     .iter()
-                    .map(|child| self.add(child, group == Group::Row, inside))
+                    .map(|child| self.add(child, group == Group::Row, inside, Some(at)))
                     .collect();
                 self.taffy.new_with_children(style, &children)
             }
@@ -94,10 +120,11 @@ pub(super) fn place<'a, M>(
         nodes: Vec::new(),
         ids: Vec::new(),
         carded: Vec::new(),
+        parents: Vec::new(),
     };
     let children: Vec<_> = top
         .iter()
-        .map(|node| build.add(node, false, false))
+        .map(|node| build.add(node, false, false, None))
         .collect();
     let mut style = Style {
         flex_direction: FlexDirection::Column,
@@ -110,6 +137,7 @@ pub(super) fn place<'a, M>(
         nodes,
         ids,
         carded,
+        parents,
         ..
     } = build;
     let root = taffy
@@ -181,7 +209,11 @@ pub(super) fn place<'a, M>(
             layout.size.width as u32,
             layout.size.height as u32,
         );
-        end = end.max(rect.y + rect.height + units.px(node.style.below));
+        // What is in a box that scrolls does not make the page longer.
+        let mut holders = std::iter::successors(parents[at], |&p| parents[p]);
+        if !holders.any(|p| scrolls(nodes[p])) {
+            end = end.max(rect.y + rect.height + units.px(node.style.below));
+        }
         let Size {
             words: said,
             chips: places,
@@ -199,6 +231,7 @@ pub(super) fn place<'a, M>(
         nodes,
         rects,
         carded,
+        parents,
         words,
         chips,
         end,

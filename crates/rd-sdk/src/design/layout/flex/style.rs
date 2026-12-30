@@ -3,7 +3,7 @@
 use crate::design::{Align, Group, Justify, Node, Units};
 use taffy::{
     AlignItems, Dimension, FlexDirection, JustifyContent, LengthPercentage, LengthPercentageAuto,
-    Style,
+    Overflow, Style,
 };
 
 /// The style of `node` within the one that holds it: `across` if that sets its parts side by
@@ -35,8 +35,12 @@ pub(super) fn group<M>(style: &mut Style, group: Group, node: &Node<M>, units: U
     let asked = &node.style;
     style.flex_direction = match group {
         Group::Row => FlexDirection::Row,
-        Group::Column | Group::Card => FlexDirection::Column,
+        Group::Column | Group::Card | Group::Scroll(_) => FlexDirection::Column,
     };
+    if let Group::Scroll(height) = group {
+        style.size.height = Dimension::length(px(height));
+        style.overflow.y = Overflow::Scroll;
+    }
     if group == Group::Row {
         style.gap.width = LengthPercentage::length(px(asked.between.unwrap_or(8)));
     } else {

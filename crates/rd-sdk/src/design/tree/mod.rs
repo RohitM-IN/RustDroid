@@ -56,7 +56,11 @@ impl<M> Tree<M> {
     /// Ends a group, putting it after what [`Tree::open`] gave.
     pub(crate) fn close(&mut self, group: Group, above: Vec<Node<M>>) {
         let children = std::mem::replace(&mut self.nodes, above);
-        let mut node = self.node(Block::Group(group));
+        let mut node = self.node(Block::Group {
+            kind: group,
+            tap: None,
+            hold: None,
+        });
         node.children = children;
         self.nodes.push(node);
     }

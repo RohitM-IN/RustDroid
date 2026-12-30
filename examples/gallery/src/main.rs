@@ -127,6 +127,15 @@ impl Gallery {
             })
             .justify(Justify::End)
             .align(Align::Middle)
+            .header("Your own: text, a card to tap and a box that scrolls")
+            .card(|card| {
+                card.label("Tap this card", TextStyle::Heading)
+                    .note("Its parts need not answer.")
+            })
+            .tap(Msg::Press)
+            .scroll(160, |within| {
+                within.items((1..=8).map(|n| item(format!("Inside {n}")).tap(Msg::Press)))
+            })
             .divider()
             .header("Progress")
             .progress((self.presses * 100).min(1000))

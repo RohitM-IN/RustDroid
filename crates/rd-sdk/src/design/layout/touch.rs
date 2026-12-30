@@ -11,9 +11,19 @@ impl<M: Clone> Layout<'_, M> {
             return None;
         }
         let y = y - self.view.y as i32 + self.scroll as i32;
-        let at = self.blocks.iter().rposition(|area| area.contains(x, y))?;
+        // The innermost comes last.
+        let at = (0..self.blocks.len()).rev().find(|&at| {
+            let (area, (top, end)) = (self.blocks[at], self.clips[at]);
+            (top..end).contains(&y) && area.contains(x, y + self.shift[at])
+        })?;
         let area = self.blocks[at];
-        Some((at, x - area.x as i32, y - area.y as i32))
+        Some((at, x - area.x as i32, y + self.shift[at] - area.y as i32))
+    }
+
+    /// The first of a node and those holding it that `of` has something for.
+    fn rising<T>(&self, at: usize, of: impl Fn(usize) -> Option<T>) -> Option<(usize, T)> {
+        std::iter::successors(Some(at), |&at| self.parents[at])
+            .find_map(|at| of(at).map(|found| (at, found)))
     }
 
     /// The row or tile of a long list under a point of its block.
@@ -45,6 +55,7 @@ impl<M: Clone> Layout<'_, M> {
         };
         let tapping = (!resting).then_some(());
         match block {
+            Block::Group { tap, hold, .. } => pick(tap, hold),
             Block::Item(item) if item.enabled => pick(&item.tap, &item.hold),
             Block::Button {
                 message, enabled, ..
@@ -165,7 +176,14 @@ impl<M: Clone> Layout<'_, M> {
         let (at, x, y) = self.block_at(x, y)?;
         match &self.nodes[at].block {
             Block::Input { .. } | Block::Editor { .. } => Some(Hit::Focus(at)),
-            _ => self.answer(at, x, y, false).map(Hit::Message),
+            _ => self
+                .rising(at, |of| {
+                    // A group answers wherever it is touched, so the point matters only to the
+                    // node that was.
+                    self.answer(of, x, y, false)
+                        .filter(|_| of == at || matches!(self.nodes[of].block, Block::Group { .. }))
+                })
+                .map(|(_, message)| Hit::Message(message)),
         }
     }
 
@@ -176,19 +194,23 @@ impl<M: Clone> Layout<'_, M> {
             return None;
         }
         let (at, x, y) = self.block_at(x, y)?;
-        let block = &self.nodes[at].block;
-        let row = match block {
-            Block::Item(item) => item.tap.as_ref().filter(|_| item.enabled).map(|_| 0),
-            Block::Button { enabled, .. } => enabled.then_some(0),
-            Block::List(rows) => self
-                .entry(block, self.blocks[at].width, x, y)
-                .filter(|&row| {
-                    let item = (rows.make)(row);
-                    item.enabled && item.tap.is_some()
-                }),
-            _ => None,
-        };
-        row.map(|row| (at, row))
+        self.rising(at, |of| {
+            let block = &self.nodes[of].block;
+            match block {
+                Block::Group { tap, .. } => tap.as_ref().map(|_| 0),
+                _ if of != at => None,
+                Block::Item(item) => item.tap.as_ref().filter(|_| item.enabled).map(|_| 0),
+                Block::Button { enabled, .. } => enabled.then_some(0),
+                Block::List(rows) => {
+                    self.entry(block, self.blocks[of].width, x, y)
+                        .filter(|&row| {
+                            let item = (rows.make)(row);
+                            item.enabled && item.tap.is_some()
+                        })
+                }
+                _ => None,
+            }
+        })
     }
 
     /// The message of swiping away the row under a point.
@@ -224,7 +246,11 @@ impl<M: Clone> Layout<'_, M> {
             return None;
         }
         let (at, x, y) = self.block_at(x, y)?;
-        self.answer(at, x, y, true)
+        self.rising(at, |of| {
+            self.answer(of, x, y, true)
+                .filter(|_| of == at || matches!(self.nodes[of].block, Block::Group { .. }))
+        })
+        .map(|(_, message)| message)
     }
 
     /// The slider under a finger.

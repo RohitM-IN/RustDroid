@@ -31,6 +31,8 @@ struct Host<A: App> {
     pictures: Pictures,
     app: A,
     scroll: u32,
+    /// How far the boxes within the page are scrolled.
+    boxes: Vec<(Id, u32)>,
     /// What was chosen to be typed into.
     focus: Option<Id>,
     /// What tells the page showing from another, so that another starts at its top.
@@ -71,7 +73,9 @@ impl<A: App> Host<A> {
             fonts: &fonts,
             look: Look::default(),
         };
-        Layout::new(page, &ruler, area, self.scroll, keyboard).opened(self.motion.panel())
+        Layout::new(page, &ruler, area, self.scroll, keyboard)
+            .scrolled(&self.boxes)
+            .opened(self.motion.panel())
     }
 
     /// Starts another page at its top, with nothing chosen to type into.
@@ -90,6 +94,7 @@ impl<A: App> Host<A> {
                 self.motion.enter();
             }
             (self.showing, self.scroll, self.focus) = (showing, 0, None);
+            self.boxes.clear();
             self.finger = None;
         }
         self.shown = true;
@@ -218,6 +223,14 @@ impl<A: App> crate::App for Host<A> {
             return;
         }
         let layout = self.lay(&page);
+        // A box under the finger scrolls first, and the page once the box is at its end.
+        let (x, y, scrolled) = self.from;
+        let y = y - (i64::from(self.scroll) - i64::from(scrolled)) as i32;
+        if let Some((id, to)) = layout.drag_box(x, y, dy, &self.boxes) {
+            self.boxes.retain(|(of, _)| *of != id);
+            self.boxes.push((id, to));
+            return;
+        }
         // A picture moves, or what was drawn takes it; otherwise the page scrolls.
         let gesture = layout.gesture(Gesture::Pan(0, dy));
         let message = gesture.or_else(|| layout.dragged(dy));
@@ -330,6 +343,7 @@ pub fn run(app: impl App) -> ! {
         app,
         pictures: Pictures::default(),
         scroll: 0,
+        boxes: Vec::new(),
         focus: None,
         showing: Default::default(),
         sliding: None,

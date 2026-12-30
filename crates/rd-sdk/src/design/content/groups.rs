@@ -1,7 +1,7 @@
 //! Parts that hold other parts.
 
 use crate::design::tree::Style;
-use crate::design::{Align, Group, Justify, Page};
+use crate::design::{Align, Block, Group, Justify, Page};
 
 impl<M> Page<M> {
     fn group(mut self, group: Group, parts: impl FnOnce(Self) -> Self) -> Self {
@@ -28,6 +28,27 @@ impl<M> Page<M> {
     /// Parts that belong together, on a card.
     pub fn card(self, parts: impl FnOnce(Self) -> Self) -> Self {
         self.group(Group::Card, parts)
+    }
+
+    /// Parts one below another in a box `height` units tall, which a finger scrolls.
+    pub fn scroll(self, height: u32, parts: impl FnOnce(Self) -> Self) -> Self {
+        self.group(Group::Scroll(height), parts)
+    }
+
+    /// What tapping the group just added does, wherever in it no part answers by itself.
+    pub fn tap(mut self, message: M) -> Self {
+        if let Some(Block::Group { tap, .. }) = self.tree.last_mut().map(|n| &mut n.block) {
+            *tap = Some(message);
+        }
+        self
+    }
+
+    /// What resting a finger on the group just added does.
+    pub fn hold(mut self, message: M) -> Self {
+        if let Some(Block::Group { hold, .. }) = self.tree.last_mut().map(|n| &mut n.block) {
+            *hold = Some(message);
+        }
+        self
     }
 }
 

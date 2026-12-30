@@ -56,25 +56,28 @@ pub(super) fn block<M>(
         centred,
     };
     match part {
-        Block::Group(Group::Card) => skin.card(brush, area),
-        Block::Group(Group::Row | Group::Column) => {}
-        Block::Header(text) => {
-            line(brush, units, area, quiet(text, TextStyle::Caption, false));
-        }
-        Block::Note(_) => {
-            paragraph(brush, units, area, said, 20, |text| {
-                quiet(text, TextStyle::Caption, false)
-            });
-        }
-        Block::Text(_) => {
-            let inside = Rect::new(area.x + px(4), area.y, area.width - px(8), area.height);
-            paragraph(brush, units, inside, said, 24, |text| Line {
+        Block::Group {
+            kind: Group::Card, ..
+        } => skin.card(brush, area),
+        Block::Group { .. } => {}
+        Block::Label(label) => {
+            let of = |text| Line {
                 text,
-                style: TextStyle::Body,
+                style: label.style,
                 strong: false,
-                colour: theme.text,
+                colour: if label.muted { theme.muted } else { theme.text },
                 centred: false,
-            });
+            };
+            let inside = Rect::new(
+                area.x + px(label.inset),
+                area.y,
+                area.width.saturating_sub(px(label.inset * 2)),
+                area.height,
+            );
+            match label.step {
+                Some(step) => paragraph(brush, units, inside, said, step, of),
+                None => line(brush, units, inside, of(&label.text)),
+            }
         }
         Block::Item(row) => item(brush, skin, units, area, row, said, pressed),
         Block::Gap | Block::Space(_) => {}

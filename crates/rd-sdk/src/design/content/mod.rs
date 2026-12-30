@@ -1,7 +1,7 @@
 //! What goes on a page.
 
 use crate::design::parts::{Drawing, Gesture, Image, Viewer};
-use crate::design::{Block, Height, Page};
+use crate::design::{Block, Height, Label, Page, TextStyle};
 
 mod collections;
 mod controls;
@@ -16,8 +16,31 @@ impl<M> Page<M> {
         self
     }
 
+    fn words(self, text: String, style: TextStyle, muted: bool, step: Option<u32>) -> Self {
+        let inset = if style == TextStyle::Body { 4 } else { 0 };
+        self.block(Block::Label(Label {
+            text,
+            style,
+            muted,
+            step,
+            inset,
+        }))
+    }
+
     pub fn header(self, text: impl Into<String>) -> Self {
-        self.block(Block::Header(text.into()))
+        self.words(text.into(), TextStyle::Caption, true, None)
+    }
+
+    /// Text in a style of the application's choosing, on as many lines as it needs.
+    pub fn label(self, text: impl Into<String>, style: TextStyle) -> Self {
+        let step = match style {
+            TextStyle::Caption => 20,
+            TextStyle::Display => 88,
+            TextStyle::Figure => 64,
+            TextStyle::Title | TextStyle::Result => 40,
+            _ => 24,
+        };
+        self.words(text.into(), style, false, Some(step))
     }
 
     /// Room between groups that have no header.
@@ -72,7 +95,7 @@ impl<M> Page<M> {
 
     /// A paragraph, on as many lines as it needs.
     pub fn text(self, text: impl Into<String>) -> Self {
-        self.block(Block::Text(text.into()))
+        self.words(text.into(), TextStyle::Body, false, Some(24))
     }
 
     /// A quiet line. Nothing is added for an empty one.
@@ -81,7 +104,7 @@ impl<M> Page<M> {
         if text.is_empty() {
             return self;
         }
-        self.block(Block::Note(text))
+        self.words(text, TextStyle::Caption, true, Some(20))
     }
 
     pub fn progress(self, done: u32) -> Self {

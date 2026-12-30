@@ -282,3 +282,33 @@ fn parts_of_no_weight_are_as_wide_as_their_words_and_go_where_said() {
     assert!(button.width < row.width / 2);
     assert_eq!(button.x + button.width, row.x + row.width);
 }
+
+#[test]
+fn a_touch_within_a_card_that_nothing_takes_goes_to_the_card() {
+    let page: Page<u32> = Page::new("Card")
+        .card(|card| card.text("Open").button("Other", 2, Tone::Usual))
+        .tap(1);
+    let layout = Layout::new(&page, &Fixed, PHONE, 0, 0);
+    let middle = |at: usize| {
+        let area = layout.blocks[at];
+        let y = area.y + layout.view.y + area.height / 2;
+        layout.tapped((area.x + area.width / 2) as i32, y as i32)
+    };
+    assert_eq!(middle(1), Some(Hit::Message(1)));
+    assert_eq!(middle(2), Some(Hit::Message(2)));
+}
+
+#[test]
+fn a_box_scrolls_by_itself_and_cuts_off_what_is_past_it() {
+    let page: Page<u32> = Page::new("Box").scroll(112, |within| {
+        within.items((0..10).map(|i| item(format!("{i}")).tap(i)))
+    });
+    let layout = Layout::new(&page, &Fixed, PHONE, 0, 0);
+    assert_eq!(layout.most(), 0);
+    let (x, y) = (360, (layout.view.y + 40) as i32);
+    assert_eq!(layout.tapped(x, y), Some(Hit::Message(0)));
+    assert_eq!(layout.tapped(x, y + 400), None);
+    let (id, to) = layout.drag_box(x, y, -116, &[]).unwrap();
+    let layout = layout.scrolled(&[(id, to)]);
+    assert_eq!(layout.tapped(x, y), Some(Hit::Message(1)));
+}

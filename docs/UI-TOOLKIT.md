@@ -15,7 +15,9 @@ What `rd_sdk::design` has beside Android's Views, Compose and Material component
 
 | Android | Here |
 |---|---|
-| Rows, columns and cards | `row`, `column`, `card`, with `weight`, `margin`, `spacing`, `align` and `justify` |
+| Rows, columns and cards | `row`, `column`, `card`, with `weight`, `margin`, `spacing`, `align` and `justify`; a group can be tapped and held |
+| Text of your own | `label` |
+| A box that scrolls by itself | `scroll`, up and down only, with no mark of how far |
 | Button, switch, checkbox, radio button, slider, progress, spinner | Yes |
 | Disabled state | Rows and buttons only |
 | Filter chips | `chips` |

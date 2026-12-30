@@ -63,9 +63,7 @@ pub(super) fn natural<M>(block: &Block<M>, units: Units, measure: &dyn Measure) 
             .sum::<u32>()
     };
     Some(match block {
-        Block::Header(text) => wide(text, TextStyle::Caption, false),
-        Block::Note(text) => longest(text, TextStyle::Caption)?,
-        Block::Text(text) => longest(text, TextStyle::Body)? + px(8),
+        Block::Label(label) => longest(&label.text, label.style)? + px(label.inset * 2),
         Block::Button { label, .. } => (wide(label, TextStyle::Action, true) + px(32)).max(px(72)),
         Block::Item(item) => {
             let title = wide(&item.title, TextStyle::Body, false);
@@ -105,17 +103,15 @@ pub(super) fn of<M>(node: &Node<M>, units: Units, measure: &dyn Measure, inner: 
     };
     let height = match &node.block {
         // As tall as what it holds, which the layout sees to.
-        Block::Group(_) => 0,
-        Block::Header(_) => px(28),
-        Block::Note(text) => {
-            words = lines(measure, text, TextStyle::Caption, inner);
-            words.len() as u32 * px(20) + px(8)
-        }
-        Block::Text(text) => {
-            let room = inner.saturating_sub(px(8));
-            words = lines(measure, text, TextStyle::Body, room);
-            words.len() as u32 * px(24) + px(8)
-        }
+        Block::Group { .. } => 0,
+        Block::Label(label) => match label.step {
+            None => px(28),
+            Some(step) => {
+                let room = inner.saturating_sub(px(label.inset * 2));
+                words = lines(measure, &label.text, label.style, room);
+                words.len() as u32 * px(step) + px(8)
+            }
+        },
         Block::Item(item) => {
             if !item.detail.is_empty() {
                 let room = item.words_width(units, inner);

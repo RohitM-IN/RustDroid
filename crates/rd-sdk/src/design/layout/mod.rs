@@ -9,6 +9,7 @@ use crate::design::TextStyle;
 use crate::design::Units;
 use crate::wrap;
 
+mod boxes;
 mod chrome;
 mod dialog;
 mod flex;
@@ -44,6 +45,12 @@ pub struct Layout<'a, M> {
     pub(super) nodes: Vec<&'a Node<M>>,
     /// Which blocks are on a card.
     pub(super) carded: Vec<bool>,
+    /// The place of the node holding each.
+    pub(super) parents: Vec<Option<usize>>,
+    /// How far up each is moved by the boxes it is in having been scrolled.
+    pub(super) shift: Vec<i32>,
+    /// From where to where each can be seen, down what scrolls: the boxes it is in cut it off.
+    pub(super) clips: Vec<(i32, i32)>,
     pub(super) units: Units,
     pub(super) back: Option<Rect>,
     pub(super) actions: Vec<Rect>,
@@ -115,6 +122,7 @@ impl<'a, M: Clone> Layout<'a, M> {
             nodes,
             rects: blocks,
             carded,
+            parents,
             words,
             chips,
             end: y,
@@ -134,10 +142,14 @@ impl<'a, M: Clone> Layout<'a, M> {
             .as_ref()
             .map(|dialog| DialogAt::new(dialog, units, measure, (x, inner), above_keys));
 
+        let count = nodes.len();
         Self {
             page,
             nodes,
             carded,
+            parents,
+            shift: vec![0; count],
+            clips: vec![(i32::MIN, i32::MAX); count],
             units,
             back,
             actions,
@@ -158,6 +170,7 @@ impl<'a, M: Clone> Layout<'a, M> {
             most,
             dialog,
         }
+        .scrolled(&[])
     }
 
     /// Brings the side panel out, `slid` out of 1000 of the way; none of it leaves it away.

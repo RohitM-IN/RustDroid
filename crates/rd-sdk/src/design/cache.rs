@@ -84,9 +84,14 @@ impl Seen {
         };
         Some(match block {
             Block::Item(item) => Self::item(item, size, pressed),
-            Block::Header(text) => words(2, vec![text], 0),
-            Block::Note(text) => words(3, vec![text], 0),
-            Block::Text(text) => words(4, vec![text], 0),
+            Block::Label(label) => words(
+                2,
+                vec![&label.text],
+                (label.style as u64) << 32
+                    | u64::from(label.step.unwrap_or(0)) << 16
+                    | u64::from(label.inset) << 1
+                    | u64::from(label.muted),
+            ),
             Block::Button {
                 label,
                 tone,
@@ -102,7 +107,7 @@ impl Seen {
                 ..words(19, Vec::new(), 0)
             },
             Block::Divider => words(20, Vec::new(), 0),
-            Block::Group(_) => words(21, Vec::new(), 0),
+            Block::Group { .. } => words(21, Vec::new(), 0),
             Block::Input {
                 value,
                 hint,

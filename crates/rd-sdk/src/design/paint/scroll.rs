@@ -22,7 +22,6 @@ impl<M: Clone> Layout<'_, M> {
         let fonts = screen.fonts;
         let units = self.units;
         let view = self.view;
-        let below = view.y + view.height;
         // A picture of `area`'s size, drawn by `draw`, on the page's background or a card's.
         let own = |area: Rect, carded: bool, draw: &mut dyn FnMut(&mut Brush, Rect)| {
             let mut own = Canvas::new(area.width, area.height);
@@ -43,12 +42,14 @@ impl<M: Clone> Layout<'_, M> {
         for (at, (area, node)) in self.blocks.iter().zip(&self.nodes).enumerate() {
             let part = &node.block;
             let carded = self.carded[at];
-            let y = view.y as i32 + area.y as i32 - self.scroll as i32;
-            if y + area.height as i32 <= view.y as i32 || y >= below as i32 || area.height == 0 {
+            let y = view.y as i32 + area.y as i32 - self.shift[at] - self.scroll as i32;
+            // Where it may be seen: within the view, and within the boxes that hold it.
+            let (top, below) = self.seen_between(at);
+            if y + area.height as i32 <= top as i32 || y >= below as i32 || area.height == 0 {
                 continue;
             }
             // How much of the block has scrolled away above.
-            let gone = (view.y as i32 - y).max(0) as u32;
+            let gone = (top as i32 - y).max(0) as u32;
             match part {
                 Block::List(rows) => {
                     let (height, gap) = self.row_of(rows.detailed);
@@ -72,7 +73,7 @@ impl<M: Clone> Layout<'_, M> {
                                 item(brush, skin, units, whole, &made, &detail, down);
                             })
                         });
-                        screen.canvas.blit(picture, area.x, y, view.y, below);
+                        screen.canvas.blit(picture, area.x, y, top, below);
                     }
                 }
                 Block::Tiles(tiles) => {
@@ -93,7 +94,7 @@ impl<M: Clone> Layout<'_, M> {
                                 tile(brush, units, whole, &made);
                             })
                         });
-                        screen.canvas.blit(picture, x, y, view.y, below);
+                        screen.canvas.blit(picture, x, y, top, below);
                     }
                 }
                 Block::Viewer(viewer) => {
@@ -108,16 +109,19 @@ impl<M: Clone> Layout<'_, M> {
                             art(brush, units, middle, &Art::Folder(theme.muted), "");
                         }
                     });
-                    screen.canvas.blit(&shown, area.x, y, view.y, below);
+                    screen.canvas.blit(&shown, area.x, y, top, below);
                 }
                 // Only what they hold is seen.
-                Block::Group(Group::Row | Group::Column) => {}
+                Block::Group {
+                    kind: Group::Row | Group::Column | Group::Scroll(_),
+                    ..
+                } => {}
                 Block::Spinner => {
                     let turn = self.turn;
                     let shown = own(*area, carded, &mut |brush, whole| {
                         spinner(brush, units, whole, turn);
                     });
-                    screen.canvas.blit(&shown, area.x, y, view.y, below);
+                    screen.canvas.blit(&shown, area.x, y, top, below);
                 }
                 _ => {
                     let focused = focus == Some(at);
@@ -144,14 +148,34 @@ impl<M: Clone> Layout<'_, M> {
                         })
                     };
                     match Seen::of(part, (area.width, area.height), focused, pressed) {
-                        Some(seen) => {
+                        Some(mut seen) => {
+                            seen.carded = carded;
                             let picture = cache.picture(seen, draw);
-                            screen.canvas.blit(picture, area.x, y, view.y, below);
+                            screen.canvas.blit(picture, area.x, y, top, below);
                         }
-                        None => screen.canvas.blit(&draw(), area.x, y, view.y, below),
+                        None => screen.canvas.blit(&draw(), area.x, y, top, below),
                     }
                 }
             }
         }
+        self.light(screen, pressed);
+    }
+
+    /// Lights a group under a finger, over what it holds.
+    fn light(&self, screen: &mut Screen, pressed: Option<(usize, usize)>) {
+        let Some((at, _)) = pressed else {
+            return;
+        };
+        if !matches!(self.nodes[at].block, Block::Group { .. }) {
+            return;
+        }
+        let area = self.blocks[at];
+        let y = self.view.y as i32 + area.y as i32 - self.shift[at] - self.scroll as i32;
+        let (top, below) = self.seen_between(at);
+        let from = y.max(top as i32) as u32;
+        let to = (y + area.height as i32).clamp(from as i32, below.max(from) as i32) as u32;
+        let shown = Rect::new(area.x, from, area.width, to - from);
+        let round = self.units.px(12) as f32;
+        screen.canvas.round(shown, round, screen.theme.text, 28);
     }
 }

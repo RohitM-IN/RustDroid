@@ -20,8 +20,11 @@ pub(crate) struct Style {
 impl Style {
     pub(super) fn of<M>(block: &Block<M>) -> Self {
         let below = match block {
-            Block::Group(Group::Card) => 8,
-            Block::Group(Group::Row | Group::Column) => 0,
+            Block::Group {
+                kind: Group::Card | Group::Scroll(_),
+                ..
+            } => 8,
+            Block::Group { .. } => 0,
             Block::Gap
             | Block::Space(_)
             | Block::Editor { .. }
@@ -30,7 +33,7 @@ impl Style {
             | Block::List(_)
             | Block::Tiles(_) => 0,
             Block::Item(_) | Block::Stepper { .. } => 2,
-            Block::Header(_) | Block::Note(_) | Block::Text(_) => 4,
+            Block::Label(_) => 4,
             Block::Divider => 12,
             Block::Progress(_) => 16,
             Block::Button { .. }
