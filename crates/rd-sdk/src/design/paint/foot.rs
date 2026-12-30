@@ -7,13 +7,28 @@ use rd_ui::skin::Brush;
 
 impl<M: Clone> Layout<'_, M> {
     pub(super) fn foot(&self, brush: &mut Brush) {
-        let (theme, units) = (brush.theme, self.units);
-        let skin = theme.look.skin();
+        self.bottom_bar(brush);
+        self.badges(brush);
+        self.scroll_mark(brush);
+        self.floating_button(brush);
+        self.tooltip(brush);
+        self.passing_word(brush);
+    }
+
+    /// The places or tools of the bar at the bottom.
+    fn bottom_bar(&self, brush: &mut Brush) {
+        let skin = brush.theme.look.skin();
         for (at, (area, action)) in self.bar.iter().zip(&self.page.bar).enumerate() {
             let on = self.page.chosen == Some(at);
             let tone = if on { Tone::Usual } else { action.tone };
             skin.button(brush, *area, &action.label, tone);
         }
+    }
+
+    /// How many new things wait at places of the bar.
+    fn badges(&self, brush: &mut Brush) {
+        let theme = brush.theme;
+        let units = self.units;
         for &(place, count) in &self.page.badges {
             let Some(area) = self.bar.get(place) else {
                 continue;
@@ -41,7 +56,12 @@ impl<M: Clone> Layout<'_, M> {
             };
             line(brush, units, mark, words);
         }
-        // Where in the page this is, when not all of it shows.
+    }
+
+    /// Where in the page this is, when not all of it shows.
+    fn scroll_mark(&self, brush: &mut Brush) {
+        let theme = brush.theme;
+        let units = self.units;
         if self.most() > 0 && self.view.height > 0 {
             let (view, all) = (self.view.height, self.view.height + self.most());
             let long = (view * view / all).max(units.px(24)).min(view);
@@ -56,12 +76,25 @@ impl<M: Clone> Layout<'_, M> {
                 .canvas
                 .round(thumb, units.px(2) as f32, theme.muted, 140);
         }
+    }
+
+    /// The button afloat over the page.
+    fn floating_button(&self, brush: &mut Brush) {
+        let skin = brush.theme.look.skin();
+        let units = self.units;
         if let (Some(area), Some((label, _))) = (self.floating, &self.page.floating) {
             brush
                 .canvas
                 .shadow(area, area.height as f32 / 2.0, units.px(12), 110);
             skin.button(brush, area, label, Tone::Usual);
         }
+    }
+
+    /// The name of what a finger rests on, over it.
+    fn tooltip(&self, brush: &mut Brush) {
+        let theme = brush.theme;
+        let skin = brush.theme.look.skin();
+        let units = self.units;
         let named = self.tip.and_then(|at| {
             let said = match &self.nodes.get(at)?.block {
                 Block::Icon { name, .. } => name.as_str(),
@@ -90,6 +123,12 @@ impl<M: Clone> Layout<'_, M> {
             };
             line(brush, units, pill, words);
         }
+    }
+
+    /// The toast or snackbar.
+    fn passing_word(&self, brush: &mut Brush) {
+        let theme = brush.theme;
+        let units = self.units;
         if let Some(pill) = self.toast {
             let round = units.px(18) as f32;
             brush.canvas.round(pill, round, theme.text, 235);

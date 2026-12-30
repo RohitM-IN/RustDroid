@@ -1,33 +1,18 @@
-//! Pictures: shown, among words, on tiles, zoomed, and what stands for things.
+//! Pictures: shown, among words, on tiles, and what stands for things.
 
-use crate::{Gallery, Msg, Screen};
+use crate::msg::Msg;
+use crate::state::{Gallery, Screen};
+use rd_sdk::Rect;
 use rd_sdk::design::{
-    AppIcon, Drawing, Gesture, Glyph, Height, Image, Page, Paint, Piece, Shows, TextStyle, Tile,
+    AppIcon, Art, Drawing, Glyph, Height, Page, Paint, Piece, Shows, TextStyle, Tile,
 };
-use rd_sdk::{Canvas, Picture, Rect};
-
-/// A picture made here, so that the gallery needs no file: a sun over two hills.
-#[derive(Clone, PartialEq)]
-pub struct Photo(pub Image);
-
-impl Default for Photo {
-    fn default() -> Self {
-        let area = Rect::new(0, 0, 320, 200);
-        let mut canvas = Canvas::new(area.width, area.height);
-        canvas.fill(area, 0x2B_2350);
-        canvas.circle(230, 70, 34, 0xFF_8A5C);
-        canvas.circle(80, 250, 130, 0x2F_9E6B);
-        canvas.circle(260, 270, 140, 0x23_7A52);
-        Self(Image::new(Picture::of(&canvas, area)))
-    }
-}
 
 /// Every symbol an application may ask for.
-pub fn glyphs(page: Page<Msg>) -> Page<Msg> {
+fn glyphs(page: Page<Msg>) -> Page<Msg> {
     page.header("Symbols, as applications' icons")
         .tiles(Glyph::ALL.len(), 4, |n| {
             let glyph = Glyph::ALL[n];
-            let art = rd_sdk::design::Art::App(AppIcon {
+            let art = Art::App(AppIcon {
                 glyph: Some(glyph),
                 colour: glyph.colour(),
             });
@@ -36,7 +21,7 @@ pub fn glyphs(page: Page<Msg>) -> Page<Msg> {
 }
 
 impl Gallery {
-    pub fn pictures(&self, page: Page<Msg>) -> Page<Msg> {
+    pub(crate) fn pictures(&self, page: Page<Msg>) -> Page<Msg> {
         let photo = self.photo.0.clone();
         let shown = photo.clone();
         let tiles = move |n: usize| {
@@ -83,28 +68,6 @@ impl Gallery {
             .header("Tiles: pictures and text")
             .grid_of_tiles(tiles);
         glyphs(page)
-    }
-
-    /// One picture to zoom with two fingers and to move.
-    pub fn viewer(&self) -> Page<Msg> {
-        Page::new("Viewer").back(Msg::Leave).viewer(
-            Some(self.photo.0.clone()),
-            self.zoom.max(100),
-            self.moved,
-            Msg::Gesture,
-        )
-    }
-
-    pub fn gesture(&mut self, gesture: Gesture) {
-        match gesture {
-            Gesture::Pinch(by, ..) => {
-                self.zoom = ((self.zoom.max(100) as f32 * by) as u32).clamp(100, 800);
-            }
-            Gesture::Pan(across, down) => {
-                self.moved = (self.moved.0 + across, self.moved.1 + down);
-            }
-            Gesture::Swipe(_) => (self.zoom, self.moved) = (100, (0, 0)),
-        }
     }
 }
 

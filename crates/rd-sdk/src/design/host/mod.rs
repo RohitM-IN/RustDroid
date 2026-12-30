@@ -3,8 +3,11 @@
 
 mod app;
 mod drag;
+mod gestures;
+mod keys;
 mod motion;
 mod pictures;
+mod touch;
 mod typing;
 
 pub use app::App;
@@ -18,13 +21,10 @@ use crate::Screen;
 use crate::Typed;
 use crate::design::Block;
 use crate::design::Gesture;
-use crate::design::Hit;
 use crate::design::Id;
 use crate::design::Layout;
 use crate::design::Page;
 use crate::design::Ruler;
-use crate::design::edit;
-use crate::design::layout::PAGE;
 use std::time::Duration;
 
 #[derive(Clone, PartialEq)]
@@ -78,6 +78,29 @@ fn has_viewer<M>(page: &Page<M>) -> bool {
 }
 
 impl<A: App> Host<A> {
+    fn new(app: A) -> Self {
+        Self {
+            app,
+            pictures: Pictures::default(),
+            scroll: 0,
+            boxes: Vec::new(),
+            menu: 0,
+            pull: Default::default(),
+            moving: None,
+            picked: None,
+            stretching: None,
+            focus: None,
+            tip: None,
+            caret: None,
+            showing: Default::default(),
+            sliding: None,
+            finger: None,
+            from: (0, 0, 0),
+            motion: Motion::default(),
+            shown: false,
+        }
+    }
+
     fn lay<'a>(&self, page: &'a Page<A::Msg>) -> Layout<'a, A::Msg> {
         self.lay_in(page, crate::area())
     }
@@ -119,20 +142,6 @@ impl<A: App> Host<A> {
         self.shown = true;
     }
 
-    /// `true` if the page shows a picture that took it.
-    fn gesture(&mut self, gesture: Gesture) -> bool {
-        let page = self.app.page();
-        if !has_viewer(&page) {
-            return false;
-        }
-        let message = self.lay(&page).gesture(gesture);
-        let taken = message.is_some();
-        if let Some(message) = message {
-            self.send(message, &mut Device);
-        }
-        taken
-    }
-
     fn send(&mut self, message: A::Msg, device: &mut Device) {
         self.app.update(message, device);
         self.follow();
@@ -168,104 +177,23 @@ impl<A: App> crate::App for Host<A> {
     }
 
     fn tap(&mut self, x: i32, y: i32, device: &mut Device) {
-        self.motion.press(false);
-        self.finger = None;
-        self.pull = Default::default();
-        self.picked = None;
-        let page = self.app.page();
-        match self.lay(&page).tapped(x, y) {
-            Some(Hit::Message(message)) => {
-                // What is chosen from the side panel puts it away.
-                self.motion.open(false);
-                self.send(message, device);
-            }
-            Some(Hit::Menu) => {
-                self.menu = 0;
-                self.motion.open(!self.motion.is_open());
-            }
-            Some(Hit::Focus(at)) => {
-                // The cursor goes where the finger did, in the text as it was shown.
-                let shown = (self.focused(&page) == Some(at))
-                    .then(|| self.caret_in(&page, at))
-                    .flatten();
-                let fonts = crate::fonts();
-                let caret = self.lay(&page).cursor(shown).caret_at(&fonts, x, y);
-                self.focus = typing::id_of(&page, at);
-                self.caret = self.focus.zip(caret);
-            }
-            None => {}
-        }
+        self.on_tap(x, y, device);
     }
 
     fn hold(&mut self, x: i32, y: i32, device: &mut Device) -> bool {
-        self.finger = None;
-        let page = self.app.page();
-        let layout = self.lay(&page);
-        if let Some(at) = layout.icon_at(x, y) {
-            self.tip = page.tree.get(at).map(|node| node.id);
-            return true;
-        }
-        if self.select(&page, x, y) {
-            return true;
-        }
-        let held = layout.held(x, y);
-        if held.is_none()
-            && let Some(at) = layout.tip_at(x, y)
-        {
-            self.tip = page.tree.get(at).map(|node| node.id);
-            return true;
-        }
-        let took = held.is_some();
-        if let Some(message) = held {
-            self.send(message, device);
-        }
-        took
+        self.on_hold(x, y, device)
     }
 
     fn grab(&mut self, x: i32, y: i32) -> bool {
-        let page = self.app.page();
-        let layout = self.lay(&page);
-        self.sliding = layout.slider_at(x, y);
-        self.moving = layout.handle_at(x, y).map(|at| (at, y));
-        self.stretching = self.end_at(&page, x, y);
-        self.motion.press(true);
-        let taken = self.sliding.is_some() || self.moving.is_some() || self.stretching.is_some();
-        self.pull = drag::Pull {
-            held: !taken,
-            ..Default::default()
-        };
-        // Every touch comes this way first, taken hold of or not.
-        self.tip = None;
-        self.finger = (!taken).then_some((x, y));
-        self.from = (x, y, self.scroll);
-        taken
+        self.on_grab(x, y)
     }
 
     fn slide(&mut self, x: i32, y: i32, device: &mut Device) {
-        if let Some(fixed) = self.stretching {
-            self.stretch(fixed, x, y);
-        }
-        if let Some((_, to)) = &mut self.moving {
-            *to = y;
-        }
-        let page = self.app.page();
-        let message = self.sliding.and_then(|at| self.lay(&page).slide(at, x));
-        if let Some(message) = message {
-            self.send(message, device);
-        }
+        self.on_slide(x, y, device);
     }
 
     fn release(&mut self, x: i32, y: i32, device: &mut Device) {
-        self.motion.press(false);
-        crate::App::slide(self, x, y, device);
-        self.sliding = None;
-        self.stretching = None;
-        if let Some((at, y)) = self.moving.take() {
-            let page = self.app.page();
-            if let Some(message) = self.lay(&page).dropped(at, y) {
-                self.send(message, device);
-            }
-        }
+        self.on_release(x, y, device);
     }
 
     fn pinches(&self) -> bool {
@@ -284,87 +212,11 @@ impl<A: App> crate::App for Host<A> {
     }
 
     fn swiped(&mut self, dx: i32, dy: i32) {
-        self.motion.press(false);
-        self.finger = None;
-        let drawn = self.drawn_out(&self.app.page());
-        let refresh = self.let_go(&self.app.page());
-        self.pull = Default::default();
-        if let Some(message) = refresh {
-            self.send(message, &mut Device);
-            return;
-        }
-        if dx.abs() <= crate::sized(120) as i32 || dx.abs() <= dy.abs() * 2 {
-            return;
-        }
-        // The side panel is swiped away, and nothing under it is.
-        if self.motion.is_open() {
-            if dx < 0 {
-                self.motion.open(false);
-            }
-            return;
-        }
-        let by = if dx < 0 { 1 } else { -1 };
-        if self.gesture(Gesture::Swipe(by)) {
-            return;
-        }
-        // The row the finger landed on, wherever the page has scrolled to since. Failing
-        // that, the tab beside this one.
-        let page = self.app.page();
-        let (x, y, scrolled) = self.from;
-        let y = y - (i64::from(self.scroll) - i64::from(scrolled)) as i32;
-        let layout = self.lay(&page);
-        if let Some(message) = layout.dismissed(x, y).or_else(|| layout.beside(by)) {
-            self.send(message, &mut Device);
-        } else if page.side && dx > 0 && !page.dialog_is_up() {
-            // A swipe across draws the side panel out.
-            self.menu = 0;
-            self.motion.open_from(drawn);
-        }
+        self.on_swipe(dx, dy);
     }
 
     fn drag(&mut self, dy: i32) {
-        self.finger = None;
-        let page = self.app.page();
-        if self.pull.held {
-            self.pull.along += dy.unsigned_abs();
-        }
-        if self.motion.is_open() {
-            let most = i64::from(self.lay(&page).menu_room().0);
-            self.menu = (i64::from(self.menu) - i64::from(dy)).clamp(0, most) as u32;
-            return;
-        }
-        let layout = self.lay(&page);
-        // A box under the finger scrolls first, and the page once the box is at its end.
-        let (x, y, scrolled) = self.from;
-        let y = y - (i64::from(self.scroll) - i64::from(scrolled)) as i32;
-        if let Some((id, to)) = layout.drag_box(x, y, dy, &self.boxes) {
-            self.boxes.retain(|(of, _)| *of != id);
-            self.boxes.push((id, to));
-            return;
-        }
-        // A picture moves, or what was drawn takes it; otherwise the page scrolls.
-        let gesture = layout.gesture(Gesture::Pan(0, dy));
-        let message = gesture.or_else(|| layout.dragged(x, y, dy));
-        let most = layout.most();
-        match message {
-            Some(message) => self.send(message, &mut Device),
-            None if page.lowered.is_none() => {
-                // Past the top it is pulled, by a finger that is still there.
-                if self.pull.held && page.refresh.is_some() && self.scroll == 0 {
-                    let down = i64::from(self.pull.down) + i64::from(dy);
-                    self.pull.down = down.max(0) as u32;
-                }
-                let to = i64::from(self.scroll) - i64::from(dy);
-                // Past an end it stretches a little, under a finger. The top of a page that
-                // is pulled to refresh has its own mark.
-                let past_top = to < 0 && page.refresh.is_none();
-                if self.pull.held && most > 0 && (past_top || to > i64::from(most)) {
-                    self.motion.pull_past(dy / 4, crate::sized(64) as i32);
-                }
-                self.scroll = to.clamp(0, i64::from(most)) as u32;
-            }
-            None => {}
-        }
+        self.on_drag(dy);
     }
 
     fn back(&mut self) -> bool {
@@ -389,12 +241,7 @@ impl<A: App> crate::App for Host<A> {
     }
 
     fn keys(&self) -> Keys {
-        let page = self.app.page();
-        let node = self.focused(&page).and_then(|at| page.tree.get(at));
-        match node.map(|n| &n.block) {
-            Some(Block::Input { keys, .. }) => *keys,
-            _ => Keys::Text,
-        }
+        self.shown_keys()
     }
 
     fn typed(&mut self, typed: Typed, device: &mut Device) {
@@ -408,33 +255,11 @@ impl<A: App> crate::App for Host<A> {
     }
 
     fn copy(&self) -> Option<String> {
-        let page = self.app.page();
-        let at = self.focused(&page)?;
-        if at == PAGE {
-            return None;
-        }
-        let (value, secret, _) = typing::text_of(&page, at)?;
-        if secret {
-            return None;
-        }
-        Some(match self.picked_in(&page, at) {
-            Some((from, to)) => {
-                let (from, to) = (edit::boundary(value, from), edit::boundary(value, to));
-                value[from..to].to_owned()
-            }
-            None => value.to_owned(),
-        })
+        self.copied()
     }
 
     fn multiline(&self) -> bool {
-        let page = self.app.page();
-        let at = self.focused(&page);
-        at.is_some_and(|at| {
-            matches!(
-                page.tree.get(at).map(|n| &n.block),
-                Some(Block::Editor { .. })
-            ) || (at == PAGE && page.keys.as_ref().is_some_and(|keys| keys.multiline))
-        })
+        self.takes_lines()
     }
 
     fn start(&mut self, device: &mut Device) {
@@ -479,24 +304,5 @@ impl<A: App> crate::App for Host<A> {
 
 /// Shows the application until the system ends it.
 pub fn run(app: impl App) -> ! {
-    crate::run(Host {
-        app,
-        pictures: Pictures::default(),
-        scroll: 0,
-        boxes: Vec::new(),
-        menu: 0,
-        pull: Default::default(),
-        moving: None,
-        picked: None,
-        stretching: None,
-        focus: None,
-        tip: None,
-        caret: None,
-        showing: Default::default(),
-        sliding: None,
-        finger: None,
-        from: (0, 0, 0),
-        motion: Motion::default(),
-        shown: false,
-    })
+    crate::run(Host::new(app))
 }
