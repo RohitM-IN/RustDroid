@@ -3,7 +3,16 @@
 use crate::*;
 
 pub(crate) fn picture(item: &Item) -> Option<Picture> {
-    (item.size <= LARGEST)
+    let ending = item
+        .path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or_default();
+    let jpeg = ["jpg", "jpeg"]
+        .iter()
+        .any(|j| ending.eq_ignore_ascii_case(j));
+    let largest = if jpeg { LARGEST_JPEG } else { LARGEST };
+    (item.size <= largest)
         .then(|| std::fs::read(&item.path).ok())
         .flatten()
         .and_then(|bytes| Picture::decode(&bytes))

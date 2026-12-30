@@ -33,7 +33,7 @@ pub fn thumbnail(file: File, kind: Kind) -> Option<Picture> {
         Kind::Picture => bytes_of(file)?,
         Kind::Sound => sound(file)?.cover?,
     };
-    Some(Picture::decode(&bytes)?.shrunk(THUMBNAIL))
+    Picture::thumbnail(&bytes, THUMBNAIL)
 }
 
 fn bytes_of(file: File) -> Option<Vec<u8>> {

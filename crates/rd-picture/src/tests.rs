@@ -78,3 +78,29 @@ fn a_picture_saved_as_a_jpeg_is_nearly_as_it_was() {
     let [_, red, green, blue] = picture.pixels[0].to_be_bytes();
     assert!(red.abs_diff(0xC0) < 4 && green.abs_diff(0x20) < 4 && blue.abs_diff(0x40) < 4);
 }
+
+fn jpeg_of(width: u16, height: u16, progressive: bool) -> Vec<u8> {
+    let mut file = Vec::new();
+    let mut encoder = jpeg_encoder::Encoder::new(&mut file, 80);
+    encoder.set_progressive(progressive);
+    let grey = vec![128; usize::from(width) * usize::from(height)];
+    encoder
+        .encode(&grey, width, height, jpeg_encoder::ColorType::Luma)
+        .unwrap();
+    file
+}
+
+#[test]
+fn a_large_jpeg_is_decoded_smaller() {
+    // Too many pixels to decode whole, but not at half the size.
+    let file = jpeg_of(8001, 3101, false);
+    assert_eq!(Picture::measure(&file), Some((8001, 3101)));
+    let picture = Picture::decode(&file).unwrap();
+    assert_eq!((picture.width, picture.height), (4001, 1551));
+    let small = Picture::thumbnail(&file, 256).unwrap();
+    assert_eq!((small.width, small.height), (256, 99));
+    // A progressive one of that size is left alone.
+    assert_eq!(Picture::decode(&jpeg_of(8001, 3101, true)), None);
+    let progressive = Picture::thumbnail(&jpeg_of(600, 300, true), 256).unwrap();
+    assert_eq!((progressive.width, progressive.height), (256, 128));
+}

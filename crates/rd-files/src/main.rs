@@ -28,6 +28,8 @@ use model::*;
 
 /// Anything larger is listed but not decoded.
 const LARGEST: u64 = 8 << 20;
+/// A JPEG may be larger, as it is decoded at a fraction of its size.
+const LARGEST_JPEG: u64 = 32 << 20;
 
 const FAVOURITES: &str = "favourites";
 

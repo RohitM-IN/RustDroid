@@ -14,7 +14,7 @@ use rd_ui::{Canvas, Rect};
 const HEADER: usize = 54;
 /// No side of a picture kept is longer than this.
 const LONGEST: u32 = 4096;
-/// A PNG or JPEG of more pixels is not decoded: an application has little memory.
+/// No more pixels than this are decoded: an application has little memory.
 const MOST: u64 = 24_000_000;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -39,13 +39,24 @@ impl Picture {
     }
 
     /// Reads a PNG, a JPEG or what [`Picture::encode`] writes, whatever the file is called;
-    /// `None` for anything else. A side over 4096 pixels is halved until it is not.
+    /// `None` for anything else. A side over 4096 pixels is halved until it is not, and a large
+    /// JPEG is decoded at a fraction of its size.
     pub fn decode(file: &[u8]) -> Option<Self> {
         match file {
             [0x89, b'P', b'N', b'G', ..] => Self::decode_png(file),
-            [0xFF, 0xD8, 0xFF, ..] => Self::decode_jpeg(file),
+            [0xFF, 0xD8, 0xFF, ..] => Self::decode_jpeg(file, None),
             _ => Self::decode_bmp(file),
         }
+    }
+
+    /// A picture with no side longer than `most`, from what [`Picture::decode`] reads. Takes less
+    /// than decoding the whole of a JPEG and then shrinking it.
+    pub fn thumbnail(file: &[u8], most: u32) -> Option<Self> {
+        let full = match file {
+            [0xFF, 0xD8, 0xFF, ..] => Self::decode_jpeg(file, Some(most)),
+            _ => Self::decode(file),
+        };
+        Some(full?.shrunk(most))
     }
 
     /// The picture, made small enough to keep.

@@ -1,6 +1,6 @@
 //! How large a picture is, and making it smaller.
 
-use super::{HEADER, Picture};
+use super::{HEADER, Picture, jpeg};
 use rd_ui::{Canvas, Rect};
 use std::io::Cursor;
 use zune_jpeg::JpegDecoder;
@@ -14,7 +14,7 @@ impl Picture {
                 Some(reader.info().size())
             }
             [0xFF, 0xD8, 0xFF, ..] => {
-                let mut decoder = JpegDecoder::new(Cursor::new(file));
+                let mut decoder = JpegDecoder::new_with_options(Cursor::new(file), jpeg::options());
                 decoder.decode_headers().ok()?;
                 let (width, height) = decoder.dimensions()?;
                 Some((width as u32, height as u32))
