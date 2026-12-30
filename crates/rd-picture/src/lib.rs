@@ -1,8 +1,9 @@
-//! Pictures as files. PNG, JPEG and 24-bit BMP are read; BMP is written.
+//! Pictures as files. PNG, JPEG and 24-bit BMP are read; BMP and JPEG are written.
 
 mod bmp;
 mod decode;
 mod draw;
+mod jpeg;
 mod size;
 #[cfg(test)]
 mod tests;

@@ -193,7 +193,7 @@ fn page(version: u64, library: &Library, kind: Kind, from: u32) -> Page {
     }
 }
 
-/// The thumbnail of a file of the library as a BMP, made the first time it is asked for. `None`
+/// The thumbnail of a file of the library as a JPEG, made the first time it is asked for. `None`
 /// if it has none, which is kept too, as an empty file.
 fn thumbnail_of(shared: &Shared, path: &str) -> Option<Vec<u8>> {
     let name = lock(&shared.library).1.thumbnail_name(path)?;
@@ -202,7 +202,7 @@ fn thumbnail_of(shared: &Shared, path: &str) -> Option<Vec<u8>> {
     let made = fs::read(&cache).unwrap_or_else(|_| {
         let made = shared.guarded(path, || {
             let picture = read::thumbnail(open(path)?, kind)?;
-            Some(picture.encode())
+            picture.encode_jpeg()
         });
         let made = made.unwrap_or_default();
         if let Err(error) = write(&cache, &made) {

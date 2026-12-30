@@ -130,7 +130,7 @@ impl Library {
         let known = self.files.get(path)?;
         let mut hasher = DefaultHasher::new();
         (path, known.size, known.changed).hash(&mut hasher);
-        Some(format!("{:016x}.bmp", hasher.finish()))
+        Some(format!("{:016x}.jpg", hasher.finish()))
     }
 
     /// Every name [`Library::thumbnail_name`] gives, so that the others can be removed.

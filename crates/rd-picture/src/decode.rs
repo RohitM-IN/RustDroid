@@ -1,10 +1,7 @@
-//! PNG and JPEG, which are only read.
+//! PNG, which is only read.
 
 use super::{MOST, Picture};
 use std::io::Cursor;
-use zune_jpeg::JpegDecoder;
-use zune_jpeg::zune_core::colorspace::ColorSpace;
-use zune_jpeg::zune_core::options::DecoderOptions;
 
 impl Picture {
     pub(super) fn decode_png(file: &[u8]) -> Option<Self> {
@@ -37,24 +34,5 @@ impl Picture {
             over(r, a) << 16 | over(g, a) << 8 | over(b, a)
         });
         Some(Self::fitted(width, height, pixels.collect()))
-    }
-
-    pub(super) fn decode_jpeg(file: &[u8]) -> Option<Self> {
-        let options = DecoderOptions::default().jpeg_set_out_colorspace(ColorSpace::RGB);
-        let mut decoder = JpegDecoder::new_with_options(Cursor::new(file), options);
-        decoder.decode_headers().ok()?;
-        let (width, height) = decoder.dimensions()?;
-        if width as u64 * height as u64 > MOST {
-            return None;
-        }
-        let pixels = decoder
-            .decode()
-            .ok()?
-            .as_chunks::<3>()
-            .0
-            .iter()
-            .map(|p| u32::from_be_bytes([0, p[0], p[1], p[2]]))
-            .collect();
-        Some(Self::fitted(width as u32, height as u32, pixels))
     }
 }

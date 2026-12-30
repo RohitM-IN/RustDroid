@@ -50,7 +50,8 @@ evdev = "0.13"
 fontdue = "0.9"
 sha2 = "0.11"
 png = "0.18"
-zune-jpeg = "0.5"
+zune-jpeg = "0.5.19"
+jpeg-encoder = "0.7"
 rustix = { version = "1.1", features = ["fs", "net"] }
 nix = { version = "0.30", features = ["fs", "mount", "process", "reboot", "signal", "socket", "user"] }
 libc = "0.2"

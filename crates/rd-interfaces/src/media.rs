@@ -60,7 +60,7 @@ methods!("rustdroid.media" version 1 {
     Watch = 0 (()) -> u64;
     // The items of a kind from a position on.
     List = 1 ((Kind, u32)) -> Page;
-    // Writes the thumbnail of the file at this path, as a BMP, into the memory file sent with the
+    // Writes the thumbnail of the file at this path, as a JPEG, into the memory file sent with the
     // call. `false` if there is none.
     Thumbnail = 2 (String) -> bool;
 });

@@ -65,3 +65,16 @@ fn a_picture_is_measured_and_made_smaller() {
     assert_eq!(small.pixels[0], 0x0007_0707);
     assert_eq!(Picture::measure(&small.encode()), Some((256, 128)));
 }
+
+#[test]
+fn a_picture_saved_as_a_jpeg_is_nearly_as_it_was() {
+    let mut canvas = Canvas::new(16, 16);
+    canvas.fill(Rect::new(0, 0, 16, 16), 0x00C0_2040);
+    let file = Picture::of(&canvas, Rect::new(0, 0, 16, 8))
+        .encode_jpeg()
+        .unwrap();
+    let picture = Picture::decode(&file).unwrap();
+    assert_eq!((picture.width, picture.height), (16, 8));
+    let [_, red, green, blue] = picture.pixels[0].to_be_bytes();
+    assert!(red.abs_diff(0xC0) < 4 && green.abs_diff(0x20) < 4 && blue.abs_diff(0x40) < 4);
+}

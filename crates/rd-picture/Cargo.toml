@@ -11,6 +11,4 @@ workspace = true
 rd-ui.workspace = true
 png.workspace = true
 zune-jpeg.workspace = true
-
-[dev-dependencies]
-jpeg-encoder = "0.7"
+jpeg-encoder.workspace = true
