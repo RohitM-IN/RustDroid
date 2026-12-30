@@ -34,7 +34,7 @@ impl Style {
             | Block::Viewer(_)
             | Block::List(_)
             | Block::Tiles(_) => 0,
-            Block::Item(_) | Block::Stepper { .. } => 2,
+            Block::Item(_) => 2,
             Block::Label(_) => 4,
             Block::Divider => 12,
             Block::Progress(_) => 16,
@@ -48,9 +48,7 @@ impl Style {
             | Block::Grid(_)
             | Block::Drawing(_)
             | Block::Slider { .. }
-            | Block::Segmented { .. }
-            | Block::Picture { .. }
-            | Block::Crumbs(_) => 8,
+            | Block::Picture { .. } => 8,
         };
         Self {
             below,

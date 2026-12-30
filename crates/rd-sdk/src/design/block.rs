@@ -153,16 +153,6 @@ pub(crate) enum Block<M> {
         done: u32,
         changed: fn(u32) -> M,
     },
-    Segmented {
-        chosen: usize,
-        options: Vec<(String, M)>,
-    },
-    Stepper {
-        title: String,
-        value: String,
-        less: M,
-        more: M,
-    },
     Picture {
         picture: Image,
         height: u32,
@@ -171,8 +161,6 @@ pub(crate) enum Block<M> {
     Viewer(Viewer<M>),
     List(Rows<M>),
     Tiles(Tiles<M>),
-    /// The way to where this is, the last part being here.
-    Crumbs(Vec<(String, M)>),
 }
 
 /// What typing into a block tells the application.

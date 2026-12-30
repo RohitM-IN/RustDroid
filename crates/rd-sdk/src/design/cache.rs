@@ -146,11 +146,6 @@ impl Seen {
                 }
             }
             Block::Slider { done, .. } => words(13, Vec::new(), u64::from(*done)),
-            Block::Segmented { chosen, options } => {
-                words(14, options.iter().map(|o| &o.0).collect(), *chosen as u64)
-            }
-            Block::Stepper { title, value, .. } => words(15, vec![title, value], 0),
-            Block::Crumbs(parts) => words(16, parts.iter().map(|p| &p.0).collect(), 0),
             Block::Picture { picture, .. } => Self {
                 shows: Some(Shows::Image(picture.clone())),
                 ..words(17, Vec::new(), 0)

@@ -276,7 +276,8 @@ Design system ([UI-TOOLKIT.md](UI-TOOLKIT.md) lists what is missing beside Andro
 
 - [ ] Not tried on screen: cursor editing, keyboard kinds, the scroll box mark, scrolling and
   swiping away a drawer, two panes, the drop-down, search, submit on Enter, disabled parts, pickers, icon buttons, rich text, the sheet, pull to
-  refresh, reordering, swipes that follow the finger and text selection
+  refresh, reordering, swipes that follow the finger, text selection and its handles, the ripple and stretch, larger
+  text, high contrast, and the composed stepper, segments and breadcrumbs
 - [ ] Only the gallery uses `drawer`; Clock keeps tabs, whose new look has not been looked at
 - [ ] Not tried on screen: closing the drawer by back or by tapping outside, tapping chips,
   typing a password, and badges (nothing shows one)

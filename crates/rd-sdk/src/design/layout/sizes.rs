@@ -75,10 +75,6 @@ pub(super) fn natural<M>(block: &Block<M>, units: Units, measure: &dyn Measure) 
             let labels = &mut chips.iter().map(|chip| chip.label.as_str());
             each(labels, px(28)) + px(8) * (chips.len() as u32).saturating_sub(1)
         }
-        Block::Segmented { options, .. } => {
-            each(&mut options.iter().map(|(label, _)| label.as_str()), px(24))
-        }
-        Block::Crumbs(parts) => each(&mut parts.iter().map(|(label, _)| label.as_str()), px(24)),
         Block::Icon { .. } => px(48),
         _ => return None,
     })
@@ -160,8 +156,6 @@ pub(super) fn of<M>(node: &Node<M>, units: Units, measure: &dyn Measure, inner: 
         Block::Grid(grid) => tall(grid.height, 48),
         Block::Drawing(drawing) => tall(drawing.height, 48),
         Block::Slider { .. } => px(40),
-        Block::Segmented { .. } => px(44),
-        Block::Stepper { .. } => px(56),
         Block::Picture { height, .. } => px(*height),
         Block::Viewer(_) => tall(Height::Fill, 160),
         Block::List(rows) => {
@@ -173,7 +167,6 @@ pub(super) fn of<M>(node: &Node<M>, units: Units, measure: &dyn Measure, inner: 
             let rows = (tiles.count as u32).div_ceil(tiles.columns);
             rows * (height + gap)
         }
-        Block::Crumbs(_) => px(32),
     };
     Size {
         height,

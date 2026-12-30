@@ -2,7 +2,7 @@
 
 use crate::design::block::Chip;
 use crate::design::steps::{self, Date};
-use crate::design::{Block, Page, Tone, Typing};
+use crate::design::{Align, Block, Page, TextStyle, Tone, Typing};
 use crate::{Keys, Typed};
 
 impl<M> Page<M> {
@@ -29,18 +29,38 @@ impl<M> Page<M> {
 
     /// One of a few ways, side by side.
     pub fn segmented<const N: usize>(self, chosen: usize, options: [(&str, M); N]) -> Self {
-        let options = options.into_iter().map(|(l, m)| (l.into(), m)).collect();
-        self.block(Block::Segmented { chosen, options })
+        self.card(|card| {
+            card.row(|mut row| {
+                for (at, (label, message)) in options.into_iter().enumerate() {
+                    let tone = if at == chosen {
+                        Tone::Usual
+                    } else {
+                        Tone::Quiet
+                    };
+                    row = row.button(label, message, tone);
+                }
+                row
+            })
+            .spacing(4)
+        })
     }
 
     /// A number stepped down and up.
     pub fn stepper(self, title: &str, value: impl Into<String>, less: M, more: M) -> Self {
-        self.block(Block::Stepper {
-            title: title.into(),
-            value: value.into(),
-            less,
-            more,
+        let value = value.into();
+        self.card(|card| {
+            card.row(|row| {
+                row.label(title, TextStyle::Body)
+                    .button("−", less, Tone::Quiet)
+                    .weight(0)
+                    .label(value, TextStyle::Body)
+                    .weight(0)
+                    .button("+", more, Tone::Quiet)
+                    .weight(0)
+            })
+            .align(Align::Middle)
         })
+        .margin(2)
     }
 
     /// A time of day, its hours and minutes stepped apart. `minutes` count from midnight, and

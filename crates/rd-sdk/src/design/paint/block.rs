@@ -102,41 +102,6 @@ pub(super) fn block<M>(
             let track = Rect::new(area.x, area.y + px(17), area.width, px(6));
             skin.bar(brush, track, *done, theme.accent, px(12));
         }
-        Block::Segmented { chosen, options } => {
-            skin.card(brush, area);
-            let wide = area.width / (options.len() as u32).max(1);
-            for (at, (label, _)) in (0u32..).zip(options) {
-                let part = Rect::new(area.x + at * wide, area.y, wide, area.height);
-                if at as usize == *chosen {
-                    skin.button(brush, part, label, Tone::Usual);
-                } else {
-                    line(brush, units, part, quiet(label, TextStyle::Action, true));
-                }
-            }
-        }
-        Block::Stepper { title, value, .. } => {
-            skin.card(brush, area);
-            let end = area.x + area.width;
-            let button = |x| Rect::new(x, area.y + px(8), px(48), px(40));
-            let name = Rect::new(area.x + px(16), area.y, area.width / 2, area.height);
-            line(brush, units, name, plain(title, theme.text));
-            skin.button(brush, button(end - px(56)), "+", Tone::Quiet);
-            skin.button(brush, button(end - px(160)), "−", Tone::Quiet);
-            let between = Rect::new(end - px(108), area.y, px(48), area.height);
-            let mut words = plain(value, theme.text);
-            words.centred = true;
-            line(brush, units, between, words);
-        }
-        Block::Crumbs(parts) => {
-            let wide = area.width / (parts.len() as u32).max(1);
-            for (at, (name, _)) in (0u32..).zip(parts) {
-                let width = wide.saturating_sub(px(4));
-                let part = Rect::new(area.x + at * wide, area.y, width, px(32));
-                let here = at as usize + 1 == parts.len();
-                let tone = if here { Tone::Usual } else { Tone::Quiet };
-                skin.button(brush, part, name, tone);
-            }
-        }
         Block::Picture { picture, .. } => picture.0.draw(brush.canvas, area),
         // Drawn where they are, each frame.
         Block::Spinner
@@ -268,16 +233,6 @@ pub(super) fn block<M>(
                 quiet(text, TextStyle::Caption, true)
             });
         }
-    }
-}
-
-fn plain(text: &str, colour: u32) -> Line<'_> {
-    Line {
-        text,
-        style: TextStyle::Body,
-        strong: false,
-        colour,
-        centred: false,
     }
 }
 

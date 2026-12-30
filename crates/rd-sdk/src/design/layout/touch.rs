@@ -91,32 +91,6 @@ impl<M: Clone> Layout<'_, M> {
                     .find(|&i| self.cell_of(whole, grid.columns, count, i).contains(x, y))?;
                 pick(&grid.cells[cell].tap, &grid.cells[cell].hold)
             }
-            Block::Segmented { options, .. } => {
-                let wide = (area.width / (options.len() as u32).max(1)).max(1);
-                let option = options.get((x.max(0) as u32 / wide) as usize)?;
-                tapping.map(|()| option.1.clone())
-            }
-            Block::Stepper { less, more, .. } => {
-                // The two buttons are at the end, the value between them.
-                let from_end = area.width as i32 - x;
-                tapping?;
-                if from_end <= self.units.px(56) as i32 {
-                    Some(more.clone())
-                } else if from_end > self.units.px(104) as i32
-                    && from_end <= self.units.px(160) as i32
-                {
-                    Some(less.clone())
-                } else {
-                    None
-                }
-            }
-            Block::Crumbs(parts) => {
-                let wide = (area.width / (parts.len() as u32).max(1)).max(1);
-                let part = (x.max(0) as u32 / wide) as usize;
-                tapping?;
-                // The last is here already.
-                (part + 1 < parts.len()).then(|| parts[part].1.clone())
-            }
             Block::Drawing(drawing) => {
                 tapping?;
                 let point = Point {

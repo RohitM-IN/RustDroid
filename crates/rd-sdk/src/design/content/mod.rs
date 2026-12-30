@@ -1,7 +1,7 @@
 //! What goes on a page.
 
 use crate::design::parts::{Drawing, Gesture, Image, Viewer};
-use crate::design::{Block, Height, Label, Page, TextStyle};
+use crate::design::{Block, Height, Label, Page, TextStyle, Tone};
 
 mod collections;
 mod controls;
@@ -94,7 +94,19 @@ impl<M> Page<M> {
 
     /// The way to where this is, each part but the last leading back to it.
     pub fn crumbs(self, parts: impl IntoIterator<Item = (String, M)>) -> Self {
-        self.block(Block::Crumbs(parts.into_iter().collect()))
+        let mut parts = parts.into_iter().peekable();
+        self.row(|mut row| {
+            while let Some((name, message)) = parts.next() {
+                // The last is here already, and leads nowhere.
+                row = if parts.peek().is_some() {
+                    row.button(name, message, Tone::Quiet)
+                } else {
+                    row.label(name, TextStyle::Action)
+                };
+            }
+            row
+        })
+        .spacing(4)
     }
 
     /// A paragraph, on as many lines as it needs.

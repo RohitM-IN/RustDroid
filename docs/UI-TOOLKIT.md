@@ -44,12 +44,10 @@ What `rd_sdk::design` has beside Android's Views, Compose and Material component
 
 ## Missing
 
-In the order worth doing them:
-
-1. **Text editing**: handles to see where a selection is dragged from; it is stretched by
-   dragging from either end. `input`, `editor` and `Dialog::input` still type at the end only; `field`, `text_area` and `Dialog::field` do not.
-2. **Accessibility**: descriptions for a screen reader, larger text, high contrast.
-3. **Languages**: translated strings, right-to-left, scripts beyond those of the fonts.
-4. **Motion**: ripples, stretch at the end of a list.
-5. **Parts**: tooltips on anything but `icon` buttons, pictures within rich text.
-6. **GPU drawing**, on the roadmap for 0.10.
+1. **Text editing**: nothing for `field`, `text_area` or `Dialog::field`. The deprecated
+   `input`, `editor` and `Dialog::input` type at the end only.
+2. **Accessibility**: descriptions for a screen reader, which needs speech the system lacks.
+   Larger text and high contrast are chosen under Display settings.
+3. **Languages**: `words` gives the system's own words in another language. Right-to-left and
+   scripts beyond Latin need text shaping and fonts.
+4. **GPU drawing**, on the roadmap for 0.10.
