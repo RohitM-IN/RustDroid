@@ -38,6 +38,16 @@ export RD_SD_FILES="dist/test-card-$MODE"
 mkdir -p "$RD_SD_FILES/Photos"
 echo "from the card" >"$RD_SD_FILES/Photos/hello.txt"
 
+# A card with a picture too, for the sample application to show.
+if [[ $MODE == sdk ]]; then
+    python3 -c 'import struct, sys, zlib
+chunk = lambda kind, data: struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+rows = (b"\0" + bytes(range(0, 240)) * 3) * 240
+open(sys.argv[1], "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 720, 240, 8, 0, 0, 0, 0))
+    + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+' "$RD_SD_FILES/Photos/bars.png"
+fi
+
 # A card of its own with a 440 Hz tone, two seconds or, to be worked on screen, a minute, and a recording of what is played.
 if [[ $MODE == audio || $MODE == music ]]; then
     export RD_SD_FILES="dist/test-card-$MODE" RD_AUDIO_OUT="dist/test-$MODE.wav"

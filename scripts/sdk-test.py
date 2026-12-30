@@ -20,6 +20,7 @@ tap(360, 620, "[TALLY] count 2")
 tap(360, 1144, "[DIALOG] asking com.example.tally storage-info")
 # The dialog ignores taps for a moment after it appears; "Allow always".
 tap(360, 938, "[TALLY] room")
+tap(360, 1300, "[TALLY] pictures 1, thumbnail true")
 save("tally")
 tap(*HANDLE, "[APPS] home")
 # What it counted is still there when it comes back.

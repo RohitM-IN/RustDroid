@@ -88,6 +88,8 @@ The system stops an application left in the background. `App::save` returns what
 the application or the device restarts. What must last belongs in `Device::storage`. `Device::storage` keeps named files between runs, `App::drag` receives
 scrolling, `Device::shared` gives the shared folder to an application whose manifest says
 `shared_files = true`, `App::every` asks for regular updates and `Device::system` describes the device.
+The same applications can ask for the shared pictures and sounds with their details (`Device::media`,
+and `Device::media_version` to learn of changes) and for a small picture of one (`Device::thumbnail`).
 
 [examples/tally](../examples/tally/) is a complete application in a workspace of its own. Copy it,
 change the `id` and `name` in `manifest.toml`, and point the `rd-sdk` dependency at this

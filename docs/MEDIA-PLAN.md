@@ -8,7 +8,7 @@ Android's `MediaStore` gives them. The file picker (step 6) builds on it.
 ```rust
 device.media_version();           // Differs whenever the library changes.
 device.media(Kind::Sound);        // Path, size, time changed, and the details below.
-device.thumbnail(path, changed);  // `Option<Image>`, at most 256 pixels a side.
+device.thumbnail(path);           // `Option<Picture>`, at most 256 pixels a side.
 ```
 
 | Kind | Details | Thumbnail |

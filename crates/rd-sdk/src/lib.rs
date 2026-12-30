@@ -42,6 +42,7 @@ pub mod view;
 pub use rd_interfaces::audio::Playback;
 pub use rd_interfaces::device::{sized, sizedf};
 pub use rd_interfaces::index::Entry as Indexed;
+pub use rd_interfaces::media::{Details as MediaDetails, Item as Media, Kind as MediaKind};
 pub use rd_picture::Picture;
 pub use size::area;
 pub use slider::{along, slider_on};

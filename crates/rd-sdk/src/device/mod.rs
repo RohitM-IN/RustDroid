@@ -7,6 +7,7 @@ mod exchange;
 mod files;
 mod index;
 mod kept;
+mod media;
 mod network;
 mod notifications;
 mod permissions;
