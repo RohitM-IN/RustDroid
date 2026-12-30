@@ -60,7 +60,19 @@ with wave.open(sys.argv[1], "wb") as w:
     w.writeframes(b"".join(struct.pack("<h", int(12000 * math.sin(2 * math.pi * 440 * i / 44100))) for i in range(frames)))
 ' "$RD_SD_FILES/Music/tone.wav" "$([[ $MODE == music ]] && echo 60 || echo 2)"
     # A second, shorter track for the Music application to move on to.
-    [[ $MODE == music ]] && head -c 44144 "$RD_SD_FILES/Music/tone.wav" >"$RD_SD_FILES/Music/zebra.wav"
+    [[ $MODE == music ]] && python3 -c 'import struct, sys, zlib
+chunk = lambda kind, data: struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+rows = b"".join(b"\0" + b"".join(
+    bytes((0x2f, 0xc4, 0xb2) if (x // 50 + y // 50) % 2 else (0x14, 0x22, 0x3a)) for x in range(200)) for y in range(200))
+png = (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 200, 200, 8, 2, 0, 0, 0))
+    + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+frame = lambda name, body: name + struct.pack(">I", len(body)) + b"\0\0" + body
+tags = frame(b"TIT2", b"\0Zebra") + frame(b"TPE1", b"\0Stripes") + frame(b"APIC", b"\0image/png\0\x03\0" + png)
+size = bytes(len(tags) >> shift & 0x7f for shift in (21, 14, 7, 0))
+# Silent MPEG-1 layer III frames, half a second in all.
+sound = (b"\xff\xfb\x90\x00" + bytes(413)) * 20
+open(sys.argv[1], "wb").write(b"ID3\x03\0\0" + size + tags + sound)
+' "$RD_SD_FILES/Music/zebra.mp3"
     true
 fi
 

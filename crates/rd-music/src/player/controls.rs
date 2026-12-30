@@ -1,10 +1,11 @@
 //! What choosing, dragging and time do to what is playing.
 
 use super::*;
-use crate::library::{self, Folder};
+use crate::library::{self, Folder, Track};
 use crate::view;
-use rd_sdk::{Device, Playback};
+use rd_sdk::{Device, MediaKind, Picture, Playback};
 use std::path::PathBuf;
+use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 impl Music {
@@ -254,24 +255,19 @@ impl Music {
 }
 
 impl Music {
-    /// Takes the tracks from the index, if it has changed. `false` if there is no index.
+    /// Takes the tracks from the media library, if it has changed. `false` if there is none.
     pub(super) fn consult(&mut self, device: &mut Device) -> bool {
-        let Some(version) = device.files_version() else {
+        let Some(version) = device.media_version() else {
             return false;
         };
         if self.version == Some(version) {
             return true;
         }
-        let Some((version, files)) = device.files() else {
+        let Some((version, sounds)) = device.media(MediaKind::Sound) else {
             return false;
         };
         self.version = Some(version);
-        let mut tracks = library::indexed(files.into_iter().map(|e| (e.folder, e.path)));
-        for track in &mut tracks {
-            if let Some(known) = self.tracks.iter().find(|t| t.path == track.path) {
-                track.ms = known.ms;
-            }
-        }
+        let tracks = library::from_library(sounds);
         if tracks != self.tracks {
             // What is chosen is found again by where it is, as positions have moved.
             let path = |at: usize| self.tracks.get(at).map(|t| t.path.clone());
@@ -280,10 +276,63 @@ impl Music {
             let find = |path: &PathBuf| tracks.iter().position(|t| &t.path == path);
             self.current = current.as_ref().and_then(find);
             self.queue = queue.iter().filter_map(find).collect();
+            let count = self.tracks.len();
             self.tracks = tracks;
-            self.probed = 0;
-            println!("[MUSIC] now {} tracks", self.tracks.len());
+            // A file that has changed may have other cover art.
+            self.covers.clear();
+            if count != self.tracks.len() {
+                println!("[MUSIC] now {} tracks", self.tracks.len());
+            }
         }
         true
+    }
+
+    /// The tracks whose cover art is wanted: the one playing, then those in sight.
+    fn in_sight(&self) -> Vec<usize> {
+        let mut wanted: Vec<usize> = self.current.into_iter().collect();
+        if self.folders().is_none() {
+            let (first, count) = view::rows_in_sight(self.scroll);
+            wanted.extend(self.listed().into_iter().skip(first).take(count));
+        }
+        wanted
+    }
+
+    /// A track in sight whose cover art has not been asked for.
+    pub(super) fn coverless(&self) -> Option<&Track> {
+        self.in_sight()
+            .into_iter()
+            .filter_map(|at| self.tracks.get(at))
+            .find(|track| !self.covers.contains_key(&track.path))
+    }
+
+    /// Asks for one cover, so that the screen is not kept waiting.
+    pub(super) fn fetch_cover(&mut self, device: &mut Device) {
+        // Without a library there are none to ask for.
+        if self.version.is_none() {
+            return;
+        }
+        let Some(track) = self.coverless() else {
+            return;
+        };
+        let (path, title) = (track.path.clone(), track.title.clone());
+        let cover = path.to_str().and_then(|p| device.thumbnail(p)).map(Rc::new);
+        if cover.is_some() {
+            println!("[MUSIC] cover of {title}");
+        }
+        if self.covers.len() >= MOST_COVERS {
+            let kept: Vec<_> = self
+                .in_sight()
+                .iter()
+                .filter_map(|&at| self.tracks.get(at))
+                .map(|t| t.path.clone())
+                .collect();
+            self.covers.retain(|path, _| kept.contains(path));
+        }
+        self.covers.insert(path, cover);
+    }
+
+    /// The cover art of a track, if it has any and it has been fetched.
+    pub fn cover_of(&self, at: usize) -> Option<&Rc<Picture>> {
+        self.covers.get(&self.tracks.get(at)?.path)?.as_ref()
     }
 }

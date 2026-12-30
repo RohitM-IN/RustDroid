@@ -93,6 +93,13 @@ pub(super) fn bottom(player: bool) -> u32 {
     }
 }
 
+/// The first row in sight when scrolled that far, and how many can be.
+pub fn rows_in_sight(scroll: i32) -> (usize, usize) {
+    let first = scroll.max(0) as u32 / row_height();
+    let count = (rd_sdk::area().height - list_top()) / row_height() + 2;
+    (first as usize, count as usize)
+}
+
 pub fn most_scroll(count: usize, player: bool) -> i32 {
     let room = bottom(player) - list_top();
     (count as u32 * row_height()).saturating_sub(room) as i32

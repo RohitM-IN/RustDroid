@@ -3,12 +3,16 @@
 use super::*;
 use crate::art::{self, fitted};
 use crate::player::{Held, Music};
-use rd_sdk::{Canvas, Fonts, Rect, Screen, Theme, across, sized, sizedf, slider_on};
+use crate::view::list;
+use rd_sdk::{Canvas, Fonts, Picture, Rect, Screen, Theme, across, sized, sizedf, slider_on};
+use std::rc::Rc;
 
 /// What the standing parts of the full screen depend on.
 #[derive(Clone, PartialEq)]
 pub struct Look {
     pub(super) title: String,
+    /// The file's own cover art.
+    own: Option<Rc<Picture>>,
     pub(super) folder: String,
     pub(super) refused: bool,
     /// How wide the cover is, if it is at rest and so part of the picture.
@@ -27,10 +31,13 @@ pub(super) fn square(side: u32) -> Rect {
     )
 }
 
-pub(super) fn cover_at(side: u32, canvas: &mut Canvas, title: &str) {
+pub(super) fn cover_at(side: u32, canvas: &mut Canvas, title: &str, own: Option<&Picture>) {
     let area = square(side);
     canvas.shadow(area, side as f32 * 0.16, sized(56), 170);
-    art::sleeve(canvas, area, title);
+    match own {
+        Some(picture) => art::framed(canvas, area, picture),
+        None => art::sleeve(canvas, area, title),
+    }
 }
 
 /// The wallpaper, names and, at rest, the cover: what stays as it is from picture to picture.
@@ -62,7 +69,7 @@ pub(super) fn backdrop(look: &Look, canvas: &mut Canvas, fonts: &Fonts) {
     );
 
     if let Some(side) = look.cover {
-        cover_at(side, canvas, &look.title);
+        cover_at(side, canvas, &look.title, look.own.as_deref());
     }
 
     let title = if look.refused {
@@ -106,12 +113,15 @@ pub(super) fn player(music: &Music, screen: &mut Screen) {
     let side = sizedf(496.0 + 64.0 * grown - 130.0 * (1.0 - arrived));
     let side = (side.max(sizedf(200.0)) as u32).min(cover_area().width) / 2 * 2;
     let resting = !music.motion.grown.moving(now) && !music.motion.arrived.moving(now);
+    let own = music.current.and_then(|at| music.cover_of(at)).cloned();
+    let look_own = own.clone();
     let look = Look {
+        own,
         title: heard.title.clone(),
         folder: music
             .current
             .and_then(|at| music.tracks.get(at))
-            .map_or_else(String::new, |t| t.folder.clone()),
+            .map_or_else(String::new, |t| list::by(t).to_owned()),
         refused: music.refused,
         cover: resting.then_some(side),
         theme,
@@ -126,7 +136,7 @@ pub(super) fn player(music: &Music, screen: &mut Screen) {
     }
     drop(kept);
     if !resting {
-        cover_at(side, canvas, &heard.title);
+        cover_at(side, canvas, &heard.title, look_own.as_deref());
     }
     // The light goes round while the song plays.
     let turn = if heard.playing {

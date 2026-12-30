@@ -121,7 +121,9 @@ impl App for Music {
     }
 
     fn every(&self) -> Option<Duration> {
-        if self.speed != 0 || self.motion.busy() || self.probed < self.tracks.len() {
+        let probing = self.version.is_none() && self.probed < self.tracks.len();
+        let fetching = self.version.is_some() && self.coverless().is_some();
+        if self.speed != 0 || self.motion.busy() || probing || fetching {
             Some(FRAME)
         } else {
             self.heard.playing.then_some(PLAYING)
@@ -139,9 +141,11 @@ impl App for Music {
         if let Some(by) = self.swipe.take() {
             self.skip(by, device);
         }
-        self.consult(device);
-        // One at a time, so that the screen is not kept waiting.
-        if let Some(track) = self.tracks.get_mut(self.probed) {
+        if self.consult(device) {
+            self.fetch_cover(device);
+        } else if let Some(track) = self.tracks.get_mut(self.probed) {
+            // Without a media library the audio service is asked, one track at a time so that
+            // the screen is not kept waiting.
             if track.ms == 0 {
                 track.ms = device.duration(&track.path).unwrap_or(0);
             }

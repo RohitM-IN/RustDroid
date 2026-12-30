@@ -3,8 +3,9 @@
 use crate::library::Track;
 use crate::motion::Tween;
 use crate::view;
-use rd_sdk::{Canvas, Playback};
+use rd_sdk::{Canvas, Picture, Playback};
 use std::cell::RefCell;
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -27,6 +28,8 @@ const SHEET: u32 = 340;
 /// A finger that has pulled the full screen this far down puts it away.
 const PULL: i32 = 260;
 
+/// The most cover art kept, at a quarter of a megabyte each.
+const MOST_COVERS: usize = 32;
 /// How long a touched button's ripple lasts.
 pub const RIPPLE: f32 = 450.0;
 
@@ -98,9 +101,11 @@ pub struct Music {
     pub by_folder: bool,
     /// The folder that has been opened.
     pub inside: Option<PathBuf>,
-    /// How many tracks have had their length asked for.
+    /// How many tracks have had their length asked for, without a media library to say.
     probed: usize,
-    /// The version of the index the tracks are from.
+    /// The cover art asked for, by where the track is: `None` for one that has none.
+    covers: HashMap<PathBuf, Option<Rc<Picture>>>,
+    /// The version of the media library the tracks are from.
     version: Option<u64>,
     pub heard: Playback,
     /// The last track asked for could not be played.

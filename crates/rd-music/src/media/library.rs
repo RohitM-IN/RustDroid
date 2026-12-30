@@ -1,5 +1,6 @@
 //! The tracks: every sound file in the places applications share.
 
+use rd_sdk::{Media, MediaDetails};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -16,11 +17,13 @@ const KINDS: [&str; 17] = [
 pub struct Track {
     pub path: PathBuf,
     pub title: String,
+    /// Empty where the file does not say.
+    pub artist: String,
     /// The folder it is in.
     pub folder: String,
     /// What its name says it is, such as `MP3`.
     pub kind: String,
-    /// 0 until the audio service has said, or if it cannot.
+    /// 0 until the media library or the audio service has said, or if neither can.
     pub ms: u64,
 }
 
@@ -51,6 +54,7 @@ fn track(path: PathBuf) -> Option<Track> {
     }
     Some(Track {
         title: shown(path.file_stem()),
+        artist: String::new(),
         folder: shown(path.parent()?.file_name()),
         kind: extension.to_ascii_uppercase(),
         ms: 0,
@@ -95,16 +99,27 @@ pub fn tracks(roots: &[&str]) -> Vec<Track> {
     by_title(found)
 }
 
-/// The tracks among the indexed `files`, each given as whether it is a folder and its path.
-pub fn indexed(files: impl Iterator<Item = (bool, String)>) -> Vec<Track> {
-    let found = files
-        .filter(|(folder, _)| !folder)
-        .map(|(_, path)| PathBuf::from(path))
+/// The tracks among the sounds of the media library, with what it says of them.
+pub fn from_library(sounds: Vec<Media>) -> Vec<Track> {
+    let found = sounds.into_iter().filter_map(|sound| {
+        let path = PathBuf::from(&sound.path);
         // The root and the place count as two.
-        .filter(|path| path.components().count() <= DEPTH + 3)
-        .filter_map(track)
-        .take(MOST);
-    by_title(found.collect())
+        if path.components().count() > DEPTH + 3 {
+            return None;
+        }
+        let mut track = track(path)?;
+        track.title = sound.title;
+        if let MediaDetails::Sound {
+            artist,
+            duration_ms,
+            ..
+        } = sound.details
+        {
+            (track.artist, track.ms) = (artist, duration_ms);
+        }
+        Some(track)
+    });
+    by_title(found.take(MOST).collect())
 }
 
 /// The folders the `tracks` are in, by name.
@@ -156,5 +171,35 @@ mod tests {
         let deep = folders.iter().find(|f| f.name == "deep").unwrap();
         assert_eq!((folders.len(), deep.count), (2, 2));
         fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn tracks_of_the_library_are_named_as_it_says() {
+        let sound = |path: &str, title: &str, ms| Media {
+            path: path.into(),
+            size: 1,
+            changed: 1,
+            title: title.into(),
+            details: MediaDetails::Sound {
+                artist: "Someone".into(),
+                album: String::new(),
+                duration_ms: ms,
+            },
+        };
+        let found = from_library(vec![
+            sound("/shared/one.mp3", "Zulu", 500),
+            sound("/shared/music/two.mp3", "alpha", 0),
+            sound("/shared/a/b/c/d/e/deep.mp3", "too deep", 1),
+        ]);
+        let titles: Vec<_> = found.iter().map(|t| t.title.as_str()).collect();
+        assert_eq!(titles, ["alpha", "Zulu"]);
+        assert_eq!(
+            (
+                found[1].artist.as_str(),
+                found[1].ms,
+                found[1].folder.as_str()
+            ),
+            ("Someone", 500, "shared")
+        );
     }
 }

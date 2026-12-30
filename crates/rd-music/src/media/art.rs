@@ -1,6 +1,6 @@
 //! What is drawn: cover art made from a track's name, and the symbols of the controls.
 
-use rd_sdk::{Canvas, Font, Rect, sized, sizedf};
+use rd_sdk::{Canvas, Font, Picture, Rect, sized, sizedf};
 
 /// Pairs of colours for covers: top and bottom.
 const COVERS: [(u32, u32); 6] = [
@@ -50,9 +50,22 @@ pub fn light(canvas: &mut Canvas, area: Rect, turn: f32) {
     canvas.comet(centre, 38.0 * unit, width, 0.5 + turn * 0.6, 0.4, 0xFF_FFFF);
 }
 
-pub fn cover(canvas: &mut Canvas, area: Rect, title: &str) {
-    sleeve(canvas, area, title);
-    light(canvas, area, (title.len() % 8) as f32 / 8.0);
+pub fn cover(canvas: &mut Canvas, area: Rect, title: &str, own: Option<&Picture>) {
+    match own {
+        Some(picture) => framed(canvas, area, picture),
+        None => {
+            sleeve(canvas, area, title);
+            light(canvas, area, (title.len() % 8) as f32 / 8.0);
+        }
+    }
+}
+
+/// The file's own cover art in a square with the corners of the drawn ones.
+pub fn framed(canvas: &mut Canvas, area: Rect, picture: &Picture) {
+    let within = Rect::new(0, 0, area.width, area.height);
+    let mut square = Canvas::new(area.width, area.height);
+    picture.draw(&mut square, within);
+    canvas.rounded(&square, area, area.width as f32 * 0.16);
 }
 
 /// A triangle pointing right, or left, filling `area`, its edges softened.

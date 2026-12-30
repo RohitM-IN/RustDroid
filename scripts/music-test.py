@@ -15,6 +15,8 @@ time.sleep(2)
 save("music-home")
 tap(117, 954, "[APPS] opened com.rustdroid.music")
 wait_for("the list", logged("[MUSIC] 2 tracks"))
+# The second track has its own cover art, the first none.
+wait_for("its cover art", logged("[MUSIC] cover of Zebra"))
 time.sleep(1)
 save("music")
 tap(360, 496, "[MUSIC] play 1: true")

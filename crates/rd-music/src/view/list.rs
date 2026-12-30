@@ -2,9 +2,18 @@
 
 use super::*;
 use crate::art::{self, fitted};
-use crate::library::Folder;
+use crate::library::{Folder, Track};
 use crate::player::{Motions, Music};
 use rd_sdk::{Canvas, Fonts, Rect, Screen, Theme, across, rect, sized, sizedf};
+
+/// Who made a track, or where it is for one that does not say.
+pub(super) fn by(track: &Track) -> &str {
+    if track.artist.is_empty() {
+        &track.folder
+    } else {
+        &track.artist
+    }
+}
 
 pub(super) fn row(
     music: &Music,
@@ -26,7 +35,8 @@ pub(super) fn row(
         canvas.round(back, sizedf(32.0), theme.card, theme.card_alpha);
     }
     let cover = Rect::new(across(40), top + sized(16), sized(96), sized(96));
-    art::cover(canvas, cover, &track.title);
+    let own = music.cover_of(at).map(|c| &**c);
+    art::cover(canvas, cover, &track.title, own);
     if chosen {
         canvas.round(cover, sizedf(16.0), 0, 110);
         let time = if music.heard.playing {
@@ -46,10 +56,11 @@ pub(super) fn row(
         sizedf(32.0),
         colour,
     );
+    let by = by(track);
     let about = if track.ms > 0 {
-        format!("{}  ·  {}  ·  {}", track.folder, track.kind, span(track.ms))
+        format!("{}  ·  {}  ·  {}", by, track.kind, span(track.ms))
     } else {
-        format!("{}  ·  {}", track.folder, track.kind)
+        format!("{}  ·  {}", by, track.kind)
     };
     let about = fitted(&fonts.regular, &about, sizedf(25.0), sized(500));
     canvas.text(
@@ -73,8 +84,13 @@ pub(super) fn mini(music: &Music, canvas: &mut Canvas, fonts: &Fonts, theme: The
     canvas.round(card, sizedf(36.0), theme.bottom, 255);
     canvas.round(card, sizedf(36.0), tint, 50);
     let cover = lower(rect(40, 1228, 100, 100));
-    art::sleeve(canvas, cover, &music.heard.title);
-    art::light(canvas, cover, music.motion.time() * 0.25);
+    match music.current.and_then(|at| music.cover_of(at)) {
+        Some(picture) => art::framed(canvas, cover, picture),
+        None => {
+            art::sleeve(canvas, cover, &music.heard.title);
+            art::light(canvas, cover, music.motion.time() * 0.25);
+        }
+    }
     let name = fitted(
         &fonts.semibold,
         &music.heard.title,
@@ -281,7 +297,7 @@ pub(super) fn list(music: &Music, screen: &mut Screen) {
     );
 
     if music.tracks.is_empty() {
-        art::cover(canvas, rect(220, 420, 280, 280), "Music");
+        art::cover(canvas, rect(220, 420, 280, 280), "Music", None);
         centred(
             canvas,
             &fonts.semibold,

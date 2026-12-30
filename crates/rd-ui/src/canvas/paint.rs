@@ -104,6 +104,19 @@ impl Canvas {
     }
 
     /// A rounded rectangle shading from the top colour to the bottom one.
+    /// Lays `from`, its top left corner at that of `area`, within the rounded `area`.
+    pub fn rounded(&mut self, from: &Canvas, area: Rect, radius: f32) {
+        let (width, height) = from.size();
+        self.each(area, |canvas, x, y| {
+            let at = (x - area.x, y - area.y);
+            if at.0 < width && at.1 < height {
+                let edge = distance(area, radius, x as f32 + 0.5, y as f32 + 0.5);
+                let colour = from.colour_at(at.0, at.1);
+                canvas.paint(x.into(), y.into(), colour, level(0.5 - edge));
+            }
+        });
+    }
+
     pub fn shaded(&mut self, rect: Rect, radius: f32, top: u32, bottom: u32) {
         self.each(rect, |canvas, x, y| {
             let edge = distance(rect, radius, x as f32 + 0.5, y as f32 + 0.5);
