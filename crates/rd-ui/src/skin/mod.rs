@@ -13,7 +13,7 @@ mod controls;
 mod style;
 
 pub use brush::Brush;
-pub use controls::Skin;
+pub use controls::{Skin, field_inset, field_window};
 pub use style::{Design, TextStyle, Tone};
 
 struct Standard;

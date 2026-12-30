@@ -37,6 +37,7 @@ mod block;
 mod cache;
 mod content;
 mod dialog;
+mod edit;
 mod host;
 mod item;
 mod layout;
@@ -63,6 +64,6 @@ pub use rd_ui::skin::{TextStyle, Tone};
 pub use steps::Date;
 pub use units::Units;
 
-pub(crate) use block::{Block, Chip, Group, Label};
+pub(crate) use block::{Block, Chip, Group, Label, Typing};
 pub(crate) use item::Accessory;
 pub(crate) use tree::{Id, Node, Tree};

@@ -12,8 +12,8 @@ use crate::design::TextStyle;
 use crate::design::Tone;
 use crate::design::Units;
 use crate::design::block::Figure;
+use crate::design::edit::{self, Lines};
 use crate::design::parts::{Face, Grid};
-use crate::wrap;
 use rd_ui::skin::Brush;
 
 /// How much of the background is laid over what cannot be used.
@@ -26,6 +26,10 @@ pub(super) struct State<'a> {
     /// The lines of what wraps.
     pub(super) said: &'a [String],
     pub(super) focused: bool,
+    /// Where the cursor of the block typed into was put.
+    pub(super) caret: Option<usize>,
+    /// The lines of an editor.
+    pub(super) lines: Option<&'a Lines>,
     pub(super) pressed: bool,
     /// Where each chip is within the block.
     pub(super) chips: &'a [Rect],
@@ -42,6 +46,8 @@ pub(super) fn block<M>(
     let State {
         said,
         focused,
+        caret,
+        lines,
         pressed,
         chips,
     } = state;
@@ -152,14 +158,17 @@ pub(super) fn block<M>(
             secret,
             ..
         } => {
+            let caret = caret.map_or(value.len(), |c| edit::boundary(value, c));
             let dots;
+            let mut at = caret;
             let shown = if *secret {
+                at = value[..caret].chars().count() * '•'.len_utf8();
                 dots = "•".repeat(value.chars().count());
                 &dots
             } else {
                 value
             };
-            skin.field(brush, area, shown, hint, focused);
+            skin.field_at(brush, area, shown, hint, focused.then_some(at));
         }
         Block::Chips(all) => {
             for (chip, at) in all.iter().zip(chips) {
@@ -173,23 +182,24 @@ pub(super) fn block<M>(
         }
         Block::Editor { value, .. } => {
             skin.card(brush, area);
+            let Some(lines) = lines else {
+                return;
+            };
             let font = &brush.fonts.regular;
             let size = units.text(skin.design().body);
             let step = px(24);
-            let lines = wrap(value, area.width.saturating_sub(px(32)), |l| {
-                font.width(l, size)
-            });
-            // The end, where the typing is.
             let room = (area.height.saturating_sub(px(24)) / step).max(1) as usize;
-            let shown = &lines[lines.len().saturating_sub(room)..];
             let (x, top) = (area.x + px(16), area.y + px(12));
-            for (y, text) in (top..).step_by(step as usize).zip(shown) {
+            let shown = lines.all.iter().skip(lines.first).take(room);
+            for (y, range) in (top..).step_by(step as usize).zip(shown) {
+                let text = &value[range.clone()];
                 brush.canvas.text(font, text, x, y, size, theme.text);
             }
             if focused {
-                let last = shown.last().map_or("", String::as_str);
-                let y = top + (shown.len() as u32).saturating_sub(1) * step;
-                let after = x + font.width(last, size) + 2;
+                let caret = caret.map_or(value.len(), |c| edit::boundary(value, c));
+                let start = lines.all[lines.at].start;
+                let y = top + (lines.at - lines.first) as u32 * step;
+                let after = x + font.width(&value[start..caret], size) + 2;
                 skin.cursor(brush, after, y);
             }
         }

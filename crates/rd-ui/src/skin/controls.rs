@@ -7,6 +7,7 @@ use super::style::Tone;
 use crate::Rect;
 use rd_interfaces::device::sized;
 use rd_interfaces::device::sizedf;
+use std::ops::Range;
 
 pub trait Skin: Sync {
     fn design(&self) -> &'static Design {
@@ -106,27 +107,37 @@ pub trait Skin: Sync {
 
     /// A box holding one line of text, showing `hint` while empty.
     fn field(&self, brush: &mut Brush, area: Rect, text: &str, hint: &str, typing: bool) {
+        self.field_at(brush, area, text, hint, typing.then_some(text.len()));
+    }
+
+    /// A [`Skin::field`] with its cursor before the byte `caret` of `text`, if typed into.
+    fn field_at(
+        &self,
+        brush: &mut Brush,
+        area: Rect,
+        text: &str,
+        hint: &str,
+        caret: Option<usize>,
+    ) {
         self.card(brush, area);
         let theme = brush.theme;
         let font = &brush.fonts.regular;
         let size = sizedf(self.design().body);
-        let x = area.x + sized(32);
+        let x = area.x + field_inset();
         let y = area.y + area.height.saturating_sub((size * 1.2) as u32) / 2;
-        // The end of a long line, where the typing is.
-        let mut shown = text;
-        while font.width(shown, size) > area.width.saturating_sub(sized(64)) {
-            let mut rest = shown.chars();
-            rest.next();
-            shown = rest.as_str();
-        }
+        let room = area.width.saturating_sub(field_inset() * 2);
+        let at = caret.unwrap_or(text.len());
+        let window = field_window(text, at, room, |t| font.width(t, size));
+        let shown = &text[window.clone()];
         let (words, ink) = if text.is_empty() {
             (hint, theme.muted)
         } else {
             (shown, theme.text)
         };
         brush.canvas.text(font, words, x, y, size, ink);
-        if typing {
-            self.cursor(brush, x + font.width(shown, size) + 2, y);
+        if caret.is_some() {
+            let before = &text[window.start..at];
+            self.cursor(brush, x + font.width(before, size) + 2, y);
         }
     }
 
@@ -183,4 +194,28 @@ pub trait Skin: Sync {
             brush.canvas.circle(area.x + filled, middle, knob, colour);
         }
     }
+}
+
+/// How far in from the edge a field's text begins.
+pub fn field_inset() -> u32 {
+    sized(32)
+}
+
+/// The part of a field's one line that shows in `room`, so that the cursor before the byte
+/// `caret` does.
+pub fn field_window(
+    text: &str,
+    caret: usize,
+    room: u32,
+    width: impl Fn(&str) -> u32,
+) -> Range<usize> {
+    let mut start = 0;
+    while width(&text[start..caret]) > room {
+        start += text[start..].chars().next().map_or(1, char::len_utf8);
+    }
+    let mut end = text.len();
+    while end > caret && width(&text[start..end]) > room {
+        end -= text[..end].chars().next_back().map_or(1, char::len_utf8);
+    }
+    start..end
 }

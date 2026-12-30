@@ -10,6 +10,7 @@ use crate::design::Units;
 use crate::wrap;
 
 mod boxes;
+mod caret;
 mod chrome;
 mod dialog;
 mod flex;
@@ -79,6 +80,8 @@ pub struct Layout<'a, M> {
     pub(super) scroll: u32,
     /// How far a spinner has turned.
     pub(super) turn: u32,
+    /// Where the cursor of what is typed into was put; at the end if not.
+    pub(super) caret: Option<usize>,
     /// How far it can be scrolled.
     most: u32,
     pub(super) dialog: Option<DialogAt>,
@@ -167,6 +170,7 @@ impl<'a, M: Clone> Layout<'a, M> {
             view,
             scroll: scroll.min(most),
             turn: 0,
+            caret: None,
             most,
             dialog,
         }
@@ -203,6 +207,12 @@ impl<'a, M: Clone> Layout<'a, M> {
     /// Draws a spinner as it is after `turn` steps.
     pub(super) fn turned(mut self, turn: u32) -> Self {
         self.turn = turn;
+        self
+    }
+
+    /// Puts the cursor of what is typed into.
+    pub(super) fn cursor(mut self, caret: Option<usize>) -> Self {
+        self.caret = caret;
         self
     }
 

@@ -1,8 +1,8 @@
 //! The design system, shown. Nothing here has a coordinate or a size.
 
 use rd_sdk::design::{
-    Align, App, Art, Cell, Date, Drawing, Figures, Height, Justify, Page, Paint, Shows, TextStyle, Tile, Tone,
-    dialog, item, menu, run,
+    Align, App, Art, Cell, Date, Drawing, Figures, Height, Justify, Page, Paint, Shows, TextStyle,
+    Tile, Tone, dialog, item, menu, run,
 };
 use rd_sdk::{Device, Typed};
 
@@ -46,7 +46,7 @@ const FIRST_DAY: Date = Date {
     day: 1,
 };
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 enum Msg {
     Show(Tab),
     Switch,
@@ -62,7 +62,7 @@ enum Msg {
     Alarm(u32),
     Day(Date),
     Name(Typed),
-    Text(Typed),
+    Text(String),
     Secret(Typed),
     Chip(usize),
     Away(u32),
@@ -95,7 +95,11 @@ impl Gallery {
             .button("Reset", Msg::Ask, Tone::Danger)
             .button("Cannot be used now", Msg::Press, Tone::Usual)
             .enabled(false)
-            .item(item("Neither can this").switch(true, Msg::Press).enabled(false))
+            .item(
+                item("Neither can this")
+                    .switch(true, Msg::Press)
+                    .enabled(false),
+            )
             .header("Chips: any number of a few")
             .chips(
                 ["Photos", "Music", "Documents", "Downloads"]
@@ -106,11 +110,8 @@ impl Gallery {
             .header("Row and card: parts side by side")
             .card(|card| {
                 card.text("A card holds what belongs together.").row(|row| {
-                    row.button("No", Msg::Press, Tone::Quiet).button(
-                        "Yes",
-                        Msg::Press,
-                        Tone::Usual,
-                    )
+                    row.button("No", Msg::Press, Tone::Quiet)
+                        .button("Yes", Msg::Press, Tone::Usual)
                 })
             })
             .header("Weight, justify and align")
@@ -154,21 +155,21 @@ impl Gallery {
                 kept.map(|n| item(format!("Message {n}")).dismiss(Msg::Away(n))),
             )
             .section(
-            "Items",
-            [
-                item("A title only").tap(Msg::Press),
-                item("With detail")
-                    .detail("A second, quieter line")
-                    .tap(Msg::Press),
-                item("Hold me")
-                    .detail("For what is done less often")
-                    .hold(Msg::Ask),
-            ],
-        )
-        .section(
-            "Enough to scroll",
-            (1..=12).map(|n| item(format!("Row {n}"))),
-        )
+                "Items",
+                [
+                    item("A title only").tap(Msg::Press),
+                    item("With detail")
+                        .detail("A second, quieter line")
+                        .tap(Msg::Press),
+                    item("Hold me")
+                        .detail("For what is done less often")
+                        .hold(Msg::Ask),
+                ],
+            )
+            .section(
+                "Enough to scroll",
+                (1..=12).map(|n| item(format!("Row {n}"))),
+            )
     }
 
     fn writing(&self, page: Page<Msg>) -> Page<Msg> {
@@ -176,7 +177,7 @@ impl Gallery {
             .input(&self.name, "Your name", Msg::Name)
             .password(&self.secret, "A password", Msg::Secret)
             .header("Editor: fills what is left")
-            .editor(&self.text, Msg::Text)
+            .text_area(&self.text, Msg::Text)
     }
 }
 
@@ -292,7 +293,7 @@ impl App for Gallery {
             Msg::Reset => *self = Self::default(),
             Msg::Name(Typed::Enter) => {}
             Msg::Name(typed) => write(&mut self.name, typed),
-            Msg::Text(typed) => write(&mut self.text, typed),
+            Msg::Text(text) => self.text = text,
             Msg::Secret(Typed::Enter) => {}
             Msg::Secret(typed) => write(&mut self.secret, typed),
             Msg::Chip(at) => self.chips[at] = !self.chips[at],

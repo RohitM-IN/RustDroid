@@ -127,6 +127,13 @@ impl<M: Clone> Layout<'_, M> {
                     let focused = focus == Some(at);
                     let pressed = pressed == Some((at, 0));
                     let said = &self.words[at];
+                    let caret = self.caret.filter(|_| focused);
+                    let lines = match part {
+                        Block::Editor { value, .. } => {
+                            Some(self.editor_lines(fonts, value, *area, caret))
+                        }
+                        _ => None,
+                    };
                     let draw = || {
                         own(*area, carded, &mut |brush, whole| match part {
                             Block::Drawing(drawing) => (drawing.draw)(Paint {
@@ -140,6 +147,8 @@ impl<M: Clone> Layout<'_, M> {
                                 let state = State {
                                     said,
                                     focused,
+                                    caret,
+                                    lines: lines.as_ref(),
                                     pressed,
                                     chips: &self.chips[at],
                                 };
@@ -150,6 +159,7 @@ impl<M: Clone> Layout<'_, M> {
                     match Seen::of(part, (area.width, area.height), focused, pressed) {
                         Some(mut seen) => {
                             seen.carded = carded;
+                            seen.caret = caret;
                             let picture = cache.picture(seen, draw);
                             screen.canvas.blit(picture, area.x, y, top, below);
                         }

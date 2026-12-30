@@ -6,7 +6,7 @@ use crate::design::{Block, Gesture, Point};
 
 impl<M: Clone> Layout<'_, M> {
     /// The block under a point of the screen, and the point from its top left corner.
-    fn block_at(&self, x: i32, y: i32) -> Option<(usize, i32, i32)> {
+    pub(super) fn block_at(&self, x: i32, y: i32) -> Option<(usize, i32, i32)> {
         if !self.view.contains(x, y) {
             return None;
         }

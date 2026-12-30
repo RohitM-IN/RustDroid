@@ -3,7 +3,7 @@
 use crate::Typed;
 use crate::design::block::Chip;
 use crate::design::steps::{self, Date};
-use crate::design::{Block, Page, Tone};
+use crate::design::{Block, Page, Tone, Typing};
 
 impl<M> Page<M> {
     pub fn button(self, label: impl Into<String>, message: M, tone: Tone) -> Self {
@@ -75,26 +75,44 @@ impl<M> Page<M> {
 
     /// One line to type into. `typed` makes the message for each key.
     pub fn input(self, value: &str, hint: &str, typed: fn(Typed) -> M) -> Self {
-        self.block(Block::Input {
-            value: value.into(),
-            hint: hint.into(),
-            typed,
-            secret: false,
-        })
+        self.line(value, hint, Typing::Keys(typed), false)
     }
 
     /// An [`Page::input`] for what is not to be seen or copied.
     pub fn password(self, value: &str, hint: &str, typed: fn(Typed) -> M) -> Self {
+        self.line(value, hint, Typing::Keys(typed), true)
+    }
+
+    /// One line to edit, with a cursor a tap moves. `changed` is given the new text.
+    pub fn field(self, value: &str, hint: &str, changed: fn(String) -> M) -> Self {
+        self.line(value, hint, Typing::Whole(changed), false)
+    }
+
+    /// A [`Page::field`] for what is not to be seen or copied.
+    pub fn secret_field(self, value: &str, hint: &str, changed: fn(String) -> M) -> Self {
+        self.line(value, hint, Typing::Whole(changed), true)
+    }
+
+    fn line(self, value: &str, hint: &str, typed: Typing<M>, secret: bool) -> Self {
         self.block(Block::Input {
             value: value.into(),
             hint: hint.into(),
             typed,
-            secret: true,
+            secret,
         })
     }
 
     /// Lines to type into, filling what is left of the screen. The keyboard comes up with it.
     pub fn editor(self, value: &str, typed: fn(Typed) -> M) -> Self {
+        self.lines(value, Typing::Keys(typed))
+    }
+
+    /// An [`Page::editor`] with a cursor a tap moves. `changed` is given the new text.
+    pub fn text_area(self, value: &str, changed: fn(String) -> M) -> Self {
+        self.lines(value, Typing::Whole(changed))
+    }
+
+    fn lines(self, value: &str, typed: Typing<M>) -> Self {
         self.block(Block::Editor {
             value: value.into(),
             typed,

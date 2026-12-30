@@ -20,6 +20,8 @@ pub(super) struct Seen {
     shows: Option<Shows>,
     pressed: bool,
     focused: bool,
+    /// Where the cursor is, if it was put somewhere.
+    pub(super) caret: Option<usize>,
     /// Drawn on a card rather than on the page.
     pub(super) carded: bool,
     pub(super) size: (u32, u32),
@@ -36,6 +38,7 @@ impl Seen {
             shows: None,
             pressed: false,
             focused: false,
+            caret: None,
             carded: false,
             size,
         }

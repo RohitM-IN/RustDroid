@@ -10,7 +10,6 @@ pub use app::App;
 
 use self::motion::Motion;
 use self::pictures::Pictures;
-use self::typing::typed_into;
 use crate::Device;
 use crate::Rect;
 use crate::Screen;
@@ -35,6 +34,8 @@ struct Host<A: App> {
     boxes: Vec<(Id, u32)>,
     /// What was chosen to be typed into.
     focus: Option<Id>,
+    /// Where the cursor was put, and in what. Elsewhere it is at the end.
+    caret: Option<(Id, usize)>,
     /// What tells the page showing from another, so that another starts at its top.
     showing: (String, usize),
     /// The slider a finger has hold of.
@@ -95,6 +96,7 @@ impl<A: App> Host<A> {
             }
             (self.showing, self.scroll, self.focus) = (showing, 0, None);
             self.boxes.clear();
+            self.caret = None;
             self.finger = None;
         }
         self.shown = true;
@@ -131,9 +133,14 @@ impl<A: App> crate::App for Host<A> {
             screen.canvas.fill(area, screen.theme.bottom);
             area.x += offset;
         }
-        let layout = self.lay_in(&page, area).turned(self.motion.turn);
+        let focus = self.focused(&page);
+        let caret = focus.and_then(|at| self.caret_in(&page, at));
+        let layout = self
+            .lay_in(&page, area)
+            .turned(self.motion.turn)
+            .cursor(caret);
         let pressed = self.finger.and_then(|(x, y)| layout.touched(x, y));
-        layout.draw(screen, self.focused(&page), pressed, &mut cache);
+        layout.draw(screen, focus, pressed, &mut cache);
     }
 
     fn tap(&mut self, x: i32, y: i32, device: &mut Device) {
@@ -146,7 +153,16 @@ impl<A: App> crate::App for Host<A> {
                 self.send(message, device);
             }
             Some(Hit::Menu) => self.motion.open(!self.motion.is_open()),
-            Some(Hit::Focus(at)) => self.focus = page.tree.get(at).map(|node| node.id),
+            Some(Hit::Focus(at)) => {
+                // The cursor goes where the finger did, in the text as it was shown.
+                let shown = (self.focused(&page) == Some(at))
+                    .then(|| self.caret_in(&page, at))
+                    .flatten();
+                let fonts = crate::fonts();
+                let caret = self.lay(&page).cursor(shown).caret_at(&fonts, x, y);
+                self.focus = page.tree.get(at).map(|node| node.id);
+                self.caret = self.focus.zip(caret);
+            }
             None => {}
         }
     }
@@ -267,9 +283,11 @@ impl<A: App> crate::App for Host<A> {
 
     fn typed(&mut self, typed: Typed, device: &mut Device) {
         let page = self.app.page();
-        let make = self.focused(&page).and_then(|at| typed_into(&page, at));
-        if let Some(make) = make {
-            self.send(make(typed), device);
+        let message = self
+            .focused(&page)
+            .and_then(|at| self.key(&page, at, typed));
+        if let Some(message) = message {
+            self.send(message, device);
         }
     }
 
@@ -345,6 +363,7 @@ pub fn run(app: impl App) -> ! {
         scroll: 0,
         boxes: Vec::new(),
         focus: None,
+        caret: None,
         showing: Default::default(),
         sliding: None,
         finger: None,

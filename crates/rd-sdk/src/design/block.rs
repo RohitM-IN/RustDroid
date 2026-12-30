@@ -101,14 +101,14 @@ pub(crate) enum Block<M> {
     Input {
         value: String,
         hint: String,
-        typed: fn(Typed) -> M,
+        typed: Typing<M>,
         /// Shown as dots, and not copied.
         secret: bool,
     },
     /// Lines of typed text, filling the rest of the screen.
     Editor {
         value: String,
-        typed: fn(Typed) -> M,
+        typed: Typing<M>,
     },
     /// Out of 1000.
     Progress(u32),
@@ -156,3 +156,28 @@ pub(crate) enum Block<M> {
     /// The way to where this is, the last part being here.
     Crumbs(Vec<(String, M)>),
 }
+
+/// What typing into a block tells the application.
+pub(crate) enum Typing<M> {
+    /// Each key, which the application applies itself: the cursor stays at the end.
+    Keys(fn(Typed) -> M),
+    /// The whole of the text after a key, typed at a cursor a tap moves.
+    Whole(fn(String) -> M),
+}
+
+impl<M> std::fmt::Debug for Typing<M> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Keys(_) => "Keys",
+            Self::Whole(_) => "Whole",
+        })
+    }
+}
+
+impl<M> Clone for Typing<M> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<M> Copy for Typing<M> {}
