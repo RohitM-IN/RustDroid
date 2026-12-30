@@ -3,7 +3,7 @@
 use super::block::{Chip, Figure};
 use super::parts::{Cell, Drawing, Gesture, Grid, Image, Rows, Tile, Tiles, Viewer};
 use super::steps::{self, Date};
-use super::{Align, Block, Height, Item, Page, TextStyle, Tone};
+use super::{Align, Block, Group, Height, Item, Page, TextStyle, Tone};
 use crate::Typed;
 use std::rc::Rc;
 
@@ -79,6 +79,32 @@ impl<M> Page<M> {
         self
     }
 
+    fn group(mut self, group: Group, parts: impl FnOnce(Self) -> Self) -> Self {
+        let above = self.tree.open();
+        let mut page = parts(self);
+        page.tree.close(group, above);
+        page
+    }
+
+    /// Parts side by side, sharing the width: what `parts` adds.
+    ///
+    /// ```ignore
+    /// page.row(|row| row.button("No", Msg::No, Tone::Quiet).button("Yes", Msg::Yes, Tone::Usual))
+    /// ```
+    pub fn row(self, parts: impl FnOnce(Self) -> Self) -> Self {
+        self.group(Group::Row, parts)
+    }
+
+    /// Parts one below another, as one part: to put several in a place of a [`Page::row`].
+    pub fn column(self, parts: impl FnOnce(Self) -> Self) -> Self {
+        self.group(Group::Column, parts)
+    }
+
+    /// Parts that belong together, on a card.
+    pub fn card(self, parts: impl FnOnce(Self) -> Self) -> Self {
+        self.group(Group::Card, parts)
+    }
+
     pub fn header(self, text: impl Into<String>) -> Self {
         self.block(Block::Header(text.into()))
     }
@@ -105,10 +131,8 @@ impl<M> Page<M> {
     }
 
     /// Items under a header.
-    pub fn section(mut self, header: &str, items: impl IntoIterator<Item = Item<M>>) -> Self {
-        let items = items.into_iter().map(Block::Item);
-        self.tree.push_with(Block::Header(header.into()), items);
-        self
+    pub fn section(self, header: &str, items: impl IntoIterator<Item = Item<M>>) -> Self {
+        self.header(header).items(items)
     }
 
     /// A long list: `make` is asked only for the rows on screen. `detailed` rows have a second

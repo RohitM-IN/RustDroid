@@ -103,6 +103,16 @@ impl Gallery {
                     .enumerate()
                     .map(|(at, name)| (name.to_string(), self.chips[at], Msg::Chip(at))),
             )
+            .header("Row and card: parts side by side")
+            .card(|card| {
+                card.text("A card holds what belongs together.").row(|row| {
+                    row.button("No", Msg::Press, Tone::Quiet).button(
+                        "Yes",
+                        Msg::Press,
+                        Tone::Usual,
+                    )
+                })
+            })
             .divider()
             .header("Progress")
             .progress((self.presses * 100).min(1000))

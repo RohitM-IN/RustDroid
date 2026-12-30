@@ -10,6 +10,7 @@ use crate::design::Units;
 use crate::wrap;
 
 mod dialog;
+mod flex;
 mod sizes;
 
 pub(super) use dialog::DialogAt;
@@ -39,6 +40,8 @@ pub struct Layout<'a, M> {
     pub(super) page: &'a Page<M>,
     /// The nodes of the page's tree, from the top down. A block's place is its place here.
     pub(super) nodes: Vec<&'a Node<M>>,
+    /// Which blocks are on a card.
+    pub(super) carded: Vec<bool>,
     pub(super) units: Units,
     pub(super) back: Option<Rect>,
     pub(super) actions: Vec<Rect>,
@@ -166,25 +169,15 @@ impl<'a, M: Clone> Layout<'a, M> {
         let view = Rect::new(area.x, under, area.width, bottom.saturating_sub(under));
 
         // What fills the page shares what the rest leaves of it.
-        let nodes: Vec<_> = page.tree.walk().collect();
-        let sizes: Vec<_> = nodes
-            .iter()
-            .map(|node| sizes::of(node, units, measure, inner))
-            .collect();
-        let taken: u32 = sizes.iter().map(|s| s.height + s.gap).sum();
-        let fills = sizes.iter().filter(|s| s.fills).count() as u32;
-        let share = view.height.saturating_sub(taken + px(12)) / fills.max(1);
-        let mut y = 0;
-        let mut blocks = Vec::with_capacity(sizes.len());
-        let mut words = Vec::with_capacity(sizes.len());
-        let mut chips = Vec::with_capacity(sizes.len());
-        for size in sizes {
-            let height = size.height + if size.fills { share } else { 0 };
-            blocks.push(Rect::new(x, y, inner, height));
-            words.push(size.words);
-            chips.push(size.chips);
-            y += height + size.gap;
-        }
+        let room = view.height.saturating_sub(px(12));
+        let flex::Placed {
+            nodes,
+            rects: blocks,
+            carded,
+            words,
+            chips,
+            end: y,
+        } = flex::place(page.tree.top(), units, measure, x, inner, room);
         // Room to scroll the last of the page out from under what floats over it.
         let under_button = if page.floating.is_some() { px(72) } else { 0 };
         let most = (y + px(12) + under_button).saturating_sub(view.height);
@@ -231,6 +224,7 @@ impl<'a, M: Clone> Layout<'a, M> {
         Self {
             page,
             nodes,
+            carded,
             units,
             back,
             actions,

@@ -11,7 +11,7 @@ impl<M: Clone> Layout<'_, M> {
             return None;
         }
         let y = y - self.view.y as i32 + self.scroll as i32;
-        let at = self.blocks.iter().position(|area| area.contains(x, y))?;
+        let at = self.blocks.iter().rposition(|area| area.contains(x, y))?;
         let area = self.blocks[at];
         Some((at, x - area.x as i32, y - area.y as i32))
     }

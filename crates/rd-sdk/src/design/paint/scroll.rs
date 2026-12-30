@@ -6,7 +6,7 @@ use super::item::{art, item};
 use super::spinner::spinner;
 use super::tile::tile;
 use crate::design::cache::Seen;
-use crate::design::{Art, Block, Cache, Layout, Paint};
+use crate::design::{Art, Block, Cache, Group, Layout, Paint};
 use crate::{Canvas, Rect, Screen};
 use rd_ui::skin::Brush;
 
@@ -23,11 +23,14 @@ impl<M: Clone> Layout<'_, M> {
         let units = self.units;
         let view = self.view;
         let below = view.y + view.height;
-        // A picture of `area`'s size, drawn by `draw`, on the page's background.
-        let own = |area: Rect, draw: &mut dyn FnMut(&mut Brush, Rect)| {
+        // A picture of `area`'s size, drawn by `draw`, on the page's background or a card's.
+        let own = |area: Rect, carded: bool, draw: &mut dyn FnMut(&mut Brush, Rect)| {
             let mut own = Canvas::new(area.width, area.height);
             let whole = Rect::new(0, 0, area.width, area.height);
             own.fill(whole, theme.bottom);
+            if carded {
+                own.round(whole, 0.0, theme.card, theme.card_alpha);
+            }
             let mut brush = Brush {
                 canvas: &mut own,
                 fonts,
@@ -39,6 +42,7 @@ impl<M: Clone> Layout<'_, M> {
         let cell_of = |area, columns, count, at| self.cell_of(area, columns, count, at);
         for (at, (area, node)) in self.blocks.iter().zip(&self.nodes).enumerate() {
             let part = &node.block;
+            let carded = self.carded[at];
             let y = view.y as i32 + area.y as i32 - self.scroll as i32;
             if y + area.height as i32 <= view.y as i32 || y >= below as i32 || area.height == 0 {
                 continue;
@@ -55,14 +59,15 @@ impl<M: Clone> Layout<'_, M> {
                         }
                         let made = (rows.make)(row);
                         let down = pressed == Some((at, row));
-                        let seen = Seen::item(&made, (area.width, height), down);
+                        let mut seen = Seen::item(&made, (area.width, height), down);
+                        seen.carded = carded;
                         let picture = cache.picture(seen, || {
                             let detail: Vec<String> = Some(made.detail.clone())
                                 .filter(|d| !d.is_empty())
                                 .into_iter()
                                 .collect();
                             let whole = Rect::new(0, 0, area.width, height);
-                            own(whole, &mut |brush, whole| {
+                            own(whole, carded, &mut |brush, whole| {
                                 let skin = theme.look.skin();
                                 item(brush, skin, units, whole, &made, &detail, down);
                             })
@@ -81,8 +86,10 @@ impl<M: Clone> Layout<'_, M> {
                         }
                         let made = (tiles.make)(index);
                         let x = area.x + (index as u32 % tiles.columns) * (wide + gap);
-                        let picture = cache.picture(Seen::tile(&made, (wide, high)), || {
-                            own(Rect::new(0, 0, wide, high), &mut |brush, whole| {
+                        let mut seen = Seen::tile(&made, (wide, high));
+                        seen.carded = carded;
+                        let picture = cache.picture(seen, || {
+                            own(Rect::new(0, 0, wide, high), carded, &mut |brush, whole| {
                                 tile(brush, units, whole, &made);
                             })
                         });
@@ -90,7 +97,7 @@ impl<M: Clone> Layout<'_, M> {
                     }
                 }
                 Block::Viewer(viewer) => {
-                    let shown = own(*area, &mut |brush, whole| match &viewer.picture {
+                    let shown = own(*area, carded, &mut |brush, whole| match &viewer.picture {
                         Some(picture) => {
                             picture
                                 .0
@@ -103,9 +110,11 @@ impl<M: Clone> Layout<'_, M> {
                     });
                     screen.canvas.blit(&shown, area.x, y, view.y, below);
                 }
+                // Only what they hold is seen.
+                Block::Group(Group::Row | Group::Column) => {}
                 Block::Spinner => {
                     let turn = self.turn;
-                    let shown = own(*area, &mut |brush, whole| {
+                    let shown = own(*area, carded, &mut |brush, whole| {
                         spinner(brush, units, whole, turn);
                     });
                     screen.canvas.blit(&shown, area.x, y, view.y, below);
@@ -115,7 +124,7 @@ impl<M: Clone> Layout<'_, M> {
                     let pressed = pressed == Some((at, 0));
                     let said = &self.words[at];
                     let draw = || {
-                        own(*area, &mut |brush, whole| match part {
+                        own(*area, carded, &mut |brush, whole| match part {
                             Block::Drawing(drawing) => (drawing.draw)(Paint {
                                 canvas: &mut *brush.canvas,
                                 fonts,

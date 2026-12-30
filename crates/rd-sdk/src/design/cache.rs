@@ -20,6 +20,8 @@ pub(super) struct Seen {
     shows: Option<Shows>,
     pressed: bool,
     focused: bool,
+    /// Drawn on a card rather than on the page.
+    pub(super) carded: bool,
     pub(super) size: (u32, u32),
 }
 
@@ -34,6 +36,7 @@ impl Seen {
             shows: None,
             pressed: false,
             focused: false,
+            carded: false,
             size,
         }
     }
@@ -99,6 +102,7 @@ impl Seen {
                 ..words(19, Vec::new(), 0)
             },
             Block::Divider => words(20, Vec::new(), 0),
+            Block::Group(_) => words(21, Vec::new(), 0),
             Block::Input {
                 value,
                 hint,

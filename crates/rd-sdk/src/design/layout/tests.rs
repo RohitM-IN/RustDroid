@@ -247,3 +247,15 @@ fn the_side_panel_holds_the_places_and_covers_the_page() {
     assert_eq!(open.tapped(PHONE.width as i32 - 5, y), Some(Hit::Menu));
     assert_eq!(open.touched(x, y), None);
 }
+
+#[test]
+fn a_row_shares_the_width_and_each_answers() {
+    let page: Page<u32> = Page::new("Row").row(|row| {
+        row.button("No", 1, Tone::Quiet)
+            .button("Yes", 2, Tone::Usual)
+    });
+    let layout = Layout::new(&page, &Fixed, PHONE, 0, 0);
+    let (no, yes) = (layout.blocks[1], layout.blocks[2]);
+    assert_eq!((no.y, no.width), (yes.y, yes.width));
+    assert!(yes.x >= no.x + no.width);
+}

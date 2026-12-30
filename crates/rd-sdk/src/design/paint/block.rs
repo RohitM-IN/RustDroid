@@ -7,6 +7,7 @@ use super::text::paragraph;
 use crate::Rect;
 use crate::design::Align;
 use crate::design::Block;
+use crate::design::Group;
 use crate::design::TextStyle;
 use crate::design::Tone;
 use crate::design::Units;
@@ -55,6 +56,8 @@ pub(super) fn block<M>(
         centred,
     };
     match part {
+        Block::Group(Group::Card) => skin.card(brush, area),
+        Block::Group(Group::Row | Group::Column) => {}
         Block::Header(text) => {
             line(brush, units, area, quiet(text, TextStyle::Caption, false));
         }

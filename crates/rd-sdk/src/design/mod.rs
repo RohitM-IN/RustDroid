@@ -63,6 +63,6 @@ pub use rd_ui::skin::{TextStyle, Tone};
 pub use steps::Date;
 pub use units::Units;
 
-pub(crate) use block::{Block, Chip};
+pub(crate) use block::{Block, Chip, Group};
 pub(crate) use item::Accessory;
 pub(crate) use node::{Id, Node, Tree};

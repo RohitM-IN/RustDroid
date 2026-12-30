@@ -12,6 +12,7 @@ rd-ui.workspace = true
 rd-interfaces.workspace = true
 png.workspace = true
 zune-jpeg.workspace = true
+taffy = { version = "0.17.0", default-features = false, features = ["std", "flexbox", "taffy_tree"] }
 
 [dev-dependencies]
 jpeg-encoder = "0.7"

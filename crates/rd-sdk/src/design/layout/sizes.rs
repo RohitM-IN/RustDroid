@@ -9,8 +9,6 @@ const DETAIL_LINES: usize = 3;
 
 pub(super) struct Size {
     pub(super) height: u32,
-    /// Room after it.
-    pub(super) gap: u32,
     /// Takes a share of what is left, on top of `height`.
     pub(super) fills: bool,
     /// The lines of what wraps.
@@ -69,6 +67,8 @@ pub(super) fn of<M>(node: &Node<M>, units: Units, measure: &dyn Measure, inner: 
         }
     };
     let height = match &node.block {
+        // As tall as what it holds, which the layout sees to.
+        Block::Group(_) => 0,
         Block::Header(_) => px(28),
         Block::Note(text) => {
             words = lines(measure, text, TextStyle::Caption, inner);
@@ -130,7 +130,6 @@ pub(super) fn of<M>(node: &Node<M>, units: Units, measure: &dyn Measure, inner: 
     };
     Size {
         height,
-        gap: px(node.style.below),
         fills,
         words,
         chips: places,

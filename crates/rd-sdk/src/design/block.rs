@@ -37,8 +37,21 @@ pub(crate) struct Chip<M> {
     pub(crate) message: M,
 }
 
+/// How the nodes held by another are set out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Group {
+    /// Side by side, sharing the width.
+    Row,
+    /// One below another.
+    Column,
+    /// One below another, on a card.
+    Card,
+}
+
 #[derive(Debug, Clone)]
 pub(crate) enum Block<M> {
+    /// Holds other nodes, which only a group does.
+    Group(Group),
     Header(String),
     /// Room between groups.
     Gap,

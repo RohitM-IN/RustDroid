@@ -1,6 +1,6 @@
 //! The tree a page is made of. A node is shown above its children.
 
-use super::Block;
+use super::{Block, Group};
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::mem::{Discriminant, discriminant};
@@ -20,6 +20,8 @@ pub(crate) struct Style {
 impl Style {
     fn of<M>(block: &Block<M>) -> Self {
         let below = match block {
+            Block::Group(Group::Card) => 8,
+            Block::Group(Group::Row | Group::Column) => 0,
             Block::Gap
             | Block::Space(_)
             | Block::Editor { .. }
@@ -90,15 +92,22 @@ impl<M> Tree<M> {
         self.nodes.push(node);
     }
 
-    /// Adds a node with others under it.
-    pub(crate) fn push_with(
-        &mut self,
-        block: Block<M>,
-        children: impl IntoIterator<Item = Block<M>>,
-    ) {
-        let mut node = self.node(block);
-        node.children = children.into_iter().map(|child| self.node(child)).collect();
+    /// Starts a group: what is added until [`Tree::close`] goes in it. Gives what was there.
+    pub(crate) fn open(&mut self) -> Vec<Node<M>> {
+        std::mem::take(&mut self.nodes)
+    }
+
+    /// Ends a group, putting it after what [`Tree::open`] gave.
+    pub(crate) fn close(&mut self, group: Group, above: Vec<Node<M>>) {
+        let children = std::mem::replace(&mut self.nodes, above);
+        let mut node = self.node(Block::Group(group));
+        node.children = children;
         self.nodes.push(node);
+    }
+
+    /// The nodes at the top.
+    pub(crate) fn top(&self) -> &[Node<M>] {
+        &self.nodes
     }
 
     /// Every node, from the top of the page down.
@@ -138,7 +147,10 @@ mod tests {
     #[test]
     fn walks_each_node_before_its_children() {
         let mut tree = Tree::<()>::new();
-        tree.push_with(Block::Header("a".into()), [Block::Text("b".into())]);
+        let above = tree.open();
+        tree.push(Block::Text("a".into()));
+        tree.push(Block::Text("b".into()));
+        tree.close(Group::Row, above);
         tree.push(Block::Text("c".into()));
         let said: Vec<_> = tree
             .walk()
@@ -147,7 +159,7 @@ mod tests {
                 _ => "",
             })
             .collect();
-        assert_eq!(said, ["a", "b", "c"]);
+        assert_eq!(said, ["", "a", "b", "c"]);
     }
 
     #[test]

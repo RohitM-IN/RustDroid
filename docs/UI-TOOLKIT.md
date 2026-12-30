@@ -7,7 +7,7 @@ What `rd_sdk::design` has beside Android's Views, Compose and Material component
 
 | | Android | RustDroid |
 |---|---|---|
-| A screen is | A tree of views or composables, nested as wished | A list of blocks, one below another |
+| A screen is | A tree of views or composables, nested as wished | A tree of parts, one below another or side by side |
 | State | Views are changed, or composables redraw from state | The page is made afresh from the application's state |
 | Drawing | GPU, on a render thread | Software, on the application's own thread |
 
@@ -39,7 +39,7 @@ In the order worth doing them:
 1. **Text editing**: a cursor that can be moved, selection, and cut and copy of a part. The
    keyboard and every field type at the end only.
 2. **Keyboard kinds** (number, email) and what Enter is called (search, send).
-3. **Layouts**: parts side by side, nesting, cards holding several parts, two panes on wide
+3. **Layouts**: cells of unequal width, spacing of one's own, two panes on wide
    screens.
 4. **Accessibility**: descriptions for a screen reader, larger text, high contrast.
 5. **Languages**: translated strings, right-to-left, scripts beyond those of the fonts.
