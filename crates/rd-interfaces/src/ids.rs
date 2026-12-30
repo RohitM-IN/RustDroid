@@ -29,6 +29,7 @@ pub const KEYBOARD: u32 = 924;
 pub const BROWSER: u32 = 925;
 pub const POWER: u32 = 926;
 pub const SENSORS: u32 = 927;
+pub const MEDIA: u32 = 928;
 /// The group of the folder applications share.
 pub const SHARED_FILES: u32 = 950;
 /// Applications that are part of the system: always running, and only shown or hidden.
@@ -47,6 +48,7 @@ pub fn owner(name: &str) -> Option<u32> {
         super::log::NAME => Some(LOG),
         super::audio::NAME => Some(AUDIO),
         super::index::NAME => Some(INDEX),
+        super::media::NAME => Some(MEDIA),
         super::config::NAME => Some(CONFIG),
         super::events::NAME => Some(EVENTS),
         super::hello::NAME => Some(HELLO),

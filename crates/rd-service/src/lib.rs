@@ -215,3 +215,12 @@ pub fn log(level: Level, message: &str) {
         println!("[{level:?}] {message}");
     }
 }
+
+/// Whether the process `pid` is in `group` besides its own, as an application let into the
+/// shared folder is in that folder's group.
+pub fn in_group(pid: i32, group: u32) -> bool {
+    let status = fs::read_to_string(format!("/proc/{pid}/status")).unwrap_or_default();
+    let groups = status.lines().find_map(|line| line.strip_prefix("Groups:"));
+    let group = group.to_string();
+    groups.is_some_and(|groups| groups.split_whitespace().any(|it| it == group))
+}

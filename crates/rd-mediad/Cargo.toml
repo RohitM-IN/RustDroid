@@ -1,0 +1,23 @@
+[package]
+name = "rd-mediad"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+rd-interfaces.workspace = true
+rd-picture.workspace = true
+postcard.workspace = true
+serde.workspace = true
+symphonia.workspace = true
+
+[dev-dependencies]
+png.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+rd-ipc-core.workspace = true
+rd-service.workspace = true
+nix.workspace = true

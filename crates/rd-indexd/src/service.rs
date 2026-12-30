@@ -46,7 +46,7 @@ pub fn run() -> io::Result<()> {
     });
 
     rd_service::publish_watched::<Watch, _>(NAME, changes, move |peer, request, _| {
-        if !rd_service::is_system(peer.uid) && !shares(peer.pid) {
+        if !rd_service::is_system(peer.uid) && !rd_service::in_group(peer.pid, ids::SHARED_FILES) {
             return Err(CallError::PermissionDenied);
         }
         let found = found.read().unwrap_or_else(|e| e.into_inner());
@@ -55,14 +55,6 @@ pub fn run() -> io::Result<()> {
             _ => dispatch::<List>(request, |from| Ok(page(found.0, &found.1, from))),
         }
     })
-}
-
-/// Whether the caller may read the shared folders itself.
-fn shares(pid: i32) -> bool {
-    let status = std::fs::read_to_string(format!("/proc/{pid}/status")).unwrap_or_default();
-    let groups = status.lines().find_map(|line| line.strip_prefix("Groups:"));
-    let wanted = ids::SHARED_FILES.to_string();
-    groups.is_some_and(|groups| groups.split_whitespace().any(|group| group == wanted))
 }
 
 fn page(version: u64, entries: &[Entry], from: u32) -> Page {

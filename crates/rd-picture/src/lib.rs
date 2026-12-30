@@ -3,11 +3,14 @@
 mod bmp;
 mod decode;
 mod draw;
+mod size;
 #[cfg(test)]
 mod tests;
 
 use rd_ui::{Canvas, Rect};
 
+/// The length of a BMP file before its pixels.
+const HEADER: usize = 54;
 /// No side of a picture kept is longer than this.
 const LONGEST: u32 = 4096;
 /// A PNG or JPEG of more pixels is not decoded: an application has little memory.

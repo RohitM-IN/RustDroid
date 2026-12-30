@@ -54,3 +54,14 @@ fn a_jpeg_is_read() {
     assert!(pixel >> 16 > 250 && pixel & 0xFFFF < 0x0505, "{pixel:06x}");
     assert_eq!(Picture::decode(&file[..10]), None);
 }
+
+#[test]
+fn a_picture_is_measured_and_made_smaller() {
+    let file = png_of(600, 300, png::ColorType::Grayscale, &[7; 180_000]);
+    assert_eq!(Picture::measure(&file), Some((600, 300)));
+    assert_eq!(Picture::measure(b"not a picture"), None);
+    let small = Picture::decode(&file).unwrap().shrunk(256);
+    assert_eq!((small.width, small.height), (256, 128));
+    assert_eq!(small.pixels[0], 0x0007_0707);
+    assert_eq!(Picture::measure(&small.encode()), Some((256, 128)));
+}

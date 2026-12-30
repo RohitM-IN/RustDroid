@@ -1,8 +1,6 @@
 //! The one format written, and read back.
 
-use super::{LONGEST, Picture};
-
-const HEADER: usize = 54;
+use super::{HEADER, LONGEST, Picture};
 
 /// The bytes of a row, which are a multiple of four.
 fn stride(width: u32) -> usize {

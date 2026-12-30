@@ -33,6 +33,7 @@ pub mod init;
 pub mod lock;
 pub mod log;
 pub mod manager;
+pub mod media;
 pub mod network;
 pub mod notifications;
 pub mod packages;

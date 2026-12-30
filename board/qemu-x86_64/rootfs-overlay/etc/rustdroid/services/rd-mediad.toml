@@ -1,0 +1,6 @@
+name = "rd-mediad"
+exec = "/usr/bin/rd-mediad"
+uid = 928
+data = true
+shared_files = true
+after = ["rd-indexd"]

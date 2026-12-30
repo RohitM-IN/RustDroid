@@ -806,6 +806,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "rd-mediad"
+version = "0.5.0"
+dependencies = [
+ "nix 0.30.1",
+ "png",
+ "postcard",
+ "rd-interfaces",
+ "rd-ipc-core",
+ "rd-picture",
+ "rd-service",
+ "serde",
+ "symphonia",
+]
+
+[[package]]
 name = "rd-music"
 version = "0.5.0"
 dependencies = [
