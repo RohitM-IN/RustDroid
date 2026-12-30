@@ -30,11 +30,19 @@ pub struct Page<M> {
     pub(crate) actions: Vec<Action<M>>,
     pub(crate) tabs: Vec<(String, M)>,
     pub(crate) tab: usize,
+    /// The places are in a panel at the side rather than in a row under the title.
+    pub(crate) side: bool,
     pub(crate) blocks: Vec<Block<M>>,
     /// The bottom bar, and which of it is where the user is.
     pub(crate) bar: Vec<Action<M>>,
     pub(crate) chosen: Option<usize>,
     pub(crate) toast: String,
+    /// What the passing word offers to do.
+    pub(crate) offer: Option<(String, M)>,
+    /// The one thing most often done here, afloat over the page.
+    pub(crate) floating: Option<(String, M)>,
+    /// How many new things wait at places of the bottom bar.
+    pub(crate) badges: Vec<(usize, u32)>,
     pub(crate) keys: Option<Keys<M>>,
     /// The block typed into before any is chosen.
     pub(crate) focus: Option<usize>,
@@ -50,10 +58,14 @@ impl<M> Page<M> {
             actions: Vec::new(),
             tabs: Vec::new(),
             tab: 0,
+            side: false,
             blocks: Vec::new(),
             bar: Vec::new(),
             chosen: None,
             toast: String::new(),
+            offer: None,
+            floating: None,
+            badges: Vec::new(),
             keys: None,
             focus: None,
             dialog: None,
@@ -103,6 +115,15 @@ impl<M> Page<M> {
         self
     }
 
+    /// The places of an application, in a panel that a button at the top left slides in: for
+    /// more of them than sit well side by side. The `chosen` one is marked, and its name heads
+    /// the page. It takes the place of [`Page::tabs`].
+    pub fn drawer<const N: usize>(mut self, chosen: usize, places: [(&str, M); N]) -> Self {
+        self = self.tabs(chosen, places);
+        self.side = true;
+        self
+    }
+
     /// Something to do with what is on the page, in a bar that stays at the bottom.
     pub fn tool(mut self, label: impl Into<String>, message: M, tone: Tone) -> Self {
         self.bar.push(Action {
@@ -125,6 +146,34 @@ impl<M> Page<M> {
     /// A passing word, over the bottom of the page. The application takes it away.
     pub fn toast(mut self, text: impl Into<String>) -> Self {
         self.toast = text.into();
+        self
+    }
+
+    /// A passing word with one thing to do about it, such as undo. The application takes it
+    /// away.
+    pub fn snackbar(
+        mut self,
+        text: impl Into<String>,
+        label: impl Into<String>,
+        message: M,
+    ) -> Self {
+        self.toast = text.into();
+        self.offer = Some((label.into(), message));
+        self
+    }
+
+    /// A button afloat over the bottom right of the page, for the thing most often done here.
+    pub fn floating(mut self, label: impl Into<String>, message: M) -> Self {
+        self.floating = Some((label.into(), message));
+        self
+    }
+
+    /// Marks a place of the bottom bar, from 0, with how many new things are there. Nothing
+    /// is shown for none.
+    pub fn badge(mut self, place: usize, count: u32) -> Self {
+        if count > 0 {
+            self.badges.push((place, count));
+        }
         self
     }
 

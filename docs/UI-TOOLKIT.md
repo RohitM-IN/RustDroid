@@ -1,0 +1,49 @@
+# UI toolkit compared with Android's
+
+What `rd_sdk::design` has beside Android's Views, Compose and Material components. The aim is
+[AOSP parity](ROADMAP.md#aosp-parity-the-end-goal). `examples/gallery` shows what there is.
+
+## How they differ
+
+| | Android | RustDroid |
+|---|---|---|
+| A screen is | A tree of views or composables, nested as wished | A list of blocks, one below another |
+| State | Views are changed, or composables redraw from state | The page is made afresh from the application's state |
+| Drawing | GPU, on a render thread | Software, on the application's own thread |
+
+## Parts
+
+| Android | Here |
+|---|---|
+| Button, switch, checkbox, radio button, slider, progress, spinner | Yes |
+| Disabled state | Rows and buttons only |
+| Filter chips | `chips` |
+| Segmented buttons, tabs, navigation bar | Yes |
+| Navigation drawer | `drawer`, from a button; it cannot be dragged out |
+| Badge | On the navigation bar |
+| Floating action button | `floating`, with a word rather than an icon |
+| Snackbar | `snackbar`; the application takes it away |
+| Divider | `divider` |
+| Scroll indicator | Yes; it cannot be dragged |
+| Swipe to dismiss | `Item::dismiss`; the row does not follow the finger |
+| Swipe between tabs | Yes; the page does not follow the finger |
+| Lists and grids that make only what shows | `list`, `tiles` |
+| Dialog, menu | Yes |
+| Date and time pickers | Stepped up and down only; no calendar or clock face |
+| Text field | One line, several lines, password |
+
+## Missing
+
+In the order worth doing them:
+
+1. **Text editing**: a cursor that can be moved, selection, and cut and copy of a part. The
+   keyboard and every field type at the end only.
+2. **Keyboard kinds** (number, email) and what Enter is called (search, send).
+3. **Layouts**: parts side by side, nesting, cards holding several parts, two panes on wide
+   screens.
+4. **Accessibility**: descriptions for a screen reader, larger text, high contrast.
+5. **Languages**: translated strings, right-to-left, scripts beyond those of the fonts.
+6. **Motion**: ripples, rows and pages that follow the finger, stretch at the end of a list.
+7. **Parts**: bottom sheet, drop-down field, search bar, pull to refresh, drag to
+   reorder, tooltips, icon buttons, rich text.
+8. **GPU drawing**, on the roadmap for 0.10.

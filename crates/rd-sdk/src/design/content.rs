@@ -1,6 +1,6 @@
 //! What goes on a page, one below another.
 
-use super::block::Figure;
+use super::block::{Chip, Figure};
 use super::parts::{Cell, Drawing, Gesture, Grid, Image, Rows, Tile, Tiles, Viewer};
 use super::steps::{self, Date};
 use super::{Align, Block, Height, Item, Page, TextStyle, Tone};
@@ -172,7 +172,30 @@ impl<M> Page<M> {
             label: label.into(),
             message,
             tone,
+            enabled: true,
         })
+    }
+
+    /// Makes the button just added usable or not. One that is not is faded and answers
+    /// nothing. A row has [`Item::enabled`].
+    pub fn enabled(mut self, enabled: bool) -> Self {
+        if let Some(Block::Button { enabled: now, .. }) = self.blocks.last_mut() {
+            *now = enabled;
+        }
+        self
+    }
+
+    /// Choices that may each be on or off: the label, whether it is on and what tapping gives.
+    pub fn chips(self, chips: impl IntoIterator<Item = (String, bool, M)>) -> Self {
+        let chips = chips
+            .into_iter()
+            .map(|(label, on, message)| Chip { label, on, message });
+        self.block(Block::Chips(chips.collect()))
+    }
+
+    /// A line across the page.
+    pub fn divider(self) -> Self {
+        self.block(Block::Divider)
     }
 
     /// A value out of 1000 that a finger sets.
@@ -232,6 +255,17 @@ impl<M> Page<M> {
             value: value.into(),
             hint: hint.into(),
             typed,
+            secret: false,
+        })
+    }
+
+    /// An [`Page::input`] for what is not to be seen or copied.
+    pub fn password(self, value: &str, hint: &str, typed: fn(Typed) -> M) -> Self {
+        self.block(Block::Input {
+            value: value.into(),
+            hint: hint.into(),
+            typed,
+            secret: true,
         })
     }
 

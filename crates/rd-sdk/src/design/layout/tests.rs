@@ -176,3 +176,74 @@ fn a_bar_at_the_bottom_takes_room_from_the_page() {
     let on = (second.x as i32 + 1, second.y as i32 + 1);
     assert_eq!(layout.tapped(on.0, on.1), Some(Hit::Message(2)));
 }
+
+#[test]
+fn what_is_disabled_answers_nothing() {
+    let page: Page<u32> = Page::new("Off")
+        .item(item("Row").tap(1).dismiss(2).enabled(false))
+        .button("Button", 3, Tone::Usual)
+        .enabled(false);
+    let layout = Layout::new(&page, &Fixed, PHONE, 0, 0);
+    for block in 0..2 {
+        let (x, y) = within(&layout, block, 50, 50);
+        assert_eq!(layout.tapped(x, y), None);
+        assert_eq!(layout.touched(x, y), None);
+        assert_eq!(layout.dismissed(x, y), None);
+    }
+}
+
+#[test]
+fn chips_go_on_to_another_line_and_each_answers() {
+    let chips = (0..8).map(|n| (format!("Choice {n}"), n == 0, n));
+    let page: Page<u32> = Page::new("Chips").chips(chips);
+    let layout = Layout::new(&page, &Fixed, PHONE, 0, 0);
+    let last = layout.chips[0][7];
+    assert!(last.y > 0);
+    let block = layout.blocks[0];
+    let x = (block.x + last.x + 1) as i32;
+    let y = (layout.view.y + block.y + last.y + 1) as i32;
+    assert_eq!(layout.tapped(x, y), Some(Hit::Message(7)));
+}
+
+#[test]
+fn what_floats_is_in_front_of_the_rows() {
+    let page = list().floating("Add", 200).snackbar("Deleted", "Undo", 201);
+    let layout = Layout::new(&page, &Fixed, PHONE, 0, 0);
+    let middle = |a: Rect| ((a.x + a.width / 2) as i32, (a.y + a.height / 2) as i32);
+    let (x, y) = middle(layout.floating.unwrap());
+    assert_eq!(layout.tapped(x, y), Some(Hit::Message(200)));
+    let (x, y) = middle(layout.offer.unwrap());
+    assert_eq!(layout.tapped(x, y), Some(Hit::Message(201)));
+    assert!(layout.floating.unwrap().y < layout.toast.unwrap().y);
+}
+
+#[test]
+fn a_swipe_finds_the_row_and_then_the_tab_beside() {
+    let page: Page<u32> = Page::new("Swipe")
+        .tabs(0, [("a", 10), ("b", 11)])
+        .list(3, false, |n| item(n.to_string()).dismiss(n as u32));
+    let layout = Layout::new(&page, &Fixed, PHONE, 0, 0);
+    let (x, y) = within(&layout, 0, 50, 50);
+    assert_eq!(layout.dismissed(x, y), Some(1));
+    assert_eq!(layout.beside(1), Some(11));
+    assert_eq!(layout.beside(-1), None);
+}
+
+#[test]
+fn the_side_panel_holds_the_places_and_covers_the_page() {
+    let page: Page<u32> = Page::new("App")
+        .drawer(0, [("One", 10), ("Two", 11)])
+        .item(item("Row").tap(1));
+    let shut = Layout::new(&page, &Fixed, PHONE, 0, 0);
+    let middle = |a: Rect| ((a.x + a.width / 2) as i32, (a.y + a.height / 2) as i32);
+    let (x, y) = middle(shut.menu.unwrap());
+    assert_eq!(shut.tapped(x, y), Some(Hit::Menu));
+    let (x, y) = within(&shut, 0, 50, 50);
+    assert_eq!(shut.tapped(x, y), Some(Hit::Message(1)));
+
+    let open = Layout::new(&page, &Fixed, PHONE, 0, 0).opened(1000);
+    let (x, y) = middle(open.tabs[1]);
+    assert_eq!(open.tapped(x, y), Some(Hit::Message(11)));
+    assert_eq!(open.tapped(PHONE.width as i32 - 5, y), Some(Hit::Menu));
+    assert_eq!(open.touched(x, y), None);
+}

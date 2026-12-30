@@ -15,6 +15,9 @@ use crate::design::parts::{Face, Grid};
 use crate::wrap;
 use rd_ui::skin::Brush;
 
+/// How much of the background is laid over what cannot be used.
+pub(super) const FADED: u8 = 150;
+
 /// Draws one block into `area` of whatever `brush` paints on.
 /// How a block is at the moment.
 #[derive(Clone, Copy)]
@@ -23,6 +26,8 @@ pub(super) struct State<'a> {
     pub(super) said: &'a [String],
     pub(super) focused: bool,
     pub(super) pressed: bool,
+    /// Where each chip is within the block.
+    pub(super) chips: &'a [Rect],
 }
 
 pub(super) fn block<M>(
@@ -37,6 +42,7 @@ pub(super) fn block<M>(
         said,
         focused,
         pressed,
+        chips,
     } = state;
     let theme = brush.theme;
     let skin = theme.look.skin();
@@ -119,14 +125,45 @@ pub(super) fn block<M>(
         | Block::Viewer(_)
         | Block::List(_)
         | Block::Tiles(_) => {}
-        Block::Button { label, tone, .. } => {
+        Block::Button {
+            label,
+            tone,
+            enabled,
+            ..
+        } => {
             skin.button(brush, area, label, *tone);
+            if !enabled {
+                let radius = area.height as f32 / 2.0;
+                brush.canvas.round(area, radius, theme.bottom, FADED);
+            }
             if pressed {
                 skin.pressed(brush, area);
             }
         }
-        Block::Input { value, hint, .. } => {
-            skin.field(brush, area, value, hint, focused);
+        Block::Input {
+            value,
+            hint,
+            secret,
+            ..
+        } => {
+            let dots;
+            let shown = if *secret {
+                dots = "•".repeat(value.chars().count());
+                &dots
+            } else {
+                value
+            };
+            skin.field(brush, area, shown, hint, focused);
+        }
+        Block::Chips(all) => {
+            for (chip, at) in all.iter().zip(chips) {
+                let part = Rect::new(area.x + at.x, area.y + at.y, at.width, at.height);
+                let tone = if chip.on { Tone::Usual } else { Tone::Quiet };
+                skin.button(brush, part, &chip.label, tone);
+            }
+        }
+        Block::Divider => {
+            brush.canvas.round(area, 0.0, theme.muted, 90);
         }
         Block::Editor { value, .. } => {
             skin.card(brush, area);

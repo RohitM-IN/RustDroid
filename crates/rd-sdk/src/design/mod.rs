@@ -61,5 +61,5 @@ pub use rd_ui::skin::{TextStyle, Tone};
 pub use steps::Date;
 pub use units::Units;
 
-pub(crate) use block::Block;
+pub(crate) use block::{Block, Chip};
 pub(crate) use item::Accessory;

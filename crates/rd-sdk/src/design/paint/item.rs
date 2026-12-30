@@ -1,5 +1,6 @@
 //! What a row looks like.
 
+use super::block::FADED;
 use super::text::Line;
 use super::text::line;
 use super::text::paragraph;
@@ -146,5 +147,9 @@ pub(super) fn item<M>(
             px(7),
         );
         skin.bar(brush, track, done, theme.accent, 0);
+    }
+    if !item.enabled {
+        let radius = units.px(12) as f32;
+        brush.canvas.round(area, radius, theme.bottom, FADED);
     }
 }

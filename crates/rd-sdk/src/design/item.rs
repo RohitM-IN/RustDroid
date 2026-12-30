@@ -36,6 +36,8 @@ pub struct Item<M> {
     pub(crate) selected: Option<bool>,
     pub(crate) tap: Option<M>,
     pub(crate) hold: Option<M>,
+    pub(crate) enabled: bool,
+    pub(crate) dismiss: Option<M>,
 }
 
 pub fn item<M>(title: impl Into<String>) -> Item<M> {
@@ -48,6 +50,8 @@ pub fn item<M>(title: impl Into<String>) -> Item<M> {
         selected: None,
         tap: None,
         hold: None,
+        enabled: true,
+        dismiss: None,
     }
 }
 
@@ -87,6 +91,18 @@ impl<M> Item<M> {
 
     pub fn art(mut self, art: Art) -> Self {
         self.art = Some(art);
+        self
+    }
+
+    /// Whether it can be used now. One that cannot is drawn faded and answers nothing.
+    pub fn enabled(mut self, enabled: bool) -> Self {
+        self.enabled = enabled;
+        self
+    }
+
+    /// Swiping the row away gives `message`, for the application to take it off the list.
+    pub fn dismiss(mut self, message: M) -> Self {
+        self.dismiss = Some(message);
         self
     }
 

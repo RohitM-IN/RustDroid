@@ -127,6 +127,7 @@ impl<M: Clone> Layout<'_, M> {
                                     said,
                                     focused,
                                     pressed,
+                                    chips: &self.chips[at],
                                 };
                                 block(brush, units, whole, part, state, &cell_of);
                             }

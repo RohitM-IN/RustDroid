@@ -37,6 +37,8 @@ struct Host<A: App> {
     sliding: Option<usize>,
     /// Where a finger is that has not yet moved or lifted.
     finger: Option<(i32, i32)>,
+    /// Where the last touch landed, and how far down the page was then.
+    from: (i32, i32, u32),
     motion: Motion,
     /// The first page is there already, and does not come in.
     shown: bool,
@@ -70,6 +72,10 @@ impl<A: App> Host<A> {
         if page.dialog.is_some() {
             return typed_into(page, DIALOG).map(|_| DIALOG);
         }
+        // The side panel is over what would be typed into.
+        if self.motion.is_open() {
+            return None;
+        }
         if page.keys.is_some() {
             return Some(PAGE);
         }
@@ -91,7 +97,7 @@ impl<A: App> Host<A> {
             fonts: &fonts,
             look: Look::default(),
         };
-        Layout::new(page, &ruler, area, self.scroll, keyboard)
+        Layout::new(page, &ruler, area, self.scroll, keyboard).opened(self.motion.panel())
     }
 
     /// Starts another page at its top, with nothing chosen to type into.
@@ -155,7 +161,12 @@ impl<A: App> crate::App for Host<A> {
         self.finger = None;
         let page = self.app.page();
         match self.lay(&page).tapped(x, y) {
-            Some(Hit::Message(message)) => self.send(message, device),
+            Some(Hit::Message(message)) => {
+                // What is chosen from the side panel puts it away.
+                self.motion.open(false);
+                self.send(message, device);
+            }
+            Some(Hit::Menu) => self.motion.open(!self.motion.is_open()),
             Some(Hit::Focus(at)) => self.focus = Some(at),
             None => {}
         }
@@ -177,6 +188,7 @@ impl<A: App> crate::App for Host<A> {
         self.sliding = self.lay(&page).slider_at(x, y);
         // Every touch comes this way first, taken hold of or not.
         self.finger = self.sliding.is_none().then_some((x, y));
+        self.from = (x, y, self.scroll);
         self.sliding.is_some()
     }
 
@@ -207,14 +219,30 @@ impl<A: App> crate::App for Host<A> {
 
     fn swiped(&mut self, dx: i32, dy: i32) {
         self.finger = None;
-        if dx.abs() > crate::sized(120) as i32 && dx.abs() > dy.abs() * 2 {
-            self.gesture(Gesture::Swipe(if dx < 0 { 1 } else { -1 }));
+        if dx.abs() <= crate::sized(120) as i32 || dx.abs() <= dy.abs() * 2 {
+            return;
+        }
+        let by = if dx < 0 { 1 } else { -1 };
+        if self.gesture(Gesture::Swipe(by)) {
+            return;
+        }
+        // The row the finger landed on, wherever the page has scrolled to since. Failing
+        // that, the tab beside this one.
+        let page = self.app.page();
+        let (x, y, scrolled) = self.from;
+        let y = y - (i64::from(self.scroll) - i64::from(scrolled)) as i32;
+        let layout = self.lay(&page);
+        if let Some(message) = layout.dismissed(x, y).or_else(|| layout.beside(by)) {
+            self.send(message, &mut Device);
         }
     }
 
     fn drag(&mut self, dy: i32) {
         self.finger = None;
         let page = self.app.page();
+        if self.motion.is_open() {
+            return;
+        }
         let layout = self.lay(&page);
         // A picture moves, or what was drawn takes it; otherwise the page scrolls.
         let gesture = layout.gesture(Gesture::Pan(0, dy));
@@ -230,6 +258,10 @@ impl<A: App> crate::App for Host<A> {
     }
 
     fn back(&mut self) -> bool {
+        if self.motion.is_open() {
+            self.motion.open(false);
+            return true;
+        }
         let page = self.app.page();
         let back = match page.dialog {
             Some(dialog) => Some(dialog.dismiss.unwrap_or(dialog.cancel.1)),
@@ -264,6 +296,7 @@ impl<A: App> crate::App for Host<A> {
             return Some(input.0.clone());
         }
         match page.blocks.get(at)? {
+            Block::Input { secret: true, .. } => None,
             Block::Input { value, .. } | Block::Editor { value, .. } => Some(value.clone()),
             _ => None,
         }
@@ -325,6 +358,7 @@ pub fn run(app: impl App) -> ! {
         showing: Default::default(),
         sliding: None,
         finger: None,
+        from: (0, 0, 0),
         motion: Motion::default(),
         shown: false,
     })

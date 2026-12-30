@@ -49,7 +49,7 @@ impl Seen {
         let progress = item.progress.map_or(0, |done| 1 + u64::from(done));
         Self {
             words: vec![item.title.clone(), item.detail.clone()],
-            state: accessory + 16 * selected + 64 * progress,
+            state: accessory + 16 * selected + 64 * u64::from(item.enabled) + 128 * progress,
             art: item.art.clone(),
             pressed,
             ..Self::new(0, size)
@@ -84,8 +84,27 @@ impl Seen {
             Block::Header(text) => words(2, vec![text], 0),
             Block::Note(text) => words(3, vec![text], 0),
             Block::Text(text) => words(4, vec![text], 0),
-            Block::Button { label, tone, .. } => words(5, vec![label], *tone as u64),
-            Block::Input { value, hint, .. } => words(6, vec![value, hint], 0),
+            Block::Button {
+                label,
+                tone,
+                enabled,
+                ..
+            } => words(5, vec![label], *tone as u64 * 2 + u64::from(*enabled)),
+            // Which are on is told apart by a mark before each name.
+            Block::Chips(chips) => Self {
+                words: chips
+                    .iter()
+                    .map(|c| format!("{}{}", u8::from(c.on), c.label))
+                    .collect(),
+                ..words(19, Vec::new(), 0)
+            },
+            Block::Divider => words(20, Vec::new(), 0),
+            Block::Input {
+                value,
+                hint,
+                secret,
+                ..
+            } => words(6, vec![value, hint], u64::from(*secret)),
             Block::Editor { value, .. } => words(7, vec![value], 0),
             Block::Progress(done) => words(8, Vec::new(), u64::from(*done)),
             Block::Empty { title, hint } => words(9, vec![title, hint], 0),

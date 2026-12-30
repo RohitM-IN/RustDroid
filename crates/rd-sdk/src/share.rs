@@ -93,7 +93,7 @@ impl Sheet {
                 true
             }
             // On the sheet, choosing nothing.
-            Some(Hit::Focus(_)) | None => false,
+            Some(Hit::Focus(_) | Hit::Menu) | None => false,
         }
     }
 

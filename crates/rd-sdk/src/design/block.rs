@@ -31,6 +31,13 @@ pub(crate) struct Figure {
 }
 
 #[derive(Debug, Clone)]
+pub(crate) struct Chip<M> {
+    pub(crate) label: String,
+    pub(crate) on: bool,
+    pub(crate) message: M,
+}
+
+#[derive(Debug, Clone)]
 pub(crate) enum Block<M> {
     Header(String),
     /// Room between groups.
@@ -41,12 +48,19 @@ pub(crate) enum Block<M> {
         label: String,
         message: M,
         tone: Tone,
+        enabled: bool,
     },
+    /// Choices that may each be on or off, on as many lines as they need.
+    Chips(Vec<Chip<M>>),
+    /// A line across, between things that differ.
+    Divider,
     /// One line of typed text.
     Input {
         value: String,
         hint: String,
         typed: fn(Typed) -> M,
+        /// Shown as dots, and not copied.
+        secret: bool,
     },
     /// Lines of typed text, filling the rest of the screen.
     Editor {

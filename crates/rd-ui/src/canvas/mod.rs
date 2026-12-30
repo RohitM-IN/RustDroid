@@ -131,6 +131,20 @@ impl Canvas {
         }
     }
 
+    /// Lays the rightmost `shown` columns of another canvas against the left edge, with its top
+    /// at row `y`: a panel part of the way in from the side.
+    pub fn slide_in(&mut self, from: &Canvas, shown: u32, y: u32) {
+        let shown = shown.min(from.width).min(self.width);
+        let skipped = (from.width - shown) as usize * 4;
+        let width = shown as usize * 4;
+        for row in 0..from.height.min(self.height.saturating_sub(y)) {
+            let source = row as usize * from.width as usize * 4 + skipped;
+            let target = (row + y) as usize * self.width as usize * 4;
+            self.pixels[target..target + width]
+                .copy_from_slice(&from.pixels[source..source + width]);
+        }
+    }
+
     /// The colour of a pixel on the canvas.
     pub fn colour_at(&self, x: u32, y: u32) -> u32 {
         let at = (y as usize * self.width as usize + x as usize) * 4;

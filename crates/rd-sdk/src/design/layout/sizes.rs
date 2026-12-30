@@ -1,7 +1,8 @@
 //! How tall each part is, and the parts within the larger ones.
 
 use super::lines;
-use crate::design::{Block, Height, Measure, TextStyle, Units};
+use crate::Rect;
+use crate::design::{Block, Chip, Height, Measure, TextStyle, Units};
 
 /// The most lines a row's detail takes.
 const DETAIL_LINES: usize = 3;
@@ -14,6 +15,33 @@ pub(super) struct Size {
     pub(super) fills: bool,
     /// The lines of what wraps.
     pub(super) words: Vec<String>,
+    /// Where each chip is, from the block's top left corner.
+    pub(super) chips: Vec<Rect>,
+}
+
+/// Chips side by side, going on to another line when one is full. Gives their height too.
+fn chips<M>(
+    chips: &[Chip<M>],
+    units: Units,
+    measure: &dyn Measure,
+    inner: u32,
+) -> (Vec<Rect>, u32) {
+    let (high, gap) = (units.px(36), units.px(8));
+    let (mut x, mut y) = (0, 0);
+    let places = chips
+        .iter()
+        .map(|chip| {
+            let label = measure.width(&chip.label, TextStyle::Action, true);
+            let wide = (label + units.px(28)).min(inner);
+            if x > 0 && x + wide > inner {
+                (x, y) = (0, y + high + gap);
+            }
+            let at = Rect::new(x, y, wide, high);
+            x += wide + gap;
+            at
+        })
+        .collect();
+    (places, if chips.is_empty() { 0 } else { y + high })
 }
 
 /// A list's row: its height and the room after it.
@@ -32,6 +60,7 @@ pub(super) fn of<M>(block: &Block<M>, units: Units, measure: &dyn Measure, inner
     let px = |u| units.px(u);
     let mut words = Vec::new();
     let mut fills = false;
+    let mut places = Vec::new();
     let mut tall = |height: Height, least: u32| match height {
         Height::Units(units) => px(units),
         Height::Fill => {
@@ -67,6 +96,12 @@ pub(super) fn of<M>(block: &Block<M>, units: Units, measure: &dyn Measure, inner
         Block::Space(height) => (tall(*height, 0), 0),
         Block::Button { .. } => (px(48), px(8)),
         Block::Input { .. } => (px(56), px(8)),
+        Block::Chips(all) => {
+            let (at, height) = chips(all, units, measure, inner);
+            places = at;
+            (height, px(8))
+        }
+        Block::Divider => (px(1).max(1), px(12)),
         Block::Editor { .. } => (tall(Height::Fill, 120), 0),
         Block::Progress(_) => (px(8), px(16)),
         Block::Spinner => (px(48), px(8)),
@@ -98,5 +133,6 @@ pub(super) fn of<M>(block: &Block<M>, units: Units, measure: &dyn Measure, inner
         gap,
         fills,
         words,
+        chips: places,
     }
 }

@@ -376,7 +376,7 @@ impl Screen {
             Some(Hit::Message(Msg::Act(action))) => self.act(action),
             Some(Hit::Message(Msg::Back)) => self.back(),
             Some(Hit::Message(Msg::Search)) => self.search(),
-            Some(Hit::Message(Msg::Typed) | Hit::Focus(_)) | None => Ok(()),
+            Some(Hit::Message(Msg::Typed) | Hit::Focus(_) | Hit::Menu) | None => Ok(()),
         }
     }
 

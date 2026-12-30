@@ -32,6 +32,12 @@ struct Gallery {
     date: Option<Date>,
     name: String,
     text: String,
+    secret: String,
+    /// Which of the chips are on.
+    chips: [bool; 4],
+    /// The rows swiped away, as bits, and the last of them.
+    gone: u32,
+    last: Option<u32>,
 }
 
 const FIRST_DAY: Date = Date {
@@ -57,6 +63,10 @@ enum Msg {
     Day(Date),
     Name(Typed),
     Text(Typed),
+    Secret(Typed),
+    Chip(usize),
+    Away(u32),
+    Undo,
 }
 
 fn write(into: &mut String, typed: Typed) {
@@ -83,13 +93,34 @@ impl Gallery {
             .button(format!("Pressed {}", self.presses), Msg::Press, Tone::Usual)
             .button("Beside the main choice", Msg::Press, Tone::Quiet)
             .button("Reset", Msg::Ask, Tone::Danger)
+            .button("Cannot be used now", Msg::Press, Tone::Usual)
+            .enabled(false)
+            .item(item("Neither can this").switch(true, Msg::Press).enabled(false))
+            .header("Chips: any number of a few")
+            .chips(
+                ["Photos", "Music", "Documents", "Downloads"]
+                    .iter()
+                    .enumerate()
+                    .map(|(at, name)| (name.to_string(), self.chips[at], Msg::Chip(at))),
+            )
+            .divider()
             .header("Progress")
             .progress((self.presses * 100).min(1000))
     }
 
     /// Lists are many of the same thing.
     fn lists(&self, page: Page<Msg>) -> Page<Msg> {
-        page.section(
+        let kept = (1..=3).filter(|n| self.gone & (1 << n) == 0);
+        let page = match self.last {
+            Some(n) => page.snackbar(format!("Removed {n}"), "Undo", Msg::Undo),
+            None => page,
+        };
+        page.floating("Add", Msg::Press)
+            .section(
+                "Swipe one away",
+                kept.map(|n| item(format!("Message {n}")).dismiss(Msg::Away(n))),
+            )
+            .section(
             "Items",
             [
                 item("A title only").tap(Msg::Press),
@@ -110,6 +141,7 @@ impl Gallery {
     fn writing(&self, page: Page<Msg>) -> Page<Msg> {
         page.header("Input: one line")
             .input(&self.name, "Your name", Msg::Name)
+            .password(&self.secret, "A password", Msg::Secret)
             .header("Editor: fills what is left")
             .editor(&self.text, Msg::Text)
     }
@@ -184,7 +216,7 @@ impl App for Gallery {
             ("Parts", Msg::Show(Tab::Parts)),
             ("Long", Msg::Show(Tab::Long)),
         ];
-        let page = Page::new("Gallery").tabs(self.tab as usize, tabs);
+        let page = Page::new("Gallery").drawer(self.tab as usize, tabs);
         let page = match self.tab {
             Tab::Controls => self.controls(page),
             Tab::Lists => self.lists(page),
@@ -228,6 +260,18 @@ impl App for Gallery {
             Msg::Name(Typed::Enter) => {}
             Msg::Name(typed) => write(&mut self.name, typed),
             Msg::Text(typed) => write(&mut self.text, typed),
+            Msg::Secret(Typed::Enter) => {}
+            Msg::Secret(typed) => write(&mut self.secret, typed),
+            Msg::Chip(at) => self.chips[at] = !self.chips[at],
+            Msg::Away(n) => {
+                self.gone |= 1 << n;
+                self.last = Some(n);
+            }
+            Msg::Undo => {
+                if let Some(n) = self.last.take() {
+                    self.gone &= !(1 << n);
+                }
+            }
         }
     }
 }

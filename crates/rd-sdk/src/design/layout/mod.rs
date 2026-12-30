@@ -29,6 +29,8 @@ pub enum Hit<M> {
     Message(M),
     /// Something to type into, by its place among the blocks.
     Focus(usize),
+    /// The button of the side panel, or outside the panel while it is out.
+    Menu,
 }
 
 /// A page laid out on a screen, scrolled so far.
@@ -39,11 +41,24 @@ pub struct Layout<'a, M> {
     pub(super) actions: Vec<Rect>,
     /// The buttons of the bottom bar.
     pub(super) bar: Vec<Rect>,
+    /// The places: a row under the title, or the rows of the side panel while it is out.
     pub(super) tabs: Vec<Rect>,
+    /// The button that brings the side panel out.
+    pub(super) menu: Option<Rect>,
+    /// The side panel, while it is out.
+    pub(super) panel: Option<Rect>,
+    /// How much of it has come in, out of 1000.
+    pub(super) slid: u32,
     /// Each block, from the top of what scrolls.
     pub(super) blocks: Vec<Rect>,
     /// The lines of each block that wraps; none for the others.
     pub(super) words: Vec<Vec<String>>,
+    /// Where the chips of each block are within it; none for the others.
+    pub(super) chips: Vec<Vec<Rect>>,
+    /// The passing word, and the part of it that does something.
+    pub(super) toast: Option<Rect>,
+    pub(super) offer: Option<Rect>,
+    pub(super) floating: Option<Rect>,
     /// The part of the screen that scrolls.
     pub(super) view: Rect,
     pub(super) scroll: u32,
@@ -98,10 +113,35 @@ impl<'a, M: Clone> Layout<'a, M> {
             .collect();
         actions.reverse();
         let under = area.y + px(80);
-        let tab_width = width.saturating_sub(px(24)) / (page.tabs.len() as u32).max(1);
-        let tabs: Vec<Rect> = (0..page.tabs.len() as u32)
-            .map(|at| Rect::new(left + px(12) + at * tab_width, under, tab_width, px(40)))
+        // As wide as their words, sharing what is over, so that none is cut short while all
+        // of them fit.
+        let room = width.saturating_sub(px(32));
+        let labels: Vec<u32> = page
+            .tabs
+            .iter()
+            .map(|(label, _)| measure.width(label, TextStyle::Action, true))
             .collect();
+        let count = (labels.len() as u32).max(1);
+        let words: u32 = labels.iter().sum();
+        let spare = room.saturating_sub(words) / count;
+        let mut from = left + px(16);
+        let tabs: Vec<Rect> = labels
+            .iter()
+            .map(|&label| {
+                let wide = if words > room {
+                    room / count
+                } else {
+                    label + spare
+                };
+                let at = Rect::new(from, under, wide, px(40));
+                from += wide;
+                at
+            })
+            .collect();
+        // In a side panel they take no room on the page.
+        let tabs = if page.side { Vec::new() } else { tabs };
+        let menu = (page.side && page.back.is_none())
+            .then(|| Rect::new(left + px(8), top, px(40), px(40)));
         let under = if tabs.is_empty() {
             under
         } else {
@@ -134,13 +174,51 @@ impl<'a, M: Clone> Layout<'a, M> {
         let mut y = 0;
         let mut blocks = Vec::with_capacity(sizes.len());
         let mut words = Vec::with_capacity(sizes.len());
+        let mut chips = Vec::with_capacity(sizes.len());
         for size in sizes {
             let height = size.height + if size.fills { share } else { 0 };
             blocks.push(Rect::new(x, y, inner, height));
             words.push(size.words);
+            chips.push(size.chips);
             y += height + size.gap;
         }
-        let most = (y + px(12)).saturating_sub(view.height);
+        // Room to scroll the last of the page out from under what floats over it.
+        let under_button = if page.floating.is_some() { px(72) } else { 0 };
+        let most = (y + px(12) + under_button).saturating_sub(view.height);
+
+        let under = view.y + view.height;
+        let toast = (!page.toast.is_empty()).then(|| {
+            let label = page.offer.as_ref().map_or(0, |(label, _)| {
+                measure.width(label, TextStyle::Action, true) + px(24)
+            });
+            let text = measure.width(&page.toast, TextStyle::Caption, false);
+            let wide = (text + label + px(32)).min(width);
+            let high = px(if label > 0 { 48 } else { 36 });
+            let at = Rect::new(
+                left + (width - wide) / 2,
+                under.saturating_sub(high + px(8)),
+                wide,
+                high,
+            );
+            let offer = (label > 0).then(|| {
+                let from = (at.x + at.width).saturating_sub(label + px(8));
+                Rect::new(from, at.y, label, high)
+            });
+            (at, offer)
+        });
+        let (toast, offer) = toast.map_or((None, None), |(at, offer)| (Some(at), offer));
+        let floating = page.floating.as_ref().map(|(label, _)| {
+            let wide = measure.width(label, TextStyle::Action, true) + px(40);
+            let wide = wide.max(px(56)).min(inner);
+            // Above the passing word, where there is one.
+            let bottom = toast.map_or(under, |at| at.y);
+            Rect::new(
+                (x + inner).saturating_sub(wide + px(4)),
+                bottom.saturating_sub(px(64)),
+                wide,
+                px(56),
+            )
+        });
 
         let dialog = page
             .dialog
@@ -154,14 +232,48 @@ impl<'a, M: Clone> Layout<'a, M> {
             actions,
             bar,
             tabs,
+            menu,
+            panel: None,
+            slid: 1000,
             blocks,
             words,
+            chips,
+            toast,
+            offer,
+            floating,
             view,
             scroll: scroll.min(most),
             turn: 0,
             most,
             dialog,
         }
+    }
+
+    /// Brings the side panel out, `slid` out of 1000 of the way; none of it leaves it away.
+    pub(super) fn opened(mut self, slid: u32) -> Self {
+        if !self.page.side || slid == 0 {
+            return self;
+        }
+        let (area, units) = (self.units.area, self.units);
+        let wide = units.px(280).min(area.width * 4 / 5);
+        self.slid = slid.min(1000);
+        self.panel = Some(Rect::new(area.x, area.y, wide, area.height));
+        self.tabs = (0..self.page.tabs.len() as u32)
+            .map(|at| {
+                Rect::new(
+                    area.x + units.px(12),
+                    area.y + units.px(84) + at * units.px(56),
+                    wide.saturating_sub(units.px(24)),
+                    units.px(52),
+                )
+            })
+            .collect();
+        self
+    }
+
+    /// A question or the side panel is over the page, which then answers nothing.
+    pub(super) fn covered(&self) -> bool {
+        self.dialog.is_some() || self.panel.is_some()
     }
 
     /// Draws a spinner as it is after `turn` steps.
