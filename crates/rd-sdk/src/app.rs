@@ -1,6 +1,6 @@
 //! The trait an application implements.
 
-use crate::{Device, Screen, Typed};
+use crate::{Device, Keys, Screen, Typed};
 use std::time::Duration;
 
 /// An application: its state, how it is drawn and what a tap does to it.
@@ -70,6 +70,11 @@ pub trait App: Clone + PartialEq {
     /// typed on it is given to [`App::typed`].
     fn keyboard(&self) -> bool {
         false
+    }
+
+    /// Which keys the keyboard shows while it is up.
+    fn keys(&self) -> Keys {
+        Keys::Text
     }
 
     fn typed(&mut self, _typed: Typed, _device: &mut Device) {}

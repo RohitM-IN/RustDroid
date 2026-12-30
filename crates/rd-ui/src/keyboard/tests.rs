@@ -76,7 +76,15 @@ fn delete_repeats_while_held() {
 fn every_key_is_on_the_screen_and_apart_from_the_others() {
     for symbols in [false, true] {
         for shift in [Shift::Off, Shift::Once] {
-            let all: Vec<_> = keys(TOP, Look { symbols, shift }).collect();
+            let all: Vec<_> = keys(
+                TOP,
+                Look {
+                    symbols,
+                    shift,
+                    ..Look::default()
+                },
+            )
+            .collect();
             for (at, (a, key)) in all.iter().enumerate() {
                 assert!(a.x + a.width <= screen_size().0, "{key:?}");
                 assert!(a.y + a.height <= TOP + height(), "{key:?}");

@@ -1,9 +1,9 @@
 //! What a finger or the keyboard changes.
 
-use crate::Typed;
 use crate::design::block::Chip;
 use crate::design::steps::{self, Date};
 use crate::design::{Block, Page, Tone, Typing};
+use crate::{Keys, Typed};
 
 impl<M> Page<M> {
     pub fn button(self, label: impl Into<String>, message: M, tone: Tone) -> Self {
@@ -98,8 +98,19 @@ impl<M> Page<M> {
             value: value.into(),
             hint: hint.into(),
             typed,
+            keys: Keys::Text,
             secret,
         })
+    }
+
+    /// Which keys the keyboard shows for the field just added.
+    pub fn keyboard(mut self, keys: Keys) -> Self {
+        if let Some(Block::Input { keys: now, .. }) =
+            self.tree.last_mut().map(|node| &mut node.block)
+        {
+            *now = keys;
+        }
+        self
     }
 
     /// Lines to type into, filling what is left of the screen. The keyboard comes up with it.

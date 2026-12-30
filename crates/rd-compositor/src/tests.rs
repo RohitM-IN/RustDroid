@@ -430,15 +430,15 @@ fn the_keyboard_is_up_while_asked_for_and_leaves_the_focus_alone() {
     let a = window(&mut m, A, 0);
     let board = window(&mut m, keys, 0);
     assert_eq!(m.frame().layers.len(), 1);
-    assert!(m.typing(B, a, true).is_err());
-    m.typing(A, a, true).unwrap();
+    assert!(m.typing(B, a, Some(Keys::Text)).is_err());
+    m.typing(A, a, Some(Keys::Text)).unwrap();
     assert_eq!(m.frame().layers.len(), 2);
     drain(&mut m, A);
     assert!(m.type_key(A, Typed::Enter).is_err());
     m.type_key(keys, Typed::Enter).unwrap();
     let typed = Typed::Enter;
     assert_eq!(drain(&mut m, A), [Event::Typed { surface: a, typed }]);
-    m.typing(A, a, false).unwrap();
+    m.typing(A, a, None).unwrap();
     assert_eq!(m.frame().layers.len(), 1);
     assert_ne!(m.focus, Some(board));
 }

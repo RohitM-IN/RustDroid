@@ -50,6 +50,17 @@ pub enum Typed {
     Paste,
 }
 
+/// Which keys the keyboard shows, for what is being typed.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Keys {
+    #[default]
+    Text,
+    /// Digits, a point and a minus.
+    Number,
+    /// Text, with `@` at hand.
+    Email,
+}
+
 /// Input reaches only the surface it is meant for. Variant order is part of the wire format.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Event {
@@ -103,6 +114,11 @@ pub enum Event {
         surface: u32,
         typed: Typed,
     },
+    /// What the keyboard is to show. Only the keyboard hears it.
+    Layout {
+        surface: u32,
+        keys: Keys,
+    },
 }
 
 /// The status bar lies over the top of whatever is on screen; nothing to be read or tapped may
@@ -135,7 +151,7 @@ pub fn keyboard_headroom() -> u32 {
 /// The most characters the clipboard keeps.
 pub const CLIPBOARD: usize = 4096;
 
-methods!("rustdroid.window" version 11 {
+methods!("rustdroid.window" version 12 {
     // Screen width and height.
     Info = 0 (()) -> (u32, u32);
     Create = 1 (Placement) -> u32;
@@ -156,7 +172,7 @@ methods!("rustdroid.window" version 11 {
     // Draws a surface this many pixels below its place. Only a system program may.
     Shift = 9 ((u32, i32)) -> ();
     // Asks for the keyboard to type into a surface of the caller's, or lets it go.
-    Typing = 10 ((u32, bool)) -> ();
+    Typing = 10 ((u32, Option<Keys>)) -> ();
     // Types into the surface that asked. Only the keyboard may.
     Type = 11 (Typed) -> ();
     // Puts text on the clipboard. Only what is on screen and in use may.

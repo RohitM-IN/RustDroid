@@ -11,6 +11,7 @@ pub use app::App;
 use self::motion::Motion;
 use self::pictures::Pictures;
 use crate::Device;
+use crate::Keys;
 use crate::Rect;
 use crate::Screen;
 use crate::Typed;
@@ -279,6 +280,15 @@ impl<A: App> crate::App for Host<A> {
 
     fn keyboard(&self) -> bool {
         self.focused(&self.app.page()).is_some()
+    }
+
+    fn keys(&self) -> Keys {
+        let page = self.app.page();
+        let node = self.focused(&page).and_then(|at| page.tree.get(at));
+        match node.map(|n| &n.block) {
+            Some(Block::Input { keys, .. }) => *keys,
+            _ => Keys::Text,
+        }
     }
 
     fn typed(&mut self, typed: Typed, device: &mut Device) {

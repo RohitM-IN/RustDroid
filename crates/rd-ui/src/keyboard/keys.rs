@@ -3,6 +3,7 @@
 use crate::Rect;
 use crate::screen_size;
 use rd_interfaces::device::sized;
+use rd_interfaces::window::Keys;
 
 /// From one row of keys to the next: four of them, with a little room round them.
 pub(super) fn key_height() -> u32 {
@@ -17,6 +18,17 @@ pub(super) fn pitch() -> u32 {
 pub(super) const LETTERS: [&str; 3] = ["qwertyuiop", "asdfghjkl", "zxcvbnm"];
 
 pub(super) const SYMBOLS: [&str; 3] = ["1234567890", "@#$_&-+()/", "*\"':;!?"];
+
+/// The number pad's keys, from the top left.
+const PAD: [[Key; 4]; 4] = {
+    use Key::{Char, Delete, Enter};
+    [
+        [Char('1'), Char('2'), Char('3'), Char('-')],
+        [Char('4'), Char('5'), Char('6'), Char(',')],
+        [Char('7'), Char('8'), Char('9'), Delete],
+        [Key::Copy, Char('0'), Char('.'), Enter],
+    ]
+};
 
 pub(super) const MORE: [&str; 3] = ["~`|^={}[]\\", "<>%€£¥°•§©", "…–—«»×÷"];
 
@@ -52,6 +64,7 @@ pub(super) enum Shift {
 /// Which keys are showing.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Look {
+    pub(super) kind: Keys,
     pub(super) symbols: bool,
     /// Among the symbols, only ever off or once: which page.
     pub(super) shift: Shift,
@@ -59,6 +72,31 @@ pub struct Look {
 
 /// Where each key is and what it is, for a keyboard whose top is at `top`.
 pub fn keys(top: u32, look: Look) -> impl Iterator<Item = (Rect, Key)> {
+    let number = look.kind == Keys::Number;
+    let letters = (!number).then(|| letter_keys(top, look));
+    let pad = number.then(|| pad_keys(top));
+    letters
+        .into_iter()
+        .flatten()
+        .chain(pad.into_iter().flatten())
+}
+
+fn pad_keys(top: u32) -> impl Iterator<Item = (Rect, Key)> {
+    let edge = screen_size().0.saturating_sub(sized(720)) / 2;
+    (0..).zip(PAD).flat_map(move |(line, row)| {
+        (0..).zip(row).map(move |(at, key)| {
+            let area = Rect::new(
+                edge + at * sized(180) + sized(4),
+                top + sized(8) + line * key_height() + sized(4),
+                sized(172),
+                key_height() - sized(8),
+            );
+            (area, key)
+        })
+    })
+}
+
+fn letter_keys(top: u32, look: Look) -> impl Iterator<Item = (Rect, Key)> {
     let row = move |at: u32| top + sized(8) + at * key_height() + sized(4);
     let rows = match (look.symbols, look.shift) {
         (false, _) => LETTERS,
@@ -99,7 +137,7 @@ pub fn keys(top: u32, look: Look) -> impl Iterator<Item = (Rect, Key)> {
             if look.symbols {
                 Key::Copy
             } else {
-                Key::Char(',')
+                Key::Char(if look.kind == Keys::Email { '@' } else { ',' })
             },
         ),
         wide(214, 3, 292, Key::Space),

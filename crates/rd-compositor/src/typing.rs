@@ -2,7 +2,7 @@
 //! which only what is on screen and in use may touch.
 
 use crate::{Manager, Owner};
-use rd_interfaces::window::{CLIPBOARD, Event, Typed};
+use rd_interfaces::window::{CLIPBOARD, Event, Keys, Typed};
 use rd_ipc_core::CallError;
 
 impl Manager {
@@ -46,17 +46,17 @@ impl Manager {
         self.surfaces
             .iter()
             .rev()
-            .find(|s| self.wanting.contains(&s.id) && self.seen(s.owner.uid))
+            .find(|s| self.wanting.contains_key(&s.id) && self.seen(s.owner.uid))
             .map(|s| s.id)
     }
 
-    pub fn typing(&mut self, owner: Owner, id: u32, on: bool) -> Result<(), CallError> {
+    /// `keys` is what to show, or `None` to let the keyboard go.
+    pub fn typing(&mut self, owner: Owner, id: u32, keys: Option<Keys>) -> Result<(), CallError> {
         self.owned(owner, id)?;
-        if on {
-            self.wanting.insert(id);
-        } else {
-            self.wanting.remove(&id);
-        }
+        match keys {
+            Some(keys) => self.wanting.insert(id, keys),
+            None => self.wanting.remove(&id),
+        };
         self.update_keyboard();
         Ok(())
     }
@@ -72,26 +72,39 @@ impl Manager {
         Ok(())
     }
 
-    /// Brings the keyboard up or takes it away, and tells it. `true` if it did either.
+    /// Brings the keyboard up or takes it away, changes what it shows, and tells it. `true` if
+    /// it did any of these.
     pub(crate) fn update_keyboard(&mut self) -> bool {
-        let up = self.typed_into().is_some();
-        if up == self.keyboard_up {
+        let into = self.typed_into();
+        let up = into.is_some();
+        let shown = into.and_then(|id| self.wanting.get(&id).copied());
+        let shown = shown.unwrap_or_default();
+        let came = up != self.keyboard_up;
+        // It comes up showing text, so is told of anything else.
+        let changed = up && shown != if came { Keys::Text } else { self.keyboard_keys };
+        if !came && !changed {
             return false;
         }
-        self.keyboard_up = up;
-        let keys: Vec<_> = self
+        (self.keyboard_up, self.keyboard_keys) = (up, shown);
+        let boards: Vec<_> = self
             .surfaces
             .iter()
             .filter(|s| Some(s.owner.uid) == self.keyboard)
             .map(|s| (s.id, s.at))
             .collect();
-        for (surface, at) in keys {
+        for (surface, at) in boards {
             self.damage.push(at);
-            if !up {
-                self.grab = self.grab.filter(|&g| g != surface);
+            if came {
+                if !up {
+                    self.grab = self.grab.filter(|&g| g != surface);
+                }
+                let visible = up;
+                self.send(surface, Event::Visible { surface, visible });
             }
-            let visible = up;
-            self.send(surface, Event::Visible { surface, visible });
+            if changed {
+                let keys = shown;
+                self.send(surface, Event::Layout { surface, keys });
+            }
         }
         true
     }

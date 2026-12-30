@@ -163,7 +163,8 @@ fn handle(screen: &mut Screen, touch: &mut Touch, event: Event) -> Result<(), Er
         }
         Event::Restyle { .. } => screen.refresh()?,
         Event::Back { .. } => screen.go_back()?,
-        Event::Focus { .. } | Event::Finger { .. } | Event::Typed { .. } => {}
+        Event::Focus { .. } | Event::Finger { .. } | Event::Typed { .. } | Event::Layout { .. } => {
+        }
     }
     Ok(())
 }

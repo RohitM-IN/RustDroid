@@ -4,8 +4,8 @@ use crate::{Canvas, changes};
 use rd_buffer::Buffer;
 use rd_interfaces::window;
 use rd_interfaces::window::{
-    Commit, Copy, Create, Destroy, Event, NAME, NextEvents, Paste, Placement, Poll, Shift, Type,
-    Typed, Typing,
+    Commit, Copy, Create, Destroy, Event, Keys, NAME, NextEvents, Paste, Placement, Poll, Shift,
+    Type, Typed, Typing,
 };
 use rd_service::{Error, connect};
 use std::os::fd::AsFd;
@@ -20,7 +20,7 @@ pub struct Window {
     shown: Vec<u8>,
     events: rd_service::Client,
     /// Whether the keyboard has been asked for.
-    typing: bool,
+    typing: Option<Keys>,
     commits: rd_service::Client,
 }
 
@@ -34,7 +34,7 @@ impl Window {
             size: (at.width, at.height),
             shown: Vec::new(),
             events,
-            typing: false,
+            typing: None,
             commits: connect(window::NAME)?,
         })
     }
@@ -52,10 +52,15 @@ impl Window {
     /// Asks for the keyboard, or lets it go. Its keys arrive as [`Event::Typed`]. Cheap to
     /// call again with what is already so.
     pub fn typing(&mut self, on: bool) -> Result<(), Error> {
-        if on != self.typing {
+        self.typing_with(on.then_some(Keys::Text))
+    }
+
+    /// As [`Window::typing`], saying which keys to show.
+    pub fn typing_with(&mut self, keys: Option<Keys>) -> Result<(), Error> {
+        if keys != self.typing {
             self.commits = connect(NAME)?;
-            self.commits.invoke::<Typing>(&(self.surface, on))?;
-            self.typing = on;
+            self.commits.invoke::<Typing>(&(self.surface, keys))?;
+            self.typing = keys;
         }
         Ok(())
     }

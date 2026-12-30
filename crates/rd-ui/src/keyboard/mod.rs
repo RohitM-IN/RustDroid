@@ -10,7 +10,7 @@ mod tests;
 
 pub use keys::{Key, Look, height, keys};
 pub use paint::draw;
-pub use rd_interfaces::window::Typed;
+pub use rd_interfaces::window::{Keys, Typed};
 
 use self::keys::Shift;
 use self::keys::key_at;
@@ -61,6 +61,13 @@ pub fn pasted(text: &str, lines: bool) -> impl Iterator<Item = Typed> {
 }
 
 impl Keyboard {
+    /// A keyboard showing the keys for `kind`.
+    pub fn for_keys(kind: Keys) -> Self {
+        let mut keyboard = Self::default();
+        keyboard.look.kind = kind;
+        keyboard
+    }
+
     pub fn look(&self) -> Look {
         self.look
     }
@@ -104,6 +111,7 @@ impl Keyboard {
             }
             Key::Layer => {
                 self.look = Look {
+                    kind: self.look.kind,
                     symbols: !self.look.symbols,
                     shift: Shift::Off,
                 };

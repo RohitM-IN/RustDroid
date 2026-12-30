@@ -3,7 +3,7 @@
 use super::item::Item;
 use super::parts::{Drawing, Grid, Image, Rows, Tiles, Viewer};
 use super::{TextStyle, Tone};
-use crate::Typed;
+use crate::{Keys, Typed};
 
 /// Where a line of figures sits across its room.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -102,6 +102,8 @@ pub(crate) enum Block<M> {
         value: String,
         hint: String,
         typed: Typing<M>,
+        /// What the keyboard shows for it.
+        keys: Keys,
         /// Shown as dots, and not copied.
         secret: bool,
     },

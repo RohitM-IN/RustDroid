@@ -1,7 +1,7 @@
 //! Window management: surfaces, stacking, focus and input routing. No I/O, so it can be tested.
 
-use rd_interfaces::window::{Event, Placement};
-use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
+use rd_interfaces::window::{Event, Keys, Placement};
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::sync::Arc;
 
 /// `BTN_LEFT`; a finger on a touch screen will report the same way.
@@ -74,9 +74,11 @@ pub struct Manager {
     /// Surfaces of this user are the on-screen keyboard, shown while one is asked for.
     keyboard: Option<u32>,
     /// The surfaces that have asked for the keyboard.
-    wanting: BTreeSet<u32>,
+    wanting: BTreeMap<u32, Keys>,
     /// Whether the keyboard is on screen.
     keyboard_up: bool,
+    /// What the keyboard was last told to show.
+    keyboard_keys: Keys,
     /// What was last copied. Not kept across a restart.
     clipboard: String,
     /// Surfaces of this user stay above every application.
@@ -111,8 +113,9 @@ impl Manager {
             bar: None,
             lock: None,
             keyboard: None,
-            wanting: BTreeSet::new(),
+            wanting: BTreeMap::new(),
             keyboard_up: false,
+            keyboard_keys: Keys::Text,
             clipboard: String::new(),
             dialog: None,
             managed: false,

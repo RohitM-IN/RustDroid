@@ -124,7 +124,7 @@ impl Manager {
         let exists = |id: &u32| self.surfaces.iter().any(|s| s.id == *id);
         self.focus = self.focus.filter(exists);
         self.grab = self.grab.filter(exists);
-        self.wanting.retain(exists);
+        self.wanting.retain(|id, _| exists(id));
         let keys = self.update_keyboard();
         keys || self.surfaces.len() != before
     }

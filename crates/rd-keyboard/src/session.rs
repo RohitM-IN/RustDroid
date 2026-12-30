@@ -81,6 +81,9 @@ impl Board {
             } if self.second == Some(finger) => self.keys.release(),
             // Each time it comes up it starts on small letters.
             Event::Visible { .. } => (self.keys, self.second) = (Keyboard::default(), None),
+            Event::Layout { keys, .. } => {
+                (self.keys, self.second) = (Keyboard::for_keys(keys), None);
+            }
             Event::Restyle { .. } => self.theme = theme::current()?,
             _ => return Ok(false),
         }

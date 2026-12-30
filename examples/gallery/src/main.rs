@@ -32,6 +32,7 @@ struct Gallery {
     date: Option<Date>,
     name: String,
     text: String,
+    number: String,
     secret: String,
     /// Which of the chips are on.
     chips: [bool; 4],
@@ -63,6 +64,7 @@ enum Msg {
     Day(Date),
     Name(Typed),
     Text(String),
+    Number(String),
     Secret(Typed),
     Chip(usize),
     Away(u32),
@@ -176,6 +178,8 @@ impl Gallery {
         page.header("Input: one line")
             .input(&self.name, "Your name", Msg::Name)
             .password(&self.secret, "A password", Msg::Secret)
+            .field(&self.number, "A number", Msg::Number)
+            .keyboard(rd_sdk::Keys::Number)
             .header("Editor: fills what is left")
             .text_area(&self.text, Msg::Text)
     }
@@ -294,6 +298,7 @@ impl App for Gallery {
             Msg::Name(Typed::Enter) => {}
             Msg::Name(typed) => write(&mut self.name, typed),
             Msg::Text(text) => self.text = text,
+            Msg::Number(number) => self.number = number,
             Msg::Secret(Typed::Enter) => {}
             Msg::Secret(typed) => write(&mut self.secret, typed),
             Msg::Chip(at) => self.chips[at] = !self.chips[at],

@@ -311,9 +311,9 @@ pub fn run() -> io::Result<()> {
                 shared.changed.notify_all();
                 Ok(())
             }),
-            Typing::ID => dispatch::<Typing>(request, |(id, on)| {
+            Typing::ID => dispatch::<Typing>(request, |(id, keys)| {
                 let mut state = shared.lock();
-                state.manager.typing(owner, id, on)?;
+                state.manager.typing(owner, id, keys)?;
                 state.dirty = true;
                 shared.changed.notify_all();
                 Ok(())

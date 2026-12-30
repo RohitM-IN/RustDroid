@@ -78,7 +78,7 @@ impl<A: App> Session<'_, A> {
         }
         self.window.show(canvas)?;
         let typing = self.sharing.is_none() && self.app.keyboard();
-        self.window.typing(typing)
+        self.window.typing_with(typing.then(|| self.app.keys()))
     }
 
     /// The events since the last time round, waiting for one if nothing is moving.
