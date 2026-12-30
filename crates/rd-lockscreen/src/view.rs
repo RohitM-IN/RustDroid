@@ -37,3 +37,92 @@ pub fn lock(
         theme.muted,
     );
 }
+
+/// A key of the keypad.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Key {
+    Digit(char),
+    Delete,
+    Enter,
+}
+
+/// Row by row.
+const KEYS: [(Key, &str); 12] = [
+    (Key::Digit('1'), "1"),
+    (Key::Digit('2'), "2"),
+    (Key::Digit('3'), "3"),
+    (Key::Digit('4'), "4"),
+    (Key::Digit('5'), "5"),
+    (Key::Digit('6'), "6"),
+    (Key::Digit('7'), "7"),
+    (Key::Digit('8'), "8"),
+    (Key::Digit('9'), "9"),
+    (Key::Delete, "Delete"),
+    (Key::Digit('0'), "0"),
+    (Key::Enter, "OK"),
+];
+
+fn area(at: usize) -> Rect {
+    let (width, height, gap) = (sized(200), sized(120), sized(20));
+    let left = screen_size().0.saturating_sub(3 * width + 2 * gap) / 2;
+    let top = screen_size()
+        .1
+        .saturating_sub(4 * (height + gap) + sized(100));
+    let (column, row) = (at as u32 % 3, at as u32 / 3);
+    Rect::new(
+        left + column * (width + gap),
+        top + row * (height + gap),
+        width,
+        height,
+    )
+}
+
+/// The key at a place on the screen.
+pub fn key_at(x: i32, y: i32) -> Option<Key> {
+    let at = (0..KEYS.len()).find(|&at| area(at).contains(x, y))?;
+    Some(KEYS[at].0)
+}
+
+/// The screen asking for the PIN, of which `digits` have been typed.
+pub fn keypad(canvas: &mut Canvas, fonts: &Fonts, theme: &Theme, digits: usize, said: &str) {
+    canvas.gradient(theme.top, theme.bottom);
+    let middle = screen_size().0 / 2;
+    let title = "Enter PIN";
+    centred(
+        canvas,
+        &fonts.semibold,
+        title,
+        middle,
+        sized(260),
+        sizedf(48.0),
+        theme.text,
+    );
+    let (dot, step) = (sized(24), sized(44));
+    let first = middle.saturating_sub((digits as u32 * step).saturating_sub(step - dot) / 2);
+    for at in 0..digits as u32 {
+        let place = Rect::new(first + at * step, sized(400), dot, dot);
+        canvas.round(place, sizedf(12.0), theme.text, 255);
+    }
+    centred(
+        canvas,
+        &fonts.regular,
+        said,
+        middle,
+        sized(490),
+        sizedf(30.0),
+        theme.muted,
+    );
+    for (at, (_, label)) in KEYS.iter().enumerate() {
+        let key = area(at);
+        canvas.round(key, sizedf(28.0), theme.muted, 45);
+        centred(
+            canvas,
+            &fonts.semibold,
+            label,
+            key.x + key.width / 2,
+            key.y + sized(38),
+            sizedf(36.0),
+            theme.text,
+        );
+    }
+}

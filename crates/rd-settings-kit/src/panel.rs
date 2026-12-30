@@ -29,6 +29,11 @@ pub trait Panel {
     }
 
     /// What to ask for, if the page takes a password typed on the keyboard.
+    /// Whether what [`Panel::prompt`] asks for is digits.
+    fn digits(&self) -> bool {
+        false
+    }
+
     fn prompt(&self) -> Option<&'static str> {
         None
     }

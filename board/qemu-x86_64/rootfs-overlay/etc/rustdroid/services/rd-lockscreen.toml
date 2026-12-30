@@ -1,4 +1,5 @@
 name = "rd-lockscreen"
 exec = "/usr/bin/rd-lockscreen"
 uid = 922
+data = true
 after = ["rd-appmanager", "rd-configd"]

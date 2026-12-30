@@ -1,5 +1,6 @@
 //! The window and the page on it: moving between pages, drawing, and doing what a row says.
 
+use rd_interfaces::window::Keys;
 use rd_interfaces::window::{Placement, bar_height};
 use rd_interfaces::{apps, config};
 use rd_sdk::design::type_at;
@@ -230,7 +231,9 @@ impl Screen {
             .cursor(caret)
             .draw(&mut screen, focus, self.pressed, &mut self.pictures);
         self.window.show(&self.canvas)?;
-        self.window.typing(typing)
+        let digits = matches!(self.path.last(), Some((Page::Panel(p), _)) if p.digits());
+        let keys = if digits { Keys::Number } else { Keys::Text };
+        self.window.typing_with(typing.then_some(keys))
     }
 
     pub fn scroll_to(&mut self, to: u32) -> Result<(), Error> {
@@ -318,7 +321,13 @@ impl Screen {
         let Some((Page::Panel(panel), _)) = self.path.last_mut() else {
             return Ok(());
         };
-        match panel.enter(&self.query).map_err(failed)? {
+        let outcome = panel.enter(&self.query).map_err(failed)?;
+        // A PIN is gone once entered; what may want correcting, such as a password, stays.
+        if panel.digits() {
+            self.query.clear();
+            self.caret = None;
+        }
+        match outcome {
             Outcome::Stay => self.refresh(),
             Outcome::Leave => self.back(),
         }

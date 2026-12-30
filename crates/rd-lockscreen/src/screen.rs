@@ -1,14 +1,17 @@
 //! The window and what a finger does to it.
 
+use crate::pin::Pin;
 use crate::ripple::Ripple;
-use crate::view;
+use crate::view::{self, Key};
+use rd_interfaces::lock::{Answer, PIN_DIGITS};
 use rd_interfaces::window::{Event, Placement};
 use rd_service::Error;
 use rd_ui::notices::Notices;
 use rd_ui::sheet::Sheet;
 use rd_ui::theme::{self, Theme};
 use rd_ui::{Canvas, Fonts, Window, screen_size, time};
-use std::time::Duration;
+use std::sync::{Mutex, PoisonError};
+use std::time::{Duration, Instant};
 
 /// A finger that moves no further than this is still pressing.
 fn slop() -> i32 {
@@ -16,6 +19,13 @@ fn slop() -> i32 {
 }
 /// Between pictures while something moves.
 const FRAME: Duration = Duration::from_millis(16);
+
+/// The digits typed so far, and what came of the last ones.
+#[derive(Default)]
+struct Entry {
+    typed: String,
+    said: String,
+}
 
 struct Screen {
     fonts: Fonts,
@@ -30,9 +40,50 @@ struct Screen {
     notices: Notices,
     /// What the picture shows, so that it is drawn again only when that changes.
     drawn: Option<(String, Theme)>,
+    /// The keypad, once swiped up, on a device with a PIN.
+    entry: Option<Entry>,
+    secured: bool,
+    unlocked: bool,
 }
 
 impl Screen {
+    fn press(&mut self, key: Key, pin: &Mutex<Pin>) -> Result<(), Error> {
+        let Some(entry) = &mut self.entry else {
+            return Ok(());
+        };
+        match key {
+            Key::Digit(digit) if entry.typed.len() < *PIN_DIGITS.end() => {
+                entry.said.clear();
+                entry.typed.push(digit);
+            }
+            Key::Digit(_) => {}
+            Key::Delete => {
+                entry.typed.pop();
+            }
+            Key::Enter => {
+                let typed = std::mem::take(&mut entry.typed);
+                let answer = pin
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .check(&typed, Instant::now())
+                    .map_err(Error::from)?;
+                match answer {
+                    Answer::Done => self.unlocked = true,
+                    Answer::Wrong => entry.said = "Wrong PIN".into(),
+                    Answer::Wait(seconds) => {
+                        entry.said = format!("Try again in {seconds} s");
+                    }
+                }
+                println!(
+                    "[LOCK] PIN {}",
+                    if self.unlocked { "right" } else { "refused" }
+                );
+            }
+        }
+        self.drawn = None;
+        Ok(())
+    }
+
     fn draw(&mut self) -> Result<(), Error> {
         if self.ripple.is_some_and(|r| r.gone()) {
             self.ripple = None;
@@ -49,7 +100,13 @@ impl Screen {
         let mut canvas = Canvas::new(screen_size().0, screen_size().1);
         let when = (now.as_str(), date.as_str());
         let list = &self.notices.list;
-        view::lock(&mut canvas, &self.fonts, &self.theme, when, list);
+        match &self.entry {
+            Some(entry) => {
+                let digits = entry.typed.len();
+                view::keypad(&mut canvas, &self.fonts, &self.theme, digits, &entry.said);
+            }
+            None => view::lock(&mut canvas, &self.fonts, &self.theme, when, list),
+        }
         if let Some(ripple) = &self.ripple {
             ripple.draw(&mut canvas, self.theme.text);
         }
@@ -58,7 +115,7 @@ impl Screen {
         Ok(())
     }
 
-    fn handle(&mut self, event: Event) -> Result<(), Error> {
+    fn handle(&mut self, event: Event, pin: &Mutex<Pin>) -> Result<(), Error> {
         match event {
             Event::Restyle { .. } => {
                 self.theme = theme::current()?;
@@ -72,10 +129,27 @@ impl Screen {
                 ..
             } => {
                 self.from = (x, y);
+                if self.entry.is_some() {
+                    if let Some(key) = view::key_at(x, y) {
+                        self.press(key, pin)?;
+                    }
+                    return Ok(());
+                }
                 self.ripple = Some(Ripple::new(x, y));
-                self.sheet.hold(y);
+                if !self.secured {
+                    self.sheet.hold(y);
+                }
             }
-            Event::Button { pressed: false, .. } => {
+            Event::Button {
+                y, pressed: false, ..
+            } => {
+                // With a PIN the screen stays where it is, so that nothing under it shows.
+                let swiped = self.from.1 - y > rd_interfaces::device::sized(150) as i32;
+                if self.secured && self.entry.is_none() && swiped {
+                    self.entry = Some(Entry::default());
+                    self.ripple = None;
+                    self.drawn = None;
+                }
                 if let Some(ripple) = &mut self.ripple {
                     ripple.lift();
                 }
@@ -87,7 +161,9 @@ impl Screen {
                 if swiping && self.ripple.take().is_some() {
                     self.drawn = None;
                 }
-                self.sheet.drag(y);
+                if !self.secured {
+                    self.sheet.drag(y);
+                }
             }
             _ => {}
         }
@@ -95,8 +171,8 @@ impl Screen {
     }
 }
 
-/// Locks: returns once the user has swiped the screen away.
-pub fn show() -> Result<(), Error> {
+/// Locks: returns once the user has swiped the screen away, or typed the PIN.
+pub fn show(pin: &Mutex<Pin>) -> Result<(), Error> {
     let fonts = Fonts::load().map_err(Error::from)?;
     let theme = theme::current()?;
     let window = Window::open(Placement {
@@ -115,10 +191,13 @@ pub fn show() -> Result<(), Error> {
         ripple: None,
         notices: Notices::default(),
         drawn: None,
+        entry: None,
+        secured: pin.lock().unwrap_or_else(PoisonError::into_inner).set_up(),
+        unlocked: false,
     };
     screen.draw()?;
     println!("[LOCK] locked");
-    while !screen.sheet.gone() {
+    while !screen.sheet.gone() && !screen.unlocked {
         // Waits, up to a second, only while nothing is moving.
         let moving = screen.sheet.moving() || screen.ripple.is_some_and(|r| r.moving());
         let events = if moving {
@@ -128,7 +207,7 @@ pub fn show() -> Result<(), Error> {
             screen.window.next_events()?
         };
         for event in events {
-            screen.handle(event)?;
+            screen.handle(event, pin)?;
         }
         if let Some(shown) = screen.sheet.step() {
             screen.window.shift(shown - screen_size().1 as i32)?;

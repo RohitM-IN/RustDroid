@@ -9,21 +9,34 @@ use rd_settings_kit::{
 };
 use rd_ui::icons::AppIcon;
 
+mod lock;
+
 pub const ENTRY: Entry = Entry {
     title: "Privacy",
     icon: Icon::Privacy,
     route: "privacy",
-    keywords: "permissions security",
+    keywords: "permissions security pin screen lock password",
 };
 
 #[cfg(target_os = "linux")]
 mod system {
     use super::*;
+    use rd_interfaces::lock::{self, Answer, Secured, SetPin};
     use rd_interfaces::permissions::{List, NAME, Set};
     use rd_service::connect;
 
     pub fn permissions() -> Result<Vec<AppPermissions>, Error> {
         Ok(connect(NAME)?.invoke::<List>(&())?)
+    }
+
+    pub fn secured() -> Result<bool, Error> {
+        Ok(connect(lock::NAME)?.invoke::<Secured>(&())?)
+    }
+
+    pub fn set_pin(present: &str, new: &str) -> Result<Answer, Error> {
+        let answer = connect(lock::NAME)?.invoke::<SetPin>(&(present.into(), new.into()))?;
+        println!("[SETTINGS] PIN: {answer:?}");
+        Ok(answer)
     }
 
     pub fn set(uid: u32, permission: &str, choice: Choice) -> Result<(), Error> {
@@ -41,6 +54,14 @@ mod system {
         Ok(Vec::new())
     }
 
+    pub fn secured() -> Result<bool, Error> {
+        Ok(false)
+    }
+
+    pub fn set_pin(_present: &str, _new: &str) -> Result<rd_interfaces::lock::Answer, Error> {
+        Ok(rd_interfaces::lock::Answer::Done)
+    }
+
     pub fn set(_uid: u32, _permission: &str, _choice: Choice) -> Result<(), Error> {
         Ok(())
     }
@@ -53,6 +74,9 @@ pub fn summary() -> String {
 pub fn open(rest: &str) -> Option<Box<dyn Panel>> {
     let mut parts = rest.split('/').filter(|p| !p.is_empty());
     let permission = parts.next().map(str::to_owned);
+    if permission.as_deref() == Some("lock") {
+        return Some(Box::<lock::Lock>::default());
+    }
     let app = parts.next().map(str::to_owned);
     let apps = Vec::new();
     Some(match (permission, app) {
@@ -104,7 +128,10 @@ impl Panel for Kinds {
                 .found_by("permission")
                 .opens(format!("privacy/{permission}"))
         });
-        group(rows.collect())
+        let lock = Row::new("Screen lock", "PIN").opens("privacy/lock");
+        let mut sections = group(rows.collect());
+        sections.push(Section::new("Device", vec![lock.found_by("pin password")]));
+        sections
     }
 }
 

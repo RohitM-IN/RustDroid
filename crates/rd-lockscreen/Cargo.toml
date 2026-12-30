@@ -7,8 +7,12 @@ license.workspace = true
 [lints]
 workspace = true
 
-[target.'cfg(target_os = "linux")'.dependencies]
+[dependencies]
+argon2.workspace = true
+getrandom.workspace = true
 rd-interfaces.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
 rd-ipc-core.workspace = true
 rd-service.workspace = true
 rd-ui.workspace = true

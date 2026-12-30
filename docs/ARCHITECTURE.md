@@ -135,7 +135,9 @@ Swiping down from the status bar pulls out the panel, and swiping up unlocks the
 **Order:** from the bottom: home screen, applications, keyboard, dialog, system bars, lock screen.
 
 **Lock screen:** `rd-lockscreen` covers the screen at start and when asked through
-`rustdroid.lock`. It takes the keyboard focus as it appears. It has no PIN or password.
+`rustdroid.lock`. It takes the keyboard focus as it appears. With a PIN set (Settings, Privacy, Screen lock), swiping up shows a keypad instead of unlocking.
+The service alone holds the PIN, as a salted Argon2id hash in its data directory, and only Settings
+may set it. After five wrong tries it waits 30 seconds, doubling each time up to an hour.
 
 **Keyboard:** `rd-keyboard` draws the only one. A window asks the compositor for it, and the
 compositor shows it and passes what it types to that window alone. Pressing a key does not move

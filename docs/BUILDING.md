@@ -27,6 +27,7 @@ Prefix each with `docker compose run --rm dev`.
 | `scripts/fuzz.sh` | Feeds damaged files to the package, picture and sound readers; needs nightly Rust |
 | `scripts/test-qemu.sh sdk` | Builds [examples/tally](../examples/tally/), boots with it installed and uses it |
 | `scripts/test-qemu.sh browser` | Opens the browser, loads a page of its own, and opens and closes a tab |
+| `scripts/test-qemu.sh lock` | Sets a PIN in Settings, and checks that only that PIN unlocks the screen |
 | `scripts/rom.sh` | Packs the built system into a signed `dist/rustdroid.rdrom` ([rd-rom](../crates/rd-rom/README.md)) |
 | `scripts/rdvm.sh` | Flashes and boots virtual devices with two slots ([rd-vm](../crates/rd-vm/README.md)) |
 | `scripts/flash-test.sh` | Flashes good and broken systems and checks what the device falls back to |

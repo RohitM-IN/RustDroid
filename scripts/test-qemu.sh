@@ -16,9 +16,10 @@ case $MODE in
     sdk)      DURATION=300; ARGS=(); EXPECTED=0 ;;
     music)    DURATION=150; ARGS=(); EXPECTED=0 ;;
     touch)    DURATION=150; ARGS=(); EXPECTED=0 ;;
+    lock)     DURATION=150; ARGS=(); EXPECTED=0 ;;
     browser)  DURATION=200; ARGS=(); EXPECTED=0 ;;
     audio)    DURATION=90;  ARGS=(--test audio); EXPECTED=0 ;;
-    *) echo "usage: $0 [restart|shutdown|persist|hardware[-part]|sdk|audio|browser|music|touch|soak]"; exit 2 ;;
+    *) echo "usage: $0 [restart|shutdown|persist|hardware[-part]|sdk|audio|browser|music|touch|lock|soak]"; exit 2 ;;
 esac
 LOG="dist/qemu-$MODE.log"
 export RD_CONTROL="dist/qemu-$MODE.control"
@@ -95,7 +96,7 @@ fi
 
 echo "[TEST] $MODE: running QEMU for up to ${DURATION}s"
 STATUS=0
-if [[ $MODE == hardware-* || $MODE == sdk || $MODE == music || $MODE == touch || $MODE == browser ]]; then
+if [[ $MODE == hardware-* || $MODE == sdk || $MODE == music || $MODE == touch || $MODE == browser || $MODE == lock ]]; then
     export RD_QMP="unix:/tmp/rd-qmp-$MODE,server,nowait"
     rm -f "$LOG"
     BOOT=(scripts/qemu.sh)

@@ -84,7 +84,7 @@ its drivers, firmware, and probably a browser engine.
 
 | Feature | Status |
 |---|---|
-| Lock screen, encrypted data | Partly: swipe to unlock, no PIN; the rest in 0.10 |
+| Lock screen, encrypted data | Partly: swipe or PIN to unlock; data is not encrypted; the rest in 0.10 |
 | SELinux-like policy | Not scheduled |
 | Backup, restore, factory reset | 0.9 |
 | Developer tool like `adb`, logs, crash reports | Partly: logs and crashes are kept; no tool to read them (0.9) |

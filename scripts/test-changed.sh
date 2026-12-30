@@ -29,9 +29,12 @@ boots_of() {
         rd-sketch) echo "hardware-look hardware-apps" ;;
         rd-info) echo "hardware-permissions" ;;
         rd-themes) echo "hardware-look" ;;
+        rd-settings | rd-settings-kit) echo "hardware-look hardware-permissions hardware-system lock" ;;
+        rd-settings-privacy) echo "hardware-permissions lock" ;;
         rd-settings*) echo "hardware-look hardware-permissions hardware-system" ;;
         rd-launcher) echo "hardware-look hardware-system" ;;
-        rd-system-bars | rd-lockscreen | rd-keyboard | rd-notifyd) echo "hardware-look hardware-background" ;;
+        rd-lockscreen | rd-keyboard) echo "hardware-look hardware-background lock" ;;
+        rd-system-bars | rd-notifyd) echo "hardware-look hardware-background" ;;
         rd-dialog | rd-permissiond) echo "hardware-permissions sdk" ;;
         rd-appmanager) echo "hardware-permissions hardware-background" ;;
         rd-timed) echo "hardware-system" ;;
@@ -46,7 +49,7 @@ boots_of() {
         # Run on the host; scripts/flash-test.sh tries them on a machine.
         rd-rom | rd-vm | rd-health) echo "" ;;
         # A crate not listed yet: better too much than nothing.
-        *) echo "restart sdk music touch browser audio persist shutdown $HARDWARE" ;;
+        *) echo "restart sdk music touch lock browser audio persist shutdown $HARDWARE" ;;
     esac
 }
 
@@ -86,7 +89,7 @@ once() { (($# == 0)) || printf '%s\n' "$@" | sort -u; }
 mapfile -t CRATES < <(for c in $(once ${CRATES[@]+"${CRATES[@]}"}); do [[ ! -f crates/$c/Cargo.toml ]] || echo "$c"; done)
 mapfile -t EXAMPLES < <(once ${EXAMPLES[@]+"${EXAMPLES[@]}"})
 mapfile -t BOOTS < <(for b in $(once ${BOOTS[@]+"${BOOTS[@]}"}); do
-    [[ $b != hardware-* && $b != sdk && $b != music && $b != touch && $b != browser ]] || [[ -f scripts/$b-test.py ]] || continue
+    [[ $b != hardware-* && $b != sdk && $b != music && $b != touch && $b != browser && $b != lock ]] || [[ -f scripts/$b-test.py ]] || continue
     echo "$b"
 done)
 

@@ -49,6 +49,7 @@ tar = { version = "0.4", default-features = false }
 evdev = "0.13"
 fontdue = "0.9"
 sha2 = "0.11"
+argon2 = "0.5"
 png = "0.18"
 zune-jpeg = "0.5.19"
 jpeg-encoder = "0.7"

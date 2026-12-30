@@ -130,7 +130,7 @@ Next, to feel closer to Android, in this order:
 5. Swiping up to go home, following the finger.
 
 Done, brought forward from v0.10: a basic lock screen, shown at start and from the panel, swiped
-up to unlock, with a ripple under the finger. It has no PIN or password yet.
+up to unlock, with a ripple under the finger. A PIN can be set; passwords and patterns are not offered.
 
 Notifications (v0.7 step 3) and the battery figure (v0.6 step 4) are in the status bar.
 
