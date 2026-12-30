@@ -1,11 +1,11 @@
 //! Shutting an application in, and then becoming it.
 
 use crate::filter;
-use nix::mount::{MsFlags, mount};
+use crate::view::{self, lend, show};
 use nix::sched::{CloneFlags, unshare};
 use nix::sys::prctl::set_no_new_privs;
 use nix::sys::resource::{Resource, setrlimit};
-use nix::unistd::{Gid, Uid, chdir, chown, chroot, setgid, setgroups, setuid};
+use nix::unistd::{Gid, Uid, chown, setgid, setgroups, setuid};
 use rd_interfaces::ids;
 use rd_package::Manifest;
 use std::error::Error;
@@ -14,9 +14,6 @@ use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::os::unix::process::CommandExt;
 use std::path::Path;
 use std::process::{Command, Stdio};
-
-/// Where the new view is put together. Mounted over, so nothing is written to it.
-const ROOT: &str = "/run/rd-sandbox";
 
 /// Where each application keeps what it saves, in a directory named after it.
 const APP_DATA: &str = "/data/appdata";
@@ -71,21 +68,6 @@ fn shares(id: &str) -> Result<bool, Box<dyn Error>> {
     Ok(true)
 }
 
-/// Shows `source` at `target`, to be written to but never run from.
-fn lend(source: &str, target: &str) -> Result<(), Box<dyn Error>> {
-    let target = format!("{ROOT}{target}");
-    fs::create_dir_all(&target)?;
-    let none = None::<&str>;
-    mount(Some(source), target.as_str(), none, MsFlags::MS_BIND, none)?;
-    let flags = MsFlags::MS_REMOUNT
-        | MsFlags::MS_BIND
-        | MsFlags::MS_NOEXEC
-        | MsFlags::MS_NOSUID
-        | MsFlags::MS_NODEV;
-    mount(none, target.as_str(), none, flags, none)?;
-    Ok(())
-}
-
 /// The ID names one directory. Init checks it too; this is the last step before using it.
 fn plain(id: &str) -> bool {
     !id.is_empty()
@@ -95,49 +77,17 @@ fn plain(id: &str) -> bool {
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"._".contains(&b))
 }
 
-/// Shows `source` at `target` inside the new view, read only.
-fn show(source: &str, target: &str) -> Result<(), Box<dyn Error>> {
-    let target = format!("{ROOT}{target}");
-    if Path::new(source).is_dir() {
-        fs::create_dir_all(&target)?;
-    } else {
-        File::create(&target)?;
-    }
-    let none = None::<&str>;
-    mount(Some(source), target.as_str(), none, MsFlags::MS_BIND, none)?;
-    let mut flags =
-        MsFlags::MS_REMOUNT | MsFlags::MS_BIND | MsFlags::MS_RDONLY | MsFlags::MS_NOSUID;
-    // A device node is of no use where devices are refused.
-    if source != "/dev/null" {
-        flags |= MsFlags::MS_NODEV;
-    }
-    mount(none, target.as_str(), none, flags, none)?;
-    Ok(())
-}
-
 fn confine(id: &str, uid: u32) -> Result<(), Box<dyn Error>> {
     if !plain(id) || uid == 0 {
         return Err("refused".into());
     }
-    let none = None::<&str>;
     unshare(
         CloneFlags::CLONE_NEWNS
             | CloneFlags::CLONE_NEWNET
             | CloneFlags::CLONE_NEWIPC
             | CloneFlags::CLONE_NEWUTS,
     )?;
-    // So that nothing done here is seen outside.
-    mount(none, "/", none, MsFlags::MS_REC | MsFlags::MS_PRIVATE, none)?;
-    fs::create_dir_all(ROOT)?;
-    let flags = MsFlags::MS_NOSUID | MsFlags::MS_NODEV;
-    mount(
-        Some("tmpfs"),
-        ROOT,
-        Some("tmpfs"),
-        flags,
-        Some("size=64k,mode=755"),
-    )?;
-    fs::create_dir_all(format!("{ROOT}/dev"))?;
+    view::start()?;
     show("/dev/null", "/dev/null")?;
     show("/usr/share/rustdroid", "/usr/share/rustdroid")?;
     show("/run/rd", "/run/rd")?;
@@ -156,15 +106,7 @@ fn confine(id: &str, uid: u32) -> Result<(), Box<dyn Error>> {
         show("/etc", "/system/etc")?;
         show("/usr", "/system/usr")?;
     }
-    // The view itself cannot be written to either.
-    let read_only = MsFlags::MS_REMOUNT | MsFlags::MS_RDONLY | flags;
-    mount(none, ROOT, none, read_only, none)?;
-
-    // An initramfs root cannot be pivoted away from; moving the view over it does as well.
-    chdir(ROOT)?;
-    mount(Some("."), "/", none, MsFlags::MS_MOVE, none)?;
-    chroot(".")?;
-    chdir("/")?;
+    view::enter()?;
 
     for (resource, most) in [
         (Resource::RLIMIT_NOFILE, 64),

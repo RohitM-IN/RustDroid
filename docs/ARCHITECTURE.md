@@ -183,7 +183,8 @@ user ID on the data partition.
 libraries are on a disk of its own, found by its serial number and mounted read only at
 `/opt/browser`. It is always running, as system applications are, but **is not trusted as part of
 the system**: services refuse it what they refuse applications, and it has a group of its own. It
-still runs **outside the sandbox** ([SECURITY-PLAN.md](SECURITY-PLAN.md)), and
+runs in a sandbox of its own, as some services do (see below), though not the applications': it has
+the network. It
 saves to `/data/rd-browser`. Without the disk the launcher does not list it.
 
 ## Network
@@ -267,6 +268,7 @@ network_admin = false            # optional: start as root to keep the right to 
 data = false                     # optional: private directory /data/<name>
 shared_data = "apps"             # optional: /data/apps, owned by this user, readable by all
 shared_files = false             # optional: may enter the shared folder and the SD card
+sandbox = "mediad"               # optional: the `rd-sandbox` profile that shuts it in
 ```
 
 A service that exits is restarted after 1 s, doubling to 30 s while it keeps failing. On
@@ -274,7 +276,10 @@ A service that exits is restarted after 1 s, doubling to 30 s while it keeps fai
 
 ## Known limits
 
-- Only installed applications are sandboxed. System services are separated by user ID alone and
+- The browser, `rd-mediad`, `rd-indexd`, `rd-packaged` and `rd-netd` are shut in by `rd-sandbox`, as
+  `sandbox = "..."` in their service files says: each sees only the files its profile lists, and
+  cannot mount, trace or load anything. Unlike an application, one may still make any other system
+  call. Other system services are separated by user ID alone. System services
   trust each other with configuration and events. There is no SELinux.
 - The sandbox has no process namespace or control groups: CPU and total memory are not limited.
 - Services refuse applications unless they admit them: applications may look services up, use

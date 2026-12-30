@@ -1,6 +1,7 @@
 name = "rd-mediad"
 exec = "/usr/bin/rd-mediad"
 uid = 928
+sandbox = "mediad"
 data = true
 shared_files = true
 after = ["rd-indexd"]

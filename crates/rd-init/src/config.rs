@@ -29,6 +29,9 @@ pub struct ServiceSpec {
     /// enter.
     #[serde(default)]
     pub shared_files: bool,
+    /// The profile `rd-sandbox` shuts it in with, if it is to be shut in.
+    #[serde(default)]
+    pub sandbox: Option<String>,
     /// Another user for the named boot test.
     #[serde(default)]
     pub test_uid: BTreeMap<String, u32>,

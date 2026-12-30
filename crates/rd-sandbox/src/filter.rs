@@ -137,10 +137,75 @@ pub fn program() -> Result<BpfProgram, seccompiler::BackendError> {
     .try_into()
 }
 
+/// What no service has any use for: calls that change the system itself, or look into other
+/// programs, or are a common way into the kernel.
+const REFUSED: &[libc::c_long] = &[
+    libc::SYS_mount,
+    libc::SYS_umount2,
+    libc::SYS_pivot_root,
+    libc::SYS_chroot,
+    libc::SYS_unshare,
+    libc::SYS_setns,
+    libc::SYS_ptrace,
+    libc::SYS_process_vm_readv,
+    libc::SYS_process_vm_writev,
+    libc::SYS_kexec_load,
+    libc::SYS_init_module,
+    libc::SYS_finit_module,
+    libc::SYS_delete_module,
+    libc::SYS_reboot,
+    libc::SYS_swapon,
+    libc::SYS_swapoff,
+    libc::SYS_bpf,
+    libc::SYS_perf_event_open,
+    libc::SYS_keyctl,
+    libc::SYS_add_key,
+    libc::SYS_request_key,
+    libc::SYS_io_uring_setup,
+    libc::SYS_io_uring_enter,
+    libc::SYS_io_uring_register,
+    libc::SYS_userfaultfd,
+    libc::SYS_open_by_handle_at,
+    libc::SYS_acct,
+    libc::SYS_quotactl,
+    libc::SYS_settimeofday,
+    libc::SYS_clock_settime,
+    libc::SYS_sethostname,
+    libc::SYS_setdomainname,
+    libc::SYS_syslog,
+    libc::SYS_mknodat,
+];
+
+/// Lets everything through but [`REFUSED`], which fail, and, for a service without the network,
+/// any socket but a local one.
+pub fn refusing(network: bool) -> Result<BpfProgram, seccompiler::BackendError> {
+    let mut rules: BTreeMap<i64, Vec<SeccompRule>> =
+        REFUSED.iter().map(|&call| (call, Vec::new())).collect();
+    if !network {
+        let other = SeccompCondition::new(
+            0,
+            SeccompCmpArgLen::Dword,
+            SeccompCmpOp::Ne,
+            libc::AF_UNIX as u64,
+        )?;
+        rules.insert(libc::SYS_socket, vec![SeccompRule::new(vec![other])?]);
+    }
+    let arch: TargetArch = std::env::consts::ARCH.try_into()?;
+    SeccompFilter::new(
+        rules,
+        SeccompAction::Allow,
+        SeccompAction::Errno(libc::EPERM as u32),
+        arch,
+    )?
+    .try_into()
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
-    fn the_filter_compiles() {
+    fn the_filters_compile() {
         assert!(!super::program().unwrap().is_empty());
+        assert!(!super::refusing(true).unwrap().is_empty());
+        assert!(!super::refusing(false).unwrap().is_empty());
     }
 }

@@ -9,7 +9,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 const MAX_DELAY: Duration = Duration::from_secs(30);
-/// Starts an installed application confined.
+/// Starts an installed application, or a service that names a profile, confined.
 const SANDBOX: &str = "/usr/bin/rd-sandbox";
 /// Starts a program in groups besides its own.
 const RUN_AS: &str = "/usr/bin/rd-run-as";
@@ -148,7 +148,11 @@ impl<P: Platform> Supervisor<P> {
             if spec.network_admin {
                 launch.args.extend([spec.uid.to_string(), gid.to_string()]);
                 (launch.uid, launch.gid) = (0, 0);
-            } else if spec.shared_files && spec.uid != 0 {
+            }
+            let shared = spec.shared_files && spec.uid != 0;
+            if let Some(profile) = &spec.sandbox {
+                launch = confined(launch, profile, shared.then_some(ids::SHARED_FILES));
+            } else if shared {
                 launch = run_as(launch, ids::SHARED_FILES);
             }
             match self.platform.spawn(&launch) {
@@ -259,6 +263,25 @@ fn schedule(service: &mut Service, what: &str, now: Instant) {
     );
 }
 
+/// The same program, shut in by `rd-sandbox` as `profile` says, in `group` too if given.
+fn confined(launch: Launch, profile: &str, group: Option<u32>) -> Launch {
+    let mut args = vec![
+        "--service".into(),
+        profile.to_owned(),
+        launch.uid.to_string(),
+        launch.gid.to_string(),
+        group.map_or_else(|| "-".into(), |group| group.to_string()),
+        launch.program,
+    ];
+    args.extend(launch.args);
+    Launch {
+        program: SANDBOX.into(),
+        args,
+        uid: 0,
+        gid: 0,
+    }
+}
+
 /// The same program, started by way of `rd-run-as` so that it is in `group` too.
 fn run_as(launch: Launch, group: u32) -> Launch {
     let mut args = vec![
@@ -362,6 +385,21 @@ mod tests {
         let mut s = Supervisor::new(Fake::default(), vec![toml::from_str(spec).unwrap()], now);
         s.tick(now);
         assert_eq!(s.platform.last.take().unwrap().gid, ids::BROWSER);
+    }
+
+    #[test]
+    fn a_service_with_a_profile_is_started_in_the_sandbox() {
+        let spec = "name='a'\nexec='/a'\nuid=1\nsandbox='mediad'\nshared_files=true";
+        let now = Instant::now();
+        let mut s = Supervisor::new(Fake::default(), vec![toml::from_str(spec).unwrap()], now);
+        s.tick(now);
+        let launch = s.platform.last.take().unwrap();
+        assert_eq!((launch.program.as_str(), launch.uid), (SANDBOX, 0));
+        let group = ids::SHARED_FILES.to_string();
+        assert_eq!(
+            launch.args,
+            ["--service", "mediad", "1", "900", group.as_str(), "/a"]
+        );
     }
 
     #[test]
