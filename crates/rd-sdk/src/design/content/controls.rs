@@ -1,0 +1,103 @@
+//! What a finger or the keyboard changes.
+
+use crate::Typed;
+use crate::design::block::Chip;
+use crate::design::steps::{self, Date};
+use crate::design::{Block, Page, Tone};
+
+impl<M> Page<M> {
+    pub fn button(self, label: impl Into<String>, message: M, tone: Tone) -> Self {
+        self.block(Block::Button {
+            label: label.into(),
+            message,
+            tone,
+            enabled: true,
+        })
+    }
+
+    /// Makes the button just added usable or not. One that is not is faded and answers
+    /// nothing. A row has [`Item::enabled`].
+    pub fn enabled(mut self, enabled: bool) -> Self {
+        if let Some(Block::Button { enabled: now, .. }) =
+            self.tree.last_mut().map(|node| &mut node.block)
+        {
+            *now = enabled;
+        }
+        self
+    }
+
+    /// Choices that may each be on or off: the label, whether it is on and what tapping gives.
+    pub fn chips(self, chips: impl IntoIterator<Item = (String, bool, M)>) -> Self {
+        let chips = chips
+            .into_iter()
+            .map(|(label, on, message)| Chip { label, on, message });
+        self.block(Block::Chips(chips.collect()))
+    }
+
+    /// A value out of 1000 that a finger sets.
+    pub fn slider(self, done: u32, changed: fn(u32) -> M) -> Self {
+        self.block(Block::Slider { done, changed })
+    }
+
+    /// One of a few ways, side by side.
+    pub fn segmented<const N: usize>(self, chosen: usize, options: [(&str, M); N]) -> Self {
+        let options = options.into_iter().map(|(l, m)| (l.into(), m)).collect();
+        self.block(Block::Segmented { chosen, options })
+    }
+
+    /// A number stepped down and up.
+    pub fn stepper(self, title: &str, value: impl Into<String>, less: M, more: M) -> Self {
+        self.block(Block::Stepper {
+            title: title.into(),
+            value: value.into(),
+            less,
+            more,
+        })
+    }
+
+    /// A time of day, its hours and minutes stepped apart. `minutes` count from midnight, and
+    /// `set` is given what a step makes of them.
+    pub fn time(mut self, minutes: u32, set: impl Fn(u32) -> M) -> Self {
+        for (title, value, less, more) in steps::time(minutes) {
+            self = self.stepper(title, value, set(less), set(more));
+        }
+        self
+    }
+
+    /// A date, its year, month and day stepped apart. A day the new month lacks becomes its
+    /// last.
+    pub fn date(mut self, date: Date, set: impl Fn(Date) -> M) -> Self {
+        for (title, value, less, more) in steps::date(date) {
+            self = self.stepper(title, value, set(less), set(more));
+        }
+        self
+    }
+
+    /// One line to type into. `typed` makes the message for each key.
+    pub fn input(self, value: &str, hint: &str, typed: fn(Typed) -> M) -> Self {
+        self.block(Block::Input {
+            value: value.into(),
+            hint: hint.into(),
+            typed,
+            secret: false,
+        })
+    }
+
+    /// An [`Page::input`] for what is not to be seen or copied.
+    pub fn password(self, value: &str, hint: &str, typed: fn(Typed) -> M) -> Self {
+        self.block(Block::Input {
+            value: value.into(),
+            hint: hint.into(),
+            typed,
+            secret: true,
+        })
+    }
+
+    /// Lines to type into, filling what is left of the screen. The keyboard comes up with it.
+    pub fn editor(self, value: &str, typed: fn(Typed) -> M) -> Self {
+        self.block(Block::Editor {
+            value: value.into(),
+            typed,
+        })
+    }
+}

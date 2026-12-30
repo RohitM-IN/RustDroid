@@ -9,8 +9,10 @@ use crate::design::TextStyle;
 use crate::design::Units;
 use crate::wrap;
 
+mod chrome;
 mod dialog;
 mod flex;
+mod overlays;
 mod sizes;
 
 pub(super) use dialog::DialogAt;
@@ -94,79 +96,18 @@ impl<'a, M: Clone> Layout<'a, M> {
         scroll: u32,
         keyboard: u32,
     ) -> Self {
-        let area = units.area;
         let px = |u| units.px(u);
         let (left, width) = units.column();
-        let top = area.y + px(28);
-        let back = page
-            .back
-            .is_some()
-            .then(|| Rect::new(left + px(8), top, px(80), px(40)));
-        // Each as wide as its label asks, against the right edge.
-        let mut end = (left + width).saturating_sub(px(8));
-        let mut actions: Vec<Rect> = page
-            .actions
-            .iter()
-            .rev()
-            .map(|action| {
-                let label = measure.width(&action.label, TextStyle::Action, true);
-                let wide = (label + px(24)).max(px(72));
-                end = end.saturating_sub(wide);
-                let at = Rect::new(end, top, wide, px(40));
-                end = end.saturating_sub(px(4));
-                at
-            })
-            .collect();
-        actions.reverse();
-        let under = area.y + px(80);
-        // As wide as their words, sharing what is over, so that none is cut short while all
-        // of them fit.
-        let room = width.saturating_sub(px(32));
-        let labels: Vec<u32> = page
-            .tabs
-            .iter()
-            .map(|(label, _)| measure.width(label, TextStyle::Action, true))
-            .collect();
-        let count = (labels.len() as u32).max(1);
-        let words: u32 = labels.iter().sum();
-        let spare = room.saturating_sub(words) / count;
-        let mut from = left + px(16);
-        let tabs: Vec<Rect> = labels
-            .iter()
-            .map(|&label| {
-                let wide = if words > room {
-                    room / count
-                } else {
-                    label + spare
-                };
-                let at = Rect::new(from, under, wide, px(40));
-                from += wide;
-                at
-            })
-            .collect();
-        // In a side panel they take no room on the page.
-        let tabs = if page.side { Vec::new() } else { tabs };
-        let menu = (page.side && page.back.is_none())
-            .then(|| Rect::new(left + px(8), top, px(40), px(40)));
-        let under = if tabs.is_empty() {
-            under
-        } else {
-            under + px(48)
-        };
+        let chrome::Chrome {
+            back,
+            actions,
+            tabs,
+            menu,
+            bar,
+            view,
+            above_keys,
+        } = chrome::place(page, measure, units, keyboard);
         let (x, inner) = (left + px(12), width.saturating_sub(px(24)));
-        let mut bottom = (area.y + area.height).saturating_sub(keyboard);
-        let above_keys = bottom;
-        let count = page.bar.len() as u32;
-        let bar: Vec<Rect> = (0..count)
-            .map(|at| {
-                let wide = inner / count;
-                Rect::new(x + at * wide, bottom.saturating_sub(px(60)), wide, px(52))
-            })
-            .collect();
-        if count > 0 {
-            bottom = bottom.saturating_sub(px(68));
-        }
-        let view = Rect::new(area.x, under, area.width, bottom.saturating_sub(under));
 
         // What fills the page shares what the rest leaves of it.
         let room = view.height.saturating_sub(px(12));
@@ -182,39 +123,11 @@ impl<'a, M: Clone> Layout<'a, M> {
         let under_button = if page.floating.is_some() { px(72) } else { 0 };
         let most = (y + px(12) + under_button).saturating_sub(view.height);
 
-        let under = view.y + view.height;
-        let toast = (!page.toast.is_empty()).then(|| {
-            let label = page.offer.as_ref().map_or(0, |(label, _)| {
-                measure.width(label, TextStyle::Action, true) + px(24)
-            });
-            let text = measure.width(&page.toast, TextStyle::Caption, false);
-            let wide = (text + label + px(32)).min(width);
-            let high = px(if label > 0 { 48 } else { 36 });
-            let at = Rect::new(
-                left + (width - wide) / 2,
-                under.saturating_sub(high + px(8)),
-                wide,
-                high,
-            );
-            let offer = (label > 0).then(|| {
-                let from = (at.x + at.width).saturating_sub(label + px(8));
-                Rect::new(from, at.y, label, high)
-            });
-            (at, offer)
-        });
-        let (toast, offer) = toast.map_or((None, None), |(at, offer)| (Some(at), offer));
-        let floating = page.floating.as_ref().map(|(label, _)| {
-            let wide = measure.width(label, TextStyle::Action, true) + px(40);
-            let wide = wide.max(px(56)).min(inner);
-            // Above the passing word, where there is one.
-            let bottom = toast.map_or(under, |at| at.y);
-            Rect::new(
-                (x + inner).saturating_sub(wide + px(4)),
-                bottom.saturating_sub(px(64)),
-                wide,
-                px(56),
-            )
-        });
+        let overlays::Overlays {
+            toast,
+            offer,
+            floating,
+        } = overlays::place(page, measure, units, view.y + view.height);
 
         let dialog = page
             .dialog

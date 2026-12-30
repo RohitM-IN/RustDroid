@@ -9,8 +9,6 @@ const DETAIL_LINES: usize = 3;
 
 pub(super) struct Size {
     pub(super) height: u32,
-    /// Takes a share of what is left, on top of `height`.
-    pub(super) fills: bool,
     /// The lines of what wraps.
     pub(super) words: Vec<String>,
     /// Where each chip is, from the block's top left corner.
@@ -54,17 +52,25 @@ pub(super) fn tile(units: Units, columns: u32, width: u32) -> (u32, u32, u32) {
     (wide, units.px(160), gap)
 }
 
+/// Whether it takes a share of the room left on the page.
+pub(super) fn fills<M>(block: &Block<M>) -> bool {
+    let height = match block {
+        Block::Space(height) | Block::Figures { height, .. } => *height,
+        Block::Grid(grid) => grid.height,
+        Block::Drawing(drawing) => drawing.height,
+        Block::Editor { .. } | Block::Empty { .. } | Block::Viewer(_) => Height::Fill,
+        _ => return false,
+    };
+    height == Height::Fill
+}
+
 pub(super) fn of<M>(node: &Node<M>, units: Units, measure: &dyn Measure, inner: u32) -> Size {
     let px = |u| units.px(u);
     let mut words = Vec::new();
-    let mut fills = false;
     let mut places = Vec::new();
-    let mut tall = |height: Height, least: u32| match height {
+    let tall = |height: Height, least: u32| match height {
         Height::Units(units) => px(units),
-        Height::Fill => {
-            fills = true;
-            px(least)
-        }
+        Height::Fill => px(least),
     };
     let height = match &node.block {
         // As tall as what it holds, which the layout sees to.
@@ -130,7 +136,6 @@ pub(super) fn of<M>(node: &Node<M>, units: Units, measure: &dyn Measure, inner: 
     };
     Size {
         height,
-        fills,
         words,
         chips: places,
     }

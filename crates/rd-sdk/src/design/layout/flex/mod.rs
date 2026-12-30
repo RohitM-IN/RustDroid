@@ -4,9 +4,11 @@ use super::sizes::{self, Size};
 use crate::Rect;
 use crate::design::{Block, Group, Measure, Node, Units};
 use taffy::{
-    AvailableSpace, Dimension, FlexDirection, LengthPercentage, LengthPercentageAuto, NodeId,
-    Style, TaffyTree, compute_leaf_layout,
+    AvailableSpace, Dimension, FlexDirection, LengthPercentageAuto, NodeId, Style, TaffyTree,
+    compute_leaf_layout,
 };
+
+mod style;
 
 /// The nodes of a tree and where each is, in the order of the tree from the top.
 pub(super) struct Placed<'a, M> {
@@ -33,55 +35,25 @@ struct Build<'a, 'm, M> {
 }
 
 /// Whether it, or anything in it, takes a share of the room left.
-fn fills<M>(node: &Node<M>, units: Units, measure: &dyn Measure, inner: u32) -> bool {
+fn fills<M>(node: &Node<M>) -> bool {
     match node.block {
-        Block::Group(_) => node
-            .children
-            .iter()
-            .any(|child| fills(child, units, measure, inner)),
-        _ => sizes::of(node, units, measure, inner).fills,
+        Block::Group(_) => node.children.iter().any(fills),
+        _ => sizes::fills(&node.block),
     }
 }
 
 impl<'a, M> Build<'a, '_, M> {
     fn add(&mut self, node: &'a Node<M>, across: bool, carded: bool) -> NodeId {
-        let px = |u| self.units.px(u) as f32;
         let at = self.nodes.len();
         self.nodes.push(node);
         self.carded.push(carded);
         self.ids.push(NodeId::new(0));
 
-        let mut style = Style::default();
-        style.margin.bottom = LengthPercentageAuto::length(px(node.style.below));
-        let grows = fills(node, self.units, self.measure, self.inner);
-        if across {
-            // Side by side, each takes as much of the width as the others.
-            style.flex_grow = 1.0;
-            style.flex_basis = Dimension::length(0.0);
-            style.min_size.width = LengthPercentageAuto::length(0.0);
-        } else {
-            style.flex_shrink = 0.0;
-            if grows {
-                style.flex_grow = 1.0;
-            }
-        }
-
+        let grows = fills(node);
+        let mut style = style::of(node, self.units, across, grows);
         let id = match node.block {
             Block::Group(group) => {
-                style.flex_direction = match group {
-                    Group::Row => FlexDirection::Row,
-                    Group::Column | Group::Card => FlexDirection::Column,
-                };
-                if group == Group::Row {
-                    style.gap.width = LengthPercentage::length(px(8));
-                }
-                if group == Group::Card {
-                    let edge = LengthPercentage::length(px(8));
-                    style.padding.left = edge;
-                    style.padding.right = edge;
-                    style.padding.top = edge;
-                    style.padding.bottom = edge;
-                }
+                style::group(&mut style, group, self.units);
                 let inside = group == Group::Card || carded;
                 let children: Vec<_> = node
                     .children
