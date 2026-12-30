@@ -46,6 +46,17 @@ pub struct Item {
     pub details: Details,
 }
 
+/// What asking for a thumbnail gave.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Small {
+    /// Written into the memory file.
+    Written,
+    /// There is none, and reading the file again would not give one.
+    None,
+    /// The library does not hold the file, perhaps because it has only just been made.
+    Unknown,
+}
+
 /// Part of one kind, which is too large for one reply.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Page {
@@ -61,6 +72,6 @@ methods!("rustdroid.media" version 1 {
     // The items of a kind from a position on.
     List = 1 ((Kind, u32)) -> Page;
     // Writes the thumbnail of the file at this path, as a JPEG, into the memory file sent with the
-    // call. `false` if there is none.
-    Thumbnail = 2 (String) -> bool;
+    // call, if it says it has written one.
+    Thumbnail = 2 (String) -> Small;
 });

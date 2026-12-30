@@ -6,7 +6,7 @@ use crate::read;
 use nix::libc;
 use rd_interfaces::ids;
 use rd_interfaces::index;
-use rd_interfaces::media::{Item, Kind, List, NAME, Page, Thumbnail, Watch};
+use rd_interfaces::media::{Item, Kind, List, NAME, Page, Small, Thumbnail, Watch};
 use rd_ipc_core::{CallError, Method, dispatch};
 use rd_service::{Changes, Error, connect};
 use std::collections::HashSet;
@@ -193,13 +193,13 @@ fn page(version: u64, library: &Library, kind: Kind, from: u32) -> Page {
     }
 }
 
-/// The thumbnail of a file of the library as a JPEG, made the first time it is asked for. `None`
-/// if it has none, which is kept too, as an empty file.
+/// The thumbnail of a file of the library as a JPEG, made the first time it is asked for. Empty
+/// if it has none, which is kept too. `None` for a file that is not in the library.
 fn thumbnail_of(shared: &Shared, path: &str) -> Option<Vec<u8>> {
     let name = lock(&shared.library).1.thumbnail_name(path)?;
     let kind = kind_of(path)?;
     let cache = format!("{DATA}/thumbnails/{name}");
-    let made = fs::read(&cache).unwrap_or_else(|_| {
+    Some(fs::read(&cache).unwrap_or_else(|_| {
         let made = shared.guarded(path, || {
             let picture = read::thumbnail(open(path)?, kind)?;
             picture.encode_jpeg()
@@ -209,23 +209,25 @@ fn thumbnail_of(shared: &Shared, path: &str) -> Option<Vec<u8>> {
             println!("[MEDIA] cannot keep a thumbnail: {error}");
         }
         made
-    });
-    (!made.is_empty()).then_some(made)
+    }))
 }
 
 /// Writes the thumbnail into the memory file the caller sent.
-fn thumbnail(shared: &Shared, path: &str, mut files: Vec<OwnedFd>) -> Result<bool, CallError> {
+fn thumbnail(shared: &Shared, path: &str, mut files: Vec<OwnedFd>) -> Result<Small, CallError> {
     let mut file = File::from(files.pop().ok_or(CallError::InvalidArguments)?);
     // Writing to a pipe or a socket could wait for ever.
     if !file.metadata().is_ok_and(|m| m.is_file()) {
         return Err(CallError::InvalidArguments);
     }
     let Some(made) = thumbnail_of(shared, path) else {
-        return Ok(false);
+        return Ok(Small::Unknown);
     };
+    if made.is_empty() {
+        return Ok(Small::None);
+    }
     file.write_all(&made)
         .map_err(|e| CallError::Failed(e.to_string()))?;
-    Ok(true)
+    Ok(Small::Written)
 }
 
 /// The library kept from last time. A file that was being read when the service ended is taken

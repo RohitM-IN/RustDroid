@@ -1,6 +1,6 @@
 //! Applications run on RustDroid. This lets them be checked on other systems.
 
-use crate::{Access, App, Indexed, Media, MediaKind, Permission, Picture};
+use crate::{Access, App, Indexed, Media, MediaKind, Permission, Thumbnail};
 
 pub struct Device;
 
@@ -53,8 +53,8 @@ impl Device {
         None
     }
 
-    pub fn thumbnail(&mut self, _path: &str) -> Option<Picture> {
-        None
+    pub fn thumbnail(&mut self, _path: &str) -> Thumbnail {
+        Thumbnail::Unknown
     }
 
     pub fn free_storage(&mut self) -> Option<u64> {

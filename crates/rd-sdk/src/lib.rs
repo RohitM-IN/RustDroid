@@ -38,6 +38,7 @@ pub mod nav;
 mod size;
 mod slider;
 mod text;
+mod thumbnail;
 pub mod view;
 pub use rd_interfaces::audio::Playback;
 pub use rd_interfaces::device::{sized, sizedf};
@@ -47,6 +48,7 @@ pub use rd_picture::Picture;
 pub use size::area;
 pub use slider::{along, slider_on};
 pub use text::wrap;
+pub use thumbnail::Thumbnail;
 
 mod app;
 mod screen;

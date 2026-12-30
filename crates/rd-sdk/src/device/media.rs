@@ -2,8 +2,8 @@
 //! applications whose manifest asks for the shared folders.
 
 use super::kept::Kept;
-use crate::{Device, Media, MediaKind, Picture};
-use rd_interfaces::media::{self, List, Thumbnail, Watch};
+use crate::{Device, Media, MediaKind, Picture, Thumbnail};
+use rd_interfaces::media::{self, List, Small, Thumbnail as Asked, Watch};
 use rustix::fs::{MemfdFlags, memfd_create};
 use std::cell::RefCell;
 use std::fs::File;
@@ -46,19 +46,26 @@ impl Device {
     }
 
     /// A small picture of the shared file at `path`, at most 256 pixels a side: a picture made
-    /// smaller, or a sound's cover art. `None` if it has none. Made the first time it is asked
-    /// for, so keep what is shown often.
-    pub fn thumbnail(&mut self, path: &str) -> Option<Picture> {
-        let mut file = File::from(memfd_create("thumbnail", MemfdFlags::CLOEXEC).ok()?);
-        let made = KEPT
-            .with(|kept| kept.call::<Thumbnail>(&path.to_owned(), &[file.as_fd()]))
-            .ok()?;
-        if !made {
-            return None;
-        }
-        let mut bytes = Vec::new();
-        file.rewind().ok()?;
-        file.read_to_end(&mut bytes).ok()?;
-        Picture::decode(&bytes)
+    /// smaller, or a sound's cover art. Made the first time it is asked for, so keep what is
+    /// shown often.
+    pub fn thumbnail(&mut self, path: &str) -> Thumbnail {
+        asked(path).unwrap_or(Thumbnail::Unknown)
     }
+}
+
+/// `None` if the service could not be asked or what it wrote cannot be read.
+fn asked(path: &str) -> Option<Thumbnail> {
+    let mut file = File::from(memfd_create("thumbnail", MemfdFlags::CLOEXEC).ok()?);
+    let small = KEPT
+        .with(|kept| kept.call::<Asked>(&path.to_owned(), &[file.as_fd()]))
+        .ok()?;
+    match small {
+        Small::Written => {}
+        Small::None => return Some(Thumbnail::None),
+        Small::Unknown => return Some(Thumbnail::Unknown),
+    }
+    let mut bytes = Vec::new();
+    file.rewind().ok()?;
+    file.read_to_end(&mut bytes).ok()?;
+    Picture::decode(&bytes).map(Thumbnail::Made)
 }

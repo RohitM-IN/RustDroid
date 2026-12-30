@@ -113,14 +113,15 @@ impl Previews {
         let Some(item) = kept.wanted.pop() else {
             return false;
         };
-        let small = item.path.to_str().and_then(|path| device.thumbnail(path));
-        // The service may not know a file only just made, so it is read here instead.
+        let small = item.path.to_str().map(|path| device.thumbnail(path));
         let preview = match small {
-            Some(small) => {
+            Some(Thumbnail::Made(small)) => {
                 println!("[FILES] thumbnail of {}", item.name);
                 framed(&small)
             }
-            None => preview(&item),
+            Some(Thumbnail::None) => Preview::None,
+            // The service may not know a file only just made, so it is read here instead.
+            Some(Thumbnail::Unknown) | None => preview(&item),
         };
         kept.keep(&item, preview);
         true

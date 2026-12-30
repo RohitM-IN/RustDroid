@@ -315,7 +315,10 @@ impl Music {
             return;
         };
         let (path, title) = (track.path.clone(), track.title.clone());
-        let cover = path.to_str().and_then(|p| device.thumbnail(p)).map(Rc::new);
+        let cover = path
+            .to_str()
+            .and_then(|p| device.thumbnail(p).picture())
+            .map(Rc::new);
         if cover.is_some() {
             println!("[MUSIC] cover of {title}");
         }

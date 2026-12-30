@@ -44,7 +44,7 @@ impl Tally {
         let Some((_, pictures)) = device.media(MediaKind::Picture) else {
             return;
         };
-        let small = pictures.first().and_then(|p| device.thumbnail(&p.path));
+        let small = pictures.first().and_then(|p| device.thumbnail(&p.path).picture());
         println!(
             "[TALLY] pictures {}, thumbnail {}",
             pictures.len(),
