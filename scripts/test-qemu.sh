@@ -10,8 +10,8 @@ case $MODE in
     shutdown) DURATION=90;  ARGS=(--test shutdown); EXPECTED=0 ;;
     soak)     DURATION=600; ARGS=() ;;
     hardware-*) DURATION=600; ARGS=(--test hardware); EXPECTED=0 ;;
-    # Its four parts, each on a machine of its own, side by side.
-    hardware) printf "%s\n" look permissions apps background | xargs -P 4 -I{} "scripts/test-qemu.sh" hardware-{}; exit ;;
+    # Its five parts, each on a machine of its own, side by side.
+    hardware) printf "%s\n" look permissions apps system background | xargs -P 5 -I{} "scripts/test-qemu.sh" hardware-{}; exit ;;
     persist)  DURATION=90;  ARGS=(--test persist); EXPECTED=0 ;;
     sdk)      DURATION=300; ARGS=(); EXPECTED=0 ;;
     music)    DURATION=150; ARGS=(); EXPECTED=0 ;;

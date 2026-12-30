@@ -10,7 +10,7 @@ echo "[TIME] host checks done after ${SECONDS}s"
 scripts/build.sh
 echo "[TIME] built after ${SECONDS}s"
 
-BOOTS=(hardware-look hardware-permissions hardware-apps hardware-background
+BOOTS=(hardware-look hardware-permissions hardware-apps hardware-system hardware-background
     sdk browser music touch restart persist audio shutdown)
 STATUS=0
 mkdir -p dist
