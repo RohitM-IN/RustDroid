@@ -38,7 +38,9 @@ impl Style {
             Block::Label(_) => 4,
             Block::Divider => 12,
             Block::Progress(_) => 16,
+            Block::Rich(_) => 4,
             Block::Button { .. }
+            | Block::Icon { .. }
             | Block::Input { .. }
             | Block::Chips(_)
             | Block::Spinner

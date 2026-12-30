@@ -13,6 +13,8 @@ pub(super) struct Size {
     pub(super) words: Vec<String>,
     /// Where each chip is, from the block's top left corner.
     pub(super) chips: Vec<Rect>,
+    /// The piece each run of a paragraph of many styles is of.
+    pub(super) pieces: Vec<usize>,
 }
 
 /// Chips side by side, going on to another line when one is full. Gives their height too.
@@ -77,6 +79,7 @@ pub(super) fn natural<M>(block: &Block<M>, units: Units, measure: &dyn Measure) 
             each(&mut options.iter().map(|(label, _)| label.as_str()), px(24))
         }
         Block::Crumbs(parts) => each(&mut parts.iter().map(|(label, _)| label.as_str()), px(24)),
+        Block::Icon { .. } => px(48),
         _ => return None,
     })
 }
@@ -97,6 +100,7 @@ pub(super) fn of<M>(node: &Node<M>, units: Units, measure: &dyn Measure, inner: 
     let px = |u| units.px(u);
     let mut words = Vec::new();
     let mut places = Vec::new();
+    let mut pieces = Vec::new();
     let tall = |height: Height, least: u32| match height {
         Height::Units(units) => px(units),
         Height::Fill => px(least),
@@ -134,6 +138,16 @@ pub(super) fn of<M>(node: &Node<M>, units: Units, measure: &dyn Measure, inner: 
             places = at;
             height
         }
+        Block::Icon { .. } => px(48),
+        Block::Rich(all) => {
+            let (runs, height) = super::rich::set(all, units, measure, inner);
+            for run in runs {
+                words.push(run.text);
+                places.push(run.at);
+                pieces.push(run.piece);
+            }
+            height + px(8)
+        }
         Block::Divider => px(1).max(1),
         Block::Editor { .. } => tall(Height::Fill, 120),
         Block::Progress(_) => px(8),
@@ -165,5 +179,6 @@ pub(super) fn of<M>(node: &Node<M>, units: Units, measure: &dyn Measure, inner: 
         height,
         words,
         chips: places,
+        pieces,
     }
 }

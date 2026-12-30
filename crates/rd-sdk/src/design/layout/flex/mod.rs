@@ -21,6 +21,7 @@ pub(super) struct Placed<'a, M> {
     pub(super) parents: Vec<Option<usize>>,
     pub(super) words: Vec<Vec<String>>,
     pub(super) chips: Vec<Vec<Rect>>,
+    pub(super) pieces: Vec<Vec<usize>>,
     /// Where the last of them ends, with the room after it.
     pub(super) end: u32,
 }
@@ -237,6 +238,7 @@ pub(super) fn place<'a, M>(
     let mut rects = Vec::with_capacity(count);
     let mut words = Vec::with_capacity(count);
     let mut chips = Vec::with_capacity(count);
+    let mut pieces = Vec::with_capacity(count);
     let mut end = 0;
     for (at, node) in nodes.iter().enumerate() {
         let layout = taffy.layout(ids[at]).expect("the node is in the tree");
@@ -263,6 +265,7 @@ pub(super) fn place<'a, M>(
         let Size {
             words: said,
             chips: places,
+            pieces: of,
             ..
         } = match sized[at].take() {
             Some((width, size)) if width == rect.width => size,
@@ -271,6 +274,7 @@ pub(super) fn place<'a, M>(
         rects.push(rect);
         words.push(said);
         chips.push(places);
+        pieces.push(of);
     }
 
     Placed {
@@ -280,6 +284,7 @@ pub(super) fn place<'a, M>(
         parents,
         words,
         chips,
+        pieces,
         end,
     }
 }

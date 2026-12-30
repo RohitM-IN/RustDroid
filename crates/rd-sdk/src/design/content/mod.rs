@@ -7,8 +7,11 @@ mod collections;
 mod controls;
 mod figures;
 mod groups;
+mod pickers;
+mod rich;
 
 pub use figures::Figures;
+pub use rich::Piece;
 
 impl<M> Page<M> {
     fn block(mut self, block: Block<M>) -> Self {

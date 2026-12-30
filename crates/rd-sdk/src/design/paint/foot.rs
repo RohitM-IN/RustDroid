@@ -2,7 +2,7 @@
 
 use super::text::{Line, line};
 use crate::Rect;
-use crate::design::{Layout, TextStyle, Tone};
+use crate::design::{Block, Layout, TextStyle, Tone};
 use rd_ui::skin::Brush;
 
 impl<M: Clone> Layout<'_, M> {
@@ -61,6 +61,29 @@ impl<M: Clone> Layout<'_, M> {
                 .canvas
                 .shadow(area, area.height as f32 / 2.0, units.px(12), 110);
             skin.button(brush, area, label, Tone::Usual);
+        }
+        if let Some(at) = self.tip
+            && let Some(Block::Icon { name, .. }) = self.nodes.get(at).map(|node| &node.block)
+        {
+            let area = self.blocks[at];
+            let y = self.view.y as i32 + area.y as i32 - self.shift[at] - self.scroll as i32;
+            let size = units.text(skin.design().size(TextStyle::Caption));
+            let wide = brush.fonts.regular.width(name, size) + units.px(24);
+            let x = (area.x + area.width / 2)
+                .saturating_sub(wide / 2)
+                .min((units.area.x + units.area.width).saturating_sub(wide));
+            let top = (y - units.px(36) as i32).max(units.area.y as i32) as u32;
+            let pill = Rect::new(x, top, wide, units.px(32));
+            let round = units.px(16) as f32;
+            brush.canvas.round(pill, round, theme.text, 235);
+            let words = Line {
+                text: name,
+                style: TextStyle::Caption,
+                strong: false,
+                colour: theme.bottom,
+                centred: true,
+            };
+            line(brush, units, pill, words);
         }
         if let Some(pill) = self.toast {
             let round = units.px(18) as f32;

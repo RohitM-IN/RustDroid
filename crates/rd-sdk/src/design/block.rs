@@ -3,6 +3,7 @@
 use super::item::Item;
 use super::parts::{Drawing, Grid, Image, Rows, Tiles, Viewer};
 use super::{TextStyle, Tone};
+use crate::design::{Icon, Piece};
 use crate::{Keys, Typed};
 
 /// Where a line of figures sits across its room.
@@ -87,6 +88,14 @@ pub(crate) enum Block<M> {
         hold: Option<M>,
     },
     Label(Label),
+    /// A button that is a symbol alone. Its name shows while a finger rests on it.
+    Icon {
+        icon: Icon,
+        name: String,
+        message: M,
+    },
+    /// A paragraph of pieces in different styles.
+    Rich(Vec<Piece<M>>),
     /// Room between groups.
     Gap,
     Space(Height),

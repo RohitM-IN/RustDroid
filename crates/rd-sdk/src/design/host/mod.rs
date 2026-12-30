@@ -35,6 +35,8 @@ struct Host<A: App> {
     boxes: Vec<(Id, u32)>,
     /// How far the side panel is scrolled.
     menu: u32,
+    /// The symbol button whose name is showing, until the next touch.
+    tip: Option<Id>,
     /// What was chosen to be typed into.
     focus: Option<Id>,
     /// Where the cursor was put, and in what. Elsewhere it is at the end.
@@ -100,6 +102,7 @@ impl<A: App> Host<A> {
             (self.showing, self.scroll, self.focus) = (showing, 0, None);
             self.boxes.clear();
             self.caret = None;
+            self.tip = None;
             self.finger = None;
         }
         self.shown = true;
@@ -141,7 +144,8 @@ impl<A: App> crate::App for Host<A> {
         let layout = self
             .lay_in(&page, area)
             .turned(self.motion.turn)
-            .cursor(caret);
+            .cursor(caret)
+            .tipped(self.tip.and_then(|id| page.tree.position(id)));
         let pressed = self.finger.and_then(|(x, y)| layout.touched(x, y));
         layout.draw(screen, focus, pressed, &mut cache);
     }
@@ -176,7 +180,12 @@ impl<A: App> crate::App for Host<A> {
     fn hold(&mut self, x: i32, y: i32, device: &mut Device) -> bool {
         self.finger = None;
         let page = self.app.page();
-        let held = self.lay(&page).held(x, y);
+        let layout = self.lay(&page);
+        if let Some(at) = layout.icon_at(x, y) {
+            self.tip = page.tree.get(at).map(|node| node.id);
+            return true;
+        }
+        let held = layout.held(x, y);
         let took = held.is_some();
         if let Some(message) = held {
             self.send(message, device);
@@ -188,6 +197,7 @@ impl<A: App> crate::App for Host<A> {
         let page = self.app.page();
         self.sliding = self.lay(&page).slider_at(x, y);
         // Every touch comes this way first, taken hold of or not.
+        self.tip = None;
         self.finger = self.sliding.is_none().then_some((x, y));
         self.from = (x, y, self.scroll);
         self.sliding.is_some()
@@ -388,6 +398,7 @@ pub fn run(app: impl App) -> ! {
         boxes: Vec::new(),
         menu: 0,
         focus: None,
+        tip: None,
         caret: None,
         showing: Default::default(),
         sliding: None,

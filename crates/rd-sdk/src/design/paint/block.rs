@@ -13,6 +13,7 @@ use crate::design::Tone;
 use crate::design::Units;
 use crate::design::block::Figure;
 use crate::design::edit::{self, Lines};
+use crate::design::icon;
 use crate::design::parts::{Face, Grid};
 use rd_ui::skin::Brush;
 
@@ -33,6 +34,8 @@ pub(super) struct State<'a> {
     pub(super) pressed: bool,
     /// Where each chip is within the block.
     pub(super) chips: &'a [Rect],
+    /// The piece each run of a paragraph of many styles is of.
+    pub(super) pieces: &'a [usize],
 }
 
 pub(super) fn block<M>(
@@ -50,6 +53,7 @@ pub(super) fn block<M>(
         lines,
         pressed,
         chips,
+        pieces,
     } = state;
     let theme = brush.theme;
     let skin = theme.look.skin();
@@ -168,6 +172,34 @@ pub(super) fn block<M>(
                 skin.button(brush, part, &chip.label, tone);
             }
         }
+        Block::Icon { icon, .. } => {
+            if pressed {
+                let round = area.height as f32 / 2.0;
+                brush.canvas.round(area, round, theme.text, 28);
+            }
+            icon::draw(brush.canvas, area, px(24), *icon, theme.text);
+        }
+        Block::Rich(all) => {
+            for ((run, text), &piece) in chips.iter().zip(said).zip(pieces) {
+                let part = &all[piece];
+                let colour = if part.tap.is_some() {
+                    theme.accent
+                } else if part.muted {
+                    theme.muted
+                } else {
+                    theme.text
+                };
+                let at = Rect::new(area.x + run.x, area.y + run.y, run.width, run.height);
+                let words = Line {
+                    text: text.trim_end(),
+                    style: TextStyle::Body,
+                    strong: part.strong,
+                    colour,
+                    centred: false,
+                };
+                line(brush, units, at, words);
+            }
+        }
         Block::Divider => {
             brush.canvas.round(area, 0.0, theme.muted, 90);
         }
@@ -273,6 +305,16 @@ fn cells<M>(
         let part = cell_of(area, grid.columns, grid.cells.len(), at);
         match &cell.face {
             Face::Blank => {}
+            Face::Word => {
+                let words = Line {
+                    text: &cell.label,
+                    style: TextStyle::Caption,
+                    strong: true,
+                    colour: theme.muted,
+                    centred: true,
+                };
+                line(brush, units, part, words);
+            }
             Face::Button(tone) => skin.button(brush, part, &cell.label, *tone),
             Face::Key(accent) => skin.key(brush, part, &cell.label, *accent),
             Face::Chip(picture) => {

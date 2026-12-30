@@ -151,6 +151,7 @@ impl<M: Clone> Layout<'_, M> {
                                     lines: lines.as_ref(),
                                     pressed,
                                     chips: &self.chips[at],
+                                    pieces: &self.pieces[at],
                                 };
                                 block(brush, units, whole, part, state, &cell_of);
                             }

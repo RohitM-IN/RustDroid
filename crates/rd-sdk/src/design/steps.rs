@@ -46,6 +46,32 @@ fn days(year: u32, month: u32) -> u32 {
     }
 }
 
+pub(super) const MONTHS: [&str; 12] = [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+];
+
+/// How many days of the week before the month begins, Monday being the first, and how many
+/// days the month has.
+pub(super) fn month(year: u32, month: u32) -> (u32, u32) {
+    let month = month.clamp(1, 12);
+    // Sakamoto's way, which counts from a Sunday.
+    let shift = [0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4][month as usize - 1];
+    let year_of = if month < 3 { year.max(1) - 1 } else { year };
+    let sunday = (year_of + year_of / 4 - year_of / 100 + year_of / 400 + shift + 1) % 7;
+    ((sunday + 6) % 7, days(year, month))
+}
+
 pub(super) fn date(date: Date) -> [Step<Date>; 3] {
     let Date { year, month, day } = date;
     let month = month.clamp(1, 12);
@@ -90,6 +116,14 @@ mod tests {
         let [hour, minute] = time(0);
         assert_eq!((hour.2, hour.3), (23 * 60, 60));
         assert_eq!((minute.2, minute.3), (59, 1));
+    }
+
+    #[test]
+    fn a_month_begins_on_its_day_of_the_week() {
+        // 1 January 2027 is a Friday, and 1 March 2028 a Wednesday.
+        assert_eq!(month(2027, 1), (4, 31));
+        assert_eq!(month(2028, 3), (2, 31));
+        assert_eq!(month(2028, 2), (1, 29));
     }
 
     #[test]

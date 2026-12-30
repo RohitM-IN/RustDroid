@@ -15,6 +15,7 @@ mod chrome;
 mod dialog;
 mod flex;
 mod overlays;
+mod rich;
 mod sizes;
 
 pub(super) use dialog::DialogAt;
@@ -71,6 +72,8 @@ pub struct Layout<'a, M> {
     pub(super) words: Vec<Vec<String>>,
     /// Where the chips of each block are within it; none for the others.
     pub(super) chips: Vec<Vec<Rect>>,
+    /// Which piece each run of a paragraph of many styles is of; none for the others.
+    pub(super) pieces: Vec<Vec<usize>>,
     /// The passing word, and the part of it that does something.
     pub(super) toast: Option<Rect>,
     pub(super) offer: Option<Rect>,
@@ -80,6 +83,8 @@ pub struct Layout<'a, M> {
     pub(super) scroll: u32,
     /// How far a spinner has turned.
     pub(super) turn: u32,
+    /// The symbol button whose name is showing.
+    pub(super) tip: Option<usize>,
     /// Where the cursor of what is typed into was put; at the end if not.
     pub(super) caret: Option<usize>,
     /// How far it can be scrolled.
@@ -134,6 +139,7 @@ impl<'a, M: Clone> Layout<'a, M> {
             parents,
             words,
             chips,
+            pieces,
             end: y,
         } = flex::place(page.tree.top(), units, measure, x, inner, room);
         // Room to scroll the last of the page out from under what floats over it.
@@ -170,12 +176,14 @@ impl<'a, M: Clone> Layout<'a, M> {
             blocks,
             words,
             chips,
+            pieces,
             toast,
             offer,
             floating,
             view,
             scroll: scroll.min(most),
             turn: 0,
+            tip: None,
             caret: None,
             most,
             dialog,
@@ -234,6 +242,12 @@ impl<'a, M: Clone> Layout<'a, M> {
     /// Puts the cursor of what is typed into.
     pub(super) fn cursor(mut self, caret: Option<usize>) -> Self {
         self.caret = caret;
+        self
+    }
+
+    /// Shows the name of a symbol button.
+    pub(super) fn tipped(mut self, at: Option<usize>) -> Self {
+        self.tip = at;
         self
     }
 

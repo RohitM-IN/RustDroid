@@ -105,6 +105,20 @@ impl Seen {
                 ..words(19, Vec::new(), 0)
             },
             Block::Divider => words(20, Vec::new(), 0),
+            Block::Icon { icon, .. } => words(22, Vec::new(), *icon as u64),
+            // A mark before each tells its style.
+            Block::Rich(pieces) => Self {
+                words: pieces
+                    .iter()
+                    .map(|p| {
+                        let style = u8::from(p.strong)
+                            + 2 * u8::from(p.muted)
+                            + 4 * u8::from(p.tap.is_some());
+                        format!("{style}{}", p.text)
+                    })
+                    .collect(),
+                ..words(23, Vec::new(), 0)
+            },
             Block::Group { .. } => words(21, Vec::new(), 0),
             Block::Input {
                 value,

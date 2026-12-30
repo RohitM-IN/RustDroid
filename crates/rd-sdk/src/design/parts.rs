@@ -55,6 +55,8 @@ pub struct Cell<M> {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub(crate) enum Face {
     Blank,
+    /// Its label alone.
+    Word,
     Button(Tone),
     /// Large and square, as on a number pad. An accented one stands out.
     Key(bool),
@@ -82,6 +84,11 @@ impl<M> Cell<M> {
 
     pub fn chip(label: impl Into<String>, art: Art, message: M) -> Self {
         cell(label, Face::Chip(art), Some(message))
+    }
+
+    /// A label that answers nothing, as over a column.
+    pub fn word(label: impl Into<String>) -> Self {
+        cell(label, Face::Word, None)
     }
 
     /// Room left empty.

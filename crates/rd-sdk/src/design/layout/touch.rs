@@ -71,6 +71,11 @@ impl<M: Clone> Layout<'_, M> {
                 let on = self.chips[at].iter().position(|a| a.contains(x, y))?;
                 tapping.map(|()| chips[on].message.clone())
             }
+            Block::Icon { message, .. } => tapping.map(|()| message.clone()),
+            Block::Rich(all) => {
+                let run = self.chips[at].iter().position(|a| a.contains(x, y))?;
+                pick(&all[self.pieces[at][run]].tap, &None)
+            }
             Block::Figures { hold, .. } => pick(&None, hold),
             Block::Picture { tap, .. } => pick(tap, &None),
             Block::Grid(grid) => {
@@ -207,7 +212,7 @@ impl<M: Clone> Layout<'_, M> {
                 Block::Group { tap, .. } => tap.as_ref().map(|_| 0),
                 _ if of != at => None,
                 Block::Item(item) => item.tap.as_ref().filter(|_| item.enabled).map(|_| 0),
-                Block::Button { .. } => Some(0),
+                Block::Button { .. } | Block::Icon { .. } => Some(0),
                 Block::List(rows) => {
                     self.entry(block, self.blocks[of].width, x, y)
                         .filter(|&row| {
@@ -258,6 +263,15 @@ impl<M: Clone> Layout<'_, M> {
                 .filter(|_| of == at || matches!(self.nodes[of].block, Block::Group { .. }))
         })
         .map(|(_, message)| message)
+    }
+
+    /// The symbol button under a finger, whose name a finger resting there shows.
+    pub(crate) fn icon_at(&self, x: i32, y: i32) -> Option<usize> {
+        if self.covered() {
+            return None;
+        }
+        let (at, ..) = self.block_at(x, y)?;
+        matches!(self.nodes[at].block, Block::Icon { .. }).then_some(at)
     }
 
     /// The slider under a finger.
