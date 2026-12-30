@@ -3,7 +3,7 @@
 use super::{App, Host};
 use crate::Typed;
 use crate::design::layout::PAGE;
-use crate::design::{Block, DIALOG, Id, Page, Typing, edit};
+use crate::design::{Block, DIALOG, Hit, Id, Page, Typing, edit};
 
 pub(super) fn typed_into<M>(page: &Page<M>, at: usize) -> Option<Typing<M>> {
     if at == DIALOG {
@@ -28,6 +28,45 @@ impl<A: App> Host<A> {
             .map(|(_, caret)| caret)
     }
 
+    /// What is selected in the block `at`, if anything is.
+    pub(super) fn picked_in(&self, page: &Page<A::Msg>, at: usize) -> Option<(usize, usize)> {
+        let id = page.tree.get(at)?.id;
+        let (_, from, to) = self.picked.filter(|(of, ..)| *of == id)?;
+        Some((from, to))
+    }
+
+    /// Selects the word under a finger resting on a field with a cursor, or all of it if
+    /// some is selected already. `false` if there is no such field there.
+    pub(super) fn select(&mut self, page: &Page<A::Msg>, x: i32, y: i32) -> bool {
+        let layout = self.lay(page);
+        let Some(Hit::Focus(at)) = layout.tapped(x, y) else {
+            return false;
+        };
+        let (Some(Typing::Whole(_)), Some(node)) = (typed_into(page, at), page.tree.get(at)) else {
+            return false;
+        };
+        let (value, secret) = match &node.block {
+            Block::Input { value, secret, .. } => (value, *secret),
+            Block::Editor { value, .. } => (value, false),
+            _ => return false,
+        };
+        let shown = (self.focused(page) == Some(at))
+            .then(|| self.caret_in(page, at))
+            .flatten();
+        let fonts = crate::fonts();
+        let caret = layout.cursor(shown).caret_at(&fonts, x, y);
+        // A secret is selected whole, as its words are not to be seen.
+        let picked = if secret || self.picked_in(page, at).is_some() {
+            0..value.len()
+        } else {
+            edit::word(value, caret.unwrap_or(value.len()))
+        };
+        self.focus = Some(node.id);
+        self.caret = Some((node.id, picked.end));
+        self.picked = (!picked.is_empty()).then_some((node.id, picked.start, picked.end));
+        true
+    }
+
     /// What a key makes of the block `at`: a message, if it changes anything.
     pub(super) fn key(&mut self, page: &Page<A::Msg>, at: usize, typed: Typed) -> Option<A::Msg> {
         if typed == Typed::Enter
@@ -49,7 +88,11 @@ impl<A: App> Host<A> {
             _ => return None,
         };
         let caret = self.caret_in(page, at).unwrap_or(value.len());
-        let (value, caret) = edit::apply(value, caret, typed, lines)?;
+        let (value, caret) = match self.picked_in(page, at) {
+            Some((from, to)) => edit::replace(value, from..to, typed, lines)?,
+            None => edit::apply(value, caret, typed, lines)?,
+        };
+        self.picked = None;
         self.caret = Some((node.id, caret));
         Some(changed(value))
     }

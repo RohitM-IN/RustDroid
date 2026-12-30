@@ -79,7 +79,7 @@ impl<M: Clone> Layout<'_, M> {
             let row = (0..self.nodes.len()).rev().find(|&at| {
                 matches!(self.nodes[at].block, Block::Item(_)) && self.on_screen(at).contains(x, y)
             });
-            // A row of a long list is found by its height alone.
+            // A row of a long list does not move by itself.
             return row.map(|at| self.on_screen(at));
         }
         let by = if dx < 0 { 1 } else { -1 };

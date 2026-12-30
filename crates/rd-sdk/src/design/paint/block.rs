@@ -29,6 +29,8 @@ pub(super) struct State<'a> {
     pub(super) focused: bool,
     /// Where the cursor of the block typed into was put.
     pub(super) caret: Option<usize>,
+    /// What is selected of it.
+    pub(super) picked: Option<(usize, usize)>,
     /// The lines of an editor.
     pub(super) lines: Option<&'a Lines>,
     pub(super) pressed: bool,
@@ -50,6 +52,7 @@ pub(super) fn block<M>(
         said,
         focused,
         caret,
+        picked,
         lines,
         pressed,
         chips,
@@ -163,7 +166,17 @@ pub(super) fn block<M>(
             } else {
                 value
             };
-            skin.field_at(brush, area, shown, hint, focused.then_some(at));
+            // The same places, in what is shown.
+            let place = |at: usize| {
+                let at = edit::boundary(value, at);
+                if *secret {
+                    value[..at].chars().count() * '•'.len_utf8()
+                } else {
+                    at
+                }
+            };
+            let picked = picked.map_or(0..0, |(from, to)| place(from)..place(to));
+            skin.field_at(brush, area, shown, hint, focused.then_some(at), picked);
         }
         Block::Chips(all) => {
             for (chip, at) in all.iter().zip(chips) {
@@ -215,6 +228,16 @@ pub(super) fn block<M>(
             let (x, top) = (area.x + px(16), area.y + px(12));
             let shown = lines.all.iter().skip(lines.first).take(room);
             for (y, range) in (top..).step_by(step as usize).zip(shown) {
+                if let Some((from, to)) = picked {
+                    let from = edit::boundary(value, from.clamp(range.start, range.end));
+                    let to = edit::boundary(value, to.clamp(range.start, range.end));
+                    if to > from {
+                        let left = x + font.width(&value[range.start..from], size);
+                        let wide = font.width(&value[from..to], size);
+                        let mark = Rect::new(left, y, wide, step);
+                        brush.canvas.round(mark, 0.0, theme.accent, 90);
+                    }
+                }
                 let text = &value[range.clone()];
                 brush.canvas.text(font, text, x, y, size, theme.text);
             }

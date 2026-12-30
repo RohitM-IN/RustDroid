@@ -88,6 +88,8 @@ pub struct Layout<'a, M> {
     pub(super) tip: Option<usize>,
     /// Where the cursor of what is typed into was put; at the end if not.
     pub(super) caret: Option<usize>,
+    /// What is selected of what is typed into.
+    pub(super) picked: Option<(usize, usize)>,
     /// How far it can be scrolled.
     most: u32,
     pub(super) dialog: Option<DialogAt>,
@@ -188,6 +190,7 @@ impl<'a, M: Clone> Layout<'a, M> {
             turn: 0,
             tip: None,
             caret: None,
+            picked: None,
             most,
             dialog,
         }
@@ -260,6 +263,11 @@ impl<'a, M: Clone> Layout<'a, M> {
         let area = self.blocks[at];
         let y = self.view.y + area.y;
         Some((at, Rect::new(area.x, y, area.width, area.height)))
+    }
+
+    pub(super) fn picking(mut self, picked: Option<(usize, usize)>) -> Self {
+        self.picked = picked;
+        self
     }
 
     pub fn most(&self) -> u32 {

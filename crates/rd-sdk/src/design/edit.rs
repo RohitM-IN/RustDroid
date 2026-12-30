@@ -35,6 +35,37 @@ pub(super) fn apply(text: &str, at: usize, typed: Typed, lines: bool) -> Option<
     Some((new, at))
 }
 
+/// The word at `at`, or the one just before it, or the run of what is between words.
+pub(super) fn word(text: &str, at: usize) -> Range<usize> {
+    let at = boundary(text, at);
+    let part = |c: char| c.is_alphanumeric() || c == '_';
+    let next = text[at..].chars().next();
+    let last = text[..at].chars().next_back();
+    let Some(of) = next.filter(|&c| part(c)).or(last.filter(|&c| part(c))) else {
+        return next.map_or(at..at, |c| at..at + c.len_utf8());
+    };
+    let same = |c: char| part(c) == part(of);
+    let start = text[..at].trim_end_matches(same).len();
+    let end = text.len() - text[at..].trim_start_matches(same).len();
+    start..end
+}
+
+/// As [`apply`], with `picked` selected: a key takes its place.
+pub(super) fn replace(
+    text: &str,
+    picked: Range<usize>,
+    typed: Typed,
+    lines: bool,
+) -> Option<(String, usize)> {
+    let (start, end) = (boundary(text, picked.start), boundary(text, picked.end));
+    let mut rest = text.to_owned();
+    rest.replace_range(start..end, "");
+    match typed {
+        Typed::Delete => Some((rest, start)),
+        typed => apply(&rest, start, typed, lines),
+    }
+}
+
 /// Where each line of `text` wrapped to `width` is within it.
 fn ranges(text: &str, width: u32, measure: impl Fn(&str) -> u32) -> Vec<Range<usize>> {
     let mut all = Vec::new();
@@ -108,6 +139,15 @@ mod tests {
         assert_eq!(typed(3, Typed::Delete), Some(("a".into(), 1)));
         assert_eq!(typed(0, Typed::Delete), None);
         assert_eq!(typed(1, Typed::Enter), None);
+    }
+
+    #[test]
+    fn a_word_is_selected_and_typed_over() {
+        assert_eq!(word("one two", 5), 4..7);
+        assert_eq!(word("one two", 3), 0..3);
+        let typed = |typed| replace("one two", 4..7, typed, false);
+        assert_eq!(typed(Typed::Char('2')), Some(("one 2".into(), 5)));
+        assert_eq!(typed(Typed::Delete), Some(("one ".into(), 4)));
     }
 
     #[test]

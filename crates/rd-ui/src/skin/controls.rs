@@ -107,7 +107,7 @@ pub trait Skin: Sync {
 
     /// A box holding one line of text, showing `hint` while empty.
     fn field(&self, brush: &mut Brush, area: Rect, text: &str, hint: &str, typing: bool) {
-        self.field_at(brush, area, text, hint, typing.then_some(text.len()));
+        self.field_at(brush, area, text, hint, typing.then_some(text.len()), 0..0);
     }
 
     /// A [`Skin::field`] with its cursor before the byte `caret` of `text`, if typed into.
@@ -118,6 +118,7 @@ pub trait Skin: Sync {
         text: &str,
         hint: &str,
         caret: Option<usize>,
+        picked: Range<usize>,
     ) {
         self.card(brush, area);
         let theme = brush.theme;
@@ -134,6 +135,15 @@ pub trait Skin: Sync {
         } else {
             (shown, theme.text)
         };
+        // What is selected of what shows is marked behind it.
+        let from = picked.start.clamp(window.start, window.end);
+        let to = picked.end.clamp(from, window.end);
+        if to > from {
+            let left = x + font.width(&text[window.start..from], size);
+            let wide = font.width(&text[from..to], size);
+            let mark = Rect::new(left, y, wide, sized(40));
+            brush.canvas.round(mark, 0.0, theme.accent, 90);
+        }
         brush.canvas.text(font, words, x, y, size, ink);
         if caret.is_some() {
             let before = &text[window.start..at];

@@ -23,6 +23,7 @@ use crate::design::Id;
 use crate::design::Layout;
 use crate::design::Page;
 use crate::design::Ruler;
+use crate::design::edit;
 use crate::design::layout::PAGE;
 use rd_ui::skin::Look;
 use std::time::Duration;
@@ -42,6 +43,8 @@ struct Host<A: App> {
     pull: drag::Pull,
     /// The row being dragged into order by its handle, and where the finger is.
     moving: Option<(usize, i32)>,
+    /// What is selected, and of what.
+    picked: Option<(Id, usize, usize)>,
     /// What was chosen to be typed into.
     focus: Option<Id>,
     /// Where the cursor was put, and in what. Elsewhere it is at the end.
@@ -108,6 +111,7 @@ impl<A: App> Host<A> {
             (self.showing, self.scroll, self.focus) = (showing, 0, None);
             self.boxes.clear();
             self.caret = None;
+            self.picked = None;
             self.tip = None;
             self.finger = None;
         }
@@ -151,6 +155,7 @@ impl<A: App> crate::App for Host<A> {
             .lay_in(&page, area)
             .turned(self.motion.turn)
             .cursor(caret)
+            .picking(focus.and_then(|at| self.picked_in(&page, at)))
             .tipped(self.tip.and_then(|id| page.tree.position(id)));
         let pressed = self.finger.and_then(|(x, y)| layout.touched(x, y));
         layout.draw(screen, focus, pressed, &mut cache);
@@ -160,6 +165,7 @@ impl<A: App> crate::App for Host<A> {
     fn tap(&mut self, x: i32, y: i32, device: &mut Device) {
         self.finger = None;
         self.pull = Default::default();
+        self.picked = None;
         let page = self.app.page();
         match self.lay(&page).tapped(x, y) {
             Some(Hit::Message(message)) => {
@@ -191,6 +197,9 @@ impl<A: App> crate::App for Host<A> {
         let layout = self.lay(&page);
         if let Some(at) = layout.icon_at(x, y) {
             self.tip = page.tree.get(at).map(|node| node.id);
+            return true;
+        }
+        if self.select(&page, x, y) {
             return true;
         }
         let held = layout.held(x, y);
@@ -383,7 +392,15 @@ impl<A: App> crate::App for Host<A> {
         }
         match &page.tree.get(at)?.block {
             Block::Input { secret: true, .. } => None,
-            Block::Input { value, .. } | Block::Editor { value, .. } => Some(value.clone()),
+            Block::Input { value, .. } | Block::Editor { value, .. } => {
+                Some(match self.picked_in(&page, at) {
+                    Some((from, to)) => {
+                        let (from, to) = (edit::boundary(value, from), edit::boundary(value, to));
+                        value[from..to].to_owned()
+                    }
+                    None => value.clone(),
+                })
+            }
             _ => None,
         }
     }
@@ -446,6 +463,7 @@ pub fn run(app: impl App) -> ! {
         menu: 0,
         pull: Default::default(),
         moving: None,
+        picked: None,
         focus: None,
         tip: None,
         caret: None,

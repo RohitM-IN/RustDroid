@@ -1,8 +1,8 @@
 //! The design system, shown. Nothing here has a coordinate or a size.
 
 use rd_sdk::design::{
-    Align, App, Art, Cell, Date, Drawing, Figures, Height, Justify, Page, Paint, Shows, TextStyle,
-    Tile, Tone, dialog, item, menu, run,
+    Align, App, Art, Cell, Date, Drawing, Figures, Height, Icon, Justify, Page, Paint, Piece,
+    Shows, TextStyle, Tile, Tone, dialog, item, menu, run,
 };
 use rd_sdk::{Device, Typed};
 
@@ -34,6 +34,8 @@ struct Gallery {
     text: String,
     number: String,
     query: String,
+    month: Option<Date>,
+    order: Option<[&'static str; 3]>,
     picked: usize,
     open: bool,
     secret: String,
@@ -43,6 +45,8 @@ struct Gallery {
     gone: u32,
     last: Option<u32>,
 }
+
+const NAMES: [&str; 3] = ["First", "Second", "Third"];
 
 const FIRST_DAY: Date = Date {
     year: 2027,
@@ -65,6 +69,8 @@ enum Msg {
     Way(usize),
     Alarm(u32),
     Day(Date),
+    Month(Date),
+    Move(usize, usize),
     Name(Typed),
     Text(String),
     Number(String),
@@ -218,6 +224,27 @@ impl Gallery {
                     ("Month", Msg::Way(2)),
                 ],
             )
+            .rich([
+                Piece::new("Rich text: "),
+                Piece::new("strong").strong(),
+                Piece::new(", "),
+                Piece::new("quiet").muted(),
+                Piece::new(" and "),
+                Piece::new("a link").link(Msg::Press),
+            ])
+            .row(|row| {
+                row.icon(Icon::Add, "Add", Msg::Press)
+                    .icon(Icon::Search, "Search", Msg::Press)
+                    .icon(Icon::More, "More", Msg::Press)
+            })
+            .clock(self.alarm, Msg::Alarm)
+            .calendar(
+                self.date.unwrap_or(FIRST_DAY),
+                self.month.unwrap_or(FIRST_DAY),
+                Msg::Month,
+                Msg::Day,
+            )
+            .reorderable(self.order.unwrap_or(NAMES).map(item), Msg::Move)
             .slider(self.volume, Msg::Volume)
             .stepper(
                 "Size",
@@ -315,6 +342,16 @@ impl App for Gallery {
             Msg::Text(text) => self.text = text,
             Msg::Number(number) => self.number = number,
             Msg::Query(query) => self.query = query,
+            Msg::Month(month) => self.month = Some(month),
+            Msg::Move(from, to) => {
+                let mut order = self.order.unwrap_or(NAMES);
+                if from < to {
+                    order[from..=to].rotate_left(1);
+                } else {
+                    order[to..=from].rotate_right(1);
+                }
+                self.order = Some(order);
+            }
             Msg::Open => self.open = !self.open,
             Msg::Pick(at) => (self.picked, self.open) = (at, false),
             Msg::Secret(Typed::Enter) => {}
