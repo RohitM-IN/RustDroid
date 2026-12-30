@@ -1,0 +1,71 @@
+//! A part the application draws itself.
+
+use crate::design::{Height, Units};
+use crate::{Canvas, Fonts, Rect, Theme};
+use std::rc::Rc;
+
+/// What to draw on, for a [`Drawing`].
+pub struct Paint<'a> {
+    pub canvas: &'a mut Canvas,
+    pub fonts: &'a Fonts,
+    pub theme: Theme,
+    /// All of the drawing's own picture: draw from its top left corner.
+    pub area: Rect,
+    pub units: Units,
+}
+
+/// Where a drawing was tapped, from its top left corner, and how large it is, in pixels.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Point {
+    pub x: i32,
+    pub y: i32,
+    pub width: u32,
+    pub height: u32,
+}
+
+/// A part the application draws itself, for what no other part shows.
+pub struct Drawing<M> {
+    pub(crate) height: Height,
+    /// Changes when the picture does. Without one it is drawn every time.
+    pub(crate) key: Option<u64>,
+    pub(crate) draw: Rc<dyn Fn(Paint<'_>)>,
+    pub(crate) tap: Option<Rc<dyn Fn(Point) -> M>>,
+    pub(crate) drag: Option<fn(i32) -> M>,
+}
+
+impl<M> Drawing<M> {
+    pub fn new(height: Height, draw: impl Fn(Paint<'_>) + 'static) -> Self {
+        Self {
+            height,
+            key: None,
+            draw: Rc::new(draw),
+            tap: None,
+            drag: None,
+        }
+    }
+
+    /// The picture is kept until `key` changes.
+    pub fn key(mut self, key: u64) -> Self {
+        self.key = Some(key);
+        self
+    }
+
+    pub fn tap(mut self, message: impl Fn(Point) -> M + 'static) -> Self {
+        self.tap = Some(Rc::new(message));
+        self
+    }
+
+    /// A finger dragged over it gives how far down, in pixels, and does not scroll the page.
+    pub fn drag(mut self, message: fn(i32) -> M) -> Self {
+        self.drag = Some(message);
+        self
+    }
+}
+
+by_hand!(Drawing {
+    height,
+    key,
+    draw,
+    tap,
+    drag
+});

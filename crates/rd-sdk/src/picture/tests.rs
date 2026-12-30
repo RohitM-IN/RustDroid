@@ -1,0 +1,56 @@
+use super::*;
+
+#[test]
+fn a_picture_is_read_back_and_damage_is_refused() {
+    let mut canvas = Canvas::new(8, 8);
+    canvas.fill(Rect::new(1, 1, 2, 3), 0x0012_3456);
+    let picture = Picture::of(&canvas, Rect::new(0, 0, 5, 4));
+    let file = picture.encode();
+    assert_eq!(Picture::decode(&file), Some(picture));
+    assert_eq!(Picture::decode(&file[..file.len() - 1]), None);
+    assert_eq!(Picture::decode(b"BM"), None);
+    let mut huge = file.clone();
+    huge[18..22].copy_from_slice(&u32::MAX.to_le_bytes());
+    assert_eq!(Picture::decode(&huge), None);
+}
+
+fn png_of(width: u32, height: u32, colour: png::ColorType, bytes: &[u8]) -> Vec<u8> {
+    let mut file = Vec::new();
+    let mut encoder = png::Encoder::new(&mut file, width, height);
+    encoder.set_color(colour);
+    let mut writer = encoder.write_header().unwrap();
+    writer.write_image_data(bytes).unwrap();
+    writer.finish().unwrap();
+    file
+}
+
+#[test]
+fn a_png_is_read_with_what_shows_through_on_white() {
+    let file = png_of(2, 1, png::ColorType::Rgba, &[10, 20, 30, 255, 0, 0, 0, 0]);
+    let picture = Picture::decode(&file).unwrap();
+    assert_eq!(picture.pixels, [0x000A_141E, 0x00FF_FFFF]);
+    assert_eq!(Picture::decode(&file[..20]), None);
+}
+
+#[test]
+fn a_long_picture_is_made_smaller() {
+    let file = png_of(5000, 2, png::ColorType::Grayscale, &[7; 10_000]);
+    let picture = Picture::decode(&file).unwrap();
+    assert_eq!((picture.width, picture.height), (2500, 1));
+    assert_eq!(picture.pixels.len(), 2500);
+}
+
+#[test]
+fn a_jpeg_is_read() {
+    let mut file = Vec::new();
+    let encoder = jpeg_encoder::Encoder::new(&mut file, 100);
+    let red = [255, 0, 0].repeat(64);
+    encoder
+        .encode(&red, 8, 8, jpeg_encoder::ColorType::Rgb)
+        .unwrap();
+    let picture = Picture::decode(&file).unwrap();
+    assert_eq!((picture.width, picture.height), (8, 8));
+    let pixel = picture.pixels[0];
+    assert!(pixel >> 16 > 250 && pixel & 0xFFFF < 0x0505, "{pixel:06x}");
+    assert_eq!(Picture::decode(&file[..10]), None);
+}

@@ -1,5 +1,7 @@
-//! What `run` does: the window, events and redrawing. Fingers are seen to in `touch`.
+//! What `run` does: the window, events and redrawing. Events are seen to in `events`, fingers in
+//! `touch`.
 
+mod events;
 mod touch;
 
 use crate::share::Sheet;
@@ -7,7 +9,6 @@ use crate::{App, Device, Rect, Screen};
 use rd_interfaces::apps;
 use rd_interfaces::window::{Event, Placement};
 use rd_service::{Error, connect};
-use rd_ui::keyboard::{self, Typed};
 use rd_ui::theme::{self, Theme};
 use rd_ui::{Canvas, Fonts, Window};
 use std::convert::Infallible;
@@ -95,115 +96,6 @@ impl<A: App> Session<'_, A> {
     }
 
     /// Acts on an event. `true` if the picture changed in a way the application cannot show.
-    fn handle(&mut self, event: Event) -> bool {
-        if let Some(sheet) = &self.sharing {
-            // While it is up, the application is not touched or typed into.
-            match event {
-                Event::Button {
-                    x,
-                    y,
-                    pressed: false,
-                    ..
-                } => {
-                    if sheet.tap(x, y) {
-                        self.sharing = None;
-                    }
-                    return true;
-                }
-                Event::Back { .. } => {
-                    self.sharing = None;
-                    return true;
-                }
-                Event::Visible { visible: false, .. } => self.sharing = None,
-                Event::Button { .. }
-                | Event::Motion { .. }
-                | Event::Finger { .. }
-                | Event::Typed { .. }
-                | Event::Key { .. } => return false,
-                _ => {}
-            }
-        }
-        match event {
-            Event::Visible { visible, .. } => {
-                self.visible = visible;
-                self.app.visibility(visible, &mut self.device);
-                if !visible {
-                    keep_state(self.app.save().unwrap_or_default());
-                }
-                // It may have been changed while away.
-                if visible {
-                    self.look = chosen_theme();
-                    return true;
-                }
-            }
-            Event::Restyle { .. } => self.look = chosen_theme(),
-            Event::Back { .. } => {
-                if !self.app.back() {
-                    go_home();
-                }
-            }
-            Event::Button {
-                x,
-                y,
-                pressed: true,
-                ..
-            } => {
-                self.first = (x, y);
-                return self.landed(x, y);
-            }
-            Event::Motion { x, y, .. } => {
-                if let Some(second) = self.second.filter(|s| s.pinching) {
-                    self.pinched((x, y), second.at);
-                    self.first = (x, y);
-                } else {
-                    self.first = (x, y);
-                    self.moved(x, y);
-                }
-            }
-            Event::Finger {
-                finger,
-                x,
-                y,
-                phase,
-                ..
-            } => return self.other(finger, (x, y), phase),
-            Event::Button {
-                x,
-                y,
-                pressed: false,
-                ..
-            } => return self.lifted(x, y),
-            Event::Typed { typed, .. } => self.typed(typed),
-            _ => {}
-        }
-        false
-    }
-
-    /// A key of the keyboard. The clipboard's two are seen to here.
-    fn typed(&mut self, typed: Typed) {
-        match typed {
-            Typed::Cut => {
-                if let Some(text) = self.app.copy()
-                    && self.window.copy(&text)
-                {
-                    self.app.typed(typed, &mut self.device);
-                }
-            }
-            Typed::Copy => {
-                if let Some(text) = self.app.copy() {
-                    self.window.copy(&text);
-                }
-            }
-            Typed::Paste => {
-                let text = self.window.paste().unwrap_or_default();
-                for typed in keyboard::pasted(&text, self.app.multiline()) {
-                    self.app.typed(typed, &mut self.device);
-                }
-            }
-            typed => self.app.typed(typed, &mut self.device),
-        }
-    }
-
     fn run(mut self) -> Result<Infallible, Error> {
         let mut redraw = true;
         loop {
