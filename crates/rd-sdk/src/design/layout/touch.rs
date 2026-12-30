@@ -16,8 +16,17 @@ impl<M: Clone> Layout<'_, M> {
             let (area, (top, end)) = (self.blocks[at], self.clips[at]);
             (top..end).contains(&y) && area.contains(x, y + self.shift[at])
         })?;
+        if self.disabled(at) {
+            return None;
+        }
         let area = self.blocks[at];
         Some((at, x - area.x as i32, y + self.shift[at] - area.y as i32))
+    }
+
+    /// Whether the node, or one holding it, cannot be used now.
+    fn disabled(&self, at: usize) -> bool {
+        self.rising(at, |of| self.nodes[of].style.disabled.then_some(()))
+            .is_some()
     }
 
     /// The first of a node and those holding it that `of` has something for.
@@ -57,9 +66,7 @@ impl<M: Clone> Layout<'_, M> {
         match block {
             Block::Group { tap, hold, .. } => pick(tap, hold),
             Block::Item(item) if item.enabled => pick(&item.tap, &item.hold),
-            Block::Button {
-                message, enabled, ..
-            } => tapping.filter(|()| *enabled).map(|()| message.clone()),
+            Block::Button { message, .. } => tapping.map(|()| message.clone()),
             Block::Chips(chips) => {
                 let on = self.chips[at].iter().position(|a| a.contains(x, y))?;
                 tapping.map(|()| chips[on].message.clone())
@@ -200,7 +207,7 @@ impl<M: Clone> Layout<'_, M> {
                 Block::Group { tap, .. } => tap.as_ref().map(|_| 0),
                 _ if of != at => None,
                 Block::Item(item) => item.tap.as_ref().filter(|_| item.enabled).map(|_| 0),
-                Block::Button { enabled, .. } => enabled.then_some(0),
+                Block::Button { .. } => Some(0),
                 Block::List(rows) => {
                     self.entry(block, self.blocks[of].width, x, y)
                         .filter(|&row| {

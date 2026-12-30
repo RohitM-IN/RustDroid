@@ -91,7 +91,6 @@ pub(crate) enum Block<M> {
         label: String,
         message: M,
         tone: Tone,
-        enabled: bool,
     },
     /// Choices that may each be on or off, on as many lines as they need.
     Chips(Vec<Chip<M>>),
@@ -104,6 +103,8 @@ pub(crate) enum Block<M> {
         typed: Typing<M>,
         /// What the keyboard shows for it.
         keys: Keys,
+        /// What Enter gives.
+        submit: Option<M>,
         /// Shown as dots, and not copied.
         secret: bool,
     },

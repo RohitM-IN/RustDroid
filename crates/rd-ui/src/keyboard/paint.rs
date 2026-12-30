@@ -10,13 +10,19 @@ use crate::Rect;
 use crate::theme::Theme;
 use rd_interfaces::device::sized;
 use rd_interfaces::device::sizedf;
+use rd_interfaces::window::Keys;
 
 pub(super) fn label(look: Look, key: Key) -> String {
     match key {
         Key::Char(c) => c.to_string(),
         Key::Space => "space".into(),
         Key::Delete => "delete".into(),
-        Key::Enter => "enter".into(),
+        Key::Enter => match look.kind {
+            Keys::Search => "search",
+            Keys::Send => "send",
+            _ => "enter",
+        }
+        .into(),
         Key::Copy => "copy".into(),
         Key::Paste => "paste".into(),
         Key::Shift => match (look.symbols, look.shift) {

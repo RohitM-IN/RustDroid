@@ -15,6 +15,8 @@ pub(crate) struct Style {
     pub(crate) align: Option<Align>,
     /// Where the parts of a group sit along it.
     pub(crate) justify: Justify,
+    /// Faded, and nothing in it answers a finger.
+    pub(crate) disabled: bool,
 }
 
 impl Style {
@@ -54,6 +56,7 @@ impl Style {
             between: None,
             align: None,
             justify: Justify::Start,
+            disabled: false,
         }
     }
 }

@@ -1,7 +1,8 @@
 //! Parts that hold other parts.
 
+use crate::Keys;
 use crate::design::tree::Style;
-use crate::design::{Align, Block, Group, Justify, Page};
+use crate::design::{Align, Block, Group, Justify, Page, Tone, item};
 
 impl<M> Page<M> {
     fn group(mut self, group: Group, parts: impl FnOnce(Self) -> Self) -> Self {
@@ -33,6 +34,48 @@ impl<M> Page<M> {
     /// Parts one below another in a box `height` units tall, which a finger scrolls.
     pub fn scroll(self, height: u32, parts: impl FnOnce(Self) -> Self) -> Self {
         self.group(Group::Scroll(height), parts)
+    }
+
+    /// A choice of one of `options`, which shows the `chosen` one. While `open` they are all
+    /// listed under it. `toggle` opens or closes, and `pick` is given the place of one chosen.
+    pub fn dropdown(
+        mut self,
+        title: &str,
+        options: &[&str],
+        chosen: usize,
+        open: bool,
+        toggle: M,
+        pick: impl Fn(usize) -> M,
+    ) -> Self {
+        let now = options.get(chosen).copied().unwrap_or_default();
+        self = self.item(item(title).detail(now).tap(toggle));
+        if !open {
+            return self;
+        }
+        self.card(|mut card| {
+            for (at, option) in options.iter().enumerate() {
+                card = card.item(item(*option).radio(at == chosen, pick(at)));
+            }
+            card
+        })
+    }
+
+    /// A field to search with, and a way to clear it once something is in it.
+    pub fn search(self, value: &str, changed: fn(String) -> M) -> Self {
+        self.row(|row| {
+            let row = row.field(value, "Search", changed).keyboard(Keys::Search);
+            if value.is_empty() {
+                return row;
+            }
+            row.button("Clear", changed(String::new()), Tone::Quiet)
+                .weight(0)
+        })
+    }
+
+    /// Whether the part just added can be used now. One that cannot is faded and answers
+    /// nothing, as is all that is in a group. A row also has [`crate::design::Item::enabled`].
+    pub fn enabled(self, enabled: bool) -> Self {
+        self.styled(|style| style.disabled = !enabled)
     }
 
     /// What tapping the group just added does, wherever in it no part answers by itself.

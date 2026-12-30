@@ -137,17 +137,8 @@ pub(super) fn block<M>(
         | Block::Viewer(_)
         | Block::List(_)
         | Block::Tiles(_) => {}
-        Block::Button {
-            label,
-            tone,
-            enabled,
-            ..
-        } => {
+        Block::Button { label, tone, .. } => {
             skin.button(brush, area, label, *tone);
-            if !enabled {
-                let radius = area.height as f32 / 2.0;
-                brush.canvas.round(area, radius, theme.bottom, FADED);
-            }
             if pressed {
                 skin.pressed(brush, area);
             }

@@ -95,12 +95,7 @@ impl Seen {
                     | u64::from(label.inset) << 1
                     | u64::from(label.muted),
             ),
-            Block::Button {
-                label,
-                tone,
-                enabled,
-                ..
-            } => words(5, vec![label], *tone as u64 * 2 + u64::from(*enabled)),
+            Block::Button { label, tone, .. } => words(5, vec![label], *tone as u64),
             // Which are on is told apart by a mark before each name.
             Block::Chips(chips) => Self {
                 words: chips

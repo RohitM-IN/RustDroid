@@ -59,6 +59,10 @@ pub enum Keys {
     Number,
     /// Text, with `@` at hand.
     Email,
+    /// Text, with Enter saying that it searches.
+    Search,
+    /// Text, with Enter saying that it sends.
+    Send,
 }
 
 /// Input reaches only the surface it is meant for. Variant order is part of the wire format.
@@ -151,7 +155,7 @@ pub fn keyboard_headroom() -> u32 {
 /// The most characters the clipboard keeps.
 pub const CLIPBOARD: usize = 4096;
 
-methods!("rustdroid.window" version 12 {
+methods!("rustdroid.window" version 13 {
     // Screen width and height.
     Info = 0 (()) -> (u32, u32);
     Create = 1 (Placement) -> u32;

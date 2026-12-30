@@ -33,6 +33,9 @@ struct Gallery {
     name: String,
     text: String,
     number: String,
+    query: String,
+    picked: usize,
+    open: bool,
     secret: String,
     /// Which of the chips are on.
     chips: [bool; 4],
@@ -65,6 +68,9 @@ enum Msg {
     Name(Typed),
     Text(String),
     Number(String),
+    Query(String),
+    Open,
+    Pick(usize),
     Secret(Typed),
     Chip(usize),
     Away(u32),
@@ -180,6 +186,15 @@ impl Gallery {
             .password(&self.secret, "A password", Msg::Secret)
             .field(&self.number, "A number", Msg::Number)
             .keyboard(rd_sdk::Keys::Number)
+            .search(&self.query, Msg::Query)
+            .dropdown(
+                "Drop-down",
+                &["One", "Two", "Three"],
+                self.picked,
+                self.open,
+                Msg::Open,
+                Msg::Pick,
+            )
             .header("Editor: fills what is left")
             .text_area(&self.text, Msg::Text)
     }
@@ -299,6 +314,9 @@ impl App for Gallery {
             Msg::Name(typed) => write(&mut self.name, typed),
             Msg::Text(text) => self.text = text,
             Msg::Number(number) => self.number = number,
+            Msg::Query(query) => self.query = query,
+            Msg::Open => self.open = !self.open,
+            Msg::Pick(at) => (self.picked, self.open) = (at, false),
             Msg::Secret(Typed::Enter) => {}
             Msg::Secret(typed) => write(&mut self.secret, typed),
             Msg::Chip(at) => self.chips[at] = !self.chips[at],

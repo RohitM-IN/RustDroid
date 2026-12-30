@@ -11,19 +11,7 @@ impl<M> Page<M> {
             label: label.into(),
             message,
             tone,
-            enabled: true,
         })
-    }
-
-    /// Makes the button just added usable or not. One that is not is faded and answers
-    /// nothing. A row has [`Item::enabled`].
-    pub fn enabled(mut self, enabled: bool) -> Self {
-        if let Some(Block::Button { enabled: now, .. }) =
-            self.tree.last_mut().map(|node| &mut node.block)
-        {
-            *now = enabled;
-        }
-        self
     }
 
     /// Choices that may each be on or off: the label, whether it is on and what tapping gives.
@@ -99,6 +87,7 @@ impl<M> Page<M> {
             hint: hint.into(),
             typed,
             keys: Keys::Text,
+            submit: None,
             secret,
         })
     }
@@ -109,6 +98,15 @@ impl<M> Page<M> {
             self.tree.last_mut().map(|node| &mut node.block)
         {
             *now = keys;
+        }
+        self
+    }
+
+    /// What Enter gives in the field just added.
+    pub fn submit(mut self, message: M) -> Self {
+        if let Some(Block::Input { submit, .. }) = self.tree.last_mut().map(|node| &mut node.block)
+        {
+            *submit = Some(message);
         }
         self
     }

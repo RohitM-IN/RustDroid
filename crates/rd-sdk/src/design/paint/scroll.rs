@@ -1,7 +1,7 @@
 //! The part of a page that scrolls. Each part is drawn by itself, once, and copied in, cut off
 //! where the scrolling ends. Of a long list only what shows is made at all.
 
-use super::block::{State, block};
+use super::block::{FADED, State, block};
 use super::item::{art, item};
 use super::spinner::spinner;
 use super::tile::tile;
@@ -168,11 +168,31 @@ impl<M: Clone> Layout<'_, M> {
                 }
             }
         }
+        self.fade(screen);
         for mark in (0..self.nodes.len()).filter_map(|at| self.box_mark(at)) {
             let round = mark.width as f32 / 2.0;
             screen.canvas.round(mark, round, theme.muted, 160);
         }
         self.light(screen, pressed);
+    }
+
+    /// Fades what cannot be used, over what was drawn of it.
+    fn fade(&self, screen: &mut Screen) {
+        for at in 0..self.nodes.len() {
+            if !self.nodes[at].style.disabled {
+                continue;
+            }
+            let area = self.blocks[at];
+            let y = self.view.y as i32 + area.y as i32 - self.shift[at] - self.scroll as i32;
+            let (top, below) = self.seen_between(at);
+            let from = y.max(top as i32);
+            let to = (y + area.height as i32).min(below as i32);
+            if to > from {
+                let shown = Rect::new(area.x, from as u32, area.width, (to - from) as u32);
+                let under = screen.theme.bottom;
+                screen.canvas.round(shown, 0.0, under, FADED);
+            }
+        }
     }
 
     /// Lights a group under a finger, over what it holds.

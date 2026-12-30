@@ -30,6 +30,14 @@ impl<A: App> Host<A> {
 
     /// What a key makes of the block `at`: a message, if it changes anything.
     pub(super) fn key(&mut self, page: &Page<A::Msg>, at: usize, typed: Typed) -> Option<A::Msg> {
+        if typed == Typed::Enter
+            && let Some(Block::Input {
+                submit: Some(submit),
+                ..
+            }) = page.tree.get(at).map(|node| &node.block)
+        {
+            return Some(submit.clone());
+        }
         let changed = match typed_into(page, at)? {
             Typing::Keys(make) => return Some(make(typed)),
             Typing::Whole(changed) => changed,
