@@ -32,6 +32,10 @@ make -C "$OUT" -j"${JOBS:-8}"
 while read -r option; do
     grep -qx -- "$option" "$OUT"/build/linux-[0-9]*/.config || { echo "Kernel config lost: $option"; exit 1; }
 done < <(grep '^CONFIG_' board/qemu-x86_64/linux.fragment)
+# Nor may anything turned off have been turned on again by what depends on it.
+while read -r _ option _; do
+    ! grep -q -- "^$option=" "$OUT"/build/linux-[0-9]*/.config || { echo "Kernel config kept: $option"; exit 1; }
+done < <(grep '^# CONFIG_.* is not set$' board/qemu-x86_64/linux.fragment)
 echo "$STAMP" >"$OUT/config.stamp"
 mkdir -p dist
 cp "$OUT/images/bzImage" dist/rustdroid-kernel
