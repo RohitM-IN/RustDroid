@@ -39,6 +39,7 @@ mod picture;
 mod size;
 mod slider;
 mod text;
+pub mod view;
 pub use picture::Picture;
 pub use rd_interfaces::audio::Playback;
 pub use rd_interfaces::device::{sized, sizedf};
