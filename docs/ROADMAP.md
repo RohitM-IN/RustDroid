@@ -142,7 +142,8 @@ Most features rest on services applications never see. Each is built before the 
 that needs it, in this order. Those in a group depend on the groups above.
 
 Running today: supervision, service manager, log, configuration, events, compositor, packages,
-application manager, permissions, storage and network information, audio, file index, boot health,
+application manager, permissions, storage and network information, audio, file index, media library,
+boot health,
 push delivery, alarms, kept logs and crash records.
 
 | Group | Service | Does | Needed by |
@@ -184,7 +185,7 @@ Rules for every such service:
 | 2 | Done: alarms and timers that ring although the application is stopped. Fixes Clock, whose timer is lost after five minutes in the background | `AlarmManager` |
 | 3 | Done: notifications, which the user can turn off for each application | `NotificationManager` |
 | 4 | Done: an application saves its state on leaving, and is given it on return | Saved instance state |
-| 5 | Media library on the file index: track details and thumbnails | `MediaStore` |
+| 5 | Done: media library on the file index: track details and thumbnails ([MEDIA-PLAN.md](MEDIA-PLAN.md)) | `MediaStore` |
 | 6 | File picker, "Save to" and "Share": the user's choice gives access to one file | Storage Access Framework, intents |
 | 7 | Done: clipboard, read only by the application on screen | `ClipboardManager` |
 | 8 | Done: one system keyboard | Input method service |
@@ -263,25 +264,31 @@ notifications, so the rest wait until the panel can scroll.
 
 ## Known issues and where to carry on
 
-As of 30 December 2026, on branch `v0.7`.
+As of 31 December 2026, on branch `v0.7`.
 
-Checked for the design system work: Clippy on the workspace and the gallery, and a build of every
-target. No test has been run since, so no unit, boot or screen test covers it, and the system
-image has not been built. The window interface is now at version 14, so build the whole image
-again.
+The media library (v0.7 step 5) is done. The whole suite passed with it in Music; after the later
+changes to thumbnails, only the tests for what changed were run, and they passed.
 
-Left of v0.7: the media library (step 5), the file picker and "Save to" (step 6; sharing text
-works) and background work (step 10). Do the media library first, as the picker builds on it.
+Left of v0.7: the file picker and "Save to" (step 6; sharing text works) and background work
+(step 10). Do the file picker first, as it builds on the media library.
+
+Media library:
+
+- [ ] A progressive JPEG over 24 megapixels has no thumbnail, and TIFF is not read
+- [ ] Tags in WAV files are not read, so those are listed by name
+- [ ] Music cannot yet browse by artist or album
+- [ ] Cover art has not been looked at in Music's full-screen or mini player
+- [ ] Very large JPEGs have not been opened inside the running system, only in the picture code
 
 Design system ([UI-TOOLKIT.md](UI-TOOLKIT.md) lists what is missing beside Android's):
 
-- [ ] Not tried on screen: cursor editing, keyboard kinds, the scroll box mark, scrolling and
-  swiping away a drawer, two panes, the drop-down, search, submit on Enter, disabled parts, pickers, icon buttons, rich text, the sheet, pull to
-  refresh, reordering, swipes that follow the finger, text selection and its handles, the ripple and stretch, larger
-  text, high contrast, and the composed stepper, segments and breadcrumbs
-- [ ] Only the gallery uses `drawer`; Clock keeps tabs, whose new look has not been looked at
+- [ ] Not tried on screen: tooltips, holding a card, drag to reorder, pinch zoom in the picture
+  viewer, the send and email keyboards, the light theme, the long-job and choice-list dialogs, and
+  two panes side by side, which needs a wider screen
 - [ ] Not tried on screen: closing the drawer by back or by tapping outside, tapping chips,
   typing a password, and badges (nothing shows one)
+- [ ] Only the gallery uses `drawer`; Clock keeps tabs, whose new look has not been looked at
+- [ ] The breadcrumbs in Files look uneven: a very wide first one, and "SD card" off centre
 - [ ] No screen test covers the gallery or any of the new parts
 
 Audio focus:

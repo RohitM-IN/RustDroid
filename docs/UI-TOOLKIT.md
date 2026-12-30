@@ -54,5 +54,5 @@ What `rd_sdk::design` has beside Android's Views, Compose and Material component
 
 ## Not yet seen on screen
 
-Much of what is above has only been built and linted. [ROADMAP.md](ROADMAP.md#known-issues-and-where-to-carry-on)
+Some of what is above has not been tried on screen. [ROADMAP.md](ROADMAP.md#known-issues-and-where-to-carry-on)
 lists what to try.

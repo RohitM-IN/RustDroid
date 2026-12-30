@@ -59,7 +59,7 @@ its drivers, firmware, and probably a browser engine.
 |---|---|
 | Shared folder and SD card, file manager | Done |
 | File index, kept up to date as files change | Done: shared folder and SD card |
-| Media library with track details and thumbnails | 0.7 |
+| Media library with track details and thumbnails | Partly: pictures and sounds in the shared folder and on the SD card; no video |
 | File picker | 0.7 |
 | Sound playback | Done: common formats |
 | Audio focus | Done: sound waits for an alarm, or is lowered under a short sound |
