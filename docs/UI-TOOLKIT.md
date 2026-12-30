@@ -19,7 +19,7 @@ What `rd_sdk::design` has beside Android's Views, Compose and Material component
 | Text of your own | `label` |
 | A box that scrolls by itself | `scroll`, up and down only, with a mark of how far |
 | Button, switch, checkbox, radio button, slider, progress, spinner | Yes |
-| Disabled state | Rows and buttons only |
+| Disabled state | `enabled` on any part or group |
 | Filter chips | `chips` |
 | Segmented buttons, tabs, navigation bar | Yes |
 | Navigation drawer | `drawer`, from a button; it scrolls and is swiped away, but cannot be dragged out |
@@ -31,7 +31,9 @@ What `rd_sdk::design` has beside Android's Views, Compose and Material component
 | Swipe to dismiss | `Item::dismiss`; the row does not follow the finger |
 | Swipe between tabs | Yes; the page does not follow the finger |
 | Lists and grids that make only what shows | `list`, `tiles` |
-| Dialog, menu | Yes |
+| Dialog, menu | Yes; a menu comes up from the bottom, as a sheet |
+| Drop-down, search bar | `dropdown`, which opens in place; `search`, a field with a way to clear it |
+| Two panes | `panes`, side by side from 600 units wide |
 | Date and time pickers | Stepped up and down only; no calendar or clock face |
 | Text field | One line, several lines, password; `field` and `text_area` have a cursor a tap moves; `keyboard` asks for numbers or email |
 
@@ -41,12 +43,9 @@ In the order worth doing them:
 
 1. **Text editing**: selection, and cut and copy of a part. `input`, `editor` and the field of
    a dialog still type at the end only.
-2. **What Enter is called** (search, send) on the keyboard.
-3. **Layouts**: two panes on wide
-   screens.
-4. **Accessibility**: descriptions for a screen reader, larger text, high contrast.
-5. **Languages**: translated strings, right-to-left, scripts beyond those of the fonts.
-6. **Motion**: ripples, rows and pages that follow the finger, stretch at the end of a list.
-7. **Parts**: bottom sheet, drop-down field, search bar, pull to refresh, drag to
+2. **Accessibility**: descriptions for a screen reader, larger text, high contrast.
+3. **Languages**: translated strings, right-to-left, scripts beyond those of the fonts.
+4. **Motion**: ripples, rows and pages that follow the finger, stretch at the end of a list.
+5. **Parts**: a sheet of your own parts, pull to refresh, drag to
    reorder, tooltips, icon buttons, rich text.
-8. **GPU drawing**, on the roadmap for 0.10.
+6. **GPU drawing**, on the roadmap for 0.10.

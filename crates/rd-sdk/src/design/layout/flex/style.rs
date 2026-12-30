@@ -34,14 +34,19 @@ pub(super) fn group<M>(style: &mut Style, group: Group, node: &Node<M>, units: U
     let px = |u| units.px(u) as f32;
     let asked = &node.style;
     style.flex_direction = match group {
-        Group::Row => FlexDirection::Row,
+        Group::Row | Group::Panes { .. } => FlexDirection::Row,
         Group::Column | Group::Card | Group::Scroll(_) => FlexDirection::Column,
     };
     if let Group::Scroll(height) = group {
-        style.size.height = Dimension::length(px(height));
+        // With no height of its own it is stretched to what holds it.
+        if height > 0 {
+            style.size.height = Dimension::length(px(height));
+        }
         style.overflow.y = Overflow::Scroll;
     }
-    if group == Group::Row {
+    if let Group::Panes { .. } = group {
+        style.gap.width = LengthPercentage::length(px(asked.between.unwrap_or(12)));
+    } else if group == Group::Row {
         style.gap.width = LengthPercentage::length(px(asked.between.unwrap_or(8)));
     } else {
         style.gap.height = LengthPercentage::length(px(asked.between.unwrap_or(0)));

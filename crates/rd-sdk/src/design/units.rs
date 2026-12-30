@@ -5,6 +5,8 @@ use crate::Rect;
 
 /// The widest a column of content grows; wider screens have room either side of it.
 const COLUMN: u32 = 600;
+/// As [`COLUMN`], for a page of two panes, which also shows both from this width.
+const PANES: u32 = 1200;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Units {
@@ -26,7 +28,21 @@ impl Units {
 
     /// The left edge and width of the column that content is in.
     pub fn column(&self) -> (u32, u32) {
-        let width = self.area.width.min(self.px(COLUMN));
+        self.column_of(COLUMN)
+    }
+
+    /// As [`Units::column`], for a page of two panes.
+    pub(super) fn panes_column(&self) -> (u32, u32) {
+        self.column_of(PANES)
+    }
+
+    /// Whether two panes fit side by side.
+    pub(super) fn two_panes(&self) -> bool {
+        self.area.width >= self.px(COLUMN)
+    }
+
+    fn column_of(&self, widest: u32) -> (u32, u32) {
+        let width = self.area.width.min(self.px(widest));
         (self.area.x + (self.area.width - width) / 2, width)
     }
 

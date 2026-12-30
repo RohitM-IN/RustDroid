@@ -312,3 +312,18 @@ fn a_box_scrolls_by_itself_and_cuts_off_what_is_past_it() {
     let layout = layout.scrolled(&[(id, to)]);
     assert_eq!(layout.tapped(x, y), Some(Hit::Message(1)));
 }
+
+#[test]
+fn a_narrow_screen_shows_one_pane() {
+    let page: Page<u32> = Page::new("Mail").panes(
+        true,
+        |list| list.button("In the list", 1, Tone::Usual),
+        |detail| detail.button("Chosen", 2, Tone::Usual),
+    );
+    let layout = Layout::new(&page, &Fixed, PHONE, 0, 0);
+    let widths: Vec<u32> = layout.blocks.iter().map(|b| b.width).collect();
+    assert_eq!(widths.len(), 5);
+    // The list, and what it holds, take no room.
+    assert_eq!((widths[1], widths[2]), (0, 0));
+    assert!(widths[3] > 0 && widths[4] > 0);
+}

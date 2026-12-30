@@ -78,6 +78,25 @@ impl<M> Page<M> {
         self.styled(|style| style.disabled = !enabled)
     }
 
+    /// A list and what was chosen from it: side by side on a wide screen, each scrolling by
+    /// itself. On a narrow one `detail` shows alone while `open`, and `list` otherwise, so
+    /// give the page a [`Page::back`] while open. It fills the screen under the top bar.
+    pub fn panes(
+        self,
+        open: bool,
+        list: impl FnOnce(Self) -> Self,
+        detail: impl FnOnce(Self) -> Self,
+    ) -> Self {
+        self.group(Group::Panes { open }, |page| {
+            page.scroll(0, list)
+                .margin(0)
+                .weight(2)
+                .scroll(0, detail)
+                .margin(0)
+                .weight(3)
+        })
+    }
+
     /// What tapping the group just added does, wherever in it no part answers by itself.
     pub fn tap(mut self, message: M) -> Self {
         if let Some(Block::Group { tap, .. }) = self.tree.last_mut().map(|n| &mut n.block) {

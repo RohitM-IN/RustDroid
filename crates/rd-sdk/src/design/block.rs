@@ -57,8 +57,12 @@ pub(crate) enum Group {
     Column,
     /// One below another, on a card.
     Card,
-    /// One below another in a box so many units tall, which a finger scrolls.
+    /// One below another in a box so many units tall, which a finger scrolls; with 0 it is
+    /// as tall as what holds it.
     Scroll(u32),
+    /// Two boxes, side by side where the screen is wide enough. Where it is not, only the
+    /// second shows while `open`, and only the first otherwise.
+    Panes { open: bool },
 }
 
 /// A piece of text: a header, a note, a paragraph or one of the application's own.

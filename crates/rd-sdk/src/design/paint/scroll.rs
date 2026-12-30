@@ -113,7 +113,7 @@ impl<M: Clone> Layout<'_, M> {
                 }
                 // Only what they hold is seen.
                 Block::Group {
-                    kind: Group::Row | Group::Column | Group::Scroll(_),
+                    kind: Group::Row | Group::Column | Group::Scroll(_) | Group::Panes { .. },
                     ..
                 } => {}
                 Block::Spinner => {

@@ -275,8 +275,8 @@ works) and background work (step 10). Do the media library first, as the picker 
 Design system ([UI-TOOLKIT.md](UI-TOOLKIT.md) lists what is missing beside Android's):
 
 - [ ] A drawer opens from its button only; it cannot be dragged out, or follow a finger away
-- [ ] Not tried on screen: cursor editing, keyboard kinds, the scroll box mark, and scrolling and
-  swiping away a drawer
+- [ ] Not tried on screen: cursor editing, keyboard kinds, the scroll box mark, scrolling and
+  swiping away a drawer, two panes, the drop-down, search, submit on Enter and disabled parts
 - [ ] Only the gallery uses `drawer`; Clock keeps tabs, whose new look has not been looked at
 - [ ] Not tried on screen: closing the drawer by back or by tapping outside, tapping chips,
   typing a password, and badges (nothing shows one)

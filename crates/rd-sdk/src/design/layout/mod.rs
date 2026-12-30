@@ -117,6 +117,12 @@ impl<'a, M: Clone> Layout<'a, M> {
             view,
             above_keys,
         } = chrome::place(page, measure, units, keyboard);
+        // Panes have more of a wide screen than a column does.
+        let (left, width) = if page.tree.walk().any(flex::panes) {
+            units.panes_column()
+        } else {
+            (left, width)
+        };
         let (x, inner) = (left + px(12), width.saturating_sub(px(24)));
 
         // What fills the page shares what the rest leaves of it.

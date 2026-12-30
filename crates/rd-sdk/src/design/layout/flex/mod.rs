@@ -4,8 +4,8 @@ use super::sizes::{self, Size};
 use crate::Rect;
 use crate::design::{Block, Group, Measure, Node, Units};
 use taffy::{
-    AvailableSpace, Dimension, FlexDirection, LengthPercentageAuto, NodeId, Style, TaffyTree,
-    compute_leaf_layout,
+    AvailableSpace, Dimension, Display, FlexDirection, LengthPercentageAuto, NodeId, Style,
+    TaffyTree, compute_leaf_layout,
 };
 
 mod style;
@@ -30,6 +30,8 @@ struct Build<'a, 'm, M> {
     units: Units,
     measure: &'m dyn Measure,
     inner: u32,
+    /// The height of what shows of the page.
+    room: u32,
     taffy: TaffyTree<usize>,
     nodes: Vec<&'a Node<M>>,
     ids: Vec<NodeId>,
@@ -45,9 +47,25 @@ fn fills<M>(node: &Node<M>) -> bool {
             kind: Group::Scroll(_),
             ..
         } => false,
+        // Its height is given.
+        Block::Group {
+            kind: Group::Panes { .. },
+            ..
+        } => false,
         Block::Group { .. } => node.children.iter().any(fills),
         _ => sizes::fills(&node.block),
     }
+}
+
+/// Whether it is two panes.
+pub(super) fn panes<M>(node: &Node<M>) -> bool {
+    matches!(
+        node.block,
+        Block::Group {
+            kind: Group::Panes { .. },
+            ..
+        }
+    )
 }
 
 /// Whether it is a box that a finger scrolls.
@@ -62,6 +80,18 @@ pub(super) fn scrolls<M>(node: &Node<M>) -> bool {
 }
 
 impl<'a, M> Build<'a, '_, M> {
+    fn hide(&mut self, id: NodeId) {
+        let mut style = self
+            .taffy
+            .style(id)
+            .expect("the node is in the tree")
+            .clone();
+        style.display = Display::None;
+        self.taffy
+            .set_style(id, style)
+            .expect("the node is in the tree");
+    }
+
     fn add(
         &mut self,
         node: &'a Node<M>,
@@ -80,11 +110,26 @@ impl<'a, M> Build<'a, '_, M> {
         let id = match node.block {
             Block::Group { kind: group, .. } => {
                 style::group(&mut style, group, node, self.units);
+                if matches!(group, Group::Panes { .. }) {
+                    style.size.height = Dimension::length(self.room as f32);
+                }
                 let inside = group == Group::Card || carded;
                 let children: Vec<_> = node
                     .children
                     .iter()
-                    .map(|child| self.add(child, group == Group::Row, inside, Some(at)))
+                    .enumerate()
+                    .map(|(nth, child)| {
+                        let across = matches!(group, Group::Row | Group::Panes { .. });
+                        let id = self.add(child, across, inside, Some(at));
+                        // On a narrow screen one pane is put away.
+                        if let Group::Panes { open } = group
+                            && !self.units.two_panes()
+                            && open != (nth == 1)
+                        {
+                            self.hide(id);
+                        }
+                        id
+                    })
                     .collect();
                 self.taffy.new_with_children(style, &children)
             }
@@ -116,6 +161,7 @@ pub(super) fn place<'a, M>(
         units,
         measure,
         inner,
+        room,
         taffy: TaffyTree::new(),
         nodes: Vec::new(),
         ids: Vec::new(),
