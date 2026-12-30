@@ -25,6 +25,10 @@ pub struct ServiceSpec {
     /// Makes `/data/<this>`, which the service owns and everyone may read.
     #[serde(default)]
     pub shared_data: Option<String>,
+    /// Whether to let it into the shared folder and the SD card, which only their group may
+    /// enter.
+    #[serde(default)]
+    pub shared_files: bool,
     /// Another user for the named boot test.
     #[serde(default)]
     pub test_uid: BTreeMap<String, u32>,

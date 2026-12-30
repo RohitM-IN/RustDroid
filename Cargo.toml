@@ -52,7 +52,7 @@ sha2 = "0.11"
 png = "0.18"
 zune-jpeg = "0.5"
 rustix = { version = "1.1", features = ["fs", "net"] }
-nix = { version = "0.30", features = ["fs", "mount", "process", "reboot", "signal", "socket"] }
+nix = { version = "0.30", features = ["fs", "mount", "process", "reboot", "signal", "socket", "user"] }
 libc = "0.2"
 seccompiler = "0.5"
 postcard = { version = "1", default-features = false, features = ["alloc"] }

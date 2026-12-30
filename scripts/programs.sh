@@ -3,7 +3,7 @@
 # Installed in /usr/bin of the image.
 SYSTEM_PROGRAMS=(
     rd-init rd-servicemanager rd-logd rd-configd rd-eventd rd-hello-service rd-storaged rd-netd rd-powerd rd-sensord rd-audiod rd-indexd rd-timed rd-notifyd
-    rd-packaged rd-compositor rd-appmanager rd-permissiond rd-sandbox
+    rd-packaged rd-compositor rd-appmanager rd-permissiond rd-sandbox rd-run-as
     rd-launcher rd-system-bars rd-lockscreen rd-keyboard rd-dialog rd-settings rd-themes
     rd-probe rd-probe-app rd-health
 )

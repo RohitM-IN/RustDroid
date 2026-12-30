@@ -1,6 +1,7 @@
 //! Keeps services running and stops them on shutdown.
 
 use crate::config::ServiceSpec;
+use rd_interfaces::ids;
 use rd_interfaces::log::Exit;
 use rd_platform_api::{ChildExit, ExitReason, Launch, Platform};
 use std::collections::{BTreeMap, BTreeSet};
@@ -10,6 +11,8 @@ use std::time::{Duration, Instant};
 const MAX_DELAY: Duration = Duration::from_secs(30);
 /// Starts an installed application confined.
 const SANDBOX: &str = "/usr/bin/rd-sandbox";
+/// Starts a program in groups besides its own.
+const RUN_AS: &str = "/usr/bin/rd-run-as";
 /// Where application user IDs start.
 const FIRST_APP: u32 = 10_000;
 /// Primary group of unprivileged services.
@@ -145,6 +148,8 @@ impl<P: Platform> Supervisor<P> {
             if spec.network_admin {
                 launch.args.extend([spec.uid.to_string(), gid.to_string()]);
                 (launch.uid, launch.gid) = (0, 0);
+            } else if spec.shared_files && spec.uid != 0 {
+                launch = run_as(launch, ids::SHARED_FILES);
             }
             match self.platform.spawn(&launch) {
                 Ok(pid) => {
@@ -254,6 +259,23 @@ fn schedule(service: &mut Service, what: &str, now: Instant) {
     );
 }
 
+/// The same program, started by way of `rd-run-as` so that it is in `group` too.
+fn run_as(launch: Launch, group: u32) -> Launch {
+    let mut args = vec![
+        launch.uid.to_string(),
+        launch.gid.to_string(),
+        group.to_string(),
+        launch.program,
+    ];
+    args.extend(launch.args);
+    Launch {
+        program: RUN_AS.into(),
+        args,
+        uid: 0,
+        gid: 0,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -264,6 +286,7 @@ mod tests {
     #[derive(Default)]
     struct Fake {
         spawned: RefCell<u32>,
+        last: RefCell<Option<Launch>>,
         exits: RefCell<Vec<ChildExit>>,
         killed: RefCell<Vec<u32>>,
     }
@@ -294,7 +317,8 @@ mod tests {
         fn unmount(&self, _: &str) -> io::Result<()> {
             Ok(())
         }
-        fn spawn(&self, _: &Launch) -> io::Result<u32> {
+        fn spawn(&self, launch: &Launch) -> io::Result<u32> {
+            *self.last.borrow_mut() = Some(launch.clone());
             *self.spawned.borrow_mut() += 1;
             Ok(*self.spawned.borrow())
         }
@@ -317,6 +341,18 @@ mod tests {
     fn supervisor(now: Instant) -> Supervisor<Fake> {
         let spec = toml::from_str("name='a'\nexec='/a'\nuid=1").unwrap();
         Supervisor::new(Fake::default(), vec![spec], now)
+    }
+
+    #[test]
+    fn a_service_with_shared_files_is_started_in_their_group() {
+        let spec = "name='a'\nexec='/a'\nuid=1\nargs=['-v']\nshared_files=true";
+        let now = Instant::now();
+        let mut s = Supervisor::new(Fake::default(), vec![toml::from_str(spec).unwrap()], now);
+        s.tick(now);
+        let launch = s.platform.last.take().unwrap();
+        assert_eq!((launch.program.as_str(), launch.uid), (RUN_AS, 0));
+        let group = ids::SHARED_FILES.to_string();
+        assert_eq!(launch.args, ["1", "900", group.as_str(), "/a", "-v"]);
     }
 
     #[test]

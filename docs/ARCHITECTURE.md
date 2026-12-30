@@ -263,6 +263,7 @@ devices = []                     # optional: device nodes handed to this user
 network_admin = false            # optional: start as root to keep the right to configure the network
 data = false                     # optional: private directory /data/<name>
 shared_data = "apps"             # optional: /data/apps, owned by this user, readable by all
+shared_files = false             # optional: may enter the shared folder and the SD card
 ```
 
 A service that exits is restarted after 1 s, doubling to 30 s while it keeps failing. On
