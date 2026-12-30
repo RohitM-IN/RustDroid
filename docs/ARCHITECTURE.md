@@ -96,6 +96,7 @@ Each crate has a `README.md` saying what is in it.
 | `rd-vm` | Virtual devices with two system slots, and `rdvm` |
 | `rd-sdk` | What an application is written against |
 | `rd-ui` | Text, rectangles and windows for applications |
+| `rd-picture` | Reading, writing and drawing pictures |
 | `rd-settings-*` | The sections of Settings ([STRUCTURE-PLAN.md](STRUCTURE-PLAN.md)) |
 | `rd-launcher`, `rd-system-bars`, `rd-lockscreen`, `rd-keyboard`, `rd-dialog`, `rd-settings` | The system's screens, one crate and process each |
 | `rd-hello-service` | Example service |
