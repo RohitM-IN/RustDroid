@@ -53,7 +53,7 @@ impl<'a, M> Build<'a, '_, M> {
         let mut style = style::of(node, self.units, across, grows);
         let id = match node.block {
             Block::Group(group) => {
-                style::group(&mut style, group, self.units);
+                style::group(&mut style, group, node, self.units);
                 let inside = group == Group::Card || carded;
                 let children: Vec<_> = node
                     .children
@@ -64,7 +64,7 @@ impl<'a, M> Build<'a, '_, M> {
             }
             _ => {
                 // What fills starts from its least height and grows from there.
-                if grows && !across {
+                if grows && !across && node.style.weight != Some(0) {
                     let size = sizes::of(node, self.units, self.measure, self.inner);
                     style.flex_basis = Dimension::length(size.height as f32);
                 }
@@ -120,6 +120,9 @@ pub(super) fn place<'a, M>(
         width: AvailableSpace::Definite(inner as f32),
         height: AvailableSpace::MaxContent,
     };
+    // What was last worked out for each node and at what width, so that text is not broken into
+    // lines again for a width it has been broken for.
+    let mut sized: Vec<Option<(u32, Size)>> = nodes.iter().map(|_| None).collect();
     taffy
         .compute_layout_with_measure(root, space, |inputs, _, context, style| {
             compute_leaf_layout(
@@ -130,12 +133,25 @@ pub(super) fn place<'a, M>(
                     let Some(&mut at) = context else {
                         return taffy::Size::ZERO;
                     };
-                    let width = known.width.unwrap_or(match available.width {
-                        AvailableSpace::Definite(width) => width,
-                        _ => inner as f32,
+                    // Not stretched, it is as wide as what is in it, within what there is.
+                    let width = known.width.unwrap_or_else(|| {
+                        let most = match available.width {
+                            AvailableSpace::Definite(width) => width,
+                            _ => inner as f32,
+                        };
+                        let own = sizes::natural(&nodes[at].block, units, measure);
+                        own.map_or(most, |own| (own as f32).min(most))
                     });
                     let height = known.height.unwrap_or_else(|| {
-                        sizes::of(nodes[at], units, measure, width as u32).height as f32
+                        let width = width as u32;
+                        let size = match &mut sized[at] {
+                            Some((for_width, size)) if *for_width == width => size,
+                            slot => {
+                                let size = sizes::of(nodes[at], units, measure, width);
+                                &mut slot.insert((width, size)).1
+                            }
+                        };
+                        size.height as f32
                     });
                     taffy::Size { width, height }
                 },
@@ -170,7 +186,10 @@ pub(super) fn place<'a, M>(
             words: said,
             chips: places,
             ..
-        } = sizes::of(node, units, measure, rect.width);
+        } = match sized[at].take() {
+            Some((width, size)) if width == rect.width => size,
+            _ => sizes::of(node, units, measure, rect.width),
+        };
         rects.push(rect);
         words.push(said);
         chips.push(places);

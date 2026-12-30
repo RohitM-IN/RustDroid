@@ -1,12 +1,20 @@
 //! How a node sits among the others.
 
-use crate::design::{Block, Group};
+use crate::design::{Align, Block, Group, Justify};
 
 /// How a node sits among the others.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Style {
     /// Room after it, in units.
     pub(crate) below: u32,
+    /// Its share of the room along the group that holds it; 0 is only as much as it needs.
+    pub(crate) weight: Option<u32>,
+    /// The room between the parts of a group, in units.
+    pub(crate) between: Option<u32>,
+    /// Where the parts of a group sit across it; without it they are stretched across.
+    pub(crate) align: Option<Align>,
+    /// Where the parts of a group sit along it.
+    pub(crate) justify: Justify,
 }
 
 impl Style {
@@ -37,6 +45,12 @@ impl Style {
             | Block::Picture { .. }
             | Block::Crumbs(_) => 8,
         };
-        Self { below }
+        Self {
+            below,
+            weight: None,
+            between: None,
+            align: None,
+            justify: Justify::Start,
+        }
     }
 }

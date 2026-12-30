@@ -52,6 +52,37 @@ pub(super) fn tile(units: Units, columns: u32, width: u32) -> (u32, u32, u32) {
     (wide, units.px(160), gap)
 }
 
+/// How wide what is in it is, on one line. `None` for what is as wide as it is let be.
+pub(super) fn natural<M>(block: &Block<M>, units: Units, measure: &dyn Measure) -> Option<u32> {
+    let px = |u| units.px(u);
+    let wide = |text: &str, style, strong| measure.width(text, style, strong);
+    let longest = |text: &str, style| text.lines().map(|line| wide(line, style, false)).max();
+    let each = |labels: &mut dyn Iterator<Item = &str>, around: u32| {
+        labels
+            .map(|label| wide(label, TextStyle::Action, true) + around)
+            .sum::<u32>()
+    };
+    Some(match block {
+        Block::Header(text) => wide(text, TextStyle::Caption, false),
+        Block::Note(text) => longest(text, TextStyle::Caption)?,
+        Block::Text(text) => longest(text, TextStyle::Body)? + px(8),
+        Block::Button { label, .. } => (wide(label, TextStyle::Action, true) + px(32)).max(px(72)),
+        Block::Item(item) => {
+            let title = wide(&item.title, TextStyle::Body, false);
+            title.max(wide(&item.detail, TextStyle::Caption, false)) + px(112)
+        }
+        Block::Chips(chips) => {
+            let labels = &mut chips.iter().map(|chip| chip.label.as_str());
+            each(labels, px(28)) + px(8) * (chips.len() as u32).saturating_sub(1)
+        }
+        Block::Segmented { options, .. } => {
+            each(&mut options.iter().map(|(label, _)| label.as_str()), px(24))
+        }
+        Block::Crumbs(parts) => each(&mut parts.iter().map(|(label, _)| label.as_str()), px(24)),
+        _ => return None,
+    })
+}
+
 /// Whether it takes a share of the room left on the page.
 pub(super) fn fills<M>(block: &Block<M>) -> bool {
     let height = match block {

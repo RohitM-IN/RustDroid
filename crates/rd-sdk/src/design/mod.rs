@@ -48,7 +48,7 @@ mod steps;
 mod tree;
 mod units;
 
-pub use block::{Align, Height};
+pub use block::{Align, Height, Justify};
 pub use cache::Cache;
 pub use content::Figures;
 pub use dialog::{Dialog, dialog, menu};

@@ -13,6 +13,17 @@ pub enum Align {
     End,
 }
 
+/// How the parts of a group share out room along it that none of them takes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Justify {
+    #[default]
+    Start,
+    Middle,
+    End,
+    /// The first and last at the ends, and as much between each two.
+    Between,
+}
+
 /// How tall a part is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Height {

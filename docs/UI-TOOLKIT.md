@@ -15,6 +15,7 @@ What `rd_sdk::design` has beside Android's Views, Compose and Material component
 
 | Android | Here |
 |---|---|
+| Rows, columns and cards | `row`, `column`, `card`, with `weight`, `margin`, `spacing`, `align` and `justify` |
 | Button, switch, checkbox, radio button, slider, progress, spinner | Yes |
 | Disabled state | Rows and buttons only |
 | Filter chips | `chips` |
@@ -39,7 +40,7 @@ In the order worth doing them:
 1. **Text editing**: a cursor that can be moved, selection, and cut and copy of a part. The
    keyboard and every field type at the end only.
 2. **Keyboard kinds** (number, email) and what Enter is called (search, send).
-3. **Layouts**: cells of unequal width, spacing of one's own, two panes on wide
+3. **Layouts**: two panes on wide
    screens.
 4. **Accessibility**: descriptions for a screen reader, larger text, high contrast.
 5. **Languages**: translated strings, right-to-left, scripts beyond those of the fonts.

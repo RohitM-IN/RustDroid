@@ -1,7 +1,7 @@
 //! The design system, shown. Nothing here has a coordinate or a size.
 
 use rd_sdk::design::{
-    App, Art, Cell, Date, Drawing, Figures, Height, Page, Paint, Shows, TextStyle, Tile, Tone,
+    Align, App, Art, Cell, Date, Drawing, Figures, Height, Justify, Page, Paint, Shows, TextStyle, Tile, Tone,
     dialog, item, menu, run,
 };
 use rd_sdk::{Device, Typed};
@@ -113,6 +113,20 @@ impl Gallery {
                     )
                 })
             })
+            .header("Weight, justify and align")
+            .row(|row| {
+                row.input(&self.name, "A wide box", Msg::Name)
+                    .weight(3)
+                    .button("Go", Msg::Press, Tone::Usual)
+            })
+            .row(|row| {
+                row.button("Cancel", Msg::Press, Tone::Quiet)
+                    .weight(0)
+                    .button("Save", Msg::Press, Tone::Usual)
+                    .weight(0)
+            })
+            .justify(Justify::End)
+            .align(Align::Middle)
             .divider()
             .header("Progress")
             .progress((self.presses * 100).min(1000))

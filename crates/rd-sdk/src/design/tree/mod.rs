@@ -86,12 +86,8 @@ impl<M> Tree<M> {
         self.walk().position(|node| node.id == id)
     }
 
-    /// The node just added: the last of [`Tree::walk`].
+    /// The part just added, which is the group itself after a group.
     pub(crate) fn last_mut(&mut self) -> Option<&mut Node<M>> {
-        let mut last = self.nodes.last_mut()?;
-        while !last.children.is_empty() {
-            last = last.children.last_mut()?;
-        }
-        Some(last)
+        self.nodes.last_mut()
     }
 }

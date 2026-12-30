@@ -1,6 +1,6 @@
 use super::*;
 use crate::design::Tone;
-use crate::design::{Cell, Height, Measure, TextStyle, dialog, item, menu};
+use crate::design::{Cell, Height, Justify, Measure, TextStyle, dialog, item, menu};
 
 const PHONE: Rect = Rect::new(0, 0, 720, 1368);
 
@@ -258,4 +258,27 @@ fn a_row_shares_the_width_and_each_answers() {
     let (no, yes) = (layout.blocks[1], layout.blocks[2]);
     assert_eq!((no.y, no.width), (yes.y, yes.width));
     assert!(yes.x >= no.x + no.width);
+}
+
+#[test]
+fn parts_of_a_row_take_the_width_they_ask_for() {
+    let page: Page<u32> = Page::new("Row").row(|row| {
+        row.button("Wide", 1, Tone::Usual)
+            .weight(3)
+            .button("Narrow", 2, Tone::Usual)
+    });
+    let layout = Layout::new(&page, &Fixed, PHONE, 0, 0);
+    let (wide, narrow) = (layout.blocks[1].width, layout.blocks[2].width);
+    assert!(wide.abs_diff(narrow * 3) <= 3);
+}
+
+#[test]
+fn parts_of_no_weight_are_as_wide_as_their_words_and_go_where_said() {
+    let page: Page<u32> = Page::new("Row")
+        .row(|row| row.button("Go", 1, Tone::Usual).weight(0))
+        .justify(Justify::End);
+    let layout = Layout::new(&page, &Fixed, PHONE, 0, 0);
+    let (row, button) = (layout.blocks[0], layout.blocks[1]);
+    assert!(button.width < row.width / 2);
+    assert_eq!(button.x + button.width, row.x + row.width);
 }
