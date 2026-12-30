@@ -15,12 +15,15 @@ mod shown;
 mod tests;
 
 pub use kind::{Error, Kind, ROOT, Tag};
+pub use shown::measure;
 
 #[derive(Debug, Clone, PartialEq)]
 struct View {
     kind: Kind,
     /// Within the view that holds it.
     frame: Rect,
+    /// How far what it holds is scrolled. A change of kind leaves it.
+    offset: u32,
     parent: Option<Tag>,
     /// From the one underneath to the one on top.
     children: Vec<Tag>,
@@ -31,6 +34,7 @@ impl View {
         Self {
             kind,
             frame: Rect::new(0, 0, 0, 0),
+            offset: 0,
             parent: None,
             children: Vec::new(),
         }
@@ -77,6 +81,32 @@ impl Views {
     pub fn place(&mut self, tag: Tag, frame: Rect) -> Result<(), Error> {
         self.view(tag)?.frame = frame;
         Ok(())
+    }
+
+    /// Moves what a [`Kind::Scroll`] holds with a finger that moved `dy` down, as far as there
+    /// is more to see. `true` if it moved.
+    pub fn scroll_by(&mut self, tag: Tag, dy: i32) -> Result<bool, Error> {
+        let view = self.views.get(&tag).ok_or(Error::Unknown(tag))?;
+        if view.kind != Kind::Scroll {
+            return Ok(false);
+        }
+        let end = view
+            .children
+            .iter()
+            .filter_map(|child| self.views.get(child))
+            .map(|child| child.frame.y + child.frame.height)
+            .max()
+            .unwrap_or(0);
+        let most = end.saturating_sub(view.frame.height);
+        let (was, view) = (view.offset, self.view(tag)?);
+        view.offset = (i64::from(was) - i64::from(dy)).clamp(0, i64::from(most)) as u32;
+        Ok(view.offset != was)
+    }
+
+    /// The box that a drag beginning on `tag` scrolls: itself or the nearest holding it.
+    pub fn scroller(&self, tag: Tag) -> Option<Tag> {
+        std::iter::successors(Some(tag), |tag| self.views.get(tag)?.parent)
+            .find(|tag| self.views.get(tag).is_some_and(|v| v.kind == Kind::Scroll))
     }
 
     /// Puts a view in another, `at` places from the one underneath.

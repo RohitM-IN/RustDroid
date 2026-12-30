@@ -34,3 +34,19 @@ fn a_view_cannot_come_to_hold_itself() {
     views.remove(1, 2).unwrap();
     assert_eq!(views.delete(2), Ok(()));
 }
+
+#[test]
+fn a_box_scrolls_as_far_as_there_is_to_see_and_cuts_off_the_rest() {
+    let mut views = Views::default();
+    views.create(1, Kind::Scroll).unwrap();
+    views.create(2, boxed()).unwrap();
+    views.place(1, Rect::new(0, 0, 100, 50)).unwrap();
+    views.place(2, Rect::new(0, 0, 100, 80)).unwrap();
+    views.insert(ROOT, 1, 0).unwrap();
+    views.insert(1, 2, 0).unwrap();
+    assert_eq!(views.hit(AREA, 5, 60), Some(ROOT));
+    assert_eq!(views.scroller(2), Some(1));
+    assert_eq!(views.scroll_by(1, -100), Ok(true));
+    assert_eq!(views.scroll_by(1, -100), Ok(false));
+    assert_eq!(views.hit(AREA, 5, 45), Some(2));
+}

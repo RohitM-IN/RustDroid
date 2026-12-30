@@ -1,5 +1,7 @@
 //! What a view is, and why a change to one was not made.
 
+use crate::design::Image;
+
 /// What a view is known by. Its maker chooses it.
 pub type Tag = u32;
 
@@ -18,6 +20,17 @@ pub enum Kind {
         colour: u32,
         strong: bool,
     },
+    /// A picture, as large as fits its frame with its shape kept.
+    Image(Image),
+    /// One line that is typed into. The maker holds what it says.
+    Input {
+        value: String,
+        hint: String,
+        focused: bool,
+    },
+    /// A box whose views are moved up and down by [`super::Views::scroll_by`], and cut off
+    /// at its top and bottom.
+    Scroll,
 }
 
 /// Why a change was not made.

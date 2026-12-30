@@ -29,7 +29,7 @@ These are worth doing for Rust applications too. Applications keep the `Page` bu
 | 2 | Done, not yet checked on screen: flexbox layout of that tree, using a library such as [Taffy](https://github.com/DioxusLabs/taffy) | Rows, columns, nesting and cards work |
 | 3 | Done for the parts so far, not yet checked on screen: drawing, touch and scrolling that walk the tree | Positions are decided in one place only |
 | 4 | Begun: general view, text and scroll nodes; headers, notes and paragraphs are one text node. The other finished parts are still their own kinds | A new part needs no change to layout, drawing and touch |
-| 5 | Begun: `rd_sdk::view` takes the five changes, for boxes and text placed by its caller. Images, input and scrolling are left | Something other than `Page` can drive a screen |
+| 5 | Done, not yet run: `rd_sdk::view` takes the five changes for boxes, text, images, one-line inputs and scroll boxes, placed by its caller, and measures text | Something other than `Page` can drive a screen |
 
 ## Supporting React Native and Craby
 
