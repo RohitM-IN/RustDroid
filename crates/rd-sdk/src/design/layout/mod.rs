@@ -151,6 +151,8 @@ impl<'a, M: Clone> Layout<'a, M> {
             offer,
             floating,
         } = overlays::place(page, measure, units, view.y + view.height);
+        // Nothing floats over a sheet.
+        let floating = floating.filter(|_| page.lowered.is_none());
 
         let dialog = page
             .dialog
@@ -249,6 +251,14 @@ impl<'a, M: Clone> Layout<'a, M> {
     pub(super) fn tipped(mut self, at: Option<usize>) -> Self {
         self.tip = at;
         self
+    }
+
+    /// The sheet over the page, if one is up, and where on the screen it is.
+    pub(super) fn sheet(&self) -> Option<(usize, Rect)> {
+        let at = self.nodes.iter().position(|node| flex::sheet(node))?;
+        let area = self.blocks[at];
+        let y = self.view.y + area.y;
+        Some((at, Rect::new(area.x, y, area.width, area.height)))
     }
 
     pub fn most(&self) -> u32 {

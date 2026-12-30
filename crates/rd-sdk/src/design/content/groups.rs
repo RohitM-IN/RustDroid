@@ -97,6 +97,14 @@ impl<M> Page<M> {
         })
     }
 
+    /// A sheet over the bottom of the page, holding what `parts` adds, which scrolls if it
+    /// is more than the screen. Back, or a tap outside it, gives `dismiss`. Add it after the
+    /// page's parts, and only while it is up.
+    pub fn sheet(mut self, dismiss: M, parts: impl FnOnce(Self) -> Self) -> Self {
+        self.lowered = Some(dismiss);
+        self.group(Group::Sheet, parts)
+    }
+
     /// What tapping the group just added does, wherever in it no part answers by itself.
     pub fn tap(mut self, message: M) -> Self {
         if let Some(Block::Group { tap, .. }) = self.tree.last_mut().map(|n| &mut n.block) {

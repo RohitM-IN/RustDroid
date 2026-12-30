@@ -47,6 +47,8 @@ pub struct Page<M> {
     /// What is typed into before any is chosen.
     pub(crate) focus: Option<Id>,
     pub(crate) dialog: Option<Dialog<M>>,
+    /// What back, and a tap outside the sheet, give while one is up.
+    pub(crate) lowered: Option<M>,
 }
 
 impl<M> Page<M> {
@@ -69,6 +71,7 @@ impl<M> Page<M> {
             keys: None,
             focus: None,
             dialog: None,
+            lowered: None,
         }
     }
 

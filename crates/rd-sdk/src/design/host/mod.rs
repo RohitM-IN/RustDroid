@@ -278,10 +278,11 @@ impl<A: App> crate::App for Host<A> {
         let most = layout.most();
         match message {
             Some(message) => self.send(message, &mut Device),
-            None => {
+            None if page.lowered.is_none() => {
                 let to = i64::from(self.scroll) - i64::from(dy);
                 self.scroll = to.clamp(0, i64::from(most)) as u32;
             }
+            None => {}
         }
     }
 
@@ -293,7 +294,7 @@ impl<A: App> crate::App for Host<A> {
         let page = self.app.page();
         let back = match page.dialog {
             Some(dialog) => Some(dialog.dismiss.unwrap_or(dialog.cancel.1)),
-            None => page.back,
+            None => page.lowered.or(page.back),
         };
         let went = back.is_some();
         if let Some(message) = back {

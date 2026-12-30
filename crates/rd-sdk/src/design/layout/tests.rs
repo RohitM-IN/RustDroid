@@ -327,3 +327,17 @@ fn a_narrow_screen_shows_one_pane() {
     assert_eq!((widths[1], widths[2]), (0, 0));
     assert!(widths[3] > 0 && widths[4] > 0);
 }
+
+#[test]
+fn a_sheet_takes_every_touch_while_it_is_up() {
+    let page: Page<u32> = Page::new("Page")
+        .button("Under", 1, Tone::Usual)
+        .sheet(9, |sheet| sheet.button("On it", 2, Tone::Usual));
+    let layout = Layout::new(&page, &Fixed, PHONE, 0, 0);
+    let (_, sheet) = layout.sheet().unwrap();
+    assert_eq!(sheet.y + sheet.height, PHONE.height);
+    let middle = (sheet.x + sheet.width / 2) as i32;
+    let on = (sheet.y + sheet.height / 2) as i32;
+    assert_eq!(layout.tapped(middle, on), Some(Hit::Message(2)));
+    assert_eq!(layout.tapped(middle, 200), Some(Hit::Message(9)));
+}

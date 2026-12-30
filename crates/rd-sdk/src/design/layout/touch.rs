@@ -16,6 +16,12 @@ impl<M: Clone> Layout<'_, M> {
             let (area, (top, end)) = (self.blocks[at], self.clips[at]);
             (top..end).contains(&y) && area.contains(x, y + self.shift[at])
         })?;
+        // While a sheet is up, only what is in it is touched.
+        if let Some((sheet, _)) = self.sheet()
+            && self.rising(at, |of| (of == sheet).then_some(())).is_none()
+        {
+            return None;
+        }
         if self.disabled(at) {
             return None;
         }
@@ -160,6 +166,11 @@ impl<M: Clone> Layout<'_, M> {
             }
             return (!panel.contains(x, y)).then_some(Hit::Menu);
         }
+        if let Some((_, sheet)) = self.sheet()
+            && !sheet.contains(x, y)
+        {
+            return self.page.lowered.as_ref().and_then(message);
+        }
         if self.menu.is_some_and(|a| a.contains(x, y)) {
             return Some(Hit::Menu);
         }
@@ -245,7 +256,7 @@ impl<M: Clone> Layout<'_, M> {
     /// The tab next to the one chosen: the one after (1) or before (-1), if there is one.
     pub(crate) fn beside(&self, by: isize) -> Option<M> {
         // Places at the side are not swiped between, as none is beside another.
-        if self.covered() || self.page.side {
+        if self.covered() || self.sheet().is_some() || self.page.side {
             return None;
         }
         let to = self.page.tab.checked_add_signed(by)?;
@@ -293,7 +304,7 @@ impl<M: Clone> Layout<'_, M> {
 
     /// The message of a gesture, if the page shows a picture to move about.
     pub(crate) fn gesture(&self, gesture: Gesture) -> Option<M> {
-        if self.covered() {
+        if self.covered() || self.sheet().is_some() {
             return None;
         }
         self.nodes.iter().find_map(|node| match &node.block {
@@ -304,7 +315,7 @@ impl<M: Clone> Layout<'_, M> {
 
     /// The message of a drag, if what the application drew takes it.
     pub(crate) fn dragged(&self, dy: i32) -> Option<M> {
-        if self.covered() {
+        if self.covered() || self.sheet().is_some() {
             return None;
         }
         self.nodes.iter().find_map(|node| match &node.block {

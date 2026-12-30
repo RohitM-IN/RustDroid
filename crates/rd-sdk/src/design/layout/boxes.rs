@@ -23,6 +23,10 @@ impl<M: Clone> Layout<'_, M> {
     /// Scrolls the boxes as far as `to` says, by the node of each.
     pub(crate) fn scrolled(mut self, to: &[(Id, u32)]) -> Self {
         for at in 0..self.nodes.len() {
+            // A sheet stays where it is while the page is scrolled.
+            if flex::sheet(self.nodes[at]) {
+                self.shift[at] = -(self.scroll as i32);
+            }
             // What holds a node comes before it, and so has been seen to.
             let Some(above) = self.parents[at] else {
                 continue;

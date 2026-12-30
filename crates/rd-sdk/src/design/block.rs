@@ -64,6 +64,8 @@ pub(crate) enum Group {
     /// Two boxes, side by side where the screen is wide enough. Where it is not, only the
     /// second shows while `open`, and only the first otherwise.
     Panes { open: bool },
+    /// Over the bottom of the page, which it dims, as tall as what is in it.
+    Sheet,
 }
 
 /// A piece of text: a header, a note, a paragraph or one of the application's own.

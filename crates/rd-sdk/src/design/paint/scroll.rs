@@ -39,6 +39,7 @@ impl<M: Clone> Layout<'_, M> {
             own
         };
         let cell_of = |area, columns, count, at| self.cell_of(area, columns, count, at);
+        let sheet_at = self.sheet().map(|(at, _)| at);
         for (at, (area, node)) in self.blocks.iter().zip(&self.nodes).enumerate() {
             let part = &node.block;
             let carded = self.carded[at];
@@ -50,6 +51,16 @@ impl<M: Clone> Layout<'_, M> {
             }
             // How much of the block has scrolled away above.
             let gone = (top as i32 - y).max(0) as u32;
+            if sheet_at == Some(at) {
+                // The page is dimmed, and the sheet laid over it.
+                screen.canvas.round(view, 0.0, 0, 150);
+                let shown = Rect::new(area.x, y.max(0) as u32, area.width, area.height);
+                let round = units.px(16) as f32;
+                screen.canvas.round(shown, round, theme.bottom, 255);
+                screen
+                    .canvas
+                    .round(shown, round, theme.card, theme.card_alpha);
+            }
             match part {
                 Block::List(rows) => {
                     let (height, gap) = self.row_of(rows.detailed);
@@ -113,7 +124,12 @@ impl<M: Clone> Layout<'_, M> {
                 }
                 // Only what they hold is seen.
                 Block::Group {
-                    kind: Group::Row | Group::Column | Group::Scroll(_) | Group::Panes { .. },
+                    kind:
+                        Group::Row
+                        | Group::Column
+                        | Group::Scroll(_)
+                        | Group::Panes { .. }
+                        | Group::Sheet,
                     ..
                 } => {}
                 Block::Spinner => {

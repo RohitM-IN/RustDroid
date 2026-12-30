@@ -4,8 +4,8 @@ use super::sizes::{self, Size};
 use crate::Rect;
 use crate::design::{Block, Group, Measure, Node, Units};
 use taffy::{
-    AvailableSpace, Dimension, Display, FlexDirection, LengthPercentageAuto, NodeId, Style,
-    TaffyTree, compute_leaf_layout,
+    AvailableSpace, Dimension, Display, FlexDirection, LengthPercentageAuto, NodeId, Position,
+    Style, TaffyTree, compute_leaf_layout,
 };
 
 mod style;
@@ -48,6 +48,10 @@ fn fills<M>(node: &Node<M>) -> bool {
             kind: Group::Scroll(_),
             ..
         } => false,
+        // It lies over the page.
+        Block::Group {
+            kind: Group::Sheet, ..
+        } => false,
         // Its height is given.
         Block::Group {
             kind: Group::Panes { .. },
@@ -69,12 +73,23 @@ pub(super) fn panes<M>(node: &Node<M>) -> bool {
     )
 }
 
+/// Whether it is a sheet over the page.
+pub(super) fn sheet<M>(node: &Node<M>) -> bool {
+    matches!(
+        node.block,
+        Block::Group {
+            kind: Group::Sheet,
+            ..
+        }
+    )
+}
+
 /// Whether it is a box that a finger scrolls.
 pub(super) fn scrolls<M>(node: &Node<M>) -> bool {
     matches!(
         node.block,
         Block::Group {
-            kind: Group::Scroll(_),
+            kind: Group::Scroll(_) | Group::Sheet,
             ..
         }
     )
@@ -114,7 +129,15 @@ impl<'a, M> Build<'a, '_, M> {
                 if matches!(group, Group::Panes { .. }) {
                     style.size.height = Dimension::length(self.room as f32);
                 }
-                let inside = group == Group::Card || carded;
+                if group == Group::Sheet {
+                    // Over the page, and no taller than what shows of it.
+                    style.position = Position::Absolute;
+                    style.inset.top = LengthPercentageAuto::length(0.0);
+                    style.inset.left = LengthPercentageAuto::length(0.0);
+                    style.inset.right = LengthPercentageAuto::length(0.0);
+                    style.max_size.height = LengthPercentageAuto::length(self.room as f32);
+                }
+                let inside = matches!(group, Group::Card | Group::Sheet) || carded;
                 let children: Vec<_> = node
                     .children
                     .iter()
@@ -259,7 +282,7 @@ pub(super) fn place<'a, M>(
         );
         // What is in a box that scrolls does not make the page longer.
         let mut holders = std::iter::successors(parents[at], |&p| parents[p]);
-        if !holders.any(|p| scrolls(nodes[p])) {
+        if !sheet(node) && !holders.any(|p| scrolls(nodes[p])) {
             end = end.max(rect.y + rect.height + units.px(node.style.below));
         }
         let Size {
@@ -275,6 +298,18 @@ pub(super) fn place<'a, M>(
         words.push(said);
         chips.push(places);
         pieces.push(of);
+    }
+
+    // A sheet, with all in it, comes down to the bottom of what shows.
+    if let Some(at) = nodes.iter().position(|node| sheet(node)) {
+        let down = (room + units.px(12)).saturating_sub(rects[at].height);
+        let mut in_it = vec![false; count];
+        for i in at..count {
+            in_it[i] = i == at || parents[i].is_some_and(|p| in_it[p]);
+            if in_it[i] {
+                rects[i].y += down;
+            }
+        }
     }
 
     Placed {

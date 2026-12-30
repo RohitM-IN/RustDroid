@@ -35,7 +35,7 @@ pub(super) fn group<M>(style: &mut Style, group: Group, node: &Node<M>, units: U
     let asked = &node.style;
     style.flex_direction = match group {
         Group::Row | Group::Panes { .. } => FlexDirection::Row,
-        Group::Column | Group::Card | Group::Scroll(_) => FlexDirection::Column,
+        Group::Column | Group::Card | Group::Scroll(_) | Group::Sheet => FlexDirection::Column,
     };
     if let Group::Scroll(height) = group {
         // With no height of its own it is stretched to what holds it.
@@ -64,7 +64,10 @@ pub(super) fn group<M>(style: &mut Style, group: Group, node: &Node<M>, units: U
         Justify::End => JustifyContent::FLEX_END,
         Justify::Between => JustifyContent::SPACE_BETWEEN,
     };
-    if group == Group::Card {
+    if group == Group::Sheet {
+        style.overflow.y = Overflow::Scroll;
+    }
+    if matches!(group, Group::Card | Group::Sheet) {
         let edge = LengthPercentage::length(px(8));
         style.padding.left = edge;
         style.padding.right = edge;
