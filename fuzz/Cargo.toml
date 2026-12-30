@@ -1,0 +1,43 @@
+# Fuzzing of what reads files from elsewhere. Outside the workspace, as it needs nightly Rust;
+# run with scripts/fuzz.sh.
+[package]
+name = "rd-fuzz"
+version = "0.0.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[workspace]
+
+[dependencies]
+libfuzzer-sys = "0.4"
+ed25519-dalek = "2"
+jpeg-encoder = "0.7"
+png = "0.18"
+postcard = { version = "1", default-features = false, features = ["alloc"] }
+rd-interfaces = { path = "../crates/rd-interfaces" }
+rd-package = { path = "../crates/rd-package" }
+rd-picture = { path = "../crates/rd-picture" }
+serde = { version = "1", features = ["derive"] }
+symphonia = { version = "0.6.1", default-features = false, features = ["aac", "adpcm", "aiff", "alac", "caf", "flac", "id3v2", "isomp4", "mkv", "mp1", "mp2", "mp3", "ogg", "pcm", "vorbis", "wav"] }
+
+[[bin]]
+name = "package"
+path = "fuzz_targets/package.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "picture"
+path = "fuzz_targets/picture.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "sound"
+path = "fuzz_targets/sound.rs"
+test = false
+doc = false

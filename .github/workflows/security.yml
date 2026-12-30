@@ -1,0 +1,39 @@
+# Known flaws in what is used, and damaged files fed to what reads files from elsewhere.
+name: Security
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+  # Flaws are reported whether or not anything here has changed.
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo install cargo-audit --locked
+      - run: scripts/audit.sh
+
+  fuzz:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install nightly --profile minimal
+      - run: cargo install cargo-fuzz --locked
+      # `rust-toolchain.toml` asks for stable; only the fuzzing itself asks for nightly.
+      - run: scripts/fuzz.sh 180
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: broke-a-reader
+          path: fuzz/artifacts/
