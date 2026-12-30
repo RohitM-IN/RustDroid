@@ -131,6 +131,31 @@ impl Canvas {
         }
     }
 
+    /// Moves what is in `area` `dx` pixels to the right, or left if negative, within it, and
+    /// fills what it leaves with `rgb`.
+    pub fn shift(&mut self, area: Rect, dx: i32, rgb: u32) {
+        let right = area.x.saturating_add(area.width).min(self.width);
+        let width = right.saturating_sub(area.x);
+        let moved = dx.unsigned_abs().min(width);
+        let kept = (width - moved) as usize * 4;
+        for y in area.y..area.y.saturating_add(area.height).min(self.height) {
+            let start = (y * self.width + area.x) as usize * 4;
+            let by = moved as usize * 4;
+            let (from, to) = if dx > 0 {
+                (start, start + by)
+            } else {
+                (start + by, start)
+            };
+            self.pixels.copy_within(from..from + kept, to);
+        }
+        let left = if dx > 0 {
+            area.x
+        } else {
+            area.x + width - moved
+        };
+        self.fill(Rect::new(left, area.y, moved, area.height), rgb);
+    }
+
     /// Lays the rightmost `shown` columns of another canvas against the left edge, with its top
     /// at row `y`: a panel part of the way in from the side.
     pub fn slide_in(&mut self, from: &Canvas, shown: u32, y: u32) {

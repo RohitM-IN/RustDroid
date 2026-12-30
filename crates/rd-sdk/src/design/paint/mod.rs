@@ -12,6 +12,7 @@ mod text;
 mod tile;
 
 use self::dialog::dialog;
+use crate::Rect;
 use crate::Screen;
 use crate::design::Cache;
 use crate::design::DIALOG;
@@ -47,4 +48,10 @@ impl<M: Clone> Layout<'_, M> {
             dialog(&mut screen.brush(), self.units, question, at, typing);
         }
     }
+}
+
+/// A spinner in `area`, over what is there, after `turn` steps.
+pub(super) fn spin(screen: &mut Screen, area: Rect, turn: u32) {
+    let units = crate::design::Units::of(crate::area());
+    spinner::spinner(&mut screen.brush(), units, area, turn % 8);
 }

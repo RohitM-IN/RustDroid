@@ -16,6 +16,21 @@ impl<M> Page<M> {
         self
     }
 
+    /// Rows that a finger drags into another order, by a handle at the end of each. `moved` is
+    /// given the place a row was taken from and the one it was put at.
+    pub fn reorderable(
+        self,
+        items: impl IntoIterator<Item = Item<M>>,
+        moved: fn(usize, usize) -> M,
+    ) -> Self {
+        self.column(|column| {
+            column.items(items.into_iter().enumerate().map(|(at, mut item)| {
+                item.movable = Some((at, moved));
+                item
+            }))
+        })
+    }
+
     /// Items under a header.
     pub fn section(self, header: &str, items: impl IntoIterator<Item = Item<M>>) -> Self {
         self.header(header).items(items)

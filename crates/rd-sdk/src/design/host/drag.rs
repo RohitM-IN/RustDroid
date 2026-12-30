@@ -1,0 +1,104 @@
+//! What follows a finger as it drags: a row or a page swiped across, the side panel drawn
+//! out, the top pulled down, and a row moved by its handle.
+
+use super::{App, Host};
+use crate::design::{Layout, Page};
+use crate::{Rect, Screen};
+
+/// How far the finger that is down has taken what it drags.
+#[derive(Clone, Copy, PartialEq, Default)]
+pub(super) struct Pull {
+    /// A finger is down, so that what moves is not what flies on by itself.
+    pub(super) held: bool,
+    pub(super) across: i32,
+    /// How far in all it has moved up or down.
+    pub(super) along: u32,
+    /// Past the top of the page.
+    pub(super) down: u32,
+}
+
+/// How far the top is pulled, in units, before letting go asks to refresh.
+const PULL: u32 = 96;
+
+impl Pull {
+    /// How far across, once the drag is more across than it is down.
+    fn sideways(&self) -> i32 {
+        let far = self.across.unsigned_abs();
+        if far > crate::sized(32) && far > self.along * 2 {
+            self.across
+        } else {
+            0
+        }
+    }
+}
+
+impl<A: App> Host<A> {
+    /// How far out a finger has drawn the side panel, out of 1000.
+    pub(super) fn drawn_out(&self, page: &Page<A::Msg>) -> u32 {
+        let dx = self.pull.sideways();
+        if !page.side || self.motion.is_open() || dx <= 0 {
+            return 0;
+        }
+        (dx as u32 * 1000 / crate::sized(560).max(1)).min(1000)
+    }
+
+    /// Moves what was drawn as far as the finger has taken it.
+    pub(super) fn follow_finger(
+        &self,
+        screen: &mut Screen,
+        layout: &Layout<'_, A::Msg>,
+        page: &Page<A::Msg>,
+    ) {
+        if let Some((at, y)) = self.moving {
+            let (row, line) = layout.dragging(at, y);
+            let theme = screen.theme;
+            screen.canvas.round(row, 0.0, theme.accent, 40);
+            if let Some(line) = line {
+                screen.canvas.round(line, 0.0, theme.accent, 255);
+            }
+        }
+        let dx = self.pull.sideways();
+        let (x, y, _) = self.from;
+        // Nothing is beside a place of the side panel, so only rows move there.
+        if dx != 0
+            && let Some(area) = layout.swipes(x, y, dx)
+        {
+            screen.canvas.shift(area, dx, screen.theme.bottom);
+        }
+        self.pulled(screen, page);
+    }
+
+    /// The mark of the top being pulled, or of what that asked for being under way.
+    fn pulled(&self, screen: &mut Screen, page: &Page<A::Msg>) {
+        let Some((busy, _)) = &page.refresh else {
+            return;
+        };
+        let far = crate::sized(PULL * 2);
+        if !busy && self.pull.down == 0 {
+            return;
+        }
+        let area = crate::area();
+        let middle = (area.x + area.width / 2, crate::sized(200));
+        let size = crate::sized(72);
+        let at = Rect::new(middle.0 - size / 2, middle.1 - size / 2, size, size);
+        let theme = screen.theme;
+        screen
+            .canvas
+            .round(at, size as f32 / 2.0, theme.bottom, 255);
+        let turn = if *busy {
+            self.motion.turn
+        } else {
+            self.pull.down.min(far) * 8 / far.max(1)
+        };
+        crate::design::paint::spin(screen, at, turn);
+    }
+
+    /// The finger lifted after dragging: `true` if pulling the top asked for a refresh.
+    pub(super) fn let_go(&mut self, page: &Page<A::Msg>) -> Option<A::Msg> {
+        let pulled = self.pull.down >= crate::sized(PULL * 2);
+        match &page.refresh {
+            Some((false, message)) if pulled => Some(message.clone()),
+            _ => None,
+        }
+    }
+}

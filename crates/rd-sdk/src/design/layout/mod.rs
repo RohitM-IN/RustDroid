@@ -13,6 +13,7 @@ mod boxes;
 mod caret;
 mod chrome;
 mod dialog;
+mod drag;
 mod flex;
 mod overlays;
 mod rich;

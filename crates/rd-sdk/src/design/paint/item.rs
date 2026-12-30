@@ -120,7 +120,14 @@ pub(super) fn item<M>(
             centred: false,
         });
     }
-    let end = area.x + area.width - px(16);
+    let mut end = area.x + area.width - px(16);
+    if item.movable.is_some() {
+        for line in 0..3 {
+            let at = Rect::new(end - px(24), middle - px(7) + line * px(6), px(20), px(2));
+            brush.canvas.round(at, px(1) as f32, theme.muted, 255);
+        }
+        end -= px(48);
+    }
     if let Some(on) = item.selected {
         tick(brush, units, (end - px(12), middle), on);
     }

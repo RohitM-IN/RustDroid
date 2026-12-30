@@ -25,6 +25,9 @@ pub enum Art {
     Image(Image),
 }
 
+/// A row's place among those dragged into order, and what moving it gives.
+pub(crate) type Movable<M> = (usize, fn(usize, usize) -> M);
+
 /// One row of a list.
 #[derive(Debug, Clone)]
 pub struct Item<M> {
@@ -38,6 +41,8 @@ pub struct Item<M> {
     pub(crate) hold: Option<M>,
     pub(crate) enabled: bool,
     pub(crate) dismiss: Option<M>,
+    /// Its place among rows that are dragged into order, and what moving it gives.
+    pub(crate) movable: Option<Movable<M>>,
 }
 
 pub fn item<M>(title: impl Into<String>) -> Item<M> {
@@ -52,6 +57,7 @@ pub fn item<M>(title: impl Into<String>) -> Item<M> {
         hold: None,
         enabled: true,
         dismiss: None,
+        movable: None,
     }
 }
 
@@ -124,10 +130,16 @@ impl<M> Item<M> {
     /// the end leave.
     pub(crate) fn words_width(&self, units: super::Units, width: u32) -> u32 {
         let start = units.px(if self.art.is_some() { 56 } else { 16 });
-        let end = units.px(match self.accessory {
-            Accessory::None if self.selected.is_none() => 16,
-            _ => 76,
-        });
+        let handle = if self.movable.is_some() {
+            units.px(48)
+        } else {
+            0
+        };
+        let end = handle
+            + units.px(match self.accessory {
+                Accessory::None if self.selected.is_none() => 16,
+                _ => 76,
+            });
         width.saturating_sub(start + end)
     }
 }

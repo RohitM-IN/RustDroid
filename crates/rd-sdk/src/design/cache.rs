@@ -55,7 +55,11 @@ impl Seen {
         let progress = item.progress.map_or(0, |done| 1 + u64::from(done));
         Self {
             words: vec![item.title.clone(), item.detail.clone()],
-            state: accessory + 16 * selected + 64 * u64::from(item.enabled) + 128 * progress,
+            state: accessory
+                + 16 * selected
+                + 64 * u64::from(item.enabled)
+                + 128 * u64::from(item.movable.is_some())
+                + 256 * progress,
             art: item.art.clone(),
             pressed,
             ..Self::new(0, size)

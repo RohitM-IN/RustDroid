@@ -49,6 +49,8 @@ pub struct Page<M> {
     pub(crate) dialog: Option<Dialog<M>>,
     /// What back, and a tap outside the sheet, give while one is up.
     pub(crate) lowered: Option<M>,
+    /// Whether what pulling down asked for is under way, and what it asks.
+    pub(crate) refresh: Option<(bool, M)>,
 }
 
 impl<M> Page<M> {
@@ -72,6 +74,7 @@ impl<M> Page<M> {
             focus: None,
             dialog: None,
             lowered: None,
+            refresh: None,
         }
     }
 
@@ -189,6 +192,13 @@ impl<M> Page<M> {
     /// Brings up the keyboard for the box just added, without it being tapped first.
     pub fn focus(mut self) -> Self {
         self.focus = self.tree.last_mut().map(|node| node.id);
+        self
+    }
+
+    /// Pulling the page down from its top gives `message`. While `busy`, a spinner shows for
+    /// what was asked.
+    pub fn refresh(mut self, busy: bool, message: M) -> Self {
+        self.refresh = Some((busy, message));
         self
     }
 

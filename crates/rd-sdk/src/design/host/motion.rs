@@ -32,6 +32,15 @@ impl Motion {
         self.open = open;
     }
 
+    /// Brings the side panel out the rest of the way from where a finger left it, `slid` out
+    /// of 1000.
+    pub(super) fn open_from(&mut self, slid: u32) {
+        self.open = true;
+        while self.drawn < SLIDE && self.panel() < slid {
+            self.drawn += 1;
+        }
+    }
+
     pub(super) fn is_open(&self) -> bool {
         self.open
     }
