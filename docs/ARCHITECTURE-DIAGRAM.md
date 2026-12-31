@@ -148,7 +148,7 @@ flowchart LR
     EVD --> IN -- "NextEvents" --> app
 ```
 
-Stacking, from the bottom: home, applications, keyboard, dialog, system bars, lock screen.
+Stacking, from the bottom: home, applications, keyboard, dialog, system bars, lock screen, a ringing alarm.
 
 ## 6. Opening an application and asking permission
 

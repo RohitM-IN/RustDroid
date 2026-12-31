@@ -71,6 +71,8 @@ pub struct Manager {
     bar: Option<u32>,
     /// Surfaces of this user cover everything, the bar too, and take the keyboard.
     lock: Option<u32>,
+    /// Surfaces of this user, an application that is ringing, lie over the lock screen.
+    over_lock: Option<u32>,
     /// Surfaces of this user are the on-screen keyboard, shown while one is asked for.
     keyboard: Option<u32>,
     /// The surfaces that have asked for the keyboard.
@@ -115,6 +117,7 @@ impl Manager {
             events: HashMap::new(),
             bar: None,
             lock: None,
+            over_lock: None,
             keyboard: None,
             wanting: BTreeMap::new(),
             keyboard_up: false,

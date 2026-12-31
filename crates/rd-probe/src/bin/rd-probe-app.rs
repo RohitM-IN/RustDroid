@@ -28,7 +28,7 @@ fn main() {}
 #[cfg(target_os = "linux")]
 mod linux {
     use rd_interfaces::permissions;
-    use rd_interfaces::window::{Create, Destroy, Info, Placement, SetForeground};
+    use rd_interfaces::window::{Create, Destroy, Info, Placement, SetForeground, SetOverLock};
     use rd_interfaces::{
         apps, config, events, hello, init, log, manager, network, storage, window,
     };
@@ -105,6 +105,14 @@ mod linux {
                 refused::<manager::List>(manager::NAME, &())?,
             ),
             ("apps.home", refused::<apps::Home>(apps::NAME, &())?),
+            (
+                "apps.over_lock",
+                refused::<apps::OverLock>(apps::NAME, &true)?,
+            ),
+            (
+                "window.over_lock",
+                refused::<SetOverLock>(window::NAME, &None)?,
+            ),
             (
                 "window.foreground",
                 refused::<SetForeground>(window::NAME, &None)?,

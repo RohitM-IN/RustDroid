@@ -292,7 +292,10 @@ Look and applications (black theme with a coral accent, Clock redone; still to d
 
 - [ ] Music, Sketch and Themes are drawn by hand, not with the design system
 - [ ] Files and Settings have not been reworked for the new look, nor has Browser
-- [ ] Clock: ringing, snooze, the calendar and the light theme have not been tried on screen
+- [ ] Clock: snooze running out, the calendar and the light theme have not been tried on screen
+- [ ] A finished timer does not show over the lock screen, only alarms do
+- [ ] A ringing alarm left unanswered stays over the lock screen until answered
+- [ ] No screen test in the suite covers ringing over the lock screen
 
 Design system ([UI-TOOLKIT.md](UI-TOOLKIT.md) lists what is missing beside Android's):
 

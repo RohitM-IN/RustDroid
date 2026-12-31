@@ -157,7 +157,7 @@ pub fn keyboard_headroom() -> u32 {
 /// The most characters the clipboard keeps.
 pub const CLIPBOARD: usize = 4096;
 
-methods!("rustdroid.window" version 14 {
+methods!("rustdroid.window" version 15 {
     // Screen width and height.
     Info = 0 (()) -> (u32, u32);
     Create = 1 (Placement) -> u32;
@@ -185,4 +185,7 @@ methods!("rustdroid.window" version 14 {
     Copy = 12 (String) -> ();
     // What is on the clipboard, if anything. As for `Copy`.
     Paste = 13 (()) -> Option<String>;
+    // Lets the application on screen, by its user, lie over the lock screen, or ends that.
+    // Only the application manager may say.
+    SetOverLock = 14 (Option<u32>) -> ();
 });

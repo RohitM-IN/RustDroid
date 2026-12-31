@@ -33,7 +33,10 @@ impl Clock {
             return self.cities_to_choose();
         }
         let places = std::array::from_fn(|at| (SYMBOLS[at], TABS[at], Message::Tab(at)));
-        let page = Page::new(TABS[self.tab]).nav_symbols::<4>(self.tab, places);
+        let mut page = Page::new(TABS[self.tab]).nav_symbols::<4>(self.tab, places);
+        if let Some((text, _)) = &self.toast {
+            page = page.toast(text);
+        }
         match self.tab {
             ALARM => self.alarm_tab(page),
             WORLD => self.world_tab(page),

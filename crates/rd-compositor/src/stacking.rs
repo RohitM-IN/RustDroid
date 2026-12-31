@@ -14,12 +14,14 @@ impl Manager {
     }
 
     /// Home at the bottom, then others, the foreground application, the keyboard, the dialog and picker,
-    /// the bar and the lock screen.
+    /// the bar, the lock screen and what is let over it.
     pub(crate) fn restack(&mut self) {
         let (home, bar, dialog, foreground) = (self.home, self.bar, self.dialog, self.foreground);
         let (lock, keyboard, picker) = (self.lock, self.keyboard, self.picker);
+        let over = self.over_lock;
         self.surfaces.sort_by_key(|s| match Some(s.owner.uid) {
             uid if uid == home => 0,
+            uid if uid == over && over.is_some() => 7,
             uid if uid == lock => 6,
             uid if uid == bar => 5,
             uid if uid == dialog || uid == picker => 4,
@@ -27,6 +29,30 @@ impl Manager {
             uid if uid == foreground => 2,
             _ => 1,
         });
+    }
+
+    /// The user let over the lock screen, while both have something to show. Nothing else is
+    /// then touched.
+    pub(crate) fn raised(&self) -> Option<u32> {
+        let (_, _, locked) = self.drawn();
+        self.over_lock.filter(|&uid| {
+            let mut surfaces = self.surfaces.iter();
+            locked && surfaces.any(|s| s.owner.uid == uid && s.pixels.is_some())
+        })
+    }
+
+    /// Lets the application on screen, `uid`, lie over the lock screen, or ends that. Returns
+    /// whether the screen changed.
+    pub fn set_over_lock(&mut self, uid: Option<u32>) -> bool {
+        if uid.is_some() && uid != self.foreground || uid == self.over_lock {
+            return false;
+        }
+        self.over_lock = uid;
+        // A finger down on what was there does not carry over to what is there now.
+        (self.grab, self.edge) = (None, None);
+        self.restack();
+        self.damage.extend(self.surfaces.iter().map(|s| s.at));
+        true
     }
 
     /// Whether the home screen, the bar and the lock screen have pictures to show.
@@ -59,6 +85,8 @@ impl Manager {
             .collect();
         let was_covered = self.foreground.is_some();
         self.foreground = uid;
+        // What was let over the lock screen stays only while it is on screen.
+        self.over_lock = self.over_lock.filter(|&over| self.foreground == Some(over));
         let changed: Vec<_> = before
             .into_iter()
             .filter_map(|(id, was)| {

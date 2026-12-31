@@ -455,3 +455,22 @@ fn only_what_is_in_use_reaches_the_clipboard() {
     assert!(m.paste(B).is_err());
     assert_eq!(m.paste(A).unwrap(), Some("yes".into()));
 }
+
+#[test]
+fn only_the_application_on_screen_goes_over_the_lock_screen_and_alone_is_touched() {
+    let system = |uid| Owner { pid: 9, uid };
+    let mut m = Manager::new(100, 100, 0).with_apps().with_lock(ids::LOCK);
+    let ringing = window(&mut m, A, 0);
+    let covering = window(&mut m, system(ids::LOCK), 0);
+    // Not on screen, so not let over.
+    assert!(!m.set_over_lock(Some(A.uid)));
+    m.set_foreground(Some(A.uid));
+    assert_eq!(m.surface_at(0, 0), Some(covering));
+    assert!(m.set_over_lock(Some(A.uid)));
+    assert_eq!(m.surface_at(0, 0), Some(ringing));
+    assert!(m.set_over_lock(None));
+    assert_eq!(m.surface_at(0, 0), Some(covering));
+    m.set_over_lock(Some(A.uid));
+    m.set_foreground(None);
+    assert_eq!(m.surface_at(0, 0), Some(covering));
+}

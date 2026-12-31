@@ -1,7 +1,7 @@
 //! Everything Clock knows, what each tap does to it, and how it is kept.
 
 use crate::alarms::{self, Alarm, twelve};
-use crate::draft::Draft;
+use crate::draft::{Draft, next_minute};
 use crate::settings::{Change, Choice, DURATIONS, Settings};
 use crate::store::TIMER_ID;
 use crate::wheels::Wheel;
@@ -67,6 +67,10 @@ pub(super) struct Clock {
     pub(super) query: String,
     /// The alarm that is ringing, by its number with the system.
     pub(super) ringing: Option<u32>,
+    /// The system has been told to show this over the lock screen.
+    pub(super) raised: bool,
+    /// A passing word, and until when it shows.
+    pub(super) toast: Option<(String, Duration)>,
     /// Minutes the chosen time zone is ahead of UTC.
     pub(super) zone: i32,
     /// The zone the alarms were planned in.
@@ -96,6 +100,8 @@ impl Default for Clock {
             choosing_city: false,
             query: String::new(),
             ringing: None,
+            raised: false,
+            toast: None,
             zone: 0,
             planned: 0,
             now: Duration::ZERO,
@@ -134,6 +140,11 @@ impl Clock {
     /// Takes in that it is `now`. What has become due is given, and its tab brought up.
     pub(super) fn look(&mut self, now: Duration) -> Vec<(u32, String, String, ring::Sound)> {
         self.now = now;
+        self.toast = self.toast.take().filter(|(_, until)| now < *until);
+        let local = self.local(now);
+        if let Some(draft) = &mut self.draft {
+            draft.follow(local);
+        }
         let mut due = Vec::new();
         if !self.set.is_zero() && self.left(now).is_zero() {
             self.tab = TIMER;
@@ -185,10 +196,21 @@ impl Clock {
 
     /// Looks, rings what is due and keeps what changed.
     pub(super) fn refresh(&mut self, device: &mut Device) {
-        for (id, title, text, sound) in self.look(since_1970()) {
+        let due = self.look(since_1970());
+        // Asked anew for each ring: leaving one unanswered ends its time over the lock screen.
+        if !due.is_empty() {
+            self.raised = false;
+        }
+        for (id, title, text, sound) in due {
             ring::ring(device, id, &title, &text, sound);
         }
         self.keep(device);
+        // Over the lock screen for as long as an alarm rings. Refused until on screen, and
+        // then asked again.
+        let ringing = self.ringing.is_some();
+        if ringing != self.raised && device.show_over_lock(ringing) {
+            self.raised = ringing;
+        }
     }
 
     fn start_timer(&mut self, length: Duration, now: Duration) {
@@ -200,17 +222,29 @@ impl Clock {
         }
     }
 
+    /// `now` as the clock on the wall has it, in seconds since 1970.
+    fn local(&self, now: Duration) -> u64 {
+        now.as_secs()
+            .saturating_add_signed(i64::from(self.zone) * 60)
+    }
+
+    /// Says how long it is until an alarm due `at`, so that one for tomorrow is not taken for
+    /// one for today.
+    fn say(&mut self, at: u64, now: Duration) {
+        let span = alarms::span_until(at, now.as_secs());
+        let text = format!("Alarm set for {span} from now");
+        self.toast = Some((text, now + Duration::from_secs(4)));
+    }
+
     /// Opens the editor on the alarm at `at`, or on a new one a minute from now.
     fn edit(&mut self, at: Option<usize>, now: Duration) {
-        let local = now
-            .as_secs()
-            .saturating_add_signed(i64::from(self.zone) * 60);
+        let local = self.local(now);
         let found = at.and_then(|at| self.alarms.get(at)).cloned();
         let new = || {
-            let soon = local + 60;
+            let (hour, minute) = next_minute(local);
             Alarm {
-                hour: (soon / 3600 % 24) as u32,
-                minute: (soon / 60 % 60) as u32,
+                hour,
+                minute,
                 tone: self.settings.tone,
                 ..Alarm::default()
             }
@@ -220,21 +254,26 @@ impl Clock {
     }
 
     fn save_alarm(&mut self, now: Duration) {
-        let Some(draft) = self.draft.take() else {
+        let local = self.local(now);
+        let Some(mut draft) = self.draft.take() else {
             return;
         };
         let old = draft.at.and_then(|at| self.alarms.get(at)).map(|a| a.id);
         let Some(id) = old.or_else(|| alarms::free_id(&self.alarms)) else {
             return;
         };
+        // The minute offered may have begun since it was last shown.
+        draft.follow(local);
         let mut alarm = draft.alarm(now.as_secs(), self.zone);
         alarm.id = id;
+        let next = alarm.next;
         match draft.at.filter(|_| old.is_some()) {
             Some(at) => self.alarms[at] = alarm,
             None => self.alarms.push(alarm),
         }
         self.alarms.sort_by_key(|a| (a.hour, a.minute));
         println!("[CLOCK] alarm set");
+        self.say(next, now);
     }
 
     /// Puts off or ends the alarm that is ringing.
@@ -263,7 +302,10 @@ impl Clock {
     /// The wheel by its place: in the editor the alarm's, else the timer's.
     fn wheel(&mut self, at: usize) -> Option<&mut Wheel> {
         match &mut self.draft {
-            Some(draft) => draft.wheels.get_mut(at),
+            Some(draft) => {
+                draft.moved = true;
+                draft.wheels.get_mut(at)
+            }
             None => self.wheels.get_mut(at),
         }
     }
@@ -375,6 +417,10 @@ impl Clock {
                     alarm.on = !alarm.on;
                     println!("[CLOCK] alarm {}", if alarm.on { "on" } else { "off" });
                     alarm.next = alarms::next(alarm, now.as_secs(), self.zone);
+                    let (on, next) = (alarm.on, alarm.next);
+                    if on {
+                        self.say(next, now);
+                    }
                 }
             }
             Message::Open(_)

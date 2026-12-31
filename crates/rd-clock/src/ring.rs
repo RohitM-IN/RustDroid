@@ -34,7 +34,8 @@ fn file(sound: Sound) -> Vec<u8> {
     file.extend([1, 0, 8, 0]);
     file.extend(b"data");
     file.extend(samples.to_le_bytes());
-    let full = 64 * sound.volume.min(100) / 100;
+    // Half a wave is this far from silence, which is 128: all the way at full volume.
+    let full = 127 * sound.volume.min(100) / 100;
     file.extend((0..samples).map(|sample| {
         let at = sample % RATE;
         // Whether it is on, and how many samples half a wave takes.
@@ -89,11 +90,11 @@ mod tests {
             let file = file(sound);
             assert_eq!(file.len(), 44 + 60 * 8000);
             assert_eq!(file[4..8], (file.len() as u32 - 8).to_le_bytes());
-            assert_eq!(file[44], 128 + 32);
+            assert_eq!(file[44], 128 + 63);
         }
         sound.gradual = true;
         let file = file(sound);
-        assert!(file[44] < 128 + 32);
+        assert!(file[44] < 128 + 63);
         assert_eq!(file[44 + 59 * 8000], file[44 + 40 * 8000]);
     }
 }

@@ -101,6 +101,10 @@ impl Device {
         None
     }
 
+    pub fn show_over_lock(&mut self, _on: bool) -> bool {
+        false
+    }
+
     pub fn fired_alarms(&mut self) -> Vec<u32> {
         Vec::new()
     }

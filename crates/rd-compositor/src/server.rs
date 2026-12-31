@@ -8,7 +8,7 @@ use rd_hal_linux::{Evdev, Kms};
 use rd_interfaces::manager::Lookup;
 use rd_interfaces::window::{
     Commit, Copy, Create, Destroy, Event, Info, NAME, NextEvents, Paste, Placement, Poll, Ready,
-    Restyle, SetForeground, Shift, Type, Typing,
+    Restyle, SetForeground, SetOverLock, Shift, Type, Typing,
 };
 use rd_interfaces::{apps, config, ids, log, network, packages, permissions, storage};
 use rd_ipc_core::{CallError, Method, dispatch};
@@ -290,6 +290,17 @@ pub fn run() -> io::Result<()> {
                     return Err(CallError::PermissionDenied);
                 }
                 Ok(steps(&shared.lock()).iter().all(|step| step.1))
+            }),
+            SetOverLock::ID => dispatch::<SetOverLock>(request, |uid| {
+                if ![0, ids::APPS].contains(&owner.uid) {
+                    return Err(CallError::PermissionDenied);
+                }
+                let mut state = shared.lock();
+                if state.manager.set_over_lock(uid) {
+                    state.dirty = true;
+                    shared.changed.notify_all();
+                }
+                Ok(())
             }),
             SetForeground::ID => dispatch::<SetForeground>(request, |uid| {
                 if ![0, ids::APPS].contains(&owner.uid) {

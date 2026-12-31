@@ -23,6 +23,8 @@ pub(super) struct Draft {
     pub(super) wheels: [Wheel; 3],
     /// What the other rows are set to.
     pub(super) set: Alarm,
+    /// The wheels have been turned by hand.
+    pub(super) moved: bool,
     pub(super) open: Option<Row>,
     /// The month the calendar shows.
     pub(super) month: Date,
@@ -40,6 +42,7 @@ impl Draft {
                 Wheel::new(alarm.hour / 12, 2),
             ],
             set: alarm,
+            moved: false,
             open: None,
             month: date_of(day),
         }
@@ -65,20 +68,52 @@ impl Draft {
         alarm
     }
 
-    /// "Ring in 7 hours 5 minutes", counting a started minute as whole.
+    /// "Ring in 7 hours 5 minutes".
     pub(super) fn until(&self, now: u64, zone: i32) -> String {
-        let minutes = self.alarm(now, zone).next.saturating_sub(now).div_ceil(60);
-        let (days, hours, minutes) = (minutes / 1440, minutes / 60 % 24, minutes % 60);
-        let part = |n: u64, unit: &str| match n {
-            0 => String::new(),
-            1 => format!(" 1 {unit}"),
-            _ => format!(" {n} {unit}s"),
+        let next = self.alarm(now, zone).next;
+        format!("Ring in {}", alarms::span_until(next, now))
+    }
+
+    /// A new alarm whose wheels have not been touched offers the next minute after `local`,
+    /// so that it is not saved for one already begun, and so for the next day.
+    pub(super) fn follow(&mut self, local: u64) {
+        if self.at.is_some() || self.moved {
+            return;
+        }
+        let (hour, minute) = next_minute(local);
+        let values = [hour % 12, minute, hour / 12];
+        for (wheel, value) in self.wheels.iter_mut().zip(values) {
+            wheel.value = value;
+        }
+    }
+}
+
+/// The hour and minute that begin next after `local`, seconds since 1970.
+pub(super) fn next_minute(local: u64) -> (u32, u32) {
+    let soon = local + 60;
+    ((soon / 3600 % 24) as u32, (soon / 60 % 60) as u32)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_untouched_new_alarm_stays_ahead_of_the_time() {
+        let offered = |local| {
+            let (hour, minute) = next_minute(local);
+            Alarm {
+                hour,
+                minute,
+                ..Alarm::default()
+            }
         };
-        let [days, hours, minutes] = [
-            part(days, "day"),
-            part(hours, "hour"),
-            part(minutes, "minute"),
-        ];
-        format!("Ring in{days}{hours}{minutes}")
+        let mut draft = Draft::of(None, offered(7 * 3600), 0);
+        draft.follow(7 * 3600 + 90);
+        assert_eq!(draft.time(), (7, 2));
+        assert_eq!(draft.until(7 * 3600 + 90, 0), "Ring in 1 minute");
+        draft.moved = true;
+        draft.follow(9 * 3600);
+        assert_eq!(draft.time(), (7, 2));
     }
 }

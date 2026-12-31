@@ -12,7 +12,7 @@ mod system;
 use crate::apps::Apps;
 use handover::Waiting;
 use rd_interfaces::apps::{
-    Current, Home, List, NAME, Open, STATE, SaveState, Size, Stop, TakeState,
+    CLOCK, Current, Home, List, NAME, Open, OverLock, STATE, SaveState, Size, Stop, TakeState,
 };
 use rd_interfaces::init;
 use rd_ipc_core::{CallError, Method, dispatch};
@@ -20,7 +20,7 @@ use rd_service::Error;
 use std::io;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
-use system::{cancel_alarms, init_process, open, show, tick};
+use system::{cancel_alarms, init_process, installed, open, over_lock, show, tick};
 
 fn failed(error: Error) -> CallError {
     CallError::Failed(error.to_string())
@@ -58,7 +58,12 @@ pub fn run() -> io::Result<()> {
             .contains(&request.method)
             .then(|| apps.running_as(peer.uid))
             .flatten();
-        if !rd_service::is_system(peer.uid) && !leaving && !handing && own.is_none() {
+        // Clock as shipped, ringing: nothing installed later can take its ID.
+        let ringing = front
+            && request.method == OverLock::ID
+            && apps.foreground() == Some(CLOCK)
+            && installed().is_ok_and(|all| all.iter().any(|a| a.id == CLOCK && a.system));
+        if !rd_service::is_system(peer.uid) && !leaving && !handing && !ringing && own.is_none() {
             return Err(CallError::PermissionDenied);
         }
         match request.method {
@@ -70,6 +75,9 @@ pub fn run() -> io::Result<()> {
                 open(&mut apps, &id).map_err(failed)?;
                 println!("[APPS] opened {id}");
                 Ok(())
+            }),
+            OverLock::ID => dispatch::<OverLock>(request, |on| {
+                over_lock(on.then_some(peer.uid)).map_err(failed)
             }),
             Home::ID => dispatch::<Home>(request, |()| {
                 apps.home(Instant::now());

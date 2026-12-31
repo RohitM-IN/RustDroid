@@ -12,6 +12,8 @@ pub const THEMES: &str = "themes";
 pub const BROWSER: &str = "browser";
 /// Where it is put: a disk of its own, as it needs shared libraries the image does not have.
 pub const BROWSER_PROGRAM: &str = "/opt/browser/browser";
+/// The one application that may show over the lock screen, to ring an alarm.
+pub const CLOCK: &str = "com.rustdroid.clock";
 
 /// The most an application may keep of what it was showing.
 pub const STATE: usize = 16 * 1024;
@@ -36,7 +38,7 @@ pub struct App {
     pub removable: bool,
 }
 
-methods!("rustdroid.apps" version 9 {
+methods!("rustdroid.apps" version 10 {
     Open = 0 (String) -> ();
     Home = 1 (()) -> ();
     List = 2 (()) -> Vec<App>;
@@ -65,4 +67,7 @@ methods!("rustdroid.apps" version 9 {
     // The applications the one on screen may have open a shared file. None unless it may read
     // the shared files itself.
     FileTargets = 13 (()) -> Vec<App>;
+    // Lets the calling application lie over the lock screen, or ends that. Only the Clock
+    // that came with the system, while on screen, may.
+    OverLock = 14 (bool) -> ();
 });

@@ -2,7 +2,7 @@
 
 use crate::apps::Apps;
 use rd_interfaces::apps::system_uid;
-use rd_interfaces::window::SetForeground;
+use rd_interfaces::window::{SetForeground, SetOverLock};
 use rd_interfaces::{init, packages, time, window};
 use rd_ipc_local::Client;
 use rd_service::{Error, connect, runtime_dir};
@@ -19,6 +19,11 @@ pub(super) fn installed() -> Result<Vec<packages::Installed>, Error> {
 
 pub(super) fn show(apps: &Apps) -> Result<(), Error> {
     connect(window::NAME)?.invoke::<SetForeground>(&apps.foreground_uid())?;
+    Ok(())
+}
+
+pub(super) fn over_lock(uid: Option<u32>) -> Result<(), Error> {
+    connect(window::NAME)?.invoke::<SetOverLock>(&uid)?;
     Ok(())
 }
 

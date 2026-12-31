@@ -69,6 +69,23 @@ pub(super) fn next(alarm: &Alarm, now: u64, zone: i32) -> u64 {
         .map_or(0, at)
 }
 
+/// "1 day 2 hours 5 minutes", from `now` to `at`, counting a started minute as whole.
+pub(super) fn span_until(at: u64, now: u64) -> String {
+    let minutes = at.saturating_sub(now).div_ceil(60).max(1);
+    let (days, hours, minutes) = (minutes / 1440, minutes / 60 % 24, minutes % 60);
+    let part = |n: u64, unit: &str| match n {
+        0 => None,
+        1 => Some(format!("1 {unit}")),
+        _ => Some(format!("{n} {unit}s")),
+    };
+    let parts = [
+        part(days, "day"),
+        part(hours, "hour"),
+        part(minutes, "minute"),
+    ];
+    parts.into_iter().flatten().collect::<Vec<_>>().join(" ")
+}
+
 /// Takes in that it is `now`. `true` if the alarm is to ring.
 pub(super) fn due(alarm: &mut Alarm, now: u64, zone: i32) -> bool {
     if alarm.later > 0 && now >= alarm.later {

@@ -38,11 +38,13 @@ impl Manager {
 
     /// The topmost visible surface under a pixel.
     pub(crate) fn surface_at(&self, x: u32, y: u32) -> Option<u32> {
+        let raised = self.raised();
         self.surfaces
             .iter()
             .rev()
             .find(|s| {
                 s.pixels.is_some()
+                    && raised.is_none_or(|uid| s.owner.uid == uid)
                     && self.shown(s.owner.uid)
                     && x >= s.at.x
                     && y >= s.at.y
@@ -127,7 +129,9 @@ impl Manager {
             .iter()
             .find(|s| s.id == id)
             .map(|s| s.owner.uid);
-        uid.is_some() && ![self.bar, self.dialog, self.lock, self.keyboard].contains(&uid)
+        uid.is_some()
+            && uid != self.raised()
+            && ![self.bar, self.dialog, self.lock, self.keyboard].contains(&uid)
     }
 
     /// The press kept back was not a swipe after all: it is passed on as it happened.

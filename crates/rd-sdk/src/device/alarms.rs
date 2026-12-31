@@ -1,6 +1,7 @@
 //! Being opened at a chosen time, even after the system has stopped the application.
 
 use crate::Device;
+use rd_interfaces::apps;
 use rd_interfaces::time::{self, Cancel, List, Set, TakeFired};
 use rd_service::{Error, connect};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -34,5 +35,14 @@ impl Device {
     /// [`crate::App::start`] and when coming on screen, to learn why.
     pub fn fired_alarms(&mut self) -> Vec<u32> {
         call::<TakeFired>(&()).unwrap_or_default()
+    }
+}
+
+impl Device {
+    /// Shows this application over the lock screen, or stops doing so: for an alarm that is
+    /// ringing. Only the system's Clock may, while on screen. `false` if refused.
+    pub fn show_over_lock(&mut self, on: bool) -> bool {
+        let apps = connect(apps::NAME);
+        apps.is_ok_and(|mut apps| apps.invoke::<apps::OverLock>(&on).is_ok())
     }
 }
