@@ -20,7 +20,7 @@ use rd_ipc_core::CallError;
 pub(crate) const MAX_NAME: usize = 64;
 pub(crate) const MAX_VALUE: usize = 1024;
 /// As [`MAX_VALUE`], for a setting that holds a file: well inside one message.
-pub(crate) const MAX_FILE: usize = 50 * 1024;
+pub(crate) const MAX_FILE: usize = 56 * 1024;
 pub(crate) const MAX_ENTRIES: usize = 256;
 
 /// Lowercase letters, digits, `.`, `-` and `_`, starting with a letter or digit.

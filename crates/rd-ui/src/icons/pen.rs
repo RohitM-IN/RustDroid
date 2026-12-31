@@ -4,6 +4,10 @@ use super::pack::Shape;
 use crate::Canvas;
 use crate::Ink;
 use crate::Rect;
+use crate::theme::contrast_ratio;
+
+/// A colour of a symbol's own this far from the tile can be made out.
+const FAINT: f32 = 2.0;
 
 /// Draws on a square of 100 units a side, whose middle is (0, 0).
 pub(super) struct Pen<'a> {
@@ -48,9 +52,69 @@ impl Pen<'_> {
             .circle(x.max(0) as u32, y.max(0) as u32, radius, colour);
     }
 
+    /// A place given in tenths of a unit.
+    fn fine(&self, (x, y): (i32, i32)) -> (f32, f32) {
+        (
+            self.middle.0 + x as f32 / 10.0 * self.scale,
+            self.middle.1 + y as f32 / 10.0 * self.scale,
+        )
+    }
+
+    fn stroke(&mut self, points: &[(i32, i32)], width: i32, colour: u32) {
+        let half = (width as f32 / 20.0 * self.scale).max(0.75);
+        let places: Vec<_> = points.iter().map(|&p| self.fine(p)).collect();
+        // A disc at each point and a bar between each two, all turning the same way, so that
+        // where they overlap is filled once.
+        let mut parts: Vec<Vec<(f32, f32)>> = places
+            .iter()
+            .map(|&(x, y)| {
+                (0..16u8)
+                    .map(|step| {
+                        let turn = f32::from(step) / 16.0 * std::f32::consts::TAU;
+                        (x + half * turn.cos(), y + half * turn.sin())
+                    })
+                    .collect()
+            })
+            .collect();
+        for pair in places.windows(2) {
+            let [(x0, y0), (x1, y1)] = [pair[0], pair[1]];
+            let length = (x1 - x0).hypot(y1 - y0);
+            if length > 0.0 {
+                let (dx, dy) = ((y0 - y1) / length * half, (x1 - x0) / length * half);
+                parts.push(vec![
+                    (x0 - dx, y0 - dy),
+                    (x1 - dx, y1 - dy),
+                    (x1 + dx, y1 + dy),
+                    (x0 + dx, y0 + dy),
+                ]);
+            }
+        }
+        self.canvas.polygon(&parts, false, colour);
+    }
+
     fn shape(&mut self, shape: &Shape) {
         let colour = |hole: bool| if hole { self.under } else { self.paint };
         match shape {
+            Shape::Fill {
+                contours,
+                even_odd,
+                colour: own,
+            } => {
+                let places: Vec<Vec<_>> = contours
+                    .iter()
+                    .map(|c| c.iter().map(|&p| self.fine(p)).collect())
+                    .collect();
+                let paint = own.unwrap_or(self.paint);
+                self.canvas.polygon(&places, *even_odd, paint);
+            }
+            Shape::Stroke {
+                points,
+                width,
+                colour: own,
+            } => {
+                let paint = own.unwrap_or(self.paint);
+                self.stroke(points, *width, paint);
+            }
             Shape::Line { points, width } => {
                 let places: Vec<_> = points
                     .iter()
@@ -110,8 +174,20 @@ impl Pen<'_> {
     }
 
     pub(super) fn draw(&mut self, shapes: &[Shape]) {
+        let own = |shape: &Shape| match shape {
+            Shape::Fill { colour, .. } | Shape::Stroke { colour, .. } => *colour,
+            _ => None,
+        };
+        // A symbol none of which can be made out is drawn in the ink, which can.
+        let seen = shapes
+            .iter()
+            .any(|shape| own(shape).is_none_or(|c| contrast_ratio(c, self.under) >= FAINT));
         for shape in shapes {
-            self.shape(shape);
+            if seen {
+                self.shape(shape);
+            } else {
+                self.shape(&shape.inked());
+            }
         }
     }
 }

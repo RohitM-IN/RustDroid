@@ -70,7 +70,7 @@ def leave(shot, filled=True):
 
 # The theme store: a theme changes colours, icons and home screen everywhere, the bar included.
 open_store()
-wait_for("the store to answer", logged("[THEMES] store offers 8"))
+wait_for("the store to answer", logged("[THEMES] store offers 9"))
 time.sleep(2)
 save("themes")
 tab(211, "Themes")

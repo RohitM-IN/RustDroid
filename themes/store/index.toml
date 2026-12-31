@@ -1,6 +1,6 @@
 # What the store offers, newest first. Each name in `looks` is <name>.rdtheme beside this file:
 # a theme, an icon pack or both.
-looks = ["bubblegum", "sticker", "lagoon", "dusk", "ember", "glacier", "orchard", "blossom"]
+looks = ["pop", "bubblegum", "sticker", "lagoon", "dusk", "ember", "glacier", "orchard", "blossom"]
 # Editor's choices, shown on the first tab.
 featured = ["bubblegum", "lagoon", "glacier"]
 

@@ -30,12 +30,27 @@ pub const REQUIRED: &[&str] = &[
 /// The most packs a program holds, those replaced by newer ones included.
 const MOST: usize = 256;
 /// The most shapes in one symbol, and points in one line.
-const SHAPES: usize = 40;
+const SHAPES: usize = 64;
 const POINTS: usize = 32;
+/// The most points in one outline or stroke, and in all of a symbol's.
+pub const OUTLINE: usize = 200;
+pub const DETAIL: usize = 900;
 
 /// One stroke of a symbol, on a square of 100 units whose middle is (0, 0).
 #[derive(Debug, PartialEq)]
 pub(super) enum Shape {
+    /// What closed outlines hold, their points in tenths of a unit.
+    Fill {
+        contours: Vec<Vec<(i32, i32)>>,
+        even_odd: bool,
+        colour: Option<u32>,
+    },
+    /// A line along points in tenths of a unit, `width` tenths wide, its ends and corners round.
+    Stroke {
+        points: Vec<(i32, i32)>,
+        width: i32,
+        colour: Option<u32>,
+    },
     Line {
         points: Vec<(i32, i32)>,
         width: i32,
@@ -65,6 +80,32 @@ pub(super) enum Shape {
         radius: i32,
         hole: bool,
     },
+}
+
+impl Shape {
+    /// The same shape in the pack's ink.
+    pub(super) fn inked(&self) -> Self {
+        match self {
+            Self::Fill {
+                contours, even_odd, ..
+            } => Self::Fill {
+                contours: contours.clone(),
+                even_odd: *even_odd,
+                colour: None,
+            },
+            Self::Stroke { points, width, .. } => Self::Stroke {
+                points: points.clone(),
+                width: *width,
+                colour: None,
+            },
+            // The others have no colour of their own, and are never asked.
+            _ => Self::Fill {
+                contours: Vec::new(),
+                even_odd: false,
+                colour: None,
+            },
+        }
+    }
 }
 
 /// What part of a tile is painted with.
@@ -108,6 +149,12 @@ struct RawShape {
     #[serde(rename = "box")]
     rect: Option<[i32; 5]>,
     dot: Option<[i32; 3]>,
+    fill: Option<Vec<Vec<[i32; 2]>>>,
+    stroke: Option<Vec<[i32; 2]>>,
+    /// Its own colour, for a fill or a stroke; without it, the pack's ink.
+    color: Option<String>,
+    #[serde(default)]
+    even_odd: bool,
     #[serde(default)]
     hole: bool,
     width: Option<i32>,
@@ -174,7 +221,55 @@ fn within(values: &[i32], low: i32, high: i32) -> Result<(), String> {
     }
 }
 
+fn outline(points: Vec<[i32; 2]>, least: usize) -> Result<Vec<(i32, i32)>, String> {
+    if !(least..=OUTLINE).contains(&points.len()) {
+        return Err(format!("an outline has {least} to {OUTLINE} points"));
+    }
+    within(points.as_flattened(), -600, 600)?;
+    Ok(points.into_iter().map(|[x, y]| (x, y)).collect())
+}
+
 fn shape(raw: RawShape) -> Result<Shape, String> {
+    let colour = match &raw.color {
+        Some(written) => Some(
+            written
+                .strip_prefix('#')
+                .and_then(crate::theme::colour)
+                .ok_or_else(|| format!("`{written}` is not a colour"))?,
+        ),
+        None => None,
+    };
+    if raw.fill.is_some() || raw.stroke.is_some() {
+        let others = raw.line.is_some()
+            || raw.arc.is_some()
+            || raw.ring.is_some()
+            || raw.rect.is_some()
+            || raw.dot.is_some();
+        if others || (raw.fill.is_some() && raw.stroke.is_some()) {
+            return Err("a shape is one kind".into());
+        }
+        if let Some(contours) = raw.fill {
+            if contours.is_empty() {
+                return Err("a fill has an outline".into());
+            }
+            let contours: Result<Vec<_>, _> = contours.into_iter().map(|c| outline(c, 3)).collect();
+            return Ok(Shape::Fill {
+                contours: contours?,
+                even_odd: raw.even_odd,
+                colour,
+            });
+        }
+        let width = raw.width.unwrap_or(40);
+        within(&[width], 5, 300)?;
+        return Ok(Shape::Stroke {
+            points: outline(raw.stroke.unwrap_or_default(), 2)?,
+            width,
+            colour,
+        });
+    }
+    if colour.is_some() {
+        return Err("only a fill or a stroke has its own color".into());
+    }
     let width = raw.width.unwrap_or(4);
     within(&[width], 2, 12)?;
     let kinds = [
@@ -185,7 +280,7 @@ fn shape(raw: RawShape) -> Result<Shape, String> {
         raw.dot.is_some(),
     ];
     if kinds.iter().filter(|&&given| given).count() != 1 {
-        return Err("a shape is one of line, arc, ring, box and dot".into());
+        return Err("a shape is one of fill, stroke, line, arc, ring, box and dot".into());
     }
     if let Some(points) = raw.line {
         if !(2..=POINTS).contains(&points.len()) {
@@ -246,10 +341,19 @@ fn symbols(
             return Err(format!("`{name}` has 1 to {SHAPES} shapes"));
         }
         let shapes: Result<Vec<_>, _> = shapes.into_iter().map(shape).collect();
-        found.insert(
-            glyph.name(),
-            shapes.map_err(|why| format!("`{name}`: {why}"))?,
-        );
+        let shapes = shapes.map_err(|why| format!("`{name}`: {why}"))?;
+        let points: usize = shapes
+            .iter()
+            .map(|shape| match shape {
+                Shape::Fill { contours, .. } => contours.iter().map(Vec::len).sum(),
+                Shape::Stroke { points, .. } => points.len(),
+                _ => 0,
+            })
+            .sum();
+        if points > DETAIL {
+            return Err(format!("`{name}` has more than {DETAIL} points"));
+        }
+        found.insert(glyph.name(), shapes);
     }
     Ok(found)
 }

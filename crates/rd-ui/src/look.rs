@@ -10,7 +10,9 @@ use serde::Deserialize;
 /// What the name of such a file ends with.
 pub const ENDING: &str = "rdtheme";
 /// The largest one may be.
-pub const LOOK_LIMIT: usize = 24 * 1024;
+pub const LOOK_LIMIT: usize = 48 * 1024;
+/// The largest it may be as a setting, which is one line.
+const PACKED_LIMIT: usize = 54 * 1024;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -129,7 +131,7 @@ pub(crate) fn read(id: &str, text: &str) -> Result<Look, String> {
     if !is_id(id) {
         return Err(format!("`{id}` is not a file's name"));
     }
-    if text.len() > LOOK_LIMIT {
+    if text.len() > LOOK_LIMIT || theme::packed(text).len() > PACKED_LIMIT {
         return Err("the file is too large".into());
     }
     let file: File = toml::from_str(text).map_err(|error| error.message().to_owned())?;

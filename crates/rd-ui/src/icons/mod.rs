@@ -182,7 +182,20 @@ impl Canvas {
         name: &str,
         area: Rect,
     ) {
-        let style = theme.icon_style(icon.colour);
+        let (style, (x, y), side) = self.tile(theme, icon.colour, area);
+        if let Some(glyph) = icon.glyph {
+            self.glyph((theme.pack, glyph), (x, y), side, style.ink, style.tile);
+        } else {
+            let initial: String = name.chars().take(1).flat_map(char::to_uppercase).collect();
+            let size = side as f32 / 2.0;
+            let top = y.saturating_sub((size * 0.6) as u32);
+            centred(self, &fonts.semibold, &initial, x, top, size, style.ink);
+        }
+    }
+
+    /// An icon's tile, and where its symbol goes and how large.
+    fn tile(&mut self, theme: &Theme, colour: u32, area: Rect) -> (Style, (u32, u32), u32) {
+        let style = theme.icon_style(colour);
         let radius = area.width as f32 * style.corner;
         if let Some(border) = style.border {
             self.round(area, radius, border, 255);
@@ -203,13 +216,12 @@ impl Canvas {
             // Room for the comet.
             side = side * 3 / 4;
         }
-        if let Some(glyph) = icon.glyph {
-            self.glyph((theme.pack, glyph), (x, y), side, style.ink, style.tile);
-        } else {
-            let initial: String = name.chars().take(1).flat_map(char::to_uppercase).collect();
-            let size = side as f32 / 2.0;
-            let top = y.saturating_sub((size * 0.6) as u32);
-            centred(self, &fonts.semibold, &initial, x, top, size, style.ink);
-        }
+        (style, (x, y), side)
+    }
+
+    /// The icon of one symbol, as [`Canvas::app_icon`] draws it.
+    pub fn symbol_icon(&mut self, theme: &Theme, glyph: Glyph, area: Rect) {
+        let (style, middle, side) = self.tile(theme, glyph.colour(), area);
+        self.glyph((theme.pack, glyph), middle, side, style.ink, style.tile);
     }
 }

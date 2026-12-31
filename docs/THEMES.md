@@ -56,7 +56,7 @@ music = [
 ]
 ```
 
-The file's name is its id: lower-case letters, digits and `-`. At most 24 KiB.
+The file's name is its id: lower-case letters, digits and `-`. At most 48 KiB.
 
 ### Required icons
 
@@ -75,7 +75,7 @@ cannot yet draw an icon for one particular application.
 
 ### Shapes
 
-The square runs from -50 to 50, with (0, 0) in the middle. Shapes are drawn in order, at most 40
+The square runs from -50 to 50, with (0, 0) in the middle. Shapes are drawn in order, at most 64
 to a symbol.
 
 | Shape | Values |
@@ -85,6 +85,14 @@ to a symbol.
 | `ring` | x, y, radius: a circle outline that clears its inside |
 | `box` | x, y, width, height, corner radius; `hole = true` cuts it out |
 | `dot` | x, y, radius; `hole = true` cuts it out |
+| `fill` | outlines of 3 to 200 points each, in tenths; `even_odd = true` for holes |
+| `stroke` | 2 to 200 points and `width` 5 to 300, in tenths |
+
+Any shape may have its own `color = "#2fb37a"`; without one it takes the pack's ink. A symbol
+none of whose colours can be seen on the tile is drawn in the ink.
+
+`fill` and `stroke` are what the converter writes, in tenths of a unit (-600 to 600). One symbol
+may have 900 points in all.
 
 The system's own shapes are in
 [symbols.toml](../crates/rd-ui/src/icons/symbols.toml): copy it under `[icons.symbols]` (renaming
@@ -95,6 +103,19 @@ The system's own shapes are in
 - Text, quiet text, cards and warnings are the system's. Colours that would hide them are refused.
 - A symbol too faint for its tile is lightened or darkened until it can be seen.
 - Anything unknown in the file refuses it. There is nothing to run.
+
+## From SVG drawings
+
+Draw the icons in any editor, save each as `<symbol>.svg` in one folder, and run:
+
+```sh
+docker compose run --rm dev cargo run -p rd-icons -- my-icons/ mine.rdtheme
+```
+
+It writes the pack and `mine.png`, a picture of every icon. Colours are kept; black and
+`currentColor` follow the pack's ink. The full rules are in
+[rd-icons](../crates/rd-icons/README.md), and [examples/pop-icons](../examples/pop-icons/) is the
+source of the store's Pop pack.
 
 ## Making a theme app
 
@@ -147,6 +168,7 @@ the examples. The device asks the server named by the `themes.store` setting.
 |---|---|
 | Reading and checking the file | `rd_ui::look` |
 | Packs and their shapes | `rd_ui::icons` |
+| SVG to icon pack, on the design computer | `crates/rd-icons` |
 | Package rules for theme apps | `crates/rd-package` |
 | The store | `crates/rd-themes` |
 
@@ -161,6 +183,6 @@ any package with a program.
 
 - HTTPS. Over plain HTTP someone on the network can change what is offered; it must still pass
   the rules, but a theme app's developer is not checked against anything on first install.
-- Picture wallpapers, and PNG icon art.
+- Picture wallpapers, PNG icon art, and gradients in icons.
 - Icons for particular third-party applications.
 - Downloadable fonts, and Always On Display.

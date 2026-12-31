@@ -138,6 +138,65 @@ impl Canvas {
     }
 
     /// One round-ended segment of a stroke. `ink` must be of the canvas's size.
+    /// Fills what the closed `contours` hold, edges smoothed. With `even_odd` a contour inside
+    /// another is a hole; without it, only one that runs the other way is.
+    pub fn polygon(&mut self, contours: &[Vec<(f32, f32)>], even_odd: bool, rgb: u32) {
+        /// Lines sampled down each row of pixels.
+        const DOWN: u32 = 4;
+        let (width, height) = self.size();
+        let edges: Vec<_> = contours
+            .iter()
+            .flat_map(|points| points.iter().zip(points.iter().cycle().skip(1)))
+            .filter(|(from, to)| from.1 != to.1)
+            .collect();
+        let all = contours.iter().flatten();
+        let (mut top, mut bottom) = (f32::MAX, f32::MIN);
+        for &(_, y) in all {
+            (top, bottom) = (top.min(y), bottom.max(y));
+        }
+        let rows = top.max(0.0) as u32..(bottom.ceil().max(0.0) as u32).min(height);
+        let mut covered = vec![0.0f32; width as usize];
+        let mut crossings: Vec<(f32, i32)> = Vec::new();
+        for row in rows {
+            covered.fill(0.0);
+            for sample in 0..DOWN {
+                let y = row as f32 + (sample as f32 + 0.5) / DOWN as f32;
+                crossings.clear();
+                for &(&(x0, y0), &(x1, y1)) in &edges {
+                    if (y0 <= y) != (y1 <= y) {
+                        let x = x0 + (y - y0) / (y1 - y0) * (x1 - x0);
+                        crossings.push((x, if y1 > y0 { 1 } else { -1 }));
+                    }
+                }
+                crossings.sort_by(|a, b| a.0.total_cmp(&b.0));
+                let mut winding = 0;
+                for pair in crossings.windows(2) {
+                    winding += pair[0].1;
+                    let inside = if even_odd {
+                        winding % 2 != 0
+                    } else {
+                        winding != 0
+                    };
+                    if !inside {
+                        continue;
+                    }
+                    let from = pair[0].0.clamp(0.0, width as f32);
+                    let to = pair[1].0.clamp(0.0, width as f32);
+                    for x in from as u32..(to.ceil() as u32).min(width) {
+                        let part = to.min(x as f32 + 1.0) - from.max(x as f32);
+                        covered[x as usize] += part.max(0.0) / DOWN as f32;
+                    }
+                }
+            }
+            for (x, &part) in covered.iter().enumerate() {
+                if part > 0.0 {
+                    let level = (part.min(1.0) * 255.0).round() as u8;
+                    self.paint(x as i64, row.into(), rgb, level);
+                }
+            }
+        }
+    }
+
     pub fn line(&mut self, ink: &mut Ink, from: (i32, i32), to: (i32, i32), radius: u32, rgb: u32) {
         let reach = radius as i32 + 1;
         let start = |a: i32, b: i32| (a.min(b) - reach).max(0) as u32;

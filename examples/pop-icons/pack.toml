@@ -1,0 +1,7 @@
+name = "Pop"
+author = "RustDroid"
+about = "Bright flat drawings on white"
+tile = "white"
+ink = "app"
+corner = 36
+scale = 66
