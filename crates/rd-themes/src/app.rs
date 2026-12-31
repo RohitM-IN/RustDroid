@@ -1,21 +1,27 @@
 //! What the store knows and what choosing does.
 
 use crate::art::Pictures;
-use crate::catalogue::{self, Entry, Source};
+use crate::catalogue::{self, Entry, File, Icons, Source, Waiting};
 use crate::page;
 use crate::store::{self, Offer};
-use rd_interfaces::config;
+use rd_interfaces::{config, packages};
 use rd_sdk::Device;
 use rd_sdk::design::{App, Page};
 use rd_ui::Typeface;
 use rd_ui::icons::Pack;
 use rd_ui::theme::{self, HomeStyle, Theme};
+use std::io::Write;
+use std::os::fd::AsFd;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-/// The service's own folder, where downloaded themes are kept.
+/// The service's own folder, where downloaded and imported files are kept.
 const SAVED: &str = "/data/rd-themes";
+/// Where installed packages are.
+const APPS: &str = "/data/apps";
+/// Where a file to import may have been put.
+const SHARED: [&str; 2] = ["/data/shared", "/sdcard"];
 /// The setting that says which store to ask, as `host:port`.
 const STORE: &str = "themes.store";
 
@@ -64,6 +70,14 @@ pub enum Message {
     Apply,
     Download,
     Remove,
+    /// Takes in a file found on shared storage.
+    Import(String),
+    /// Downloads and installs a theme app.
+    Install(String),
+    /// Asks whether to remove one.
+    AskUninstall(String),
+    Uninstall(String),
+    Dismiss,
     Retry,
     Light(bool),
 }
@@ -78,11 +92,23 @@ pub enum Reach {
     Failed,
 }
 
-/// The themes on the device and those in the store.
+/// A theme app, in the store or on the device.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ThemeApp {
+    pub app: store::App,
+    pub installed: bool,
+}
+
+/// What is on the device and what is in the store.
 #[derive(Debug, Default, PartialEq)]
 pub struct Shelf {
     /// Those on the device first.
     pub themes: Vec<Entry>,
+    pub icons: Vec<Icons>,
+    /// Every file behind them.
+    pub files: Vec<File>,
+    pub waiting: Vec<Waiting>,
+    pub apps: Vec<ThemeApp>,
     /// Ids the store offers, newest first.
     pub offered: Vec<String>,
     /// Editor's choices.
@@ -90,22 +116,51 @@ pub struct Shelf {
 }
 
 impl Shelf {
-    fn new(saved: &Path, offer: &Offer) -> Self {
-        let mut themes = catalogue::installed(saved);
-        for entry in &offer.themes {
-            if !themes.iter().any(|t| t.id == entry.id) {
-                themes.push(entry.clone());
+    fn new(offer: &Offer) -> Self {
+        let mut files = catalogue::installed(Path::new(SAVED), Path::new(APPS));
+        let folders = SHARED.map(Path::new);
+        let waiting = catalogue::waiting(&folders, &files);
+        for file in &offer.files {
+            if !files.iter().any(|held| held.id == file.id) {
+                files.push(file.clone());
             }
         }
+        let (themes, icons) = catalogue::shelve(&files);
+        let installed = |id: &str| Path::new(APPS).join(id).is_dir();
+        let apps = offer.apps.iter().map(|app| ThemeApp {
+            app: app.clone(),
+            installed: installed(&app.id),
+        });
         Self {
             themes,
-            offered: offer.themes.iter().map(|t| t.id.clone()).collect(),
+            icons,
+            waiting,
+            apps: apps.collect(),
+            offered: offer.files.iter().map(|f| f.id.clone()).collect(),
             featured: offer.featured.clone(),
+            files,
         }
     }
 
     pub fn theme(&self, id: &str) -> Option<&Entry> {
         self.themes.iter().find(|entry| entry.id == id)
+    }
+
+    fn file(&self, id: &str) -> Option<&File> {
+        self.files.iter().find(|file| file.id == id)
+    }
+
+    /// Where what `what` names comes from.
+    pub fn source(&self, what: &What) -> Option<&Source> {
+        match what {
+            What::Theme(id) => self.theme(id).map(|e| &e.source),
+            What::Icons(pack) => self
+                .icons
+                .iter()
+                .find(|i| i.pack == *pack)
+                .map(|i| &i.source),
+            _ => None,
+        }
     }
 
     /// What `what` would make of the theme in force, keeping what helps the eyes.
@@ -118,23 +173,24 @@ impl Shelf {
             What::Theme(id) => eased(self.theme(id)?.look),
             What::Wallpaper(id) => {
                 let from = self.theme(id)?.look;
-                let mut look = from.with_style(now.style);
-                look.pack = now.pack;
-                look.font = now.font;
-                eased(look)
+                eased(
+                    from.with_style(now.style)
+                        .with_pack(now.pack)
+                        .with_font(now.font),
+                )
             }
-            What::Icons(pack) => {
-                let mut look = now;
-                look.pack = *pack;
-                look
-            }
+            What::Icons(pack) => now.with_pack(*pack),
             What::Font(face) => now.with_font(*face),
             What::Home(style) => now.with_style(*style),
         })
     }
 }
 
-type Answer = Arc<Mutex<Option<Result<Offer, String>>>>;
+/// What a thread came back with.
+enum Answer {
+    Offer(Result<Offer, String>),
+    Package(String, Result<Vec<u8>, String>),
+}
 
 #[derive(Clone, Default)]
 pub struct Themes {
@@ -147,10 +203,14 @@ pub struct Themes {
     pub shelf: Arc<Shelf>,
     pub reach: Reach,
     pub pictures: Pictures,
+    /// Something to be told, and the theme app it asks about removing.
+    pub notice: Option<(String, Option<String>)>,
+    /// The theme app being downloaded.
+    pub fetching: Option<String>,
     /// [`Pictures::turn`] as last seen, so that new pictures are put on screen.
     turn: u32,
     offer: Arc<Offer>,
-    answer: Answer,
+    answers: Arc<Mutex<Vec<Answer>>>,
 }
 
 impl PartialEq for Themes {
@@ -161,6 +221,8 @@ impl PartialEq for Themes {
             && self.open == other.open
             && self.shelf == other.shelf
             && self.reach == other.reach
+            && self.notice == other.notice
+            && self.fetching == other.fetching
             && self.turn == other.turn
     }
 }
@@ -170,6 +232,24 @@ fn store_address() -> Option<String> {
         .and_then(|mut c| Ok(c.invoke::<config::Get>(&STORE.into())?))
         .ok()
         .flatten()
+}
+
+/// Has the package service install what was downloaded.
+fn install(id: &str, package: &[u8]) -> Result<(), String> {
+    // A file it can be handed, in a folder only this service writes to.
+    let path = Path::new(SAVED).join(format!("{id}.part"));
+    let done = (|| {
+        std::fs::File::create(&path)
+            .and_then(|mut file| file.write_all(package))
+            .map_err(|e| e.to_string())?;
+        let file = std::fs::File::open(&path).map_err(|e| e.to_string())?;
+        let mut service = rd_service::connect(packages::NAME).map_err(|e| e.to_string())?;
+        service
+            .invoke_with_files::<packages::Install>(&(), &[file.as_fd()])
+            .map_err(|e| e.to_string())
+    })();
+    let _ = std::fs::remove_file(path);
+    done.map(|_| ())
 }
 
 impl Themes {
@@ -184,10 +264,21 @@ impl Themes {
     }
 
     fn stock(&mut self) {
-        self.shelf = Arc::new(Shelf::new(Path::new(SAVED), &self.offer));
+        self.shelf = Arc::new(Shelf::new(&self.offer));
     }
 
-    /// Asks the store what it has, without holding up the screen.
+    /// Runs `work` without holding up the screen.
+    fn later(&self, work: impl FnOnce() -> Answer + Send + 'static) {
+        let answers = self.answers.clone();
+        std::thread::spawn(move || {
+            let answer = work();
+            if let Ok(mut answers) = answers.lock() {
+                answers.push(answer);
+            }
+        });
+    }
+
+    /// Asks the store what it has.
     fn ask(&mut self) {
         if self.reach == Reach::Asking {
             return;
@@ -197,31 +288,41 @@ impl Themes {
             return;
         };
         self.reach = Reach::Asking;
-        let answer = self.answer.clone();
-        std::thread::spawn(move || {
-            let offer = store::offer(&server);
-            if let Ok(mut answer) = answer.lock() {
-                *answer = Some(offer);
-            }
-        });
+        self.later(move || Answer::Offer(store::offer(&server)));
     }
 
     fn hear(&mut self) {
-        let Some(answer) = self.answer.lock().ok().and_then(|mut a| a.take()) else {
-            return;
+        let heard = match self.answers.lock() {
+            Ok(mut answers) => std::mem::take(&mut *answers),
+            Err(_) => return,
         };
-        match answer {
-            Ok(offer) => {
-                println!("[THEMES] store offers {}", offer.themes.len());
-                self.offer = Arc::new(offer);
-                self.reach = Reach::Reached;
-                self.stock();
-            }
-            Err(why) => {
-                println!("[THEMES] cannot reach the store: {why}");
-                self.reach = Reach::Failed;
+        for answer in heard {
+            match answer {
+                Answer::Offer(Ok(offer)) => {
+                    println!("[THEMES] store offers {}", offer.files.len());
+                    self.offer = Arc::new(offer);
+                    self.reach = Reach::Reached;
+                    self.stock();
+                }
+                Answer::Offer(Err(why)) => {
+                    println!("[THEMES] cannot reach the store: {why}");
+                    self.reach = Reach::Failed;
+                }
+                Answer::Package(id, fetched) => {
+                    self.fetching = None;
+                    match fetched.and_then(|package| install(&id, &package)) {
+                        Ok(()) => println!("[THEMES] installed app {id}"),
+                        Err(why) => self.tell(format!("Cannot install: {why}")),
+                    }
+                    self.stock();
+                }
             }
         }
+    }
+
+    fn tell(&mut self, what: String) {
+        println!("[THEMES] told: {what}");
+        self.notice = Some((what, None));
     }
 
     fn apply(&mut self, look: Theme) {
@@ -230,16 +331,44 @@ impl Themes {
                 self.now = Some(look);
                 println!("[THEMES] appearance = {}", look.value());
             }
-            Err(error) => println!("[THEMES] cannot apply: {error}"),
+            Err(error) => self.tell(format!("Cannot apply: {error}")),
         }
     }
 
-    /// The theme open, if it is one.
-    fn opened(&self) -> Option<&Entry> {
+    fn keep(&mut self, id: &str, text: &str, done: &str) {
+        match store::save(Path::new(SAVED), id, text) {
+            Ok(()) => println!("[THEMES] {done} {id}"),
+            Err(error) => self.tell(format!("Cannot keep it: {error}")),
+        }
+    }
+
+    /// The file behind what is open: a theme's or a pack's.
+    fn opened(&self) -> Option<String> {
         match &self.open {
-            Some(What::Theme(id)) => self.shelf.theme(id),
+            Some(What::Theme(id)) => Some(id.clone()),
+            Some(What::Icons(pack)) => Some(pack.name().to_owned()),
             _ => None,
         }
+    }
+
+    /// Keeps the file that is open, with the icons it needs.
+    fn download(&mut self) {
+        let Some(id) = self.opened() else {
+            return;
+        };
+        let shelf = self.shelf.clone();
+        let needs = match &self.open {
+            Some(What::Theme(id)) => shelf.theme(id).map(|e| e.look.pack.name()),
+            _ => None,
+        };
+        for id in needs.filter(|&pack| pack != id).into_iter().chain([&*id]) {
+            if let Some(file) = shelf.file(id)
+                && file.source == Source::Store
+            {
+                self.keep(id, &file.text, "downloaded");
+            }
+        }
+        self.stock();
     }
 }
 
@@ -268,7 +397,13 @@ impl App for Themes {
                 self.filter = filter;
                 self.tab = Tab::Themes;
             }
-            Message::Mine(mine) => self.mine = mine,
+            Message::Mine(mine) => {
+                self.mine = mine;
+                if mine {
+                    self.stock();
+                    println!("[THEMES] mine: {} to import", self.shelf.waiting.len());
+                }
+            }
             Message::Search(query) => self.query = query,
             Message::Open(what) => {
                 if let Some(look) = self.shelf.look(&what, self.now()) {
@@ -289,28 +424,60 @@ impl App for Themes {
                     self.apply(look);
                 }
             }
-            Message::Download => {
-                if let Some(entry) = self.opened() {
-                    match store::save(Path::new(SAVED), entry) {
-                        Ok(()) => println!("[THEMES] downloaded {}", entry.id),
-                        Err(error) => println!("[THEMES] cannot keep {}: {error}", entry.id),
-                    }
-                    self.stock();
-                }
-            }
+            Message::Download => self.download(),
             Message::Remove => {
-                let Some(id) = self.opened().map(|entry| entry.id.clone()) else {
+                let Some(id) = self.opened() else {
                     return;
                 };
                 match store::remove(Path::new(SAVED), &id) {
                     Ok(()) => println!("[THEMES] removed {id}"),
-                    Err(error) => println!("[THEMES] cannot remove {id}: {error}"),
+                    Err(error) => self.tell(format!("Cannot remove it: {error}")),
                 }
                 self.stock();
-                if self.shelf.theme(&id).is_none() {
+                let gone = self.open.as_ref().and_then(|w| self.shelf.source(w));
+                if gone.is_none() {
                     self.open = None;
                 }
             }
+            Message::Import(id) => {
+                let shelf = self.shelf.clone();
+                let Some(found) = shelf.waiting.iter().find(|w| w.id == id) else {
+                    return;
+                };
+                match &found.checked {
+                    Ok(file) => {
+                        self.keep(&id, &file.text, "imported");
+                        self.stock();
+                    }
+                    Err(why) => self.tell(format!("Cannot install {id}: {why}")),
+                }
+            }
+            Message::Install(id) => {
+                let Some(server) = store_address() else {
+                    return;
+                };
+                if self.fetching.is_none() {
+                    self.fetching = Some(id.clone());
+                    self.later(move || {
+                        let fetched = store::package(&server, &id);
+                        Answer::Package(id, fetched)
+                    });
+                }
+            }
+            Message::AskUninstall(id) => {
+                self.notice = Some(("Remove this theme app?".into(), Some(id)));
+            }
+            Message::Uninstall(id) => {
+                self.notice = None;
+                let removed = rd_service::connect(packages::NAME)
+                    .and_then(|mut c| Ok(c.invoke::<packages::Remove>(&id)?));
+                match removed {
+                    Ok(()) => println!("[THEMES] removed app {id}"),
+                    Err(error) => self.tell(format!("Cannot remove it: {error}")),
+                }
+                self.stock();
+            }
+            Message::Dismiss => self.notice = None,
             Message::Retry => self.ask(),
             Message::Light(light) => {
                 let look = self.now().with_light(light);
@@ -330,18 +497,21 @@ impl App for Themes {
     }
 
     fn every(&self) -> Option<Duration> {
-        (self.reach == Reach::Asking).then_some(Duration::from_millis(200))
+        (self.reach == Reach::Asking || self.fetching.is_some())
+            .then_some(Duration::from_millis(200))
     }
 
     fn visibility(&mut self, visible: bool, _device: &mut Device) {
         if visible {
-            // What may have been installed since is picked up.
+            // What may have been installed or copied since is picked up.
             self.pictures.read();
             self.turn = self.pictures.turn();
+            self.stock();
             self.ask();
         } else {
             // Left, it opens at the store next time.
             self.open = None;
+            self.notice = None;
             self.query.clear();
         }
         let state = if visible { "opened" } else { "closed" };

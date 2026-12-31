@@ -1,0 +1,12 @@
+name = "Bubblegum"
+author = "RustDroid"
+about = "Pink night with sticker icons"
+
+[theme]
+mode = "dark"
+accent = "#FF7AC6"
+background = ["#1A0B16", "#0A0509"]
+glow = ["#5A1F48", "#2E1F55"]
+icons = "sticker"
+home = "monogram"
+font = "quicksand"

@@ -2,10 +2,10 @@ name = "Neon"
 author = "RustDroid"
 about = "Violet night and a teal edge"
 
+[theme]
 mode = "dark"
 accent = "#35E0C2"
 background = ["#070512", "#000000"]
 glow = ["#4A1A66", "#10405A"]
-
 icons = "comet"
 home = "dial"

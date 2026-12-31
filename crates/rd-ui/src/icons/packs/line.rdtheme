@@ -1,0 +1,8 @@
+name = "Line"
+author = "RustDroid"
+about = "Coloured outlines on a plain tile"
+
+[icons]
+tile = "paper"
+ink = "app"
+border = "app"

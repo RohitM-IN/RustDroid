@@ -1,0 +1,7 @@
+name = "Orbit"
+author = "RustDroid"
+about = "White symbols on colour"
+
+[icons]
+tile = "app"
+ink = "white"

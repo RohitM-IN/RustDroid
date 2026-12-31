@@ -2,10 +2,10 @@ name = "Dusk"
 author = "RustDroid"
 about = "Plum sky, rose horizon"
 
+[theme]
 mode = "dark"
 accent = "#F27BB5"
 background = ["#130A1E", "#07040D"]
 glow = ["#57204E", "#2A2466"]
-
 icons = "orbit"
 home = "dial"

@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Builds and packs an application, and optionally boots RustDroid with it installed.
 # Usage: app.sh DIRECTORY [run [rd-init arguments]]
-# DIRECTORY has Cargo.toml and manifest.toml, and may have assets/.
+set -euo pipefail
 # The package is signed with RD_KEY (default dist/developer.key, made if missing).
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-(($# >= 1)) && [[ -f $1/Cargo.toml && -f $1/manifest.toml ]] ||
-    { echo "usage: $0 DIRECTORY [run]; DIRECTORY needs Cargo.toml and manifest.toml"; exit 2; }
+(($# >= 1)) && [[ -f $1/manifest.toml ]] ||
+    { echo "usage: $0 DIRECTORY [run]; DIRECTORY needs manifest.toml, and Cargo.toml for a program"; exit 2; }
 APP=$1
 TARGET=x86_64-unknown-linux-musl
 KEY=${RD_KEY:-dist/developer.key}
@@ -18,17 +18,19 @@ trap 'rm -rf "$STAGE"' EXIT
 
 pack() { cargo run -q --release --locked -p rd-package --bin rd-pack -- "$@"; }
 
-PROGRAM=$(cargo build --release --target "$TARGET" --manifest-path "$APP/Cargo.toml" \
-    --message-format=json-render-diagnostics |
-    python3 -c 'import json, sys
+mkdir -p "$STAGE/package" dist
+cp "$APP/manifest.toml" "$STAGE/package/"
+# A package of looks (`kind = "looks"`) is its assets alone: there is nothing to compile.
+if ! grep -q '^kind *= *"looks"' "$APP/manifest.toml"; then
+    PROGRAM=$(cargo build --release --target "$TARGET" --manifest-path "$APP/Cargo.toml" \
+        --message-format=json-render-diagnostics |
+        python3 -c 'import json, sys
 found = [m["executable"] for m in map(json.loads, sys.stdin) if m.get("executable")]
 if len(found) != 1:
     sys.exit("the application must build exactly one program")
 print(found[0])')
-
-mkdir -p "$STAGE/package" dist
-cp "$APP/manifest.toml" "$STAGE/package/"
-cp "$PROGRAM" "$STAGE/package/app"
+    cp "$PROGRAM" "$STAGE/package/app"
+fi
 [[ -d $APP/assets ]] && cp -r "$APP/assets" "$STAGE/package/"
 if [[ ! -f $KEY ]]; then
     pack keygen "$KEY"

@@ -252,6 +252,7 @@ mod tests {
                 shared_files: false,
                 takes_text: false,
                 takes_files: false,
+                looks_only: false,
             }),
             permissions: vec![(STORAGE_INFO.into(), State::Denied)],
             size: None,

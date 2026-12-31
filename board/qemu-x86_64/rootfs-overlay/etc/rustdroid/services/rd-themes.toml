@@ -3,4 +3,5 @@ exec = "/usr/bin/rd-themes"
 uid = 917
 sandbox = "themes"
 data = true
+shared_files = true
 after = ["rd-appmanager", "rd-configd"]

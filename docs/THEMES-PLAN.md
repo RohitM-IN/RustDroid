@@ -46,7 +46,7 @@ The appearance is one configuration value, so reading it stays one call. Only sy
 write it. It shows previews drawn by the same code as the home screen.
 
 New themes come from a store: data files on a web server, downloaded and checked for legibility.
-The format and its rules are in [the store's README](../crates/rd-themes/README.md). Sandboxed,
+The format and its rules are in [Themes and icon packs](THEMES.md). Sandboxed,
 with the network and its own folder.
 
 The parts of the system that name Settings specially (application manager, compositor) are made
@@ -61,6 +61,6 @@ to take a list of system applications first.
 Done: 1 to 4, with a fourth icon pack, Comet, and a fifth style, Horizon.
 4. Dial, Split and Monogram styles.
 5. Wallpapers and accent colours. Done, as parts of a theme.
-6. Installable icon packs.
+6. Installable icon packs. Done: see [Themes and icon packs](THEMES.md).
 7. Fonts. Done: five that ship with the system. Downloaded fonts are still to come.
 8. Always On Display: a later feature.

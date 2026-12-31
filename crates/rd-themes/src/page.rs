@@ -1,12 +1,11 @@
 //! The pages of the store: its tabs, what this device has, and one thing looked at closely.
 
-use crate::app::{Filter, Message, Reach, Tab, Themes, What, shown};
+use crate::app::{Filter, Message, Reach, Tab, ThemeApp, Themes, What, shown};
 use crate::art::{self, banner, centred};
 use crate::catalogue::{Entry, Source};
 use rd_sdk::Rect;
-use rd_sdk::design::{Drawing, Height, Icon, Page, Tone};
+use rd_sdk::design::{Drawing, Height, Icon, Item, Page, Tone, dialog, item, menu};
 use rd_ui::Typeface;
-use rd_ui::icons::Pack;
 use rd_ui::theme::{HomeStyle, Theme};
 use std::hash::{DefaultHasher, Hash, Hasher};
 
@@ -39,14 +38,11 @@ struct Card {
 fn card(themes: &Themes, what: What, title: &str, picture: Picture) -> Option<Card> {
     let now = themes.now();
     let look = themes.shelf.look(&what, now)?;
-    let source = match &what {
-        What::Theme(id) => themes.shelf.theme(id).map(|e| e.source),
-        _ => None,
-    };
-    let note = match source {
+    let note = match themes.shelf.source(&what) {
         _ if look == now => "In use",
         Some(Source::Store) => "Free",
         Some(Source::Saved) => "Downloaded",
+        Some(Source::Package(_)) => "From an app",
         _ => "",
     };
     Some(Card {
@@ -318,6 +314,22 @@ fn store_word(page: Page<Message>, reach: &Reach) -> Page<Message> {
     }
 }
 
+/// A theme app of the store: tapping gets it, or asks about removing it.
+fn app_row(themes: &Themes, found: &ThemeApp) -> Item<Message> {
+    let id = found.app.id.clone();
+    let (value, message) = if themes.fetching.as_ref() == Some(&id) {
+        ("Getting...", Message::Dismiss)
+    } else if found.installed {
+        ("Installed", Message::AskUninstall(id))
+    } else {
+        ("Get", Message::Install(id))
+    };
+    item(found.app.name.clone())
+        .detail(found.app.about.clone())
+        .value(value)
+        .tap(message)
+}
+
 fn featured(page: Page<Message>, themes: &Themes) -> Page<Message> {
     let page = page
         .drawing(poster(
@@ -344,7 +356,14 @@ fn featured(page: Page<Message>, themes: &Themes) -> Page<Message> {
         .take(3)
         .filter_map(|e| card(themes, What::Theme(e.id.clone()), &e.name, Picture::Home))
         .collect();
-    store_word(grid(page, themes, cards, 3, 252), &themes.reach)
+    let page = grid(page, themes, cards, 3, 252);
+    let apps: Vec<_> = shelf.apps.iter().map(|a| app_row(themes, a)).collect();
+    let page = if apps.is_empty() {
+        page
+    } else {
+        page.section("Theme apps", apps)
+    };
+    store_word(page, &themes.reach)
 }
 
 fn all_themes(page: Page<Message>, themes: &Themes) -> Page<Message> {
@@ -395,14 +414,14 @@ fn icon_sets(page: Page<Message>, themes: &Themes) -> Page<Message> {
         "A new face for every app",
         Tab::Icons,
     ));
-    let cards = Pack::ALL
+    let query = themes.query.to_lowercase();
+    let cards = themes
+        .shelf
+        .icons
         .iter()
-        .filter(|p| {
-            p.title()
-                .to_lowercase()
-                .contains(&themes.query.to_lowercase())
-        })
-        .filter_map(|&p| card(themes, What::Icons(p), p.title(), Picture::Icons))
+        .map(|i| i.pack)
+        .filter(|p| p.title().to_lowercase().contains(&query))
+        .filter_map(|p| card(themes, What::Icons(p), p.title(), Picture::Icons))
         .collect();
     found(page, themes, cards, 2, 208)
 }
@@ -539,7 +558,25 @@ fn store(themes: &Themes) -> Page<Message> {
 /// What this device has.
 fn mine(themes: &Themes) -> Page<Message> {
     let now = themes.now();
-    let page = Page::new("Mine").header("Colours").segmented(
+    let mut page = Page::new("Mine");
+    let waiting: Vec<_> = themes
+        .shelf
+        .waiting
+        .iter()
+        .map(|found| {
+            let detail = match &found.checked {
+                Ok(_) => "Tap to import".to_owned(),
+                Err(why) => why.clone(),
+            };
+            item(format!("{}.rdtheme", found.id))
+                .detail(detail)
+                .tap(Message::Import(found.id.clone()))
+        })
+        .collect();
+    if !waiting.is_empty() {
+        page = page.section("Files to import", waiting);
+    }
+    let page = page.header("Colours").segmented(
         usize::from(now.is_light()),
         [
             ("Dark", Message::Light(false)),
@@ -575,7 +612,10 @@ fn detail(themes: &Themes, what: &What) -> Option<Page<Message>> {
             )
         }
         What::Wallpaper(_) => (entry?.name.clone(), "Wallpaper and colours only".to_owned()),
-        What::Icons(pack) => (pack.title().to_owned(), "Icons only".to_owned()),
+        What::Icons(pack) => (
+            pack.title().to_owned(),
+            format!("Icons by {}", pack.author()),
+        ),
         What::Home(style) => (style.title().to_owned(), "Home screen only".to_owned()),
         What::Font(face) => (face.title().to_owned(), "Font only".to_owned()),
     };
@@ -604,10 +644,10 @@ fn detail(themes: &Themes, what: &What) -> Option<Page<Message>> {
         }
     })
     .key(key((look.value(), wallpaper, themes.pictures.turn())));
-    let store_only = matches!(what, What::Theme(_)) && entry?.source == Source::Store;
-    let saved = matches!(what, What::Theme(_)) && entry?.source == Source::Saved;
+    let source = themes.shelf.source(what);
+    let store_only = source == Some(&Source::Store);
     let mut page = Page::new(title).close(Message::Close);
-    if saved {
+    if source == Some(&Source::Saved) {
         page = page.danger("Remove", Message::Remove);
     }
     let page = page.drawing(picture).note(about);
@@ -622,9 +662,19 @@ fn detail(themes: &Themes, what: &What) -> Option<Page<Message>> {
 
 pub fn page(themes: &Themes) -> Page<Message> {
     let open = themes.open.as_ref().and_then(|what| detail(themes, what));
-    match open {
+    let page = match open {
         Some(page) => page,
         None if themes.mine => mine(themes),
         None => store(themes),
-    }
+    };
+    let notice = themes.notice.as_ref().map(|(text, about)| match about {
+        Some(id) => dialog(
+            "Theme app",
+            text.clone(),
+            ("Keep", Message::Dismiss),
+            ("Remove", Message::Uninstall(id.clone()), Tone::Danger),
+        ),
+        None => menu("Theme Store", ("OK", Message::Dismiss)).text(text.clone()),
+    });
+    page.dialog(notice)
 }

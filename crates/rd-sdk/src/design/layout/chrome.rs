@@ -49,8 +49,8 @@ pub(super) fn place<M>(
         .collect();
     actions.reverse();
     // A page with no name and nothing for the bar gives the room to what is on it.
-        let bare = page.title.is_empty() && page.back.is_none() && page.actions.is_empty();
-        let under = area.y + px(if bare && !page.side { 32 } else { 80 });
+    let bare = page.title.is_empty() && page.back.is_none() && page.actions.is_empty();
+    let under = area.y + px(if bare && !page.side { 32 } else { 80 });
     // As wide as their words, sharing what is over, so that none is cut short while all
     // of them fit.
     let room = width.saturating_sub(px(32));

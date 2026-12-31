@@ -3,19 +3,23 @@
 //! icon draws it from here, so that they match.
 
 mod app;
+mod pack;
 mod pen;
 #[cfg(test)]
 mod tests;
 
 pub use app::AppIcon;
+pub(crate) use pack::{Drawn, Section};
+pub use pack::{Pack, REQUIRED};
 
+use self::pack::Colour;
 use self::pen::Pen;
 use crate::Canvas;
 use crate::Fonts;
 use crate::Ink;
 use crate::Rect;
 use crate::centred;
-use crate::theme::Theme;
+use crate::theme::{Theme, contrast_ratio};
 
 const WHITE: u32 = 0xFF_FFFF;
 
@@ -29,78 +33,57 @@ pub struct Style {
     pub border: Option<u32>,
     /// A comet circling the symbol.
     pub comet: Option<u32>,
+    /// Roundness of the tile's corners, as a part of its width.
+    pub corner: f32,
 }
 
-/// An icon pack: a look for every symbol. Each pack draws the same symbols, so that none is
-/// ever missing.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Pack {
-    /// White symbols on colour.
-    Orbit,
-    /// Coloured outlines on a plain tile.
-    Line,
-    /// One colour, the theme's accent.
-    Mono,
-    /// A dark tile with a comet of the symbol's colour around it.
-    Comet,
+/// Text and symbols must stand out this far from what they are on.
+const FAINT: f32 = 3.0;
+
+/// `ink` made to stand out from `tile`: itself if it does, or else lighter or darker by as
+/// little as it takes. No pack can draw a symbol that cannot be seen.
+fn legible(ink: u32, tile: u32) -> u32 {
+    let towards = if contrast_ratio(WHITE, tile) >= contrast_ratio(0, tile) {
+        WHITE
+    } else {
+        0
+    };
+    (0..=8)
+        .map(|step| mix(ink, towards, step as f32 / 8.0))
+        .find(|&found| contrast_ratio(found, tile) >= FAINT)
+        .unwrap_or(towards)
 }
 
-impl Pack {
-    pub const ALL: &[Self] = &[Self::Orbit, Self::Line, Self::Mono, Self::Comet];
-
-    /// As the setting holds it.
-    pub fn name(self) -> &'static str {
-        match self {
-            Self::Orbit => "orbit",
-            Self::Line => "line",
-            Self::Mono => "mono",
-            Self::Comet => "comet",
-        }
-    }
-
-    /// As the user sees it.
-    pub fn title(self) -> &'static str {
-        match self {
-            Self::Orbit => "Orbit",
-            Self::Line => "Line",
-            Self::Mono => "Mono",
-            Self::Comet => "Comet",
-        }
-    }
-
-    pub fn named(name: &str) -> Option<Self> {
-        Self::ALL.iter().copied().find(|p| p.name() == name)
-    }
+fn mix(from: u32, to: u32, far: f32) -> u32 {
+    let part = |shift: u32| {
+        let (a, b) = (
+            ((from >> shift) & 0xFF) as f32,
+            ((to >> shift) & 0xFF) as f32,
+        );
+        ((a + (b - a) * far).round() as u32) << shift
+    };
+    part(16) | part(8) | part(0)
 }
 
 impl Theme {
     /// How an icon of this `colour` is drawn under this theme.
     pub fn icon_style(&self, colour: u32) -> Style {
-        match self.pack {
-            Pack::Orbit => Style {
-                tile: colour,
-                ink: WHITE,
-                border: None,
-                comet: None,
-            },
-            Pack::Line => Style {
-                tile: if self.is_light() { WHITE } else { 0x22_1F33 },
-                ink: colour,
-                border: Some(colour),
-                comet: None,
-            },
-            Pack::Mono => Style {
-                tile: self.accent,
-                ink: self.on_accent,
-                border: None,
-                comet: None,
-            },
-            Pack::Comet => Style {
-                tile: 0x1C_1930,
-                ink: WHITE,
-                border: None,
-                comet: Some(colour),
-            },
+        let rules = self.pack.rules();
+        let resolve = |from: Colour| match from {
+            Colour::App => colour,
+            Colour::Accent => self.accent,
+            Colour::OnAccent => self.on_accent,
+            Colour::Paper if self.is_light() => WHITE,
+            Colour::Paper => 0x22_1F33,
+            Colour::Fixed(fixed) => fixed,
+        };
+        let tile = resolve(rules.tile);
+        Style {
+            tile,
+            ink: legible(resolve(rules.ink), tile),
+            border: rules.border.map(resolve),
+            comet: rules.comet.map(resolve),
+            corner: f32::from(rules.corner) / 100.0,
         }
     }
 }
@@ -168,9 +151,16 @@ impl Glyph {
 }
 
 impl Canvas {
-    /// The symbol alone, filling a square of side `side` around `x`, `y`, drawn in `ink` on
+    /// The symbol alone, as `pack` draws it, filling a square of side `side` around `x`, `y`, drawn in `ink` on
     /// `under`.
-    pub fn glyph(&mut self, glyph: Glyph, (x, y): (u32, u32), side: u32, ink: u32, under: u32) {
+    pub fn glyph(
+        &mut self,
+        (pack, glyph): (Pack, Glyph),
+        (x, y): (u32, u32),
+        side: u32,
+        ink: u32,
+        under: u32,
+    ) {
         let (width, height) = self.size();
         let mut pen = Pen {
             ink: Ink::new(width, height),
@@ -180,7 +170,7 @@ impl Canvas {
             under,
             paint: ink,
         };
-        pen.draw(glyph);
+        pen.draw(pack.shapes(glyph));
     }
 
     /// An application's icon: its symbol, or the initial of `name`, on a rounded square.
@@ -193,7 +183,7 @@ impl Canvas {
         area: Rect,
     ) {
         let style = theme.icon_style(icon.colour);
-        let radius = area.width as f32 * 0.32;
+        let radius = area.width as f32 * style.corner;
         if let Some(border) = style.border {
             self.round(area, radius, border, 255);
             let inner = Rect::new(area.x + 3, area.y + 3, area.width - 6, area.height - 6);
@@ -214,7 +204,7 @@ impl Canvas {
             side = side * 3 / 4;
         }
         if let Some(glyph) = icon.glyph {
-            self.glyph(glyph, (x, y), side, style.ink, style.tile);
+            self.glyph((theme.pack, glyph), (x, y), side, style.ink, style.tile);
         } else {
             let initial: String = name.chars().take(1).flat_map(char::to_uppercase).collect();
             let size = side as f32 / 2.0;

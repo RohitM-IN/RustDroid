@@ -28,9 +28,13 @@ pub(super) fn art(brush: &mut Brush, units: Units, (x, y): (u32, u32), art: &Art
             } else {
                 brush.canvas.circle(x, y, radius, style.tile);
             }
-            brush
-                .canvas
-                .glyph(*glyph, (x, y), radius * 2, style.ink, style.tile);
+            brush.canvas.glyph(
+                (theme.pack, *glyph),
+                (x, y),
+                radius * 2,
+                style.ink,
+                style.tile,
+            );
         }
         Art::App(app) => brush
             .canvas

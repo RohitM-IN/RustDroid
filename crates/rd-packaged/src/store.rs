@@ -50,6 +50,7 @@ impl App {
             shared_files: self.manifest.shared_files,
             takes_text: self.manifest.takes_text,
             takes_files: self.manifest.takes_files,
+            looks_only: self.manifest.looks_only(),
         }
     }
 }

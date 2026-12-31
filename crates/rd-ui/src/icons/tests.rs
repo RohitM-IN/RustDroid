@@ -5,7 +5,7 @@ fn glyphs_are_found_by_name_and_each_draws_inside_its_square() {
     for &glyph in Glyph::ALL {
         assert_eq!(Glyph::named(glyph.name()), Some(glyph));
         let mut canvas = Canvas::new(100, 100);
-        canvas.glyph(glyph, (50, 50), 100, 0x00FF_FFFF, 0);
+        canvas.glyph((Pack::ORBIT, glyph), (50, 50), 100, 0x00FF_FFFF, 0);
         assert!(canvas.pixels().contains(&255), "{}", glyph.name());
         assert_eq!(canvas.colour_at(2, 2), 0, "{}", glyph.name());
     }
@@ -22,7 +22,13 @@ fn sheet() {
         let area = Rect::new(at % 6 * 160 + 20, at / 6 * 160 + 20, 120, 120);
         canvas.round(area, 38.0, glyph.colour(), 255);
         let middle = (area.x + 60, area.y + 60);
-        canvas.glyph(glyph, middle, 120, 0x00FF_FFFF, glyph.colour());
+        canvas.glyph(
+            (Pack::ORBIT, glyph),
+            middle,
+            120,
+            0x00FF_FFFF,
+            glyph.colour(),
+        );
     }
     std::fs::write(std::env::var("RD_SHEET").unwrap(), canvas.pixels()).unwrap();
 }

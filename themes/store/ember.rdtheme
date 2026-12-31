@@ -2,10 +2,10 @@ name = "Ember"
 author = "RustDroid"
 about = "The last of a fire"
 
+[theme]
 mode = "dark"
 accent = "#FF8A3D"
 background = ["#140604", "#050201"]
 glow = ["#6E2408", "#3A1018"]
-
 icons = "comet"
 home = "ribbon"

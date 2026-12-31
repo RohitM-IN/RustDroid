@@ -162,7 +162,7 @@ pub const DARK: Theme = Theme {
     danger: 0xE5_484D,
     on_danger: 0xFF_FFFF,
     look: Look::Standard,
-    pack: Pack::Orbit,
+    pack: Pack::ORBIT,
     font: Typeface::Inter,
     style: HomeStyle::Ribbon,
     contrast: false,
@@ -184,7 +184,7 @@ pub const LIGHT: Theme = Theme {
     danger: 0xE5_484D,
     on_danger: 0xFF_FFFF,
     look: Look::Standard,
-    pack: Pack::Orbit,
+    pack: Pack::ORBIT,
     font: Typeface::Inter,
     style: HomeStyle::Ribbon,
     contrast: false,
@@ -254,6 +254,11 @@ impl Theme {
         Self { style, ..self }
     }
 
+    /// The same theme with other icons.
+    pub fn with_pack(self, pack: Pack) -> Self {
+        Self { pack, ..self }
+    }
+
     /// The same theme in another typeface.
     pub fn with_font(self, font: Typeface) -> Self {
         Self { font, ..self }
@@ -305,7 +310,7 @@ impl Theme {
     pub fn named(setting: Option<&str>) -> Self {
         let mut parts = setting.unwrap_or_default().split(':');
         let light = parts.next() == Some("light");
-        let pack = parts.next().and_then(Pack::named).unwrap_or(Pack::Orbit);
+        let pack = parts.next().and_then(Pack::named).unwrap_or(Pack::ORBIT);
         let style = parts.next().and_then(HomeStyle::named);
         // What helps the eyes follows, each by its name.
         let asked: Vec<&str> = parts.collect();
@@ -355,6 +360,32 @@ impl Theme {
     }
 }
 
+/// A file as one line, which is all a setting can hold.
+pub fn packed(text: &str) -> String {
+    text.trim()
+        .replace('\\', "\\\\")
+        .replace('\r', "")
+        .replace('\t', " ")
+        .replace('\n', "\\n")
+}
+
+/// What [`packed`] was given.
+pub fn unpacked(line: &str) -> String {
+    let mut text = String::with_capacity(line.len());
+    let mut letters = line.chars();
+    while let Some(letter) = letters.next() {
+        match letter {
+            '\\' => match letters.next() {
+                Some('n') => text.push('\n'),
+                Some(other) => text.push(other),
+                None => {}
+            },
+            other => text.push(other),
+        }
+    }
+    text
+}
+
 /// A colour written as six hexadecimal digits.
 pub fn colour(text: &str) -> Option<u32> {
     let digits = text.len() == 6 && text.bytes().all(|b| b.is_ascii_hexdigit());
@@ -389,8 +420,18 @@ pub fn look() -> Look {
 /// The theme the user has chosen, as the system has it now.
 #[cfg(target_os = "linux")]
 pub fn current() -> Result<Theme, rd_service::Error> {
-    use rd_interfaces::config::{Get, NAME, THEME};
-    let chosen = rd_service::connect(NAME)?.invoke::<Get>(&THEME.into())?;
+    use rd_interfaces::config::{Get, ICONS, NAME, THEME};
+    let mut config = rd_service::connect(NAME)?;
+    let chosen = config.invoke::<Get>(&THEME.into())?;
+    // A pack that is not the system's comes with the setting, for every program to draw.
+    let pack = chosen.as_deref().and_then(|value| value.split(':').nth(1));
+    if let Some(id) = pack
+        && !Pack::BUILT.iter().any(|built| built.name() == id)
+        && let Some(carried) = config.invoke::<Get>(&ICONS.into())?
+        && let Err(why) = Pack::add(id, &unpacked(&carried))
+    {
+        println!("[THEME] cannot use the icons `{id}`: {why}");
+    }
     let theme = Theme::named(chosen.as_deref());
     LARGE.store(theme.large_text(), Ordering::Relaxed);
     font::follow(theme.font);
@@ -400,9 +441,14 @@ pub fn current() -> Result<Theme, rd_service::Error> {
 /// Changes the system's theme, and has every window redraw at once. For system programs.
 #[cfg(target_os = "linux")]
 pub fn choose(theme: Theme) -> Result<(), rd_service::Error> {
-    use rd_interfaces::config::{NAME, Set, THEME};
+    use rd_interfaces::config::{ICONS, NAME, Set, THEME};
     use rd_interfaces::window;
-    rd_service::connect(NAME)?.invoke::<Set>(&(THEME.into(), theme.value()))?;
+    let mut config = rd_service::connect(NAME)?;
+    // Before the setting that names it, so that no program looks for one that is not there.
+    if !theme.pack.built() {
+        config.invoke::<Set>(&(ICONS.into(), packed(theme.pack.text())))?;
+    }
+    config.invoke::<Set>(&(THEME.into(), theme.value()))?;
     rd_service::connect(window::NAME)?.invoke::<window::Restyle>(&())?;
     Ok(())
 }
@@ -414,7 +460,7 @@ mod tests {
     #[test]
     fn the_setting_is_read_back_as_written() {
         for light in [false, true] {
-            for &pack in Pack::ALL {
+            for &pack in Pack::BUILT {
                 for &style in HomeStyle::ALL {
                     let theme = Theme::new(light, pack).with_style(style);
                     assert_eq!(Theme::named(Some(&theme.value())), theme);
@@ -455,6 +501,13 @@ mod tests {
         assert_eq!(Theme::named(Some(&serif.value())), serif);
         assert_eq!(serif.with_light(true).font, Typeface::Plex);
         assert_eq!(Theme::named(Some("dark:orbit:ribbon:font=comic")), DARK);
+    }
+
+    #[test]
+    fn a_file_survives_being_a_setting() {
+        let file = "name = \"a\\nb\"\n# c\\d\n[symbols]";
+        assert!(!packed(file).contains('\n'));
+        assert_eq!(unpacked(&packed(file)), file);
     }
 
     #[test]

@@ -39,6 +39,8 @@ pub(super) fn all() -> Result<Vec<App>, Error> {
     };
     let (mut later, others): (Vec<_>, Vec<_>) = installed()?
         .into_iter()
+        // A package of looks has nothing to open.
+        .filter(|a| !a.looks_only)
         .map(entry)
         .partition(|a| LATER.contains(&a.id.as_str()));
     // In the order of `LATER`, so that one added does not move the others.

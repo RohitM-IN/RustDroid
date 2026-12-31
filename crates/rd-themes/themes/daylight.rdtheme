@@ -2,10 +2,10 @@ name = "Daylight"
 author = "RustDroid"
 about = "Bright and open"
 
+[theme]
 mode = "light"
 accent = "#D13F39"
 background = ["#F4F4F4", "#EEEEEE"]
 glow = ["#FFB08A", "#C4CCE8"]
-
 icons = "orbit"
 home = "horizon"

@@ -70,7 +70,7 @@ def leave(shot, filled=True):
 
 # The theme store: a theme changes colours, icons and home screen everywhere, the bar included.
 open_store()
-wait_for("the store to answer", logged("[THEMES] store offers 6"))
+wait_for("the store to answer", logged("[THEMES] store offers 8"))
 time.sleep(2)
 save("themes")
 tab(211, "Themes")
@@ -78,19 +78,20 @@ apply(532, 890, "light:orbit:horizon")
 wait_for("the bar to follow the theme", shows({HANDLE: LIGHT_HANDLE}))
 save("themes-light")
 
-# A theme from the store is downloaded, applied and removed; what it painted stays.
-LAGOON = "dark:line:horizon:paint=3fb8c4.04141c.020a10.15525f.23345c"
+# A theme from the store brings the icons it uses; removing it leaves what it painted.
+CANDY = "dark:sticker:monogram:paint=ff7ac6.1a0b16.0a0509.5a1f48.2e1f55:font=quicksand"
 tap(195, 615, "[THEMES] filter = New")
 time.sleep(2)
-tap(188, 890, f"[THEMES] preview = {LAGOON}")
+tap(188, 890, f"[THEMES] preview = {CANDY}")
 save("themes-store")
-tap(360, 1280, "[THEMES] downloaded lagoon")
+tap(360, 1280, "[THEMES] downloaded bubblegum")
+wait_for("its icons", logged("[THEMES] downloaded sticker"))
 time.sleep(1)
 save("themes-downloaded")
-tap(360, 1280, f"[THEMES] appearance = {LAGOON}")
-tap(620, 96, "[THEMES] removed lagoon")
+tap(360, 1280, f"[THEMES] appearance = {CANDY}")
+tap(620, 96, "[THEMES] removed bubblegum")
 tap(95, 96, "[THEMES] preview closed")
-leave("home-lagoon", filled=False)
+leave("home-candy", filled=False)
 
 open_store()
 tap(71, 615, "[THEMES] filter = All")
@@ -100,12 +101,28 @@ apply(188, 890, "dark:orbit:ribbon")
 # A wallpaper brings its colours alone, and Mine goes back to the system's dark ones.
 tab(345, "Wallpapers")
 apply(532, 890, "light:orbit:ribbon")
-click(522, 1285)
+tap(522, 1285, "[THEMES] mine: 2 to import")
 time.sleep(2)
 save("themes-mine")
-tap(198, 288, "[THEMES] appearance = dark:orbit:ribbon")
+# A pack that lacks a required icon is refused, saying which; a fit file is imported.
+tap(360, 320, "[THEMES] told: Cannot install half: it has no icon for: settings")
+time.sleep(1)
+save("themes-refused")
+click(360, 1264)
+time.sleep(2)
+tap(360, 475, "[THEMES] imported minty")
+time.sleep(2)
+tap(198, 548, "[THEMES] appearance = dark:orbit:ribbon")
 click(196, 1285)
 time.sleep(2)
+
+# A theme app is downloaded and installed, and what it carries is on the shelf.
+tab(65, "Featured")
+scroll(True)
+tap(360, 1115, "[THEMES] installed app org.rustdroid.looks.chalk")
+time.sleep(2)
+save("themes-app")
+scroll(False)
 
 # A typeface changes the words everywhere, and nothing else.
 tab(567, "Fonts")

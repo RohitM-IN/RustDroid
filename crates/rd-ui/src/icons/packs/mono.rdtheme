@@ -1,0 +1,7 @@
+name = "Mono"
+author = "RustDroid"
+about = "Everything in the accent"
+
+[icons]
+tile = "accent"
+ink = "on-accent"

@@ -16,7 +16,8 @@ mod manifest;
 pub use ed25519_dalek::SigningKey;
 use ed25519_dalek::{Signature, Signer, VerifyingKey};
 pub use keys::{hex, keygen, parse_key};
-pub use manifest::{Manifest, Permission, valid_id};
+pub use manifest::{Kind, Manifest, Permission, valid_id};
+use rd_ui::look;
 use std::collections::BTreeMap;
 use std::fmt;
 use std::io::Read;
@@ -132,13 +133,50 @@ fn contents(archive: &[u8]) -> Result<Contents<'_>, Error> {
     let manifest = files
         .remove(MANIFEST)
         .ok_or_else(|| Error::Archive("no manifest.toml".into()))?;
-    let program = files
-        .get(PROGRAM)
-        .ok_or_else(|| Error::Archive("no program called app".into()))?;
-    if !program.starts_with(b"\x7fELF") {
-        return Err(Error::Archive("app is not an executable".into()));
+    let described = Manifest::parse(manifest)?;
+    if described.looks_only() {
+        looks_only(&files)?;
+    } else {
+        let program = files
+            .get(PROGRAM)
+            .ok_or_else(|| Error::Archive("no program called app".into()))?;
+        if !program.starts_with(b"\x7fELF") {
+            return Err(Error::Archive("app is not an executable".into()));
+        }
     }
-    Ok((Manifest::parse(manifest)?, manifest, files))
+    // Whatever kind of package, the looks it carries are fit to be used.
+    for (path, contents) in &files {
+        check_look(path, contents)?;
+    }
+    Ok((described, manifest, files))
+}
+
+/// A package of looks has no program, and something to look at.
+fn looks_only(files: &BTreeMap<String, &[u8]>) -> Result<(), Error> {
+    if files.contains_key(PROGRAM) {
+        return Err(Error::Archive("a package of looks has no program".into()));
+    }
+    if !files.keys().any(|path| look_id(path).is_some()) {
+        return Err(Error::Archive("no .rdtheme file in assets".into()));
+    }
+    Ok(())
+}
+
+/// The id of a look, if `path` is one that would be found: a `.rdtheme` file right in assets.
+fn look_id(path: &str) -> Option<&str> {
+    let name = path.strip_prefix("assets/")?;
+    let id = name.strip_suffix(look::ENDING)?.strip_suffix('.')?;
+    (!id.contains('/')).then_some(id)
+}
+
+fn check_look(path: &str, contents: &[u8]) -> Result<(), Error> {
+    let Some(id) = look_id(path) else {
+        return Ok(());
+    };
+    let bad = |why: String| Error::Archive(format!("{path}: {why}"));
+    let text = std::str::from_utf8(contents).map_err(|_| bad("not text".into()))?;
+    look::parse(id, text).map_err(bad)?;
+    Ok(())
 }
 
 /// Checks the signature and then the contents.

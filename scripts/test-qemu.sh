@@ -31,6 +31,11 @@ if [[ $MODE == hardware-look ]]; then
     export RD_RESTRICT=off
     scripts/theme-server.sh >"dist/theme-server.log" 2>&1 &
     trap "kill $! 2>/dev/null" EXIT
+    # It packs the theme apps first, which may mean compiling the packer.
+    for ((waited = 0; waited < 600; waited++)); do
+        grep -q "serving on port" dist/theme-server.log && break
+        sleep 1
+    done
 fi
 export RD_BROWSER_DISK=none
 [[ $MODE == browser ]] && RD_BROWSER_DISK=dist/rustdroid-browser.img
@@ -44,6 +49,12 @@ rm -f "$RD_SD_DISK"
 export RD_SD_FILES="dist/test-card-$MODE"
 mkdir -p "$RD_SD_FILES/Photos"
 echo "from the card" >"$RD_SD_FILES/Photos/hello.txt"
+# A theme to import, and an icon pack that draws too little to be installed.
+if [[ $MODE == hardware-look ]]; then
+    sed 's/^name = .*/name = "Minty"/' themes/store/lagoon.rdtheme >"$RD_SD_FILES/minty.rdtheme"
+    printf 'name = "Half"\nauthor = "x"\n[icons.symbols]\nmusic = [{ dot = [0, 0, 20] }]\n' \
+        >"$RD_SD_FILES/half.rdtheme"
+fi
 
 # A card with a picture too, for the sample application to show.
 if [[ $MODE == sdk ]]; then

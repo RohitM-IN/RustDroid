@@ -2,11 +2,11 @@ name = "Orchard"
 author = "RustDroid"
 about = "Leaves after rain"
 
+[theme]
 mode = "dark"
 accent = "#9FD356"
 background = ["#07120A", "#020703"]
 glow = ["#2C4A14", "#123A2C"]
-
 icons = "line"
 home = "monogram"
 font = "comfortaa"

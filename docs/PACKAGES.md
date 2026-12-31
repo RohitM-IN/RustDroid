@@ -38,6 +38,9 @@ cargo run -p rd-package -- verify notes.rdpkg
 Keep `developer.key` secret and backed up, and out of version control. Updates must be signed with
 the same key; a lost key cannot be replaced.
 
+A package with `kind = "looks"` in its manifest holds themes and icon packs and no program. See
+[Themes and icon packs](THEMES.md#making-a-theme-app).
+
 ## Format
 
 | Bytes | Field |

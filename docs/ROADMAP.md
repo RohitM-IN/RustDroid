@@ -290,6 +290,9 @@ downloaded from a server as data files that are checked for legibility. See
 [rd-themes](../crates/rd-themes/README.md). Still to come: HTTPS, and a store that is not on the
 computer running the emulator.
 
+Icon packs are data and can be added without rebuilding: downloaded, imported as a
+`.rdtheme` file, or installed as a theme app. See [Themes and icon packs](THEMES.md).
+
 Fonts are a part of a theme and a tab of the store: five ship with the system. Later:
 downloadable fonts, and Always On Display with its own tab.
 

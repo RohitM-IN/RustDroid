@@ -2,11 +2,11 @@ name = "Glacier"
 author = "RustDroid"
 about = "Cold, clean and pale"
 
+[theme]
 mode = "light"
 accent = "#1F5FAD"
 background = ["#EEF5FB", "#E2EDF6"]
 glow = ["#BFE0F5", "#D5E2F0"]
-
 icons = "line"
 home = "split"
 font = "lato"

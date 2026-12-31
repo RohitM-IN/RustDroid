@@ -26,9 +26,19 @@ impl Permission {
     }
 }
 
+/// What a package is, if not a program.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Kind {
+    Looks,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Manifest {
+    /// `looks` for a package of themes and icon packs, which has no program.
+    #[serde(default)]
+    pub kind: Option<Kind>,
     /// Who the application is, such as `com.example.notes`. It becomes a directory name.
     pub id: String,
     /// What the launcher shows.
@@ -100,7 +110,19 @@ impl Manifest {
         if seen.any(|(i, p)| manifest.permissions[..i].contains(p)) {
             return Err(bad("permission listed twice"));
         }
+        let asks = !manifest.permissions.is_empty()
+            || manifest.shared_files
+            || manifest.takes_text
+            || manifest.takes_files;
+        if manifest.looks_only() && asks {
+            return Err(bad("a package of looks asks for nothing"));
+        }
         Ok(manifest)
+    }
+
+    /// Whether it is themes and icons only, with no program to run.
+    pub fn looks_only(&self) -> bool {
+        self.kind == Some(Kind::Looks)
     }
 }
 

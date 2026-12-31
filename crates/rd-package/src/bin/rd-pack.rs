@@ -59,7 +59,11 @@ fn collect(directory: &Path, prefix: &str, files: &mut BTreeMap<String, Vec<u8>>
 fn build(directory: &Path, key: &Path, out: &Path) -> Result<()> {
     let key = parse_key(&fs::read_to_string(key)?).ok_or("not a key file")?;
     let manifest = read(&directory.join(MANIFEST))?;
-    let mut files = BTreeMap::from([(PROGRAM.to_owned(), read(&directory.join(PROGRAM))?)]);
+    let mut files = BTreeMap::new();
+    // A package of looks has no program; `build` says if one is missing or out of place.
+    if directory.join(PROGRAM).exists() {
+        files.insert(PROGRAM.to_owned(), read(&directory.join(PROGRAM))?);
+    }
     let assets = directory.join("assets");
     if assets.is_dir() {
         collect(&assets, "assets", &mut files)?;

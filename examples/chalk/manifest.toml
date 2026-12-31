@@ -1,0 +1,4 @@
+id = "org.rustdroid.looks.chalk"
+name = "Chalk"
+version = 1
+kind = "looks"

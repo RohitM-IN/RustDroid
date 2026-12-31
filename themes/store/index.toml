@@ -1,4 +1,11 @@
-# What the store offers, newest first. Each name is a file beside this one.
-themes = ["lagoon", "dusk", "ember", "glacier", "orchard", "blossom"]
+# What the store offers, newest first. Each name in `looks` is <name>.rdtheme beside this file:
+# a theme, an icon pack or both.
+looks = ["bubblegum", "sticker", "lagoon", "dusk", "ember", "glacier", "orchard", "blossom"]
 # Editor's choices, shown on the first tab.
-featured = ["lagoon", "dusk", "glacier"]
+featured = ["bubblegum", "lagoon", "glacier"]
+
+# Theme apps: signed packages of looks, each <id>.rdpkg beside this file.
+[[apps]]
+id = "org.rustdroid.looks.chalk"
+name = "Chalk"
+about = "A theme and its icons, as an app"

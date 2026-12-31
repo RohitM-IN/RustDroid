@@ -87,7 +87,8 @@ fn profile(name: &str) -> Option<Profile> {
         },
         // Talks to a theme store, and keeps what is downloaded from it.
         "themes" => Profile {
-            read: &["/etc"],
+            // Packages carry looks, and files to import are on shared storage.
+            read: &["/etc", "/data/apps", "/data/shared", "/sdcard"],
             write: &["/run/rd", "/data/rd-themes"],
             scratch: &["/tmp"],
             network: true,

@@ -72,6 +72,10 @@ mod linux {
         Ok(package)
     }
 
+    fn is_looks(package: &[u8]) -> bool {
+        rd_package::verify(package).is_ok_and(|p| p.manifest.looks_only())
+    }
+
     pub fn run() -> io::Result<()> {
         // Without a data partition there is nowhere to install to; say so to callers.
         let store = if Path::new(APPS).is_dir() {
@@ -105,8 +109,14 @@ mod linux {
             };
             match request.method {
                 Install::ID => dispatch::<Install>(request, |()| {
-                    may_change()?;
+                    if peer.uid != ids::THEMES {
+                        may_change()?;
+                    }
                     let package = read(files.pop().ok_or(CallError::InvalidArguments)?)?;
+                    // The theme store may add looks, and nothing that runs.
+                    if peer.uid == ids::THEMES && !is_looks(&package) {
+                        return Err(CallError::PermissionDenied);
+                    }
                     let installed = store.install(&package).map_err(CallError::Failed)?;
                     println!(
                         "[PACKAGES] installed {} {}",
@@ -115,7 +125,10 @@ mod linux {
                     Ok(installed)
                 }),
                 Remove::ID => dispatch::<Remove>(request, |id| {
-                    may_change()?;
+                    let looks = store.list().iter().any(|a| a.id == id && a.looks_only);
+                    if !(peer.uid == ids::THEMES && looks) {
+                        may_change()?;
+                    }
                     store.remove(&id).map_err(CallError::Failed)?;
                     println!("[PACKAGES] removed {id}");
                     Ok(())

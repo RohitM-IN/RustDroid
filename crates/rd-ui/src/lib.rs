@@ -4,6 +4,7 @@ mod canvas;
 mod font;
 pub mod icons;
 pub mod keyboard;
+pub mod look;
 pub mod notices;
 pub mod quick;
 mod rect;

@@ -1,0 +1,8 @@
+name = "Comet"
+author = "RustDroid"
+about = "A comet round each symbol"
+
+[icons]
+tile = "#1c1930"
+ink = "white"
+comet = "app"

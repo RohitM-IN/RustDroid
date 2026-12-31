@@ -159,3 +159,25 @@ fn incomplete_or_impossible_contents_are_refused() {
         Error::TooLarge
     );
 }
+
+#[test]
+fn a_package_of_looks_is_checked_before_it_is_taken() {
+    const LOOKS: &[u8] = b"id = 'com.example.looks'\nname = 'Looks'\nversion = 1\nkind = 'looks'\n";
+    const CHALK: &[u8] = include_bytes!("../../../examples/chalk/assets/chalk.rdtheme");
+    let built = |path: &str, contents: &[u8]| {
+        let files = BTreeMap::from([(path.to_owned(), contents.to_vec())]);
+        build(LOOKS, &files, &key(1))
+    };
+    let why = |result: Result<Vec<u8>, Error>| result.unwrap_err().to_string();
+    let good = built("assets/chalk.rdtheme", CHALK).unwrap();
+    assert!(verify(&good).unwrap().manifest.looks_only());
+    // An icon pack without a required icon.
+    let chalk = String::from_utf8_lossy(CHALK).replace('\r', "");
+    let from = chalk.find("clock = [").unwrap();
+    let to = from + chalk[from..].find("\n]\n").unwrap() + 3;
+    let less = format!("{}{}", &chalk[..from], &chalk[to..]);
+    let refused = why(built("assets/chalk.rdtheme", less.as_bytes()));
+    assert!(refused.contains("no icon for: clock"), "{refused}");
+    assert!(why(built(PROGRAM, ELF)).contains("no program"));
+    assert!(why(built("assets/a.png", b"x")).contains("no .rdtheme"));
+}
