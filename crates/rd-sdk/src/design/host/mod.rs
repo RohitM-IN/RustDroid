@@ -52,6 +52,8 @@ struct Host<A: App> {
     caret: Option<(Id, usize)>,
     /// What tells the page showing from another, so that another starts at its top.
     showing: (String, usize),
+    /// The pages with a way back that lie over others, and how far down each of those was.
+    beneath: Vec<((String, usize), u32)>,
     /// The slider a finger has hold of.
     sliding: Option<usize>,
     /// Where a finger is that has not yet moved or lifted.
@@ -93,6 +95,7 @@ impl<A: App> Host<A> {
             tip: None,
             caret: None,
             showing: Default::default(),
+            beneath: Vec::new(),
             sliding: None,
             finger: None,
             from: (0, 0, 0),
@@ -132,7 +135,25 @@ impl<A: App> Host<A> {
             if self.shown && showing.0 != self.showing.0 {
                 self.motion.enter();
             }
-            (self.showing, self.scroll, self.focus) = (showing, 0, None);
+            // Coming back to a page finds it where it was left.
+            let left = self.beneath.iter().rposition(|(of, _)| *of == showing);
+            let scroll = match left {
+                Some(at) => {
+                    let scroll = self.beneath[at].1;
+                    self.beneath.truncate(at);
+                    scroll
+                }
+                None => {
+                    if page.back.is_some() && self.shown {
+                        let under = (std::mem::take(&mut self.showing), self.scroll);
+                        self.beneath.push(under);
+                    } else {
+                        self.beneath.clear();
+                    }
+                    0
+                }
+            };
+            (self.showing, self.scroll, self.focus) = (showing, scroll, None);
             self.boxes.clear();
             self.caret = None;
             self.picked = None;

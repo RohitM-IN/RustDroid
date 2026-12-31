@@ -920,7 +920,6 @@ name = "rd-music"
 version = "0.5.0"
 dependencies = [
  "rd-sdk",
- "rd-ui",
 ]
 
 [[package]]

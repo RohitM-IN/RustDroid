@@ -62,6 +62,16 @@ impl<A: App> Host<A> {
             self.send(message, &mut Device);
             return;
         }
+        // What the application drew may take a swipe in any direction.
+        let page = self.app.page();
+        let (x, y, scrolled) = self.from;
+        let y = y - (i64::from(self.scroll) - i64::from(scrolled)) as i32;
+        if !self.motion.is_open()
+            && let Some(message) = self.lay(&page).swiped(x, y, dx, dy)
+        {
+            self.send(message, &mut Device);
+            return;
+        }
         if dx.abs() <= crate::sized(120) as i32 || dx.abs() <= dy.abs() * 2 {
             return;
         }

@@ -1,7 +1,7 @@
 //! The bars of a page: what stays where it is while the page scrolls.
 
 use crate::Rect;
-use crate::design::{Measure, Page, TextStyle, Tone, Units};
+use crate::design::{Height, Measure, Page, TextStyle, Tone, Units};
 
 pub(super) struct Chrome {
     pub(super) back: Option<Rect>,
@@ -10,6 +10,7 @@ pub(super) struct Chrome {
     pub(super) menu: Option<Rect>,
     pub(super) bar: Vec<Rect>,
     pub(super) rounds: Vec<Rect>,
+    pub(super) dock: Option<Rect>,
     /// What is left for the page, which scrolls.
     pub(super) view: Rect,
     /// Where the keyboard begins.
@@ -122,6 +123,14 @@ pub(super) fn place<M>(
     if !rounds.is_empty() {
         bottom = row.saturating_sub(px(8));
     }
+    let dock = page.dock.as_ref().map(|drawing| {
+        let tall = match drawing.height {
+            Height::Units(units) => px(units),
+            Height::Fill => px(72),
+        };
+        bottom = bottom.saturating_sub(tall + px(8));
+        Rect::new(x, bottom, inner, tall)
+    });
     let view = Rect::new(area.x, under, area.width, bottom.saturating_sub(under));
 
     Chrome {
@@ -131,6 +140,7 @@ pub(super) fn place<M>(
         menu,
         bar,
         rounds,
+        dock,
         view,
         above_keys,
     }

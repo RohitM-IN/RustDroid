@@ -61,6 +61,7 @@ impl Seen {
                 + 16 * selected
                 + 64 * u64::from(item.enabled)
                 + 128 * u64::from(item.movable.is_some())
+                + (u64::from(item.marked) << 32)
                 + 256 * progress,
             art: item.art.clone(),
             pressed,

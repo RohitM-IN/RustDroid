@@ -8,6 +8,8 @@ use std::sync::Arc;
 const BUTTON: u16 = 272;
 /// Keys below this are keyboard keys; above are mouse and tablet buttons.
 const FIRST_BUTTON: u16 = 256;
+const VOLUME_DOWN: u16 = 114;
+const VOLUME_UP: u16 = 115;
 const SURFACES_PER_USER: usize = 4;
 const SURFACES: usize = 16;
 /// Applications get fewer each, and together leave room for the system.

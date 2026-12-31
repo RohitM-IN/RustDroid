@@ -1,65 +1,33 @@
-//! How Music looks, and where on the screen each thing is.
+//! What Music looks like: the list, and the page of the song playing.
 
-use crate::player::Music;
-use rd_sdk::{Canvas, Screen};
+use crate::library::Track;
+use crate::player::{Message, Music};
+use rd_sdk::design::Page;
 
-mod layout;
+mod dock;
 mod list;
 mod playing;
 
-pub use layout::*;
-use list::*;
-pub use playing::*;
+/// Who made a track, or where it is for one that does not say.
+fn by(track: &Track) -> &str {
+    if track.artist.is_empty() {
+        &track.folder
+    } else {
+        &track.artist
+    }
+}
 
 /// Minutes and seconds.
 fn span(ms: u64) -> String {
     format!("{}:{:02}", ms / 60_000, ms / 1000 % 60)
 }
 
-fn centred(canvas: &mut Canvas, font: &rd_sdk::Font, text: &str, y: u32, size: f32, rgb: u32) {
-    let x = canvas.size().0.saturating_sub(font.width(text, size)) / 2;
-    canvas.text(font, text, x, y, size, rgb);
-}
-
-/// The list, with the full screen over as much of it as is up.
-pub fn draw(music: &Music, screen: &mut Screen) {
-    let raised = music.raised();
-    let mut kept = music.slide.0.borrow_mut();
-    if raised <= 0.0 || raised >= 1.0 {
-        *kept = None;
-        if raised >= 1.0 {
-            player(music, screen);
+impl Music {
+    pub fn screen(&self) -> Page<Message> {
+        if self.open {
+            self.playing_page()
         } else {
-            list(music, screen);
+            self.list_page()
         }
-        return;
     }
-    // Drawn once as the slide begins: while it lasts there is only time to move them.
-    let (under, over) = kept.get_or_insert_with(|| {
-        let theme = screen.theme;
-        let fonts = screen.fonts;
-        let mut under = screen.canvas.clone();
-        let mut over = screen.canvas.clone();
-        list(
-            music,
-            &mut Screen {
-                canvas: &mut under,
-                fonts,
-                theme,
-            },
-        );
-        player(
-            music,
-            &mut Screen {
-                canvas: &mut over,
-                fonts,
-                theme,
-            },
-        );
-        (under, over)
-    });
-    screen.canvas.clone_from(under);
-    let height = rd_sdk::area().height;
-    let top = ((1.0 - raised) * height as f32) as i32;
-    screen.canvas.blit(over, 0, top, 0, height);
 }

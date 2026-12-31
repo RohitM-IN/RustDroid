@@ -24,7 +24,22 @@ impl<M> Page<M> {
 
     /// A value out of 1000 that a finger sets.
     pub fn slider(self, done: u32, changed: fn(u32) -> M) -> Self {
-        self.block(Block::Slider { done, changed })
+        self.block(Block::Slider {
+            done,
+            changed,
+            released: None,
+        })
+    }
+
+    /// What the finger lifting from the slider just added gives, for what is not to be done
+    /// again and again as it moves.
+    pub fn released(mut self, message: M) -> Self {
+        if let Some(Block::Slider { released, .. }) =
+            self.tree.last_mut().map(|node| &mut node.block)
+        {
+            *released = Some(message);
+        }
+        self
     }
 
     /// One of a few ways, side by side.

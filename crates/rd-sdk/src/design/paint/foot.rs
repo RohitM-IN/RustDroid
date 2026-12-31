@@ -1,13 +1,14 @@
 //! The bottom bar, the scroll mark, the floating button and the passing word.
 
 use super::text::{Line, line};
-use crate::Rect;
 use crate::design::icon;
-use crate::design::{Block, Layout, TextStyle, Tone};
+use crate::design::{Block, Layout, Paint, TextStyle, Tone};
+use crate::{Canvas, Rect};
 use rd_ui::skin::Brush;
 
 impl<M: Clone> Layout<'_, M> {
     pub(super) fn foot(&self, brush: &mut Brush) {
+        self.docked(brush);
         self.bottom_bar(brush);
         self.round_buttons(brush);
         self.badges(brush);
@@ -15,6 +16,28 @@ impl<M: Clone> Layout<'_, M> {
         self.floating_button(brush);
         self.tooltip(brush);
         self.passing_word(brush);
+    }
+
+    /// The strip above the bar, drawn each time.
+    fn docked(&self, brush: &mut Brush) {
+        let (Some(area), Some(dock)) = (self.dock, &self.page.dock) else {
+            return;
+        };
+        let theme = brush.theme;
+        let whole = Rect::new(0, 0, area.width, area.height);
+        let mut shown = Canvas::new(area.width, area.height);
+        shown.fill(whole, theme.bottom);
+        (dock.draw)(Paint {
+            canvas: &mut shown,
+            fonts: brush.fonts,
+            theme,
+            area: whole,
+            units: self.units,
+        });
+        let end = area.y + area.height;
+        brush
+            .canvas
+            .blit(&shown, area.x, area.y as i32, area.y, end);
     }
 
     /// The places of the bar at the bottom, the chosen one on a pill, or its tools as

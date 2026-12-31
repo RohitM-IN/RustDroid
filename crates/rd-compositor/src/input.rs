@@ -1,6 +1,9 @@
 //! Where pointer and keys go, and the events clients collect.
 
-use crate::{BACK_AFTER, BACKLOG, BUTTON, EDGE, FIRST_BUTTON, Manager, Owner, QUEUE, Surface};
+use crate::{
+    BACK_AFTER, BACKLOG, BUTTON, EDGE, FIRST_BUTTON, Manager, Owner, QUEUE, Surface, VOLUME_DOWN,
+    VOLUME_UP,
+};
 use rd_hal::{InputEvent, POINTER_SIZE};
 use rd_interfaces::window::{Event, Phase, Placement, keyboard_headroom};
 
@@ -284,6 +287,20 @@ impl Manager {
             } if value != 2 => {
                 self.button(value == 1);
                 true
+            }
+            // The system's, so no application hears them. A held key goes on stepping.
+            InputEvent::Key {
+                code: code @ (VOLUME_DOWN | VOLUME_UP),
+                value,
+            } => {
+                let bar = |s: &&Surface| Some(s.owner.uid) == self.bar;
+                if let Some(surface) = self.surfaces.iter().find(bar).map(|s| s.id)
+                    && value != 0
+                {
+                    let up = code == VOLUME_UP;
+                    self.send(surface, Event::Volume { surface, up });
+                }
+                false
             }
             InputEvent::Key { code, value } => {
                 if let Some(surface) = self.focus.filter(|_| code < FIRST_BUTTON) {

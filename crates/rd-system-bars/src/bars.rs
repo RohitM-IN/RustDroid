@@ -1,6 +1,7 @@
 //! The bars as running windows: what they show and what touching them does.
 
 use crate::view::{self, Control, Status};
+use rd_interfaces::device::sized;
 use rd_interfaces::window::{Event, Placement, bar_height, status_height};
 use rd_interfaces::{apps, audio, lock, network, notifications, power};
 use rd_service::{Error, connect};
@@ -14,7 +15,7 @@ use std::time::{Duration, Instant};
 
 /// A finger that moves no further than this has tapped.
 fn slop() -> i32 {
-    rd_interfaces::device::sized(20) as i32
+    sized(20) as i32
 }
 /// Between pictures while the panel moves.
 const FRAME: Duration = Duration::from_millis(16);
@@ -22,6 +23,10 @@ const FRAME: Duration = Duration::from_millis(16);
 const LOOK: Duration = Duration::from_secs(3);
 /// How long a message stays.
 const MESSAGE: Duration = Duration::from_secs(2);
+/// How long the volume shows after a key has changed it.
+const LOUDNESS: Duration = Duration::from_secs(2);
+/// How far a press of a volume key goes, in percent.
+const STEP: u8 = 10;
 
 fn address() -> Option<String> {
     let found = connect(network::NAME)
@@ -58,6 +63,8 @@ struct Bars {
     top: Window,
     bottom: Window,
     panel: Option<(Window, Sheet)>,
+    /// The volume, showing since a key changed it.
+    loudness: Option<(Window, Instant)>,
     /// Where the finger now down began.
     from: i32,
     pressed: bool,
@@ -111,6 +118,7 @@ impl Bars {
                 bar_height(),
             )?,
             panel: None,
+            loudness: None,
             from: 0,
             pressed: false,
             notices: Notices::default(),
@@ -212,6 +220,48 @@ impl Bars {
         Ok(())
     }
 
+    /// A volume key: the volume goes a step, and shows for a while unless the panel, which
+    /// has a slider of its own, is down.
+    fn step_volume(&mut self, up: bool) -> Result<(), Error> {
+        let Some(mut now) = playback() else {
+            return Ok(());
+        };
+        now.volume = if up {
+            now.volume.saturating_add(STEP).min(100)
+        } else {
+            now.volume.saturating_sub(STEP)
+        };
+        connect(audio::NAME)?.invoke::<audio::SetVolume>(&now.volume)?;
+        println!("[BAR] volume = {}", now.volume);
+        let level = now.volume;
+        self.status.playback = Some(now);
+        if self.panel.is_some() {
+            return Ok(());
+        }
+        let (width, height) = view::loudness_size();
+        let mut window = match self.loudness.take() {
+            Some((window, _)) => window,
+            None => {
+                let x = (screen_size().0 - width) / 2;
+                open(x, status_height() + sized(16), width, height)?
+            }
+        };
+        let mut canvas = Canvas::new(width, height);
+        view::loudness(&mut canvas, &self.fonts, &self.theme, level);
+        window.show(&canvas)?;
+        self.loudness = Some((window, Instant::now()));
+        Ok(())
+    }
+
+    /// Takes the volume away once it has shown long enough.
+    fn put_volume_away(&mut self) -> Result<(), Error> {
+        let done = |(_, since): &mut (Window, Instant)| since.elapsed() >= LOUDNESS;
+        if let Some((window, _)) = self.loudness.take_if(done) {
+            window.close()?;
+        }
+        Ok(())
+    }
+
     /// Pauses what is playing, or goes on with it.
     fn play_or_pause(&mut self) -> Result<(), Error> {
         let Some(now) = playback().filter(view::unfinished) else {
@@ -295,6 +345,7 @@ impl Bars {
 
     fn handle(&mut self, event: Event) -> Result<(), Box<dyn std::error::Error>> {
         match event {
+            Event::Volume { up, .. } => self.step_volume(up)?,
             Event::Restyle { .. } => {
                 self.theme = theme::current()?;
                 self.backdrop = view::backdrop(&self.theme);
@@ -375,6 +426,7 @@ impl Bars {
                 self.handle(event)?;
             }
             self.slide()?;
+            self.put_volume_away()?;
             (self.status.time, self.status.date) = time::now(self.offset);
             if self.panel.is_some() {
                 self.status.playback = playback();

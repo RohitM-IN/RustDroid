@@ -160,6 +160,17 @@ impl<M: Clone> Layout<'_, M> {
         if let Some(at) = self.bar.iter().position(|a| a.contains(x, y)) {
             return message(&self.page.bar[at].message);
         }
+        if let (Some(area), Some(dock)) = (self.dock, &self.page.dock)
+            && area.contains(x, y)
+        {
+            let point = Point {
+                x: x - area.x as i32,
+                y: y - area.y as i32,
+                width: area.width,
+                height: area.height,
+            };
+            return dock.tap.as_ref().map(|tap| Hit::Message(tap(point)));
+        }
         if let Some(at) = self.tabs.iter().position(|a| a.contains(x, y)) {
             return message(&self.page.tabs[at].1);
         }
@@ -294,6 +305,27 @@ impl<M: Clone> Layout<'_, M> {
         let width = area.width.saturating_sub(inset * 2);
         let track = Rect::new(area.x + inset, area.y, width, area.height);
         Some(changed(crate::along(track, x)))
+    }
+
+    /// The message of a finger lifting from the slider `at`.
+    pub(crate) fn released(&self, at: usize) -> Option<M> {
+        match &self.nodes.get(at)?.block {
+            Block::Slider { released, .. } => released.clone(),
+            _ => None,
+        }
+    }
+
+    /// The message of a swipe that began at a point, if what the application drew there takes
+    /// it.
+    pub(crate) fn swiped(&self, x: i32, y: i32, dx: i32, dy: i32) -> Option<M> {
+        if self.covered() || self.sheet().is_some() {
+            return None;
+        }
+        let (at, ..) = self.block_at(x, y)?;
+        match &self.nodes[at].block {
+            Block::Drawing(drawing) => drawing.swipe.map(|swipe| swipe(dx, dy)),
+            _ => None,
+        }
     }
 
     /// The message of a gesture, if the page shows a picture to move about.

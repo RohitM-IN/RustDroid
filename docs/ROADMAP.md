@@ -274,6 +274,22 @@ The file picker and "Save to" (step 6) are done, and Notes uses both.
 
 Left of v0.7: background work (step 10).
 
+Since then Clock was rebuilt on a darker toolkit, the gallery was brought up to date, and alarms and
+the timer now ring over the lock screen. All of it is committed on `v0.7`, none of it pushed. The
+whole suite has not been run since, and must be before merging into `main`.
+
+Music has since been rebuilt with the design system, and the volume keys now work: the system
+bar changes the volume and shows it, so Music has no slider of its own. The tests of what that
+touched passed.
+
+Where to carry on, in this order (the app refresh was asked for first):
+
+1. Themes and Sketch: move to the design system.
+2. Files and Settings: new layouts, drop-downs and the three dots.
+3. Browser: the same for its bars and menus.
+4. Check the light theme everywhere, and add a screen test for the gallery.
+5. Background work (v0.7 step 10).
+
 File picker:
 
 - [ ] A file is passed as a copy: an application cannot write back to the one it opened
@@ -285,12 +301,16 @@ Media library:
 - [ ] A progressive JPEG over 24 megapixels has no thumbnail, and TIFF is not read
 - [ ] Tags in WAV files are not read, so those are listed by name
 - [ ] Music cannot yet browse by artist or album
-- [ ] Cover art has not been looked at in Music's full-screen or mini player
+- [ ] A file's own cover art has been looked at in Music's list, not in its players
 - [ ] Very large JPEGs have not been opened inside the running system, only in the picture code
 
 Look and applications (black theme with a coral accent, Clock redone; still to do):
 
-- [ ] Music, Sketch and Themes are drawn by hand, not with the design system
+- [ ] Sketch and Themes are drawn by hand, not with the design system
+- [ ] Music lost its moving extras: the page sliding up, the bars over the song playing and the
+  glow behind the play button
+- [ ] The volume keys have only been sent by QEMU's monitor, the level does not show over the
+  lock screen, and there is no mute key
 - [ ] Files and Settings have not been reworked for the new look, nor has Browser
 - [ ] Clock: snooze running out, the calendar and the light theme have not been tried on screen
 - [ ] A ringing alarm or timer left unanswered stays over the lock screen until answered
@@ -303,7 +323,7 @@ Design system ([UI-TOOLKIT.md](UI-TOOLKIT.md) lists what is missing beside Andro
   two panes side by side, which needs a wider screen
 - [ ] Not tried on screen: closing the drawer by back or by tapping outside, tapping chips,
   typing a password, and badges (nothing shows one)
-- [ ] Only the gallery uses `drawer`; Clock keeps tabs, whose new look has not been looked at
+- [ ] Only the gallery uses `drawer`
 - [ ] The breadcrumbs in Files look uneven: a very wide first one, and "SD card" off centre
 - [ ] No screen test covers the gallery or any of the new parts
 

@@ -39,6 +39,8 @@ pub struct Item<M> {
     pub(crate) art: Option<Art>,
     pub(crate) progress: Option<u32>,
     pub(crate) selected: Option<bool>,
+    /// It is the one in use, its name in the accent.
+    pub(crate) marked: bool,
     pub(crate) tap: Option<M>,
     pub(crate) hold: Option<M>,
     pub(crate) enabled: bool,
@@ -56,6 +58,7 @@ pub fn item<M>(title: impl Into<String>) -> Item<M> {
         art: None,
         progress: None,
         selected: None,
+        marked: false,
         tap: None,
         hold: None,
         enabled: true,
@@ -124,6 +127,12 @@ impl<M> Item<M> {
     /// Marks it as chosen or not, among others that may be.
     pub fn selected(mut self, on: bool) -> Self {
         self.selected = Some(on);
+        self
+    }
+
+    /// Shows it as the one in use now, such as the song playing.
+    pub fn marked(mut self, on: bool) -> Self {
+        self.marked = on;
         self
     }
 

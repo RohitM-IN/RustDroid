@@ -107,7 +107,11 @@ pub(super) fn item<M>(
         text: &item.title,
         style: TextStyle::Body,
         strong: false,
-        colour: theme.text,
+        colour: if item.marked {
+            theme.accent
+        } else {
+            theme.text
+        },
         centred: false,
     };
     if detail.is_empty() {

@@ -346,6 +346,40 @@ fn cards(canvas: &mut Canvas, fonts: &Fonts, ink: &mut Ink, theme: &Theme, statu
     }
 }
 
+/// The size of what shows the volume as the keys change it.
+pub fn loudness_size() -> (u32, u32) {
+    (across(600), sized(104))
+}
+
+/// What shows the volume as the keys change it: how loud, along a bar.
+pub fn loudness(canvas: &mut Canvas, fonts: &Fonts, theme: &Theme, level: u8) {
+    let (width, height) = loudness_size();
+    let pill = Rect::new(0, 0, width, height);
+    let round = height as f32 / 2.0;
+    canvas.round(pill, round, theme.bottom, 255);
+    canvas.round(pill, round, theme.text, 30);
+    let mut ink = Ink::new(width, height);
+    Symbol::Speaker.draw(
+        canvas,
+        &mut ink,
+        (sized(58), height / 2),
+        sized(46),
+        theme.text,
+    );
+    let room = width.saturating_sub(sized(230));
+    let track = Rect::new(sized(108), height / 2 - sized(7), room, sized(14));
+    canvas.round(track, sizedf(7.0), theme.text, 50);
+    let filled = room * u32::from(level.min(100)) / 100;
+    if filled > 0 {
+        let fill = Rect::new(track.x, track.y, filled, track.height);
+        canvas.round(fill, sizedf(7.0), theme.accent, 255);
+    }
+    let text = format!("{level}%");
+    let at = (width.saturating_sub(sized(104)), height / 2 - sized(18));
+    let size = sizedf(30.0);
+    canvas.text(&fonts.semibold, &text, at.0, at.1, size, theme.text);
+}
+
 /// The ringer, "Do Not Disturb" and the two sliders.
 fn sound(canvas: &mut Canvas, fonts: &Fonts, ink: &mut Ink, theme: &Theme, status: &Status) {
     quick::card(canvas, theme, part(36, 450, 312, 108));

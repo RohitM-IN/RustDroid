@@ -64,6 +64,8 @@ pub struct Layout<'a, M> {
     pub(super) bar: Vec<Rect>,
     /// The round buttons over the bottom.
     pub(super) rounds: Vec<Rect>,
+    /// The strip above the bottom bar.
+    pub(super) dock: Option<Rect>,
     /// The places: a row under the title, or the rows of the side panel while it is out.
     pub(super) tabs: Vec<Rect>,
     /// The button that brings the side panel out.
@@ -128,6 +130,7 @@ impl<'a, M: Clone> Layout<'a, M> {
             menu,
             bar,
             rounds,
+            dock,
             view,
             above_keys,
         } = chrome::place(page, measure, units, keyboard);
@@ -181,6 +184,7 @@ impl<'a, M: Clone> Layout<'a, M> {
             actions,
             bar,
             rounds,
+            dock,
             tabs,
             menu,
             panel: None,

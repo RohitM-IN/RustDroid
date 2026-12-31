@@ -474,3 +474,20 @@ fn only_the_application_on_screen_goes_over_the_lock_screen_and_alone_is_touched
     m.set_foreground(None);
     assert_eq!(m.surface_at(0, 0), Some(covering));
 }
+
+#[test]
+fn volume_keys_go_to_the_bar_and_to_no_application() {
+    let mut m = Manager::new(100, 100, 0).with_bar(B.uid);
+    let app = window(&mut m, A, 0);
+    let bar = window(&mut m, B, 40);
+    click(&mut m, 10);
+    drain(&mut m, A);
+    drain(&mut m, B);
+    for (code, value) in [(VOLUME_UP, 1), (VOLUME_UP, 0), (VOLUME_DOWN, 2)] {
+        m.input(InputEvent::Key { code, value });
+    }
+    assert_eq!(drain(&mut m, A), []);
+    let heard = |up| Event::Volume { surface: bar, up };
+    assert_eq!(drain(&mut m, B), [heard(true), heard(false)]);
+    assert_ne!(app, bar);
+}

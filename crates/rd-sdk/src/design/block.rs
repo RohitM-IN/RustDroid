@@ -152,6 +152,8 @@ pub(crate) enum Block<M> {
         /// Out of 1000.
         done: u32,
         changed: fn(u32) -> M,
+        /// Given when the finger lifts.
+        released: Option<M>,
     },
     Picture {
         picture: Image,

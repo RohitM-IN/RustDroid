@@ -23,11 +23,28 @@ pub enum Icon {
     Globe,
     Stopwatch,
     Hourglass,
+    SkipBack,
+    SkipForward,
+    Music,
+    Folder,
 }
 
 /// The strokes of a symbol, on a square 100 across around its middle.
 fn strokes(icon: Icon) -> &'static [(i32, i32, i32, i32)] {
     match icon {
+        // The bar beside the triangle, which is filled.
+        Icon::SkipBack => &[(-24, -26, -24, 26)],
+        Icon::SkipForward => &[(24, -26, 24, 26)],
+        // The stem and flag of a note, whose head is filled.
+        Icon::Music => &[(8, 24, 8, -34), (8, -34, 30, -22)],
+        Icon::Folder => &[
+            (-36, -26, -12, -26),
+            (-12, -26, -2, -14),
+            (-36, -14, 36, -14),
+            (36, -14, 36, 28),
+            (36, 28, -36, 28),
+            (-36, 28, -36, -26),
+        ],
         Icon::Add => &[(-40, 0, 40, 0), (0, -40, 0, 40)],
         Icon::Close => &[(-30, -30, 30, 30), (-30, 30, 30, -30)],
         Icon::Check => &[(-36, 2, -10, 28), (-10, 28, 38, -24)],
@@ -116,10 +133,20 @@ pub(super) fn draw(canvas: &mut Canvas, area: Rect, side: u32, icon: Icon, colou
         let centre = (x.max(0) as u32, y.max(0) as u32);
         canvas.ring(centre, side as f32 * radius, thick as f32, colour, 255);
     }
-    if matches!(icon, Icon::Play | Icon::Stop) {
+    if icon == Icon::Music {
+        let (x, y) = at(-6, 24);
+        let centre = (x.max(0) as u32, y.max(0) as u32);
+        canvas.circle(centre.0, centre.1, side * 15 / 100, colour);
+    }
+    if matches!(
+        icon,
+        Icon::Play | Icon::Stop | Icon::SkipBack | Icon::SkipForward
+    ) {
         for y in -28..=28 {
             let (from, to) = match icon {
                 Icon::Stop => (-24, 24),
+                Icon::SkipForward => (-24, -24 + 38 * (28 - i32::abs(y)) / 28),
+                Icon::SkipBack => (24 - 38 * (28 - i32::abs(y)) / 28, 24),
                 // Narrower towards the top and the bottom.
                 _ => (-18, -18 + 52 * (28 - i32::abs(y)) / 28),
             };

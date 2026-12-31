@@ -2,7 +2,7 @@
 
 use super::Tone;
 use super::dialog::Dialog;
-use super::{Icon, Id, Tree, Words};
+use super::{Drawing, Icon, Id, Tree, Words};
 use crate::Typed;
 
 /// A button in the top bar or the bottom one.
@@ -43,6 +43,8 @@ pub struct Page<M> {
     pub(crate) chosen: Option<usize>,
     /// A symbol for each place of the bottom bar, if they have them.
     pub(crate) symbols: Vec<Icon>,
+    /// What stays over the bottom of the page, above the bar.
+    pub(crate) dock: Option<Drawing<M>>,
     /// The round buttons over the bottom of the page.
     pub(crate) rounds: Vec<(Icon, M, Tone)>,
     pub(crate) toast: String,
@@ -79,6 +81,7 @@ impl<M> Page<M> {
             chosen: None,
             symbols: Vec::new(),
             rounds: Vec::new(),
+            dock: None,
             toast: String::new(),
             offer: None,
             floating: None,
@@ -211,6 +214,13 @@ impl<M> Page<M> {
             self = self.tool(label, message, Tone::Quiet);
         }
         self.chosen = Some(chosen);
+        self
+    }
+
+    /// A strip that stays above the bottom bar while the page scrolls, such as a small player.
+    /// Its height is in units, and it may be tapped.
+    pub fn dock(mut self, drawing: Drawing<M>) -> Self {
+        self.dock = Some(drawing);
         self
     }
 

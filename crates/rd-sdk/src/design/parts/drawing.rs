@@ -1,5 +1,6 @@
 //! A part the application draws itself.
 
+use crate::design::icon::{self, Icon};
 use crate::design::{Height, Units};
 use crate::{Canvas, Fonts, Rect, Theme};
 use std::rc::Rc;
@@ -12,6 +13,13 @@ pub struct Paint<'a> {
     /// All of the drawing's own picture: draw from its top left corner.
     pub area: Rect,
     pub units: Units,
+}
+
+impl Paint<'_> {
+    /// One of the symbols buttons have, `side` pixels across in the middle of `area`.
+    pub fn icon(&mut self, area: Rect, side: u32, icon: Icon, rgb: u32) {
+        icon::draw(self.canvas, area, side, icon, rgb);
+    }
 }
 
 /// Where a drawing was tapped, from its top left corner, and how large it is, in pixels.
@@ -31,6 +39,7 @@ pub struct Drawing<M> {
     pub(crate) draw: Rc<dyn Fn(Paint<'_>)>,
     pub(crate) tap: Option<Rc<dyn Fn(Point) -> M>>,
     pub(crate) drag: Option<fn(i32) -> M>,
+    pub(crate) swipe: Option<fn(i32, i32) -> M>,
 }
 
 impl<M> Drawing<M> {
@@ -41,6 +50,7 @@ impl<M> Drawing<M> {
             draw: Rc::new(draw),
             tap: None,
             drag: None,
+            swipe: None,
         }
     }
 
@@ -60,6 +70,12 @@ impl<M> Drawing<M> {
         self.drag = Some(message);
         self
     }
+
+    /// A finger that dragged from it gives, as it lifts, how far it went right and down.
+    pub fn swipe(mut self, message: fn(i32, i32) -> M) -> Self {
+        self.swipe = Some(message);
+        self
+    }
 }
 
 by_hand!(Drawing {
@@ -67,5 +83,6 @@ by_hand!(Drawing {
     key,
     draw,
     tap,
-    drag
+    drag,
+    swipe
 });

@@ -99,7 +99,12 @@ impl<A: App> Host<A> {
     pub(super) fn on_release(&mut self, x: i32, y: i32, device: &mut Device) {
         self.motion.press(false);
         self.on_slide(x, y, device);
-        self.sliding = None;
+        if let Some(at) = self.sliding.take() {
+            let page = self.app.page();
+            if let Some(message) = self.lay(&page).released(at) {
+                self.send(message, device);
+            }
+        }
         self.stretching = None;
         if let Some((at, y)) = self.moving.take() {
             let page = self.app.page();

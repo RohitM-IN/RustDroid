@@ -9,4 +9,3 @@ workspace = true
 
 [dependencies]
 rd-sdk.workspace = true
-rd-ui.workspace = true

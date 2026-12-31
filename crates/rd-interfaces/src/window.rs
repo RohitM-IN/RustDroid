@@ -125,6 +125,11 @@ pub enum Event {
         surface: u32,
         keys: Keys,
     },
+    /// A volume key was pressed. Only the system bar hears it, whatever is on screen.
+    Volume {
+        surface: u32,
+        up: bool,
+    },
 }
 
 /// The status bar lies over the top of whatever is on screen; nothing to be read or tapped may
@@ -157,7 +162,7 @@ pub fn keyboard_headroom() -> u32 {
 /// The most characters the clipboard keeps.
 pub const CLIPBOARD: usize = 4096;
 
-methods!("rustdroid.window" version 15 {
+methods!("rustdroid.window" version 16 {
     // Screen width and height.
     Info = 0 (()) -> (u32, u32);
     Create = 1 (Placement) -> u32;
