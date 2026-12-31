@@ -1,0 +1,11 @@
+name = "Lagoon"
+author = "RustDroid"
+about = "Deep water off a reef"
+
+mode = "dark"
+accent = "#3FB8C4"
+background = ["#04141C", "#020A10"]
+glow = ["#15525F", "#23345C"]
+
+icons = "line"
+home = "horizon"

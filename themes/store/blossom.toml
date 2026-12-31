@@ -1,0 +1,11 @@
+name = "Blossom"
+author = "RustDroid"
+about = "Pink petals on white"
+
+mode = "light"
+accent = "#B02A62"
+background = ["#FCF1F4", "#F6E7EC"]
+glow = ["#FFC9D8", "#E6D5EE"]
+
+icons = "orbit"
+home = "monogram"

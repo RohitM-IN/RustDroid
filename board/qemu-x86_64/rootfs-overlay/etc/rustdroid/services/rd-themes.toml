@@ -1,4 +1,6 @@
 name = "rd-themes"
 exec = "/usr/bin/rd-themes"
 uid = 917
+sandbox = "themes"
+data = true
 after = ["rd-appmanager", "rd-configd"]

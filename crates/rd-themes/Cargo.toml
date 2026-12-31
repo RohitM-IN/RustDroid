@@ -8,9 +8,12 @@ license.workspace = true
 workspace = true
 
 [dependencies]
-rd-sdk.workspace = true
 rd-ui.workspace = true
+serde.workspace = true
+toml.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
+rd-interfaces.workspace = true
 rd-launcher.workspace = true
+rd-sdk.workspace = true
 rd-service.workspace = true

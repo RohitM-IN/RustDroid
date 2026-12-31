@@ -26,6 +26,12 @@ export RD_CONTROL="dist/qemu-$MODE.control"
 
 # Tests depend on nothing outside the machine.
 export RD_RESTRICT=on
+# The theme store is a server on this computer, which a restricted guest cannot reach.
+if [[ $MODE == hardware-look ]]; then
+    export RD_RESTRICT=off
+    scripts/theme-server.sh >"dist/theme-server.log" 2>&1 &
+    trap "kill $! 2>/dev/null" EXIT
+fi
 export RD_BROWSER_DISK=none
 [[ $MODE == browser ]] && RD_BROWSER_DISK=dist/rustdroid-browser.img
 [[ $MODE != browser || -f $RD_BROWSER_DISK ]] || { echo "[FAIL] No browser: run scripts/build.sh"; exit 1; }

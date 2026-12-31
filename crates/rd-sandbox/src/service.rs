@@ -85,6 +85,14 @@ fn profile(name: &str) -> Option<Profile> {
             sees_others: true,
             ..closed
         },
+        // Talks to a theme store, and keeps what is downloaded from it.
+        "themes" => Profile {
+            read: &["/etc"],
+            write: &["/run/rd", "/data/rd-themes"],
+            scratch: &["/tmp"],
+            network: true,
+            ..closed
+        },
         "packaged" => Profile {
             write: &["/run/rd", "/data/apps"],
             ..closed

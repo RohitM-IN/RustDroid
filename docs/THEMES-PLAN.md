@@ -18,11 +18,11 @@ The renderer is the processor alone, so these are requirements.
 
 | Part | What it is | Where |
 |---|---|---|
-| Colours | A palette: dark or light, and an accent | `rd_ui::theme` |
+| Colours | Dark or light, and optionally an accent, background and glows | `rd_ui::theme` |
 | Home style | Where things are on the home screen: Ribbon, Dial, Split, Monogram | `rd-launcher`, one module each |
 | Icon pack | How an application's symbol is drawn | `rd_ui::icons` |
 | Wallpaper | The background | `rd_ui` |
-| Theme | A named choice of the four above | Themes app |
+| Theme | A named choice of the four above, in one data file | Theme Store (`rd-themes`) |
 
 Each part is chosen separately, and a theme is a preset of all of them.
 
@@ -38,11 +38,15 @@ First packs, in the code: **Orbit** (today's), **Line** (an outline on a dark ti
 Later, installable packs: a signed package holding only data (lines, circles, boxes and colours),
 never code, with limits on size and on shapes per symbol.
 
-## Themes app
+## Theme Store
 
 A system application with its own user, like Settings, because it changes what everyone sees.
 The appearance is one configuration value, so reading it stays one call. Only system programs may
 write it. It shows previews drawn by the same code as the home screen.
+
+New themes come from a store: data files on a web server, downloaded and checked for legibility.
+The format and its rules are in [the store's README](../crates/rd-themes/README.md). Sandboxed,
+with the network and its own folder.
 
 The parts of the system that name Settings specially (application manager, compositor) are made
 to take a list of system applications first.
@@ -55,5 +59,5 @@ to take a list of system applications first.
 
 Done: 1 to 4, with a fourth icon pack, Comet, and a fifth style, Horizon.
 4. Dial, Split and Monogram styles.
-5. Wallpapers and accent colours.
+5. Wallpapers and accent colours. Done, as parts of a theme.
 6. Installable icon packs.

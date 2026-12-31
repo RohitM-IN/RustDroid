@@ -1,0 +1,11 @@
+name = "Midnight"
+author = "RustDroid"
+about = "Black, with two quiet lights"
+
+mode = "dark"
+accent = "#E8605A"
+background = ["#000000", "#000000"]
+glow = ["#6A2A28", "#232B45"]
+
+icons = "orbit"
+home = "ribbon"

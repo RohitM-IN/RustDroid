@@ -1,11 +1,11 @@
-//! Themes. Part of the system: the window always exists, and is on screen while the application
-//! manager has it in the foreground.
+//! The theme store. Part of the system: the window always exists, and is on screen while the
+//! application manager has it in the foreground.
 
 // Only the unit tests use these outside Linux.
 #![cfg_attr(not(target_os = "linux"), allow(dead_code))]
 
-mod choices;
-mod page;
+mod catalogue;
+mod store;
 
 #[cfg(target_os = "linux")]
 fn main() {
@@ -17,3 +17,7 @@ fn main() {}
 
 #[cfg(target_os = "linux")]
 mod app;
+#[cfg(target_os = "linux")]
+mod art;
+#[cfg(target_os = "linux")]
+mod page;

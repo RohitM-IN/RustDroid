@@ -285,6 +285,11 @@ touched passed.
 Themes and Sketch have since moved to the design system, and the screen tests of what that
 touched passed.
 
+Themes is now a Theme Store: tabs for themes, wallpapers, icon sets and home screens, and themes
+downloaded from a server as data files that are checked for legibility. See
+[rd-themes](../crates/rd-themes/README.md). Still to come: HTTPS, and a store that is not on the
+computer running the emulator.
+
 Where to carry on, in this order (the app refresh was asked for first):
 
 1. Files and Settings: new layouts, drop-downs and the three dots.

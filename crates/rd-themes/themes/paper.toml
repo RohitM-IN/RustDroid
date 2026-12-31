@@ -1,0 +1,11 @@
+name = "Paper"
+author = "RustDroid"
+about = "Warm paper and brown ink"
+
+mode = "light"
+accent = "#7A4E22"
+background = ["#F9F5EC", "#F4EEE2"]
+glow = ["#F2D2A2", "#E2D3BC"]
+
+icons = "mono"
+home = "split"

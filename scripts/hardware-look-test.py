@@ -32,44 +32,106 @@ button(False)
 drag([(360, 110), (360, 900)])
 wait_for("the home screen again", shows(ICONS))
 
-def theme(x, y, value, bottom=False):
-    """Looks at the preview of a choice, at the top of the page or the bottom, and applies it."""
-    drag([(360, 1200), (360, 600)] if bottom else [(360, 600), (360, 1200)])
-    time.sleep(1)
+def apply(x, y, value):
+    """Opens the card at x, y, applies what it offers and closes it again."""
     tap(x, y, f"[THEMES] preview = {value}")
     save("themes-preview")
     tap(360, 1280, f"[THEMES] appearance = {value}")
+    tap(95, 96, "[THEMES] preview closed")
 
 
-# Themes: a ready-made one changes colours and icons everywhere, the bar included.
-tap(117, 764, "[THEMES] opened")
-theme(532, 468, "light:mono:split")
-wait_for("the bar follow the theme", shows({HANDLE: LIGHT_HANDLE}))
-save("themes")
-tap(*HANDLE, "[THEMES] closed")
-save("launcher-mono")
-tap(117, 764, "[THEMES] opened")
-theme(188, 300, "dark:orbit:ribbon")
-# Every other home style, then back to the first.
-STYLES = {"horizon": (360, 1270), "monogram": (588, 1270), "split": (130, 1243, True),
-          "dial": (360, 1243, True)}
-for style, spot in STYLES.items():
-    theme(spot[0], spot[1], f"dark:orbit:{style}", *spot[2:])
-    tap(*HANDLE, "[THEMES] closed")
-    wait_for(f"the {style} home screen", shows(ICONS))
+def tab(x, name):
+    tap(x, 228, f"[THEMES] tab = {name}")
     time.sleep(1)
-    save(f"home-{style}")
+
+
+def scroll(to_end):
+    """Flings the store to its end, or back to its top."""
+    path = [(360, 1150 - 90 * step) for step in range(11)]
+    for _ in range(3):
+        drag(path if to_end else path[::-1])
+        time.sleep(1.5)
+    time.sleep(2)
+
+
+def open_store():
     tap(117, 764, "[THEMES] opened")
-theme(532, 1058, "dark:comet:dial")
-save("themes-comet")
-tap(*HANDLE, "[THEMES] closed")
+    time.sleep(2)
+
+
+def leave(shot, filled=True):
+    """Goes home. The check of the icons is for those that are filled."""
+    tap(*HANDLE, "[THEMES] closed")
+    if filled:
+        wait_for("the home screen", shows(ICONS))
+    time.sleep(3)
+    save(shot)
+
+
+# The theme store: a theme changes colours, icons and home screen everywhere, the bar included.
+open_store()
+wait_for("the store to answer", logged("[THEMES] store offers 6"))
+time.sleep(2)
+save("themes")
+tab(242, "Themes")
+apply(532, 890, "light:orbit:horizon")
+wait_for("the bar to follow the theme", shows({HANDLE: LIGHT_HANDLE}))
+save("themes-light")
+
+# A theme from the store is downloaded, applied and removed; what it painted stays.
+LAGOON = "dark:line:horizon:paint=3fb8c4.04141c.020a10.15525f.23345c"
+tap(195, 615, "[THEMES] filter = New")
+time.sleep(2)
+tap(188, 890, f"[THEMES] preview = {LAGOON}")
+save("themes-store")
+tap(360, 1280, "[THEMES] downloaded lagoon")
 time.sleep(1)
-save("home-comet")
-tap(117, 764, "[THEMES] opened")
-theme(188, 300, "dark:orbit:ribbon")
+save("themes-downloaded")
+tap(360, 1280, f"[THEMES] appearance = {LAGOON}")
+tap(620, 96, "[THEMES] removed lagoon")
+tap(95, 96, "[THEMES] preview closed")
+leave("home-lagoon", filled=False)
+
+open_store()
+tap(71, 615, "[THEMES] filter = All")
+time.sleep(2)
+apply(188, 890, "dark:orbit:ribbon")
+
+# A wallpaper brings its colours alone, and Mine goes back to the system's dark ones.
+tab(398, "Wallpapers")
+apply(532, 890, "light:orbit:ribbon")
+click(522, 1285)
+time.sleep(2)
+save("themes-mine")
+tap(198, 288, "[THEMES] appearance = dark:orbit:ribbon")
+click(196, 1285)
+time.sleep(2)
+
+# Every other home style, one after another. Each card: whether it is at the end, and where.
+tab(648, "Home")
+STYLES = {
+    "horizon": (False, 532, 890),
+    "monogram": (True, 188, 150),
+    "split": (True, 532, 150),
+    "dial": (True, 188, 730),
+}
+for style, (at_end, x, y) in STYLES.items():
+    scroll(at_end)
+    apply(x, y, f"dark:orbit:{style}")
+    leave(f"home-{style}")
+    open_store()
+
+# Another icon set, on the last of those.
+scroll(False)
+tab(546, "Icons")
+apply(531, 1130, "dark:comet:dial")
+save("themes-comet")
+leave("home-comet", filled=False)
+open_store()
+tab(242, "Themes")
+apply(188, 890, "dark:orbit:ribbon")
 tap(*HANDLE, "[THEMES] closed")
 wait_for("the home screen in the first theme", shows(ICONS))
-
 
 
 tap(114, 1258, "[SETTINGS] opened")

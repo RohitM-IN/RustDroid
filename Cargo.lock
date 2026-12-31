@@ -1196,10 +1196,13 @@ dependencies = [
 name = "rd-themes"
 version = "0.5.0"
 dependencies = [
+ "rd-interfaces",
  "rd-launcher",
  "rd-sdk",
  "rd-service",
  "rd-ui",
+ "serde",
+ "toml",
 ]
 
 [[package]]
