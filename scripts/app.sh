@@ -32,6 +32,11 @@ print(found[0])')
     cp "$PROGRAM" "$STAGE/package/app"
 fi
 [[ -d $APP/assets ]] && cp -r "$APP/assets" "$STAGE/package/"
+# The application's own icon, turned into what the device draws.
+if [[ -f $APP/icon.svg ]]; then
+    mkdir -p "$STAGE/package/assets"
+    cargo run -q --release --locked -p rd-icons -- --app "$APP/icon.svg" "$STAGE/package/assets/icon.rdicon"
+fi
 if [[ ! -f $KEY ]]; then
     pack keygen "$KEY"
     echo "New developer key $KEY: keep it; updates must be signed with it."

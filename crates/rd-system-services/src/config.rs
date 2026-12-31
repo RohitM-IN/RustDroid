@@ -1,7 +1,6 @@
 //! The configuration service's: keys and values, and their file form.
 
-use crate::{MAX_ENTRIES, MAX_FILE, MAX_VALUE, valid_name};
-use rd_interfaces::config::ICONS;
+use crate::{MAX_ENTRIES, MAX_VALUE, valid_name};
 use rd_ipc_core::CallError;
 use std::collections::BTreeMap;
 
@@ -47,9 +46,7 @@ impl Config {
         // Anything that would not survive being written to a file and parsed again.
         let unstable = value != value.trim() || value.chars().any(char::is_control);
         let full = self.values.len() >= MAX_ENTRIES && !self.values.contains_key(key);
-        // One setting carries a whole file.
-        let most = if key == ICONS { MAX_FILE } else { MAX_VALUE };
-        if !valid_name(key) || value.len() > most || unstable || full {
+        if !valid_name(key) || value.len() > MAX_VALUE || unstable || full {
             return Err(CallError::InvalidArguments);
         }
         self.values.insert(key.into(), value.into());

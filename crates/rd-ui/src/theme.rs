@@ -4,6 +4,8 @@
 use crate::font::{self, Typeface};
 use crate::icons::Pack;
 use crate::skin::Look;
+#[cfg(target_os = "linux")]
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// `0xRRGGBB` values; `card_alpha` is out of 255.
@@ -360,32 +362,6 @@ impl Theme {
     }
 }
 
-/// A file as one line, which is all a setting can hold.
-pub fn packed(text: &str) -> String {
-    text.trim()
-        .replace('\\', "\\\\")
-        .replace('\r', "")
-        .replace('\t', " ")
-        .replace('\n', "\\n")
-}
-
-/// What [`packed`] was given.
-pub fn unpacked(line: &str) -> String {
-    let mut text = String::with_capacity(line.len());
-    let mut letters = line.chars();
-    while let Some(letter) = letters.next() {
-        match letter {
-            '\\' => match letters.next() {
-                Some('n') => text.push('\n'),
-                Some(other) => text.push(other),
-                None => {}
-            },
-            other => text.push(other),
-        }
-    }
-    text
-}
-
 /// A colour written as six hexadecimal digits.
 pub fn colour(text: &str) -> Option<u32> {
     let digits = text.len() == 6 && text.bytes().all(|b| b.is_ascii_hexdigit());
@@ -420,19 +396,29 @@ pub fn look() -> Look {
 /// The theme the user has chosen, as the system has it now.
 #[cfg(target_os = "linux")]
 pub fn current() -> Result<Theme, rd_service::Error> {
-    use rd_interfaces::config::{Get, ICONS, NAME, THEME};
+    use rd_interfaces::config::{Get, NAME, THEME};
     let mut config = rd_service::connect(NAME)?;
     let chosen = config.invoke::<Get>(&THEME.into())?;
-    // A pack that is not the system's comes with the setting, for every program to draw.
+    // A pack that is not the system's is in its applied file, for every program to draw.
     let pack = chosen.as_deref().and_then(|value| value.split(':').nth(1));
-    if let Some(id) = pack
-        && !Pack::BUILT.iter().any(|built| built.name() == id)
-        && let Some(carried) = config.invoke::<Get>(&ICONS.into())?
-        && let Err(why) = Pack::add(id, &unpacked(&carried))
-    {
-        println!("[THEME] cannot use the icons `{id}`: {why}");
+    let applied = pack
+        .filter(|id| crate::look::is_id(id))
+        .filter(|id| !Pack::BUILT.iter().any(|built| built.name() == *id))
+        .and_then(|id| {
+            let lent = Path::new(crate::look::LENT_FOLDER);
+            let folder = if lent.is_dir() {
+                lent
+            } else {
+                Path::new(crate::look::APPLIED_FOLDER)
+            };
+            Pack::open(id, folder)
+                .inspect_err(|why| println!("[THEME] cannot use the icons `{id}`: {why}"))
+                .ok()
+        });
+    let mut theme = Theme::named(chosen.as_deref());
+    if let Some(pack) = applied {
+        theme = theme.with_pack(pack);
     }
-    let theme = Theme::named(chosen.as_deref());
     LARGE.store(theme.large_text(), Ordering::Relaxed);
     font::follow(theme.font);
     Ok(theme)
@@ -441,12 +427,14 @@ pub fn current() -> Result<Theme, rd_service::Error> {
 /// Changes the system's theme, and has every window redraw at once. For system programs.
 #[cfg(target_os = "linux")]
 pub fn choose(theme: Theme) -> Result<(), rd_service::Error> {
-    use rd_interfaces::config::{ICONS, NAME, Set, THEME};
+    use rd_interfaces::config::{NAME, Set, THEME};
     use rd_interfaces::window;
     let mut config = rd_service::connect(NAME)?;
     // Before the setting that names it, so that no program looks for one that is not there.
-    if !theme.pack.built() {
-        config.invoke::<Set>(&(ICONS.into(), packed(theme.pack.text())))?;
+    if !theme.pack.built()
+        && let Err(why) = theme.pack.keep(Path::new(crate::look::APPLIED_FOLDER))
+    {
+        return Err(std::io::Error::other(why).into());
     }
     config.invoke::<Set>(&(THEME.into(), theme.value()))?;
     rd_service::connect(window::NAME)?.invoke::<window::Restyle>(&())?;
@@ -501,13 +489,6 @@ mod tests {
         assert_eq!(Theme::named(Some(&serif.value())), serif);
         assert_eq!(serif.with_light(true).font, Typeface::Plex);
         assert_eq!(Theme::named(Some("dark:orbit:ribbon:font=comic")), DARK);
-    }
-
-    #[test]
-    fn a_file_survives_being_a_setting() {
-        let file = "name = \"a\\nb\"\n# c\\d\n[symbols]";
-        assert!(!packed(file).contains('\n'));
-        assert_eq!(unpacked(&packed(file)), file);
     }
 
     #[test]

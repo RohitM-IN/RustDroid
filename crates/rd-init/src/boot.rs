@@ -214,7 +214,11 @@ pub fn create_data_directories(services: &[ServiceSpec]) {
     let shared = services
         .iter()
         .filter_map(|s| s.shared_data.as_deref().map(|name| (name, s.uid, 0o755)));
-    for (name, uid, mode) in private.chain(shared) {
+    // Readable by all, like the shared ones, but holding only data.
+    let published = services
+        .iter()
+        .filter_map(|s| s.published.as_deref().map(|name| (name, s.uid, 0o755)));
+    for (name, uid, mode) in private.chain(shared).chain(published) {
         let path = format!("/data/{name}");
         if let Err(e) = Linux.create_directory(&path, uid, SERVICE_GROUP, mode) {
             println!("[ERROR] Cannot create {path}: {e}");

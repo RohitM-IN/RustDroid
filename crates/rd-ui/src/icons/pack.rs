@@ -5,8 +5,11 @@
 use super::Glyph;
 use crate::look::{self, Look};
 use serde::Deserialize;
-use std::collections::BTreeMap;
-use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
+use std::collections::{BTreeMap, HashMap};
+use std::fs::File;
+use std::io::{Read, Seek, SeekFrom, Write};
+use std::path::Path;
+use std::sync::{LazyLock, Mutex, MutexGuard, OnceLock, PoisonError};
 
 /// The icons every pack must draw: those of the applications a phone always has.
 pub const REQUIRED: &[&str] = &[
@@ -26,6 +29,9 @@ pub const REQUIRED: &[&str] = &[
     "photos",
     "calendar",
 ];
+
+/// What the name of an applied pack's file ends with.
+const APPLIED: &str = "rdicons";
 
 /// The most packs a program holds, those replaced by newer ones included.
 const MOST: usize = 256;
@@ -136,8 +142,24 @@ struct Def {
     about: String,
     author: String,
     rules: Rules,
-    symbols: BTreeMap<&'static str, Vec<Shape>>,
-    text: String,
+    /// Of the text it was made from: what tells two packs of one name apart.
+    hash: u64,
+    icons: Icons,
+    /// Its file, unless it was opened from the applied form and never seen whole.
+    text: OnceLock<String>,
+}
+
+/// Where a pack's shapes are.
+enum Icons {
+    /// All of them, read with the pack.
+    Held(BTreeMap<String, Vec<Shape>>),
+    /// In the applied file, each read when it is first drawn.
+    Filed {
+        file: Mutex<File>,
+        /// Where each icon's shapes are.
+        index: HashMap<String, (u64, usize)>,
+        read: Mutex<HashMap<String, &'static [Shape]>>,
+    },
 }
 
 #[derive(Deserialize)]
@@ -176,7 +198,7 @@ pub(crate) struct Section {
 /// A pack's part of a file, checked.
 pub(crate) struct Drawn {
     rules: Rules,
-    symbols: BTreeMap<&'static str, Vec<Shape>>,
+    symbols: BTreeMap<String, Vec<Shape>>,
 }
 
 impl std::fmt::Debug for Drawn {
@@ -331,12 +353,21 @@ fn shape(raw: RawShape) -> Result<Shape, String> {
     })
 }
 
-fn symbols(
-    raw: BTreeMap<String, Vec<RawShape>>,
-) -> Result<BTreeMap<&'static str, Vec<Shape>>, String> {
+/// Whether a pack may have an icon called `name`. It says what the icon shows, such as `mail`,
+/// and belongs to no one application: any that asks for it gets the applied pack's drawing.
+pub fn is_icon_name(name: &str) -> bool {
+    (1..=32).contains(&name.len())
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'_')
+}
+
+fn symbols(raw: BTreeMap<String, Vec<RawShape>>) -> Result<BTreeMap<String, Vec<Shape>>, String> {
     let mut found = BTreeMap::new();
     for (name, shapes) in raw {
-        let glyph = Glyph::named(&name).ok_or_else(|| format!("no symbol `{name}`"))?;
+        if !is_icon_name(&name) {
+            return Err(format!("`{name}` is not an icon's name"));
+        }
         if shapes.is_empty() || shapes.len() > SHAPES {
             return Err(format!("`{name}` has 1 to {SHAPES} shapes"));
         }
@@ -353,7 +384,7 @@ fn symbols(
         if points > DETAIL {
             return Err(format!("`{name}` has more than {DETAIL} points"));
         }
-        found.insert(glyph.name(), shapes);
+        found.insert(name, shapes);
     }
     Ok(found)
 }
@@ -388,13 +419,144 @@ fn define(look: Look, text: &str) -> Result<Def, String> {
         about: look.about,
         author: look.author,
         rules: drawn.rules,
-        symbols: drawn.symbols,
-        text: text.to_owned(),
+        hash: hash(text),
+        icons: Icons::Held(drawn.symbols),
+        text: OnceLock::from(text.to_owned()),
     })
 }
 
+/// FNV-1a.
+fn hash(text: &str) -> u64 {
+    text.bytes().fold(0xcbf2_9ce4_8422_2325, |hash, byte| {
+        (hash ^ u64::from(byte)).wrapping_mul(0x100_0000_01b3)
+    })
+}
+
+/// Puts `contents` at `path` whole or not at all, even if the power goes: they are on the disk
+/// before the name is. Everyone may read it.
+pub fn replace(path: &Path, contents: &[u8]) -> std::io::Result<()> {
+    let part = path.with_extension("part");
+    let mut file = File::create(&part)?;
+    file.write_all(contents)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        // Programs of other users read it.
+        file.set_permissions(std::fs::Permissions::from_mode(0o644))?;
+    }
+    file.sync_all()?;
+    std::fs::rename(part, path)?;
+    #[cfg(unix)]
+    if let Some(folder) = path.parent() {
+        File::open(folder)?.sync_all()?;
+    }
+    Ok(())
+}
+
+/// The first word of an applied file.
+const MAGIC: &str = "rdicons1";
+
+/// The form an applied pack is kept in: a line saying how long the parts are, then the file
+/// without its icons, an index of them, and their shapes.
+fn compiled(text: &str) -> Result<String, String> {
+    let mut table: toml::Table = text
+        .parse()
+        .map_err(|e: toml::de::Error| e.message().to_owned())?;
+    table.remove("theme");
+    let symbols = table
+        .get_mut("icons")
+        .and_then(toml::Value::as_table_mut)
+        .ok_or("it has no icons")?
+        .remove("symbols");
+    let mut index = String::new();
+    let mut shapes = String::new();
+    if let Some(toml::Value::Table(symbols)) = symbols {
+        for (name, value) in symbols {
+            let value = value.to_string();
+            index.push_str(&format!("{name} {} {}\n", shapes.len(), value.len()));
+            shapes.push_str(&value);
+        }
+    }
+    let header = table.to_string();
+    Ok(format!(
+        "{MAGIC} {:016x} {} {}\n{header}{index}{shapes}",
+        hash(text),
+        header.len(),
+        index.len()
+    ))
+}
+
+/// The hash and the lengths of the first line, and how long that line is.
+fn first_line(file: &mut File) -> Result<(u64, usize, usize, usize), String> {
+    let mut start = [0; 80];
+    let read = file.read(&mut start).map_err(|e| e.to_string())?;
+    let end = start[..read]
+        .iter()
+        .position(|&b| b == b'\n')
+        .ok_or("it is not an applied pack")?;
+    let line = std::str::from_utf8(&start[..end]).unwrap_or_default();
+    let mut words = line.split(' ');
+    let parts = (words.next() == Some(MAGIC))
+        .then(|| {
+            let hash = u64::from_str_radix(words.next()?, 16).ok()?;
+            let header = words.next()?.parse().ok()?;
+            let index = words.next()?.parse().ok()?;
+            Some((hash, header, index, end + 1))
+        })
+        .flatten();
+    parts.ok_or_else(|| "it is not an applied pack".to_owned())
+}
+
+fn part(file: &mut File, at: u64, length: usize) -> Result<String, String> {
+    if length > look::LOOK_LIMIT {
+        return Err("the file is too large".into());
+    }
+    let mut bytes = vec![0; length];
+    file.seek(SeekFrom::Start(at))
+        .and_then(|_| file.read_exact(&mut bytes))
+        .map_err(|e| e.to_string())?;
+    String::from_utf8(bytes).map_err(|_| "it is not text".to_owned())
+}
+
+/// The shapes of one icon of an applied file.
+fn filed(file: &mut File, at: u64, length: usize) -> Result<Vec<Shape>, String> {
+    #[derive(Deserialize)]
+    struct One {
+        s: Vec<RawShape>,
+    }
+    let one: One = toml::from_str(&format!("s = {}", part(file, at, length)?))
+        .map_err(|e| e.message().to_owned())?;
+    one.s.into_iter().take(SHAPES).map(shape).collect()
+}
+
+/// An application's own icon, which its package carries as `assets/icon.rdicon`: the shapes of
+/// one symbol, as `shapes = [...]`.
+pub const APP_ICON: &str = "icon.rdicon";
+/// The largest such a file may be.
+const APP_ICON_LIMIT: usize = 64 * 1024;
+
+pub(super) fn drawing(text: &str) -> Result<Vec<Shape>, String> {
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct One {
+        shapes: Vec<RawShape>,
+    }
+    if text.len() > APP_ICON_LIMIT {
+        return Err("the icon is too large".into());
+    }
+    let one: One = toml::from_str(text).map_err(|e| e.message().to_owned())?;
+    // Under a name of its own, to be held to the rules of a pack's.
+    let mut found = symbols(BTreeMap::from([("icon".to_owned(), one.shapes)]))?;
+    Ok(found.remove("icon").unwrap_or_default())
+}
+
+/// Whether `text` is fit to be an application's own icon.
+pub fn check_app_icon(text: &str) -> Result<(), String> {
+    drawing(text).map(drop)
+}
+
 /// The system's own shapes, for every symbol.
-static BASE: LazyLock<BTreeMap<&'static str, Vec<Shape>>> = LazyLock::new(|| {
+static BASE: LazyLock<BTreeMap<String, Vec<Shape>>> = LazyLock::new(|| {
     #[derive(Deserialize)]
     struct Base {
         symbols: BTreeMap<String, Vec<RawShape>>,
@@ -443,16 +605,80 @@ impl Pack {
             return Err(format!("`{id}` is one of the system's"));
         }
         let mut packs = packs();
-        let same = |def: &&Def| def.id == id && def.text == text;
-        if let Some(at) = packs.iter().position(same) {
+        if let Some(at) = Self::known(&packs, id, hash(text)) {
+            // One opened from its applied file is now seen whole.
+            packs[at].text.get_or_init(|| text.to_owned());
             return Ok(Self(at as u16));
         }
+        Self::hold(&mut packs, define(look::parse(id, text)?, text)?)
+    }
+
+    /// Takes in the pack called `id` from the file [`Pack::keep`] wrote, reading its index and
+    /// no icon.
+    pub fn open(id: &str, folder: &Path) -> Result<Self, String> {
+        let path = folder.join(format!("{id}.{APPLIED}"));
+        let mut file = File::open(&path).map_err(|e| e.to_string())?;
+        let (hash, header, index, start) = first_line(&mut file)?;
+        let mut packs = packs();
+        if let Some(at) = Self::known(&packs, id, hash) {
+            return Ok(Self(at as u16));
+        }
+        let look = look::read(id, &part(&mut file, start as u64, header)?)?;
+        let drawn = look.icons.ok_or("it has no icons")?;
+        let listed = part(&mut file, (start + header) as u64, index)?;
+        let data = (start + header + index) as u64;
+        let mut index = HashMap::new();
+        for line in listed.lines() {
+            let mut words = line.split(' ');
+            let entry = || {
+                let name = words.next()?;
+                let at: u64 = words.next()?.parse().ok()?;
+                let length = words.next()?.parse().ok()?;
+                Some((name.to_owned(), (data.checked_add(at)?, length)))
+            };
+            let (name, place) = { entry }().ok_or("its index is broken")?;
+            index.insert(name, place);
+        }
+        let def = Def {
+            id: look.id,
+            name: look.name,
+            about: look.about,
+            author: look.author,
+            rules: drawn.rules,
+            hash,
+            icons: Icons::Filed {
+                file: Mutex::new(file),
+                index,
+                read: Mutex::default(),
+            },
+            text: OnceLock::new(),
+        };
+        Self::hold(&mut packs, def)
+    }
+
+    /// Writes the applied form to `folder`, for every program to open. One without its whole
+    /// file was opened from there, and has nothing to write.
+    pub fn keep(self, folder: &Path) -> Result<(), String> {
+        let def = self.def();
+        let Some(text) = def.text.get() else {
+            return Ok(());
+        };
+        let path = folder.join(format!("{}.{APPLIED}", def.id));
+        replace(&path, compiled(text)?.as_bytes()).map_err(|e| e.to_string())
+    }
+
+    fn known(packs: &[&Def], id: &str, hash: u64) -> Option<usize> {
+        packs
+            .iter()
+            .position(|def| def.id == id && def.hash == hash)
+    }
+
+    fn hold(packs: &mut Vec<&'static Def>, def: Def) -> Result<Self, String> {
         if packs.len() >= MOST {
             return Err("too many icon packs".into());
         }
         // Kept for as long as the program runs, so that a theme can name one by number.
-        let def = Box::leak(Box::new(define(look::parse(id, text)?, text)?));
-        packs.push(def);
+        packs.push(Box::leak(Box::new(def)));
         Ok(Self((packs.len() - 1) as u16))
     }
 
@@ -491,22 +717,36 @@ impl Pack {
         &self.def().about
     }
 
-    /// Its file.
-    pub fn text(self) -> &'static str {
-        &self.def().text
-    }
-
     pub(super) fn rules(self) -> Rules {
         self.def().rules
     }
 
     /// The shapes of a symbol: the pack's own, or else the system's.
     pub(super) fn shapes(self, glyph: Glyph) -> &'static [Shape] {
-        self.def()
-            .symbols
-            .get(glyph.name())
-            .or_else(|| BASE.get(glyph.name()))
-            .map_or(&[], Vec::as_slice)
+        self.own(glyph.name())
+            .or_else(|| BASE.get(glyph.name()).map(Vec::as_slice))
+            .unwrap_or_default()
+    }
+
+    /// The pack's own shapes under `name`.
+    pub(super) fn own(self, name: &str) -> Option<&'static [Shape]> {
+        match &self.def().icons {
+            Icons::Held(symbols) => symbols.get(name).map(Vec::as_slice),
+            Icons::Filed { file, index, read } => {
+                let &(at, length) = index.get(name)?;
+                let mut read = read.lock().unwrap_or_else(PoisonError::into_inner);
+                if let Some(found) = read.get(name) {
+                    return Some(found);
+                }
+                let mut file = file.lock().unwrap_or_else(PoisonError::into_inner);
+                let shapes = filed(&mut file, at, length)
+                    .inspect_err(|why| println!("[ICONS] cannot read `{name}`: {why}"))
+                    .ok()?;
+                let shapes: &'static [Shape] = Vec::leak(shapes);
+                read.insert(name.to_owned(), shapes);
+                Some(shapes)
+            }
+        }
     }
 }
 
@@ -549,6 +789,29 @@ mod tests {
     }
 
     #[test]
+    fn an_applied_pack_is_read_an_icon_at_a_time() {
+        let text = format!("{}mail = [{{ dot = [0, 0, 9] }}]\n", candy());
+        let whole = Pack::add("kept", &text).unwrap();
+        let folder = std::env::temp_dir().join(format!("rd-ui-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        whole.keep(&folder).unwrap();
+        // Another name, so that it is not the one already held.
+        std::fs::rename(folder.join("kept.rdicons"), folder.join("opened.rdicons")).unwrap();
+        let opened = Pack::open("opened", &folder).unwrap();
+        assert_eq!(Pack::open("opened", &folder), Ok(opened));
+        assert_eq!(opened.title(), "Candy");
+        assert_eq!(opened.shapes(Glyph::Music), whole.shapes(Glyph::Music));
+        assert_eq!(opened.own("mail"), whole.own("mail"));
+        assert!(opened.own("mail").is_some());
+        assert_eq!(opened.own("maps-pin"), None);
+        assert_eq!(
+            opened.shapes(Glyph::Vault),
+            Pack::ORBIT.shapes(Glyph::Vault)
+        );
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
     fn a_pack_without_a_required_icon_is_refused() {
         let less = candy().replace("clock = ", "vault = ");
         let why = Pack::add("less", &less).unwrap_err();
@@ -560,7 +823,8 @@ mod tests {
     fn a_pack_that_breaks_the_rules_is_refused() {
         let why = |text: &str| Pack::add("bad", text).unwrap_err();
         let candy = candy();
-        assert!(why(&candy.replace("music", "toaster")).contains("symbol"));
+        assert!(why(&candy.replace("music", "toaster")).contains("no icon for: music"));
+        assert!(why(&candy.replace("music", "\"Com.Mail\"")).contains("name"));
         assert!(why(&candy.replace("20] }", "900] }")).contains("outside"));
         assert!(why(&candy.replace("corner = 50", "corner = 90")).contains("corner"));
         assert!(why(&format!("run = 1\n{candy}")).contains("unknown field"));

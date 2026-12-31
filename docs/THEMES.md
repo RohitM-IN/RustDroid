@@ -20,7 +20,7 @@ Every route onto the device ends with the same file, read by the same rules.
 |---|---|
 | APK with resources | `.rdpkg` with `kind = "looks"` and no program |
 | Icon pack app a launcher reads | `[icons]` in a `.rdtheme`, used by the whole system |
-| `appfilter.xml` maps apps to icons | Applications ask for a symbol by name; a pack draws the names |
+| `appfilter.xml` maps apps to icons | Applications ask for an icon by a generic name; a pack draws the names |
 | PNG or vector drawables | Shapes on a 100 by 100 square |
 | Overlay APK (resource overlays) | `[theme]`: five colours, font, home style |
 | Package signature, same key to update | The same, for theme apps |
@@ -56,7 +56,7 @@ music = [
 ]
 ```
 
-The file's name is its id: lower-case letters, digits and `-`. At most 48 KiB.
+The file's name is its id: lower-case letters, digits and `-`. At most 8 MiB.
 
 ### Required icons
 
@@ -70,8 +70,33 @@ These may be left out, and then the system's own shapes are used: `tally` `maps`
 `crates/rd-ui/src/icons/pack.rs`. Adding to it later refuses packs that were fit before, so add
 names with care.
 
-A third-party application with no symbol of its own shows its initial on the pack's tile. A pack
-cannot yet draw an icon for one particular application.
+### Names beyond the system's
+
+A name says what an icon shows, not which application it is for. A pack may draw any number of
+further names, up to 32 of `a-z`, `0-9`, `-` and `_`:
+
+```toml
+mail = [{ box = [0, 0, 60, 44, 8] }]
+```
+
+An application asks for one in its manifest (`icon = "mail"`) and gets the applied pack's
+drawing, so changing packs changes its icon too. If the pack has no drawing of that name, and it
+is not one of the system's symbols, the application shows its initial on the pack's tile. Packs
+and applications should use the plainest word (`mail`, `shopping`, `bank`), so that they meet.
+
+### An application's own icon
+
+Put `icon.svg` beside the application's `manifest.toml`. `scripts/app.sh` turns it into
+`assets/icon.rdicon` in the package, which is checked when the package is built and again when it
+is installed. What is drawn is the first of:
+
+1. the applied pack's drawing of the name in `icon = "..."`, so that changing packs changes it;
+2. the application's own icon;
+3. the system's symbol of that name;
+4. the application's initial.
+
+An application that should always show its own leaves `icon` out. Its drawing sits on the pack's
+tile, and follows the same colour rules as a pack's.
 
 ### Shapes
 
@@ -153,7 +178,7 @@ A folder of files on a web server:
 looks = ["bubblegum", "sticker"]   # newest first; <id>.rdtheme beside this file
 featured = ["bubblegum"]
 
-[[apps]]                           # <id>.rdpkg beside this file, at most 2 MiB
+[[apps]]                           # <id>.rdpkg beside this file, at most 16 MiB
 id = "org.rustdroid.looks.chalk"
 name = "Chalk"
 about = "A theme and its icons, as an app"
@@ -172,9 +197,10 @@ the examples. The device asks the server named by the `themes.store` setting.
 | Package rules for theme apps | `crates/rd-package` |
 | The store | `crates/rd-themes` |
 
-Applying writes the `ui.theme` setting. When the icons are not one of the system's four, their
-file is written to `ui.icons` first, so that every program, sandboxed ones included, can draw
-them without reading anyone's files.
+Applying writes the `ui.theme` setting. When the icons are not one of the system's four, the
+pack is first written to `/data/rd-looks/<id>.rdicons`, which only the store can write to and
+every program can read (sandboxed applications see the folder at `/looks`). That file starts
+with an index, so a program reads the shapes of only the icons it draws.
 
 The store may install and remove theme apps, and nothing else: the package service refuses it
 any package with a program.
@@ -184,5 +210,5 @@ any package with a program.
 - HTTPS. Over plain HTTP someone on the network can change what is offered; it must still pass
   the rules, but a theme app's developer is not checked against anything on first install.
 - Picture wallpapers, PNG icon art, and gradients in icons.
-- Icons for particular third-party applications.
+- A store that lists a pack without downloading it: each one offered is fetched whole.
 - Downloadable fonts, and Always On Display.

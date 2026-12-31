@@ -147,6 +147,7 @@ fn contents(archive: &[u8]) -> Result<Contents<'_>, Error> {
     // Whatever kind of package, the looks it carries are fit to be used.
     for (path, contents) in &files {
         check_look(path, contents)?;
+        check_icon(path, contents)?;
     }
     Ok((described, manifest, files))
 }
@@ -177,6 +178,16 @@ fn check_look(path: &str, contents: &[u8]) -> Result<(), Error> {
     let text = std::str::from_utf8(contents).map_err(|_| bad("not text".into()))?;
     look::parse(id, text).map_err(bad)?;
     Ok(())
+}
+
+/// The application's own icon, if `path` is it.
+fn check_icon(path: &str, contents: &[u8]) -> Result<(), Error> {
+    if path.strip_prefix("assets/") != Some(rd_ui::icons::APP_ICON) {
+        return Ok(());
+    }
+    let bad = |why: String| Error::Archive(format!("{path}: {why}"));
+    let text = std::str::from_utf8(contents).map_err(|_| bad("not text".into()))?;
+    rd_ui::icons::check_app_icon(text).map_err(bad)
 }
 
 /// Checks the signature and then the contents.

@@ -17,6 +17,9 @@ ones must be there, or nothing is written and the missing ones are listed:
 `settings` `themes` `browser` `files` `clock` `calculator` `notes` `music` `info` `sketch`
 `phone` `messages` `camera` `photos` `calendar`
 
+Any further drawing is an icon under its own name, such as `mail.svg`: applications that ask for
+`mail` get it. Name it for what it shows, not for one application.
+
 An optional `pack.toml` says who made it and what is behind the symbols:
 
 ```toml
@@ -29,6 +32,14 @@ border = "none"
 corner = 36
 scale = 64          # how much of the tile the drawing's square fills, out of 100
 ```
+
+## One application's icon
+
+```sh
+cargo run -p rd-icons -- --app icon.svg icon.rdicon
+```
+
+`scripts/app.sh` does this for an application with an `icon.svg` beside its manifest.
 
 ## Drawing
 

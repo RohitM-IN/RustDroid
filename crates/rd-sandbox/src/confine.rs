@@ -103,6 +103,10 @@ fn confine(id: &str, uid: u32) -> Result<(), Box<dyn Error>> {
     show("/dev/null", "/dev/null")?;
     show("/usr/share/rustdroid", "/usr/share/rustdroid")?;
     show("/run/rd", "/run/rd")?;
+    // The applied icon pack. Its place here is not under /data, which is the application's own.
+    if Path::new("/data/rd-looks").is_dir() {
+        show("/data/rd-looks", "/looks")?;
+    }
     show(&format!("/data/apps/{id}"), "/app")?;
     lend(&own_data(id, uid)?, "/data")?;
     let shared = shares(id)?;

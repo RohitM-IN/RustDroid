@@ -25,6 +25,8 @@ pub struct ServiceSpec {
     /// Makes `/data/<this>`, which the service owns and everyone may read.
     #[serde(default)]
     pub shared_data: Option<String>,
+    /// Makes `/data/<this>` likewise, for data only: nothing in it can be run.
+    pub published: Option<String>,
     /// Whether to let it into the shared folder and the SD card, which only their group may
     /// enter.
     #[serde(default)]

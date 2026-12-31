@@ -13,6 +13,8 @@ fn glyphs(page: Page<Msg>) -> Page<Msg> {
         .tiles(Glyph::ALL.len(), 4, |n| {
             let glyph = Glyph::ALL[n];
             let art = Art::App(AppIcon {
+                name: None,
+                own: None,
                 glyph: Some(glyph),
                 colour: glyph.colour(),
             });

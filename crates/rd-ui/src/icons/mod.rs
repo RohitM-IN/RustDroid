@@ -8,9 +8,9 @@ mod pen;
 #[cfg(test)]
 mod tests;
 
-pub use app::AppIcon;
+pub use app::{AppIcon, Own};
+pub use pack::{APP_ICON, Pack, REQUIRED, check_app_icon, is_icon_name, replace};
 pub(crate) use pack::{Drawn, Section};
-pub use pack::{Pack, REQUIRED};
 
 use self::pack::Colour;
 use self::pen::Pen;
@@ -161,6 +161,17 @@ impl Canvas {
         ink: u32,
         under: u32,
     ) {
+        self.symbol(pack.shapes(glyph), (x, y), side, ink, under);
+    }
+
+    fn symbol(
+        &mut self,
+        shapes: &[pack::Shape],
+        (x, y): (u32, u32),
+        side: u32,
+        ink: u32,
+        under: u32,
+    ) {
         let (width, height) = self.size();
         let mut pen = Pen {
             ink: Ink::new(width, height),
@@ -170,10 +181,11 @@ impl Canvas {
             under,
             paint: ink,
         };
-        pen.draw(pack.shapes(glyph));
+        pen.draw(shapes);
     }
 
-    /// An application's icon: its symbol, or the initial of `name`, on a rounded square.
+    /// An application's icon on a rounded square: the pack's drawing of what it asks for, else
+    /// its own, else the system's symbol, else the initial of `name`.
     pub fn app_icon(
         &mut self,
         fonts: &Fonts,
@@ -183,8 +195,8 @@ impl Canvas {
         area: Rect,
     ) {
         let (style, (x, y), side) = self.tile(theme, icon.colour, area);
-        if let Some(glyph) = icon.glyph {
-            self.glyph((theme.pack, glyph), (x, y), side, style.ink, style.tile);
+        if let Some(shapes) = icon.shapes(theme.pack) {
+            self.symbol(shapes, (x, y), side, style.ink, style.tile);
         } else {
             let initial: String = name.chars().take(1).flat_map(char::to_uppercase).collect();
             let size = side as f32 / 2.0;
@@ -219,9 +231,12 @@ impl Canvas {
         (style, (x, y), side)
     }
 
-    /// The icon of one symbol, as [`Canvas::app_icon`] draws it.
-    pub fn symbol_icon(&mut self, theme: &Theme, glyph: Glyph, area: Rect) {
-        let (style, middle, side) = self.tile(theme, glyph.colour(), area);
-        self.glyph((theme.pack, glyph), middle, side, style.ink, style.tile);
+    /// As [`Canvas::app_icon`] draws it, for an icon that has a symbol or a drawing of its own;
+    /// one with neither is left a bare tile.
+    pub fn symbol_icon(&mut self, theme: &Theme, icon: AppIcon, area: Rect) {
+        let (style, middle, side) = self.tile(theme, icon.colour, area);
+        if let Some(shapes) = icon.shapes(theme.pack) {
+            self.symbol(shapes, middle, side, style.ink, style.tile);
+        }
     }
 }

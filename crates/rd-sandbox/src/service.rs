@@ -34,6 +34,8 @@ struct Profile {
 /// Every service has these: the system's own programs and libraries, which are the same on
 /// every device and hold nothing private.
 const SYSTEM: [&str; 4] = ["/usr", "/bin", "/lib", "/lib64"];
+/// The applied icon pack, which every program draws from.
+const LOOKS: &str = "/data/rd-looks";
 const DEVICES: [&str; 4] = ["/dev/null", "/dev/zero", "/dev/random", "/dev/urandom"];
 
 fn profile(name: &str) -> Option<Profile> {
@@ -89,7 +91,7 @@ fn profile(name: &str) -> Option<Profile> {
         "themes" => Profile {
             // Packages carry looks, and files to import are on shared storage.
             read: &["/etc", "/data/apps", "/data/shared", "/sdcard"],
-            write: &["/run/rd", "/data/rd-themes"],
+            write: &["/run/rd", "/data/rd-themes", "/data/rd-looks"],
             scratch: &["/tmp"],
             network: true,
             ..closed
@@ -124,6 +126,7 @@ fn build(profile: &Profile) -> Result<(), Box<dyn Error>> {
     for path in SYSTEM
         .iter()
         .chain(&DEVICES)
+        .chain(&[LOOKS])
         .chain(profile.read)
         .filter(there)
     {

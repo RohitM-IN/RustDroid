@@ -47,6 +47,8 @@ impl Gallery {
                 (
                     "Application",
                     Art::App(AppIcon {
+                        name: None,
+                        own: None,
                         glyph: None,
                         colour: 0x2F_7DD1,
                     }),

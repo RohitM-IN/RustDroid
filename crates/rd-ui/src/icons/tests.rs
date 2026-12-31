@@ -32,3 +32,51 @@ fn sheet() {
     }
     std::fs::write(std::env::var("RD_SHEET").unwrap(), canvas.pixels()).unwrap();
 }
+
+#[test]
+fn an_application_gets_the_packs_drawing_of_the_name_it_asks_for() {
+    let pack = |id: &str, radius: u32| {
+        let mut text = format!("name = \"{id}\"\nauthor = \"x\"\n[icons.symbols]\n");
+        for name in crate::icons::REQUIRED {
+            text.push_str(&format!("{name} = [{{ dot = [0, 0, 20] }}]\n"));
+        }
+        text.push_str(&format!("mail = [{{ dot = [0, 0, {radius}] }}]\n"));
+        Pack::add(id, &text).unwrap()
+    };
+    let (one, other) = (pack("one", 9), pack("two", 11));
+    let mail = AppIcon::of("com.example.post", "mail");
+    // Each pack's own, whichever application asks.
+    assert_eq!(mail.shapes(one), one.own("mail"));
+    assert_eq!(mail.shapes(other), other.own("mail"));
+    assert_ne!(mail.shapes(one), mail.shapes(other));
+    // A pack without it leaves the initial.
+    assert_eq!(mail.shapes(Pack::ORBIT), None);
+}
+
+#[test]
+fn an_applications_own_icon_gives_way_to_the_packs() {
+    let apps = std::env::temp_dir().join(format!("rd-ui-apps-{}", std::process::id()));
+    let assets = apps.join("com.example.post").join("assets");
+    std::fs::create_dir_all(&assets).unwrap();
+    std::fs::write(assets.join("icon.rdicon"), "shapes = [{ dot = [0, 0, 7] }]").unwrap();
+    let mut text = String::from("name = \"Mail\"\nauthor = \"x\"\n[icons.symbols]\n");
+    for name in crate::icons::REQUIRED {
+        text.push_str(&format!("{name} = [{{ dot = [0, 0, 20] }}]\n"));
+    }
+    text.push_str("mail = [{ dot = [0, 0, 9] }]\n");
+    let pack = Pack::add("with-mail", &text).unwrap();
+    let of = |icon: &str| AppIcon::installed(&apps, "com.example.post", icon);
+    let own = of("").own.unwrap().0;
+    // The pack's drawing of the name it asks for, when it has one.
+    assert_eq!(of("mail").shapes(pack), pack.own("mail"));
+    assert_eq!(of("music").shapes(pack), pack.own("music"));
+    // Otherwise its own, even before the system's symbol.
+    assert_eq!(of("mail").shapes(Pack::ORBIT), Some(own));
+    assert_eq!(of("music").shapes(Pack::ORBIT), Some(own));
+    assert_eq!(of("").shapes(pack), Some(own));
+    assert_eq!(of("mail"), of("mail"));
+    assert_eq!(AppIcon::installed(&apps, "com.example.other", "").own, None);
+    assert!(crate::icons::check_app_icon("shapes = []").is_err());
+    assert!(crate::icons::check_app_icon("shapes = [{ run = 1 }]").is_err());
+    std::fs::remove_dir_all(apps).unwrap();
+}

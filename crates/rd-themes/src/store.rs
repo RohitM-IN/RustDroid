@@ -15,7 +15,7 @@ const PATIENCE: Duration = Duration::from_secs(5);
 /// Headers and all, for a file of text.
 const REPLY_LIMIT: usize = LOOK_LIMIT + 4096;
 /// The largest theme app taken.
-const APP_LIMIT: usize = 2 << 20;
+const APP_LIMIT: usize = 16 << 20;
 
 /// A theme app the store has: its package is `<id>.rdpkg`.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -125,9 +125,8 @@ pub fn package(server: &str, id: &str) -> Result<Vec<u8>, String> {
 
 /// Keeps a file on this device.
 pub fn save(folder: &Path, id: &str, text: &str) -> std::io::Result<()> {
-    let part = folder.join(format!("{id}.part"));
-    fs::write(&part, text)?;
-    fs::rename(part, folder.join(format!("{id}.{}", look::ENDING)))
+    let path = folder.join(format!("{id}.{}", look::ENDING));
+    rd_ui::icons::replace(&path, text.as_bytes())
 }
 
 pub fn remove(folder: &Path, id: &str) -> std::io::Result<()> {

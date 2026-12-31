@@ -1,7 +1,7 @@
 //! Reading the SVGs and writing the pack.
 
 use crate::flat::{self, Point};
-use rd_ui::icons::{Glyph, REQUIRED};
+use rd_ui::icons::{AppIcon, Glyph, REQUIRED, is_icon_name};
 use rd_ui::theme::Theme;
 use rd_ui::{Canvas, Rect};
 use serde::Deserialize;
@@ -269,9 +269,9 @@ pub fn pack(folder: &Path, id: &str) -> Result<Made, String> {
             .file_stem()
             .and_then(|s| s.to_str())
             .unwrap_or_default();
-        if Glyph::named(name).is_none() {
+        if !is_icon_name(name) {
             warnings.push(format!(
-                "{name}.svg is no symbol of the system, and is left out"
+                "{name}.svg is left out: a name is up to 32 of a-z, 0-9, - and _"
             ));
             continue;
         }
@@ -284,19 +284,41 @@ pub fn pack(folder: &Path, id: &str) -> Result<Made, String> {
     Ok(Made { text, warnings })
 }
 
+/// One application's own icon, from its drawing.
+pub fn app_icon(svg: &str) -> Result<Made, String> {
+    let mut warnings = Vec::new();
+    let shapes = drawing(svg, "icon", About::default().scale, &mut warnings)?;
+    let text = format!("shapes = [{}]\n", shapes.join(","));
+    rd_ui::icons::check_app_icon(&text)
+        .map_err(|why| format!("the icon made breaks a rule: {why}"))?;
+    warnings.dedup();
+    Ok(Made { text, warnings })
+}
+
 /// A picture of every symbol in the pack, as the dark theme shows it.
 pub fn preview(id: &str, text: &str, to: &Path) -> Result<(), String> {
     const CELL: u32 = 128;
     const ACROSS: u32 = 5;
     let pack = rd_ui::icons::Pack::add(id, text)?;
     let theme = Theme::named(None).with_pack(pack);
-    let count = Glyph::ALL.len() as u32;
+    let table: toml::Table = text.parse().map_err(|e: toml::de::Error| e.to_string())?;
+    let drawn = table["icons"]["symbols"].as_table().into_iter().flatten();
+    let icons: Vec<_> = Glyph::ALL
+        .iter()
+        .map(|g| AppIcon::of("", g.name()))
+        .chain(
+            drawn
+                .filter(|(name, _)| Glyph::named(name).is_none())
+                .map(|(name, _)| AppIcon::of("", name)),
+        )
+        .collect();
+    let count = icons.len() as u32;
     let (width, height) = (ACROSS * CELL, count.div_ceil(ACROSS) * CELL);
     let mut canvas = Canvas::new(width, height);
     canvas.gradient(0x20_2228, 0x20_2228);
-    for (at, &glyph) in (0..).zip(Glyph::ALL) {
+    for (at, &icon) in (0..).zip(&icons) {
         let area = Rect::new(at % ACROSS * CELL + 8, at / ACROSS * CELL + 8, 112, 112);
-        canvas.symbol_icon(&theme, glyph, area);
+        canvas.symbol_icon(&theme, icon, area);
     }
     let mut pixels = Vec::new();
     for y in 0..height {
