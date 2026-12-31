@@ -27,6 +27,8 @@ pub enum Icon {
     SkipForward,
     Music,
     Folder,
+    Undo,
+    Redo,
 }
 
 /// The strokes of a symbol, on a square 100 across around its middle.
@@ -37,6 +39,25 @@ fn strokes(icon: Icon) -> &'static [(i32, i32, i32, i32)] {
         Icon::SkipForward => &[(24, -26, 24, 26)],
         // The stem and flag of a note, whose head is filled.
         Icon::Music => &[(8, 24, 8, -34), (8, -34, 30, -22)],
+        // An arrow that turns back on itself.
+        Icon::Undo => &[
+            (-30, -12, -10, -32),
+            (-30, -12, -10, 8),
+            (-30, -12, 12, -12),
+            (12, -12, 28, 2),
+            (28, 2, 28, 16),
+            (28, 16, 12, 30),
+            (12, 30, -10, 30),
+        ],
+        Icon::Redo => &[
+            (30, -12, 10, -32),
+            (30, -12, 10, 8),
+            (30, -12, -12, -12),
+            (-12, -12, -28, 2),
+            (-28, 2, -28, 16),
+            (-28, 16, -12, 30),
+            (-12, 30, 10, 30),
+        ],
         Icon::Folder => &[
             (-36, -26, -12, -26),
             (-12, -26, -2, -14),

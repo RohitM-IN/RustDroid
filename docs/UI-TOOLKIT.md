@@ -28,6 +28,7 @@ What `rd_sdk::design` has beside Android's Views, Compose and Material component
 | Badge | On the navigation bar |
 | Persistent bottom bar, such as a small player | `dock`, a drawing above the navigation bar |
 | Swipe on a custom view | `Drawing::swipe` |
+| Drawing with a finger (`onTouchEvent`) | `Drawing::touch` and `lifted` |
 | Slider's end of touch | `released` |
 | Floating action button | `floating`, with a word; `round`, round buttons with a symbol |
 | Snackbar | `snackbar`; the application takes it away |

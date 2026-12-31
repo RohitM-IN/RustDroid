@@ -8,7 +8,8 @@ use crate::share::Sheet;
 use crate::{App, Device, Rect, Screen};
 use rd_interfaces::apps;
 use rd_interfaces::window::{Event, Placement};
-use rd_service::{Error, connect};
+use rd_ipc_core::CallError;
+use rd_service::{ClientError, Error, connect};
 use rd_ui::theme::{self, Theme};
 use rd_ui::{Canvas, Fonts, Window};
 use std::convert::Infallible;
@@ -28,7 +29,13 @@ fn go_home() {
 /// Hands the application manager what to give back after the next start.
 fn keep_state(state: Vec<u8>) {
     let kept = connect(apps::NAME).and_then(|mut apps| Ok(apps.invoke::<apps::SaveState>(&state)?));
-    if let Err(error) = kept {
+    // Only applications have state kept for them, not the parts of the system run this way.
+    if let Err(error) = kept
+        && !matches!(
+            error,
+            Error::Ipc(ClientError::Call(CallError::PermissionDenied))
+        )
+    {
         println!("[APP] cannot keep its state: {error}");
     }
 }

@@ -66,7 +66,9 @@ impl<A: App> Host<A> {
     pub(super) fn on_grab(&mut self, x: i32, y: i32) -> bool {
         let page = self.app.page();
         let layout = self.lay(&page);
-        self.sliding = layout.slider_at(x, y);
+        let canvas = layout.canvas_at(x, y);
+        self.tracing = canvas.map(|_| (x, y));
+        self.sliding = canvas.or_else(|| layout.slider_at(x, y));
         self.moving = layout.handle_at(x, y).map(|at| (at, y));
         self.stretching = self.end_at(&page, x, y);
         self.motion.press(true);
@@ -90,7 +92,14 @@ impl<A: App> Host<A> {
             *to = y;
         }
         let page = self.app.page();
-        let message = self.sliding.and_then(|at| self.lay(&page).slide(at, x));
+        let traced = self.tracing.replace((x, y));
+        let message = self.sliding.and_then(|at| match traced {
+            Some(from) => self.lay(&page).traced(at, from, (x, y)),
+            None => self.lay(&page).slide(at, x),
+        });
+        if traced.is_none() {
+            self.tracing = None;
+        }
         if let Some(message) = message {
             self.send(message, device);
         }

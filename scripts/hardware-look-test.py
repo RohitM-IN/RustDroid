@@ -32,38 +32,41 @@ button(False)
 drag([(360, 110), (360, 900)])
 wait_for("the home screen again", shows(ICONS))
 
-def theme(x, y, value):
-    """Looks at the preview of a choice, and applies it."""
+def theme(x, y, value, bottom=False):
+    """Looks at the preview of a choice, at the top of the page or the bottom, and applies it."""
+    drag([(360, 1200), (360, 600)] if bottom else [(360, 600), (360, 1200)])
+    time.sleep(1)
     tap(x, y, f"[THEMES] preview = {value}")
     save("themes-preview")
-    tap(532, 1292, f"[THEMES] appearance = {value}")
+    tap(360, 1280, f"[THEMES] appearance = {value}")
 
 
 # Themes: a ready-made one changes colours and icons everywhere, the bar included.
 tap(117, 764, "[THEMES] opened")
-theme(531, 413, "light:mono:split")
+theme(532, 468, "light:mono:split")
 wait_for("the bar follow the theme", shows({HANDLE: LIGHT_HANDLE}))
 save("themes")
 tap(*HANDLE, "[THEMES] closed")
 save("launcher-mono")
 tap(117, 764, "[THEMES] opened")
-theme(189, 250, "dark:orbit:ribbon")
+theme(188, 300, "dark:orbit:ribbon")
 # Every other home style, then back to the first.
-STYLES = {"horizon": (360, 1096), "monogram": (588, 1096), "split": (132, 1268), "dial": (360, 1268)}
+STYLES = {"horizon": (360, 1270), "monogram": (588, 1270), "split": (130, 1243, True),
+          "dial": (360, 1243, True)}
 for style, spot in STYLES.items():
-    theme(*spot, f"dark:orbit:{style}")
+    theme(spot[0], spot[1], f"dark:orbit:{style}", *spot[2:])
     tap(*HANDLE, "[THEMES] closed")
     wait_for(f"the {style} home screen", shows(ICONS))
     time.sleep(1)
     save(f"home-{style}")
     tap(117, 764, "[THEMES] opened")
-theme(531, 890, "dark:comet:dial")
+theme(532, 1058, "dark:comet:dial")
 save("themes-comet")
 tap(*HANDLE, "[THEMES] closed")
 time.sleep(1)
 save("home-comet")
 tap(117, 764, "[THEMES] opened")
-theme(189, 250, "dark:orbit:ribbon")
+theme(188, 300, "dark:orbit:ribbon")
 tap(*HANDLE, "[THEMES] closed")
 wait_for("the home screen in the first theme", shows(ICONS))
 
@@ -124,8 +127,8 @@ wait_for("a stroke", logged("[SKETCH] strokes: 1"))
 wait_for("the ink along the drag", shows({(200, 420): INK, (520, 420): INK, (360, 500): PAPER}))
 
 # The second colour and the widest brush.
-click(192, 1206)
-click(442, 1308)
+click(192, 1000)
+click(408, 1100)
 drag([(160, 800), (360, 640), (560, 800)])
 wait_for("a second stroke", logged("[SKETCH] strokes: 2"))
 wait_for("red ink", shows({(360, 640): RED, (200, 420): INK}))
@@ -140,24 +143,27 @@ wait_for("the drawing still there", shows({(360, 640): RED, (200, 420): INK}))
 if log.read_text(errors="replace").count("Started com.rustdroid.sketch") != 1:
     fail("reopening started a second process")
 
-click(476, 92)
+click(280, 1264)
 wait_for("undo", shows({(360, 640): PAPER, (200, 420): INK}))
-tap(324, 92, "[SKETCH] strokes: 2")
+tap(440, 1264, "[SKETCH] strokes: 2")
 wait_for("redo", shows({(360, 640): RED}))
-tap(136, 92, "[SKETCH] gallery: 1")
+tap(458, 96, "[SKETCH] gallery: 1")
 save("sketch-gallery")
-tap(576, 92, "[SKETCH] strokes: 0")
+tap(360, 1264, "[SKETCH] strokes: 0")
 drag([(120, 500), (600, 500)])
 wait_for("a stroke on another drawing", logged("[SKETCH] strokes: 1"))
-tap(136, 92, "[SKETCH] gallery: 2")
+tap(458, 96, "[SKETCH] gallery: 2")
 # The older drawing, on the right.
-tap(528, 400, "[SKETCH] strokes: 2")
+tap(532, 390, "[SKETCH] strokes: 2")
 wait_for("the older drawing back", shows({(360, 640): RED}))
 # The eraser rubs out what is under it.
-click(580, 1308)
+click(560, 1100)
 drag([(120, 420), (600, 420)])
 wait_for("the line rubbed out", shows({(200, 420): PAPER}))
-click(628, 92)
+# Clear is in the menu of the three dots.
+click(632, 96)
+time.sleep(1)
+click(360, 324)
 wait_for("clear", shows({(360, 640): PAPER}))
 home()
 wait_for("the home screen at the end", shows(ICONS))

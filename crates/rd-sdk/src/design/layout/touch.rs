@@ -307,12 +307,39 @@ impl<M: Clone> Layout<'_, M> {
         Some(changed(crate::along(track, x)))
     }
 
-    /// The message of a finger lifting from the slider `at`.
+    /// The message of a finger lifting from the slider or drawing `at`.
     pub(crate) fn released(&self, at: usize) -> Option<M> {
         match &self.nodes.get(at)?.block {
             Block::Slider { released, .. } => released.clone(),
+            Block::Drawing(drawing) => drawing.lifted.as_deref().cloned(),
             _ => None,
         }
+    }
+
+    /// The drawing under a finger that takes hold of it.
+    pub(crate) fn canvas_at(&self, x: i32, y: i32) -> Option<usize> {
+        if self.covered() || self.sheet().is_some() {
+            return None;
+        }
+        let (at, ..) = self.block_at(x, y)?;
+        matches!(&self.nodes[at].block, Block::Drawing(d) if d.touch.is_some()).then_some(at)
+    }
+
+    /// The message of a finger having gone from one point of the screen to another while it
+    /// has hold of the drawing `at`.
+    pub(crate) fn traced(&self, at: usize, from: (i32, i32), to: (i32, i32)) -> Option<M> {
+        let Block::Drawing(drawing) = &self.nodes.get(at)?.block else {
+            return None;
+        };
+        let area = self.blocks[at];
+        // It may have gone outside, so this is not what is under it.
+        let point = |(x, y): (i32, i32)| Point {
+            x: x - area.x as i32,
+            y: y - self.view.y as i32 + self.scroll as i32 + self.shift[at] - area.y as i32,
+            width: area.width,
+            height: area.height,
+        };
+        drawing.touch.map(|touch| touch(point(from), point(to)))
     }
 
     /// The message of a swipe that began at a point, if what the application drew there takes

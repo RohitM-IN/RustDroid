@@ -2,7 +2,7 @@
 
 mod paint;
 
-pub use paint::{draw, draw_gallery, draw_segment, most_scroll, on_its_own, thumbnail};
+pub use paint::{Fit, Sheet, on_its_own, paint_small};
 use rd_sdk::sized;
 use rd_ui::{Rect, rect};
 
@@ -18,72 +18,6 @@ pub fn brushes() -> [u32; 3] {
     [4, 10, 22].map(sized)
 }
 
-pub fn gallery() -> Rect {
-    rect(36, 56, 200, 72)
-}
-pub fn redo() -> Rect {
-    rect(256, 56, 136, 72)
-}
-pub fn undo() -> Rect {
-    rect(408, 56, 136, 72)
-}
-pub fn clear() -> Rect {
-    rect(560, 56, 136, 72)
-}
-
-/// Where the button for a colour is.
-pub fn swatch(index: u32) -> Rect {
-    rect(36 + index * 112, 1162, 88, 88)
-}
-
-/// Where the button for a brush size is.
-pub fn brush_button(index: u32) -> Rect {
-    rect(36 + index * 165, 1270, 153, 76)
-}
-
-pub fn export() -> Rect {
-    rect(280, 56, 160, 72)
-}
-pub fn eraser() -> Rect {
-    brush_button(3)
-}
-/// In the gallery: starting another drawing.
-pub fn new() -> Rect {
-    rect(456, 56, 240, 72)
-}
-
-#[derive(Debug, PartialEq, Eq)]
-pub enum Action {
-    Gallery,
-    Undo,
-    Redo,
-    Clear,
-    Eraser,
-    Colour(usize),
-    Brush(usize),
-}
-
-pub fn action_at(x: i32, y: i32) -> Option<Action> {
-    let buttons = [
-        (gallery(), Action::Gallery),
-        (undo(), Action::Undo),
-        (redo(), Action::Redo),
-        (clear(), Action::Clear),
-        (eraser(), Action::Eraser),
-    ];
-    if let Some((_, action)) = buttons.into_iter().find(|(area, _)| area.contains(x, y)) {
-        return Some(action);
-    }
-    (0..COLOURS.len())
-        .find(|&i| swatch(i as u32).contains(x, y))
-        .map(Action::Colour)
-        .or_else(|| {
-            (0..brushes().len())
-                .find(|&i| brush_button(i as u32).contains(x, y))
-                .map(Action::Brush)
-        })
-}
-
 pub struct Stroke {
     colour: u32,
     radius: u32,
@@ -95,9 +29,11 @@ pub struct Drawing {
     pub strokes: Vec<Stroke>,
     /// Index into [`COLOURS`].
     pub colour: usize,
-    /// Index into [`BRUSHES`].
+    /// Index into [`brushes`].
     pub brush: usize,
     pub erasing: bool,
+    /// Changes when what is painted can no longer be added to.
+    edition: u32,
     /// Strokes undone, to be put back.
     undone: Vec<Stroke>,
 }
@@ -138,15 +74,18 @@ impl Drawing {
 
     pub fn undo(&mut self) {
         self.undone.extend(self.strokes.pop());
+        self.edition += 1;
     }
 
     pub fn redo(&mut self) {
         self.strokes.extend(self.undone.pop());
+        self.edition += 1;
     }
 
     /// Puts another picture in place of this one, keeping the pen.
     pub fn show(&mut self, strokes: Vec<Stroke>) {
         self.strokes = strokes;
+        self.edition += 1;
         self.undone.clear();
     }
 }
@@ -195,24 +134,36 @@ pub fn decode(bytes: &[u8]) -> Vec<Stroke> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rd_ui::{Canvas, Ink};
+    use rd_ui::Canvas;
 
     #[test]
-    fn buttons_are_found_and_strokes_stay_on_the_paper() {
-        assert_eq!(action_at(476, 92), Some(Action::Undo));
-        assert_eq!(action_at(192, 1206), Some(Action::Colour(1)));
-        assert_eq!(action_at(442, 1308), Some(Action::Brush(2)));
-        assert_eq!(action_at(580, 1308), Some(Action::Eraser));
-        assert_eq!(action_at(360, 600), None);
-
+    fn strokes_stay_on_the_paper_and_are_painted_as_they_grow() {
         let mut drawing = Drawing::default();
         drawing.begin((0, 0));
         drawing.extend((5000, 5000));
         assert_eq!(drawing.strokes[0].points, [(28, 172), (692, 1134)]);
 
-        let mut canvas = Canvas::new(720, 1440);
-        draw_segment(&mut canvas, &mut Ink::new(720, 1440), &drawing);
-        assert_eq!(canvas.colour_at(360, 653), COLOURS[0]);
+        // A sheet the size of the paper, so that a place on it is that place less where the
+        // paper begins.
+        let mut sheet = Sheet::default();
+        let mut canvas = Canvas::new(672, 970);
+        sheet.show(&drawing, &mut canvas);
+        assert_eq!(canvas.colour_at(336, 485), COLOURS[0]);
+        drawing.extend((28, 1134));
+        sheet.show(&drawing, &mut canvas);
+        assert_eq!(canvas.colour_at(336, 962), COLOURS[0]);
+        drawing.undo();
+        sheet.show(&drawing, &mut canvas);
+        assert_eq!(canvas.colour_at(336, 485), PAPER_COLOUR);
+    }
+
+    #[test]
+    fn the_paper_fits_its_room_and_a_finger_is_mapped_back() {
+        let fit = Fit::new(672, 485);
+        assert_eq!(fit.area(), Rect::new(168, 0, 336, 485));
+        assert_eq!(fit.on_screen((24, 168)), (168, 0));
+        assert_eq!(fit.on_paper((336, 242)), (360, 652));
+        assert!(!fit.holds((10, 10)) && fit.holds((200, 10)));
     }
 
     #[test]

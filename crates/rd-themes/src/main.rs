@@ -4,15 +4,16 @@
 // Only the unit tests use these outside Linux.
 #![cfg_attr(not(target_os = "linux"), allow(dead_code))]
 
+mod choices;
 mod page;
 
 #[cfg(target_os = "linux")]
 fn main() {
-    rd_ui::keep_running("THEMES", session::session)
+    rd_sdk::design::run(app::Themes::default())
 }
 
 #[cfg(not(target_os = "linux"))]
 fn main() {}
 
 #[cfg(target_os = "linux")]
-mod session;
+mod app;

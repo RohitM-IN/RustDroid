@@ -40,6 +40,8 @@ pub struct Drawing<M> {
     pub(crate) tap: Option<Rc<dyn Fn(Point) -> M>>,
     pub(crate) drag: Option<fn(i32) -> M>,
     pub(crate) swipe: Option<fn(i32, i32) -> M>,
+    pub(crate) touch: Option<fn(Point, Point) -> M>,
+    pub(crate) lifted: Option<Rc<M>>,
 }
 
 impl<M> Drawing<M> {
@@ -51,6 +53,8 @@ impl<M> Drawing<M> {
             tap: None,
             drag: None,
             swipe: None,
+            touch: None,
+            lifted: None,
         }
     }
 
@@ -76,6 +80,19 @@ impl<M> Drawing<M> {
         self.swipe = Some(message);
         self
     }
+
+    /// Takes hold of a finger that lands on it, as for drawing with: each move gives where it
+    /// was and where it is. The first gives where it landed as both ends or the start.
+    pub fn touch(mut self, message: fn(Point, Point) -> M) -> Self {
+        self.touch = Some(message);
+        self
+    }
+
+    /// What a finger that [`Drawing::touch`] took hold of gives as it lifts.
+    pub fn lifted(mut self, message: M) -> Self {
+        self.lifted = Some(Rc::new(message));
+        self
+    }
 }
 
 by_hand!(Drawing {
@@ -84,5 +101,7 @@ by_hand!(Drawing {
     draw,
     tap,
     drag,
-    swipe
+    swipe,
+    touch,
+    lifted
 });

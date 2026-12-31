@@ -56,6 +56,8 @@ struct Host<A: App> {
     beneath: Vec<((String, usize), u32)>,
     /// The slider a finger has hold of.
     sliding: Option<usize>,
+    /// Where a finger that has hold of a drawing was last.
+    tracing: Option<(i32, i32)>,
     /// Where a finger is that has not yet moved or lifted.
     finger: Option<(i32, i32)>,
     /// Where the last touch landed, and how far down the page was then.
@@ -97,6 +99,7 @@ impl<A: App> Host<A> {
             showing: Default::default(),
             beneath: Vec::new(),
             sliding: None,
+            tracing: None,
             finger: None,
             from: (0, 0, 0),
             motion: Motion::default(),

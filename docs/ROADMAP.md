@@ -282,13 +282,15 @@ Music has since been rebuilt with the design system, and the volume keys now wor
 bar changes the volume and shows it, so Music has no slider of its own. The tests of what that
 touched passed.
 
+Themes and Sketch have since moved to the design system, and the screen tests of what that
+touched passed.
+
 Where to carry on, in this order (the app refresh was asked for first):
 
-1. Themes and Sketch: move to the design system.
-2. Files and Settings: new layouts, drop-downs and the three dots.
-3. Browser: the same for its bars and menus.
-4. Check the light theme everywhere, and add a screen test for the gallery.
-5. Background work (v0.7 step 10).
+1. Files and Settings: new layouts, drop-downs and the three dots.
+2. Browser: the same for its bars and menus.
+3. Check the light theme everywhere, and add a screen test for the gallery.
+4. Background work (v0.7 step 10).
 
 File picker:
 
@@ -306,7 +308,7 @@ Media library:
 
 Look and applications (black theme with a coral accent, Clock redone; still to do):
 
-- [ ] Sketch and Themes are drawn by hand, not with the design system
+- [ ] Sketch's paper does not fill the width: it keeps the shape drawings were saved in
 - [ ] Music lost its moving extras: the page sliding up, the bars over the song playing and the
   glow behind the play button
 - [ ] The volume keys have only been sent by QEMU's monitor, the level does not show over the

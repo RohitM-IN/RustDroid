@@ -1,20 +1,141 @@
-//! Drawing the screen, the gallery and a picture on its own.
+//! Painting the strokes: on the screen at whatever size there is room for, and on their own.
 
 use super::*;
-use rd_sdk::{sized, sizedf};
-use rd_ui::theme::Theme;
-use rd_ui::{Canvas, Fonts, Ink, across, screen_size};
+use rd_sdk::sizedf;
+use rd_ui::{Canvas, Ink, screen_size};
 
-/// Draws the newest part of the newest stroke. `ink` must be cleared when a stroke begins.
-pub fn draw_segment(canvas: &mut Canvas, ink: &mut Ink, drawing: &Drawing) {
-    let Some(stroke) = drawing.strokes.last() else {
-        return;
-    };
-    let Some(&to) = stroke.points.last() else {
-        return;
-    };
-    let from = stroke.points[stroke.points.len().saturating_sub(2)];
-    canvas.line(ink, from, to, stroke.radius, stroke.colour);
+/// The paper as large as it goes in a space, in the middle of it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Fit {
+    scale: f32,
+    left: u32,
+    top: u32,
+}
+
+impl Fit {
+    pub fn new(width: u32, height: u32) -> Self {
+        let sheet = paper();
+        let scale = (width as f32 / sheet.width as f32).min(height as f32 / sheet.height as f32);
+        let spare = |room: u32, of: u32| room.saturating_sub((of as f32 * scale) as u32) / 2;
+        Self {
+            scale,
+            left: spare(width, sheet.width),
+            top: spare(height, sheet.height),
+        }
+    }
+
+    /// Where the paper is in the space.
+    pub fn area(&self) -> Rect {
+        let sheet = paper();
+        let size = |of: u32| (of as f32 * self.scale) as u32;
+        Rect::new(self.left, self.top, size(sheet.width), size(sheet.height))
+    }
+
+    pub fn holds(&self, (x, y): (i32, i32)) -> bool {
+        self.area().contains(x, y)
+    }
+
+    /// Where a point of the paper is in the space.
+    pub fn on_screen(&self, (x, y): (i32, i32)) -> (i32, i32) {
+        let to = |v: i32, from: u32, start: u32| {
+            start as i32 + ((v - from as i32) as f32 * self.scale).round() as i32
+        };
+        (to(x, paper().x, self.left), to(y, paper().y, self.top))
+    }
+
+    /// The point of the paper under a point of the space.
+    pub fn on_paper(&self, (x, y): (i32, i32)) -> (i32, i32) {
+        let back = |v: i32, start: u32, from: u32| {
+            from as i32 + ((v - start as i32) as f32 / self.scale).round() as i32
+        };
+        (back(x, self.left, paper().x), back(y, self.top, paper().y))
+    }
+
+    fn width(&self, radius: u32) -> u32 {
+        ((radius as f32 * self.scale).round() as u32).max(1)
+    }
+}
+
+/// The points of a stroke from the one at `from`, joined to the one before it.
+fn line(canvas: &mut Canvas, ink: &mut Ink, fit: Fit, stroke: &Stroke, from: usize) {
+    let mut last = fit.on_screen(stroke.points[from.saturating_sub(1)]);
+    for &point in &stroke.points[from..] {
+        let to = fit.on_screen(point);
+        canvas.line(ink, last, to, fit.width(stroke.radius), stroke.colour);
+        last = to;
+    }
+}
+
+fn blank(canvas: &mut Canvas, fit: Fit) {
+    let radius = sizedf(36.0) * fit.scale;
+    canvas.round(fit.area(), radius, PAPER_COLOUR, 255);
+}
+
+/// The paper as last painted, so that a stroke being drawn only adds what is new.
+#[derive(Default)]
+pub struct Sheet {
+    kept: Option<Kept>,
+}
+
+struct Kept {
+    picture: Canvas,
+    ink: Ink,
+    edition: u32,
+    /// How many strokes are painted, and how many points of the last.
+    painted: (usize, usize),
+}
+
+impl Sheet {
+    /// Paints the drawing on a canvas of the space there is for it.
+    pub fn show(&mut self, drawing: &Drawing, canvas: &mut Canvas) {
+        let (width, height) = canvas.size();
+        let fit = Fit::new(width, height);
+        let stale = self.kept.as_ref().is_none_or(|kept| {
+            kept.picture.size() != (width, height) || kept.edition != drawing.edition
+        });
+        if stale {
+            // Outside the paper it is what was there.
+            let mut picture = canvas.clone();
+            blank(&mut picture, fit);
+            self.kept = Some(Kept {
+                picture,
+                ink: Ink::new(width, height),
+                edition: drawing.edition,
+                painted: (0, 0),
+            });
+        }
+        let Some(kept) = &mut self.kept else {
+            return;
+        };
+        let (strokes, points) = kept.painted;
+        for (at, stroke) in drawing
+            .strokes
+            .iter()
+            .enumerate()
+            .skip(strokes.saturating_sub(1))
+        {
+            let from = if at + 1 == strokes { points } else { 0 };
+            if from == 0 {
+                kept.ink.clear();
+            }
+            line(&mut kept.picture, &mut kept.ink, fit, stroke, from);
+        }
+        let last = drawing.strokes.last().map_or(0, |s| s.points.len());
+        kept.painted = (drawing.strokes.len(), last);
+        canvas.clone_from(&kept.picture);
+    }
+}
+
+/// A drawing small, on a canvas of the space there is for it.
+pub fn paint_small(strokes: &[Stroke], canvas: &mut Canvas) {
+    let (width, height) = canvas.size();
+    let fit = Fit::new(width, height);
+    blank(canvas, fit);
+    let mut ink = Ink::new(width, height);
+    for stroke in strokes {
+        ink.clear();
+        line(canvas, &mut ink, fit, stroke, 0);
+    }
 }
 
 /// The drawing alone, at the size of the paper.
@@ -31,151 +152,4 @@ pub fn on_its_own(drawing: &[Stroke]) -> Canvas {
         }
     }
     canvas
-}
-
-/// Where the gallery shows the drawing at `index`, scrolled that far.
-pub fn thumbnail(index: usize, scroll: u32) -> Option<Rect> {
-    let y = (sized(168) + (index / 2) as u32 * sized(510)).checked_sub(scroll)?;
-    let x = across(36 + (index % 2) as u32 * 336);
-    (sized(150)..screen_size().1)
-        .contains(&y)
-        .then(|| Rect::new(x, y, sized(312), sized(450)))
-}
-
-/// The furthest the gallery of `count` drawings scrolls.
-pub fn most_scroll(count: usize) -> u32 {
-    (count.div_ceil(2) as u32 * sized(510)).saturating_sub(screen_size().1 - sized(240))
-}
-
-/// The drawings kept, each small.
-pub fn draw_gallery(
-    canvas: &mut Canvas,
-    ink: &mut Ink,
-    fonts: &Fonts,
-    theme: &Theme,
-    drawings: &[Vec<Stroke>],
-    scroll: u32,
-) {
-    canvas.gradient(theme.top, theme.bottom);
-    for (index, strokes) in drawings.iter().enumerate() {
-        let Some(area) = thumbnail(index, scroll) else {
-            continue;
-        };
-        canvas.round(area, sizedf(24.0), PAPER_COLOUR, 255);
-        // From the paper's size to the thumbnail's.
-        let small = |(x, y): (i32, i32)| {
-            let scale = |v: i32, from: u32, to: u32, size: u32, paper: u32| {
-                to as i32 + (v - from as i32) * size as i32 / paper as i32
-            };
-            (
-                scale(x, paper().x, area.x, area.width, paper().width),
-                scale(y, paper().y, area.y, area.height, paper().height),
-            )
-        };
-        for stroke in strokes {
-            ink.clear();
-            let mut from = small(stroke.points[0]);
-            for &point in &stroke.points {
-                let to = small(point);
-                canvas.line(
-                    ink,
-                    from,
-                    to,
-                    (stroke.radius / 2).max(sized(2)),
-                    stroke.colour,
-                );
-                from = to;
-            }
-        }
-    }
-    if scroll == 0 {
-        canvas.text(
-            &fonts.semibold,
-            "Drawings",
-            across(36),
-            sized(66),
-            sizedf(42.0),
-            theme.text,
-        );
-    }
-    button(canvas, fonts, theme, new(), "New drawing");
-    if scroll == 0 {
-        button(canvas, fonts, theme, export(), "Export");
-    }
-}
-
-fn button(canvas: &mut Canvas, fonts: &Fonts, theme: &Theme, area: Rect, label: &str) {
-    canvas.round(area, sizedf(36.0), theme.card, theme.card_alpha);
-    let x = area.x + (area.width - fonts.semibold.width(label, sizedf(28.0))) / 2;
-    canvas.text(
-        &fonts.semibold,
-        label,
-        x,
-        area.y + sized(19),
-        sizedf(28.0),
-        theme.text,
-    );
-}
-
-/// The whole screen.
-pub fn draw(canvas: &mut Canvas, ink: &mut Ink, fonts: &Fonts, theme: &Theme, drawing: &Drawing) {
-    canvas.gradient(theme.top, theme.bottom);
-
-    button(canvas, fonts, theme, gallery(), "Drawings");
-    button(canvas, fonts, theme, redo(), "Redo");
-    button(canvas, fonts, theme, undo(), "Undo");
-    button(canvas, fonts, theme, clear(), "Clear");
-
-    canvas.shadow(paper(), sizedf(36.0), sized(28), 90);
-    canvas.round(paper(), sizedf(36.0), PAPER_COLOUR, 255);
-    if drawing.strokes.is_empty() {
-        let hint = "Drag to draw";
-        let x = (screen_size().0 - fonts.regular.width(hint, sizedf(30.0))) / 2;
-        canvas.text(&fonts.regular, hint, x, sized(630), sizedf(30.0), 0xA8_A2B0);
-    }
-    for stroke in &drawing.strokes {
-        ink.clear();
-        let mut from = stroke.points[0];
-        for &to in &stroke.points {
-            canvas.line(ink, from, to, stroke.radius, stroke.colour);
-            from = to;
-        }
-    }
-
-    for (index, colour) in (0..).zip(COLOURS) {
-        let area = swatch(index);
-        let (x, y) = (area.x + sized(44), area.y + sized(44));
-        if index as usize == drawing.colour && !drawing.erasing {
-            canvas.circle(x, y, sized(44), theme.text);
-            canvas.circle(x, y, sized(38), theme.bottom);
-        }
-        canvas.circle(x, y, sized(32), colour);
-    }
-    for (index, radius) in (0..).zip(brushes()) {
-        let area = brush_button(index);
-        let chosen = index as usize == drawing.brush;
-        let (colour, alpha) = if chosen {
-            (theme.accent, 255)
-        } else {
-            (theme.card, theme.card_alpha)
-        };
-        canvas.round(area, sizedf(38.0), colour, alpha);
-        let dot = if chosen { theme.on_accent } else { theme.text };
-        canvas.circle(area.x + area.width / 2, area.y + sized(38), radius, dot);
-    }
-    let (colour, alpha, text) = if drawing.erasing {
-        (theme.accent, 255, theme.on_accent)
-    } else {
-        (theme.card, theme.card_alpha, theme.text)
-    };
-    canvas.round(eraser(), sizedf(38.0), colour, alpha);
-    let x = eraser().x + (eraser().width - fonts.semibold.width("Eraser", sizedf(28.0))) / 2;
-    canvas.text(
-        &fonts.semibold,
-        "Eraser",
-        x,
-        eraser().y + sized(21),
-        sizedf(28.0),
-        text,
-    );
 }
