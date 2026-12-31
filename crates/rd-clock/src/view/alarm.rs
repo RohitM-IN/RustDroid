@@ -4,6 +4,7 @@ use super::figures::{Ink, figures};
 use crate::Message;
 use crate::alarms::{MOST, REPEATS, snooze_left, twelve};
 use crate::model::{Clock, Over};
+use crate::store::TIMER_ID;
 use rd_sdk::design::{Icon, Page, Tone, item, popup};
 
 impl Clock {
@@ -48,8 +49,16 @@ impl Clock {
         }
     }
 
-    /// Fills the screen until the alarm is put off or stopped.
+    /// Fills the screen until the alarm is put off or stopped, or the timer stopped.
     pub(super) fn ringing_page(&self, id: u32) -> Page<Message> {
+        if id == TIMER_ID {
+            let lines = vec![vec![("Time is up".to_owned(), 48.0, Ink::Text)]];
+            return Page::new("Timer").drawing(figures(380, lines)).round(
+                Icon::Stop,
+                Message::Stop,
+                Tone::Usual,
+            );
+        }
         let alarm = self.alarms.iter().find(|a| a.id == id);
         let (name, time, snooze) = alarm.map_or_else(Default::default, |alarm| {
             let (hour, half) = twelve(alarm.hour);

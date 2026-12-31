@@ -65,7 +65,7 @@ pub(super) struct Clock {
     pub(super) cities: Vec<usize>,
     pub(super) choosing_city: bool,
     pub(super) query: String,
-    /// The alarm that is ringing, by its number with the system.
+    /// The alarm or timer that is ringing, by its number with the system.
     pub(super) ringing: Option<u32>,
     /// The system has been told to show this over the lock screen.
     pub(super) raised: bool,
@@ -151,6 +151,8 @@ impl Clock {
             self.timer = Run::default();
             self.set = Duration::ZERO;
             println!("[CLOCK] time is up");
+            // An alarm already ringing keeps the screen: it has more to answer.
+            self.ringing.get_or_insert(TIMER_ID);
             let sound = self.sound(self.settings.timer_tone, self.settings.timer_gradual);
             due.push((TIMER_ID, "Timer".into(), "Time is up".into(), sound));
         }
@@ -281,6 +283,10 @@ impl Clock {
         let Some(id) = self.ringing.take() else {
             return;
         };
+        if id == TIMER_ID {
+            println!("[CLOCK] stopped");
+            return;
+        }
         let Some(at) = self.alarms.iter().position(|a| a.id == id) else {
             return;
         };
@@ -530,6 +536,9 @@ mod tests {
         assert_eq!(app.rings_at(), Some(START + 10 * SECOND));
         assert!(app.look(START + 9 * SECOND).is_empty());
         assert_eq!(app.look(START + 11 * SECOND).len(), 1);
+        assert_eq!(app.ringing, Some(TIMER_ID));
+        app.press(Message::Stop, START + 11 * SECOND);
+        assert!(app.ringing.is_none());
         assert!(app.look(START + 12 * SECOND).is_empty());
         assert!(app.set.is_zero());
     }

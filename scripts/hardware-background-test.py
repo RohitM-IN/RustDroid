@@ -33,6 +33,7 @@ def ring_timer():
     tap(*HANDLE, "[APPS] home")
     wait_for("the timer to ring", lambda: count("[CLOCK] time is up") > rung)
     time.sleep(3)
+    tap(360, 1264, "[CLOCK] stopped")
     tap(*HANDLE, "[APPS] home")
 
 
@@ -117,6 +118,28 @@ panel()
 if count("[NOTIFY] posted") != posted or card(CARD_ROW):
     fail("a notification although they are turned off")
 tap(*HANDLE, "[APPS] home")
+
+# A timer that is up shows over the lock screen, which is there again once it is stopped.
+launch(279, "clock")
+tap(606, 1284, "[CLOCK] Timer")
+rung = count("[CLOCK] time is up")
+time.sleep(0.7)
+click(360, 732)
+time.sleep(1)
+tap(*HANDLE, "[APPS] home")
+panel()
+tap(603, 930, "[LOCK] locked")
+wait_for("the timer to ring", lambda: count("[CLOCK] time is up") > rung)
+time.sleep(3)
+save("lock-ringing")
+unlocked = count("[LOCK] unlocked")
+drag([(360, 1200), (360, 300)])
+time.sleep(2)
+if count("[LOCK] unlocked") != unlocked:
+    fail("unlocked from under a ringing timer")
+tap(360, 1264, "[CLOCK] stopped")
+time.sleep(1)
+unlock_again()
 
 print(f"[PASS] notifications, the lock screen, the keyboard and saved state on {width}x{height}")
 command("quit")

@@ -27,6 +27,7 @@ tap(*HANDLE, "[APPS] home")
 wait_for("the alarm to open the clock", logged("[TIME] alarm: opened com.rustdroid.clock"))
 wait_for("the timer to ring", lambda: count("[CLOCK] time is up") > rung)
 save("clock-rang")
+tap(360, 1264, "[CLOCK] stopped")
 
 # Force stopping it cancels its alarms.
 start_timer()

@@ -133,9 +133,9 @@ Swiping down from the status bar pulls out the panel, and swiping up unlocks the
 
 ## The system's screens
 
-**Order:** from the bottom: home screen, applications, keyboard, dialog, system bars, lock screen, and above that an alarm that is ringing.
+**Order:** from the bottom: home screen, applications, keyboard, dialog, system bars, lock screen, and above that an alarm or timer that is ringing.
 
-**A ringing alarm** shows over the lock screen, with its Snooze and Stop. Only the Clock that came
+**A ringing alarm or finished timer** shows over the lock screen, with what answers it. Only the Clock that came
 with the system may ask for this, through `rustdroid.apps`, and only while on screen. While it is
 there nothing else can be touched, and answering it brings the lock screen back, PIN and all.
 
