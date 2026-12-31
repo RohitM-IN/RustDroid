@@ -159,25 +159,35 @@ pub trait Skin: Sync {
         }
     }
 
-    /// Something on or off.
+    /// Something on or off: filled when on, and only outlined when off.
     fn switch(&self, brush: &mut Brush, area: Rect, on: bool) {
         let theme = brush.theme;
-        let (fill, alpha) = if on {
-            (theme.accent, 255)
-        } else {
-            (theme.muted, 90)
-        };
-        let radius = area.height as f32 / 2.0;
-        brush.canvas.round(area, radius, fill, alpha);
         let knob = area.height / 2;
-        let x = if on {
-            area.x + area.width - knob
-        } else {
-            area.x + knob
-        };
-        let ink = if on { theme.on_accent } else { theme.text };
-        let inner = knob.saturating_sub(4);
-        brush.canvas.circle(x, area.y + knob, inner, ink);
+        let radius = area.height as f32 / 2.0;
+        let line = (area.height / 10).max(2);
+        let inner = knob.saturating_sub(line * 2);
+        if on {
+            brush.canvas.round(area, radius, theme.accent, 255);
+            let x = area.x + area.width - knob;
+            brush
+                .canvas
+                .circle(x, area.y + knob, inner + line / 2, theme.on_accent);
+            return;
+        }
+        brush.canvas.round(area, radius, theme.muted, 170);
+        let within = Rect::new(
+            area.x + line,
+            area.y + line,
+            area.width.saturating_sub(line * 2),
+            area.height.saturating_sub(line * 2),
+        );
+        let round = within.height as f32 / 2.0;
+        brush.canvas.round(within, round, theme.bottom, 255);
+        let x = area.x + knob;
+        brush
+            .canvas
+            .circle(x, area.y + knob, inner + line, theme.muted);
+        brush.canvas.circle(x, area.y + knob, inner, theme.bottom);
     }
 
     /// Something chosen or not, among others that may be.

@@ -21,6 +21,9 @@ mod sizes;
 
 pub(super) use dialog::DialogAt;
 
+/// How far in from each side a slider's track is, in units, so that its knob is not cut off.
+pub(in crate::design) const SLIDER_INSET: u32 = 12;
+
 /// The place of a dialog's input among what can be typed into.
 pub const DIALOG: usize = usize::MAX;
 /// The place of the page itself, where it takes the keys.
@@ -59,6 +62,8 @@ pub struct Layout<'a, M> {
     pub(super) actions: Vec<Rect>,
     /// The buttons of the bottom bar.
     pub(super) bar: Vec<Rect>,
+    /// The round buttons over the bottom.
+    pub(super) rounds: Vec<Rect>,
     /// The places: a row under the title, or the rows of the side panel while it is out.
     pub(super) tabs: Vec<Rect>,
     /// The button that brings the side panel out.
@@ -122,6 +127,7 @@ impl<'a, M: Clone> Layout<'a, M> {
             tabs,
             menu,
             bar,
+            rounds,
             view,
             above_keys,
         } = chrome::place(page, measure, units, keyboard);
@@ -174,6 +180,7 @@ impl<'a, M: Clone> Layout<'a, M> {
             back,
             actions,
             bar,
+            rounds,
             tabs,
             menu,
             panel: None,
@@ -195,6 +202,7 @@ impl<'a, M: Clone> Layout<'a, M> {
             dialog,
         }
         .scrolled(&[])
+        .hung()
     }
 
     /// How far the side panel can be scrolled, and where its places begin.

@@ -1,40 +1,84 @@
-//! Clock: the time, a stopwatch and a timer. The stopwatch and timer are kept, so they go on
-//! though the system stops this application, and an alarm brings it back when the timer is up.
+//! Clock: alarms, the time here and elsewhere, a stopwatch and a timer. All are kept, so they
+//! go on though the system stops this application, and the system brings it back when an alarm
+//! or the timer is due.
 
-mod alarm;
+mod alarms;
+mod date;
+mod draft;
 mod model;
+mod ring;
+mod settings;
+mod store;
 mod view;
+mod wheels;
+mod world;
 
-use alarm::ring;
-use model::{Clock, exact, since_1970};
+use draft::Row;
+use model::{Clock, since_1970};
 use rd_sdk::Device;
-use rd_sdk::design::{App, Page};
-use rd_ui::time::{clock, offset};
+use rd_sdk::design::{App, Date, Page};
+use rd_ui::time::offset;
 use std::time::Duration;
 
-const TABS: [&str; 3] = ["Clock", "Stopwatch", "Timer"];
+/// In the order of the bar.
+const TABS: [&str; 4] = ["Alarm", "World Clock", "Stopwatch", "Timer"];
+const ALARM: usize = 0;
+const WORLD: usize = 1;
+const STOPWATCH: usize = 2;
+const TIMER: usize = 3;
 
-/// What the timer can be given more of, in seconds.
-const MORE: [(u64, &str); 3] = [(10, "+10 s"), (60, "+1 min"), (600, "+10 min")];
-
-const LAPS: usize = 8;
-
-/// The timer's alarm.
-const ALARM: u32 = 1;
-
-/// Where the stopwatch and timer are kept.
+/// Where everything is kept.
 const STATE: &str = "state";
 
 /// What can be chosen on the screen.
-#[derive(Clone, Copy)]
+#[derive(Clone, Debug)]
 enum Message {
     /// By its place in [`TABS`].
     Tab(usize),
-    /// The two large buttons: what they do depends on the tab.
-    Left,
-    Right,
-    /// Gives the timer more, by its place in [`MORE`].
-    More(usize),
+    StartStop,
+    Lap,
+    Reset,
+    TimerStart,
+    TimerPause,
+    TimerCancel,
+    /// Starts one of the ready-made timers.
+    Preset(usize),
+    /// A wheel moved by whole steps, or by a finger's travel in pixels.
+    Step(usize, i32),
+    Roll(usize, i32),
+    NewAlarm,
+    Edit(usize),
+    Toggle(usize),
+    /// Opens or closes a row of the editor.
+    Open(Row),
+    Repeat(usize),
+    Tone(usize),
+    Snoozing(usize),
+    DeleteAfter,
+    Label(String),
+    Month(Date),
+    Day(Date),
+    SaveAlarm,
+    DeleteAlarm,
+    /// Answers a ringing alarm.
+    Snooze,
+    Stop,
+    Search(String),
+    /// Opens and closes the menu of the alarms.
+    Menu,
+    CloseMenu,
+    ShowSettings,
+    Setting(settings::Change),
+    /// Begins choosing alarms to delete.
+    EditList,
+    /// By its number with the system.
+    Select(u32),
+    DeleteSelected,
+    /// Leaves a page that lies over the tabs.
+    Back,
+    Cities,
+    AddCity(usize),
+    RemoveCity(usize),
 }
 
 impl App for Clock {
@@ -49,24 +93,28 @@ impl App for Clock {
         if let Ok(Some(state)) = device.storage().read(STATE) {
             self.restore(&String::from_utf8_lossy(&state));
         }
-        // Nothing counts as kept yet, so the alarm is set again should it have been lost.
+        // Nothing counts as kept yet, so the alarms are set again should they have been lost.
         self.refresh(device);
     }
 
     fn update(&mut self, message: Message, device: &mut Device) {
+        // The sound ends with the answer to it.
+        if matches!(message, Message::Snooze | Message::Stop) {
+            device.pause(true);
+        }
         self.press(message, since_1970());
         self.refresh(device);
     }
 
     fn every(&self) -> Option<Duration> {
-        let running = (self.tab == 1 && self.stopwatch.since.is_some())
-            || (self.tab == 2 && self.timer.since.is_some());
-        running.then_some(Duration::from_millis(50))
+        let stopwatch = self.tab == STOPWATCH && self.stopwatch.since.is_some();
+        let timer = self.tab == TIMER && self.timer.since.is_some();
+        (stopwatch || timer).then_some(Duration::from_millis(50))
     }
 
     fn tick(&mut self, device: &mut Device) {
         // Asked only where it shows: a running stopwatch comes here many times a second.
-        if self.tab == 0 {
+        if self.tab != STOPWATCH {
             self.zone = offset();
         }
         self.refresh(device);

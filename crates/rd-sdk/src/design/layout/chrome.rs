@@ -1,7 +1,7 @@
 //! The bars of a page: what stays where it is while the page scrolls.
 
 use crate::Rect;
-use crate::design::{Measure, Page, TextStyle, Units};
+use crate::design::{Measure, Page, TextStyle, Tone, Units};
 
 pub(super) struct Chrome {
     pub(super) back: Option<Rect>,
@@ -9,6 +9,7 @@ pub(super) struct Chrome {
     pub(super) tabs: Vec<Rect>,
     pub(super) menu: Option<Rect>,
     pub(super) bar: Vec<Rect>,
+    pub(super) rounds: Vec<Rect>,
     /// What is left for the page, which scrolls.
     pub(super) view: Rect,
     /// Where the keyboard begins.
@@ -85,14 +86,41 @@ pub(super) fn place<M>(
     let mut bottom = (area.y + area.height).saturating_sub(keyboard);
     let above_keys = bottom;
     let count = page.bar.len() as u32;
+    // With symbols the bar is taller, and floats clear of the edges.
+    let (tall, room, edge) = if page.symbols.is_empty() {
+        (px(52), px(68), 0)
+    } else {
+        (px(68), px(84), px(4))
+    };
     let bar: Vec<Rect> = (0..count)
         .map(|at| {
-            let wide = inner / count;
-            Rect::new(x + at * wide, bottom.saturating_sub(px(60)), wide, px(52))
+            let wide = (inner - edge * 2) / count;
+            let y = bottom.saturating_sub(tall + px(8));
+            Rect::new(x + edge + at * wide, y, wide, tall)
         })
         .collect();
     if count > 0 {
-        bottom = bottom.saturating_sub(px(68));
+        bottom = bottom.saturating_sub(room);
+    }
+    let sizes: Vec<u32> = page
+        .rounds
+        .iter()
+        .map(|(.., tone)| if *tone == Tone::Usual { px(72) } else { px(56) })
+        .collect();
+    let gap = px(24);
+    let all = sizes.iter().sum::<u32>() + gap * (sizes.len() as u32).saturating_sub(1);
+    let mut from = x + inner.saturating_sub(all) / 2;
+    let row = bottom.saturating_sub(px(88));
+    let rounds: Vec<Rect> = sizes
+        .iter()
+        .map(|&side| {
+            let at = Rect::new(from, row + (px(72) - side) / 2, side, side);
+            from += side + gap;
+            at
+        })
+        .collect();
+    if !rounds.is_empty() {
+        bottom = row.saturating_sub(px(8));
     }
     let view = Rect::new(area.x, under, area.width, bottom.saturating_sub(under));
 
@@ -102,6 +130,7 @@ pub(super) fn place<M>(
         tabs,
         menu,
         bar,
+        rounds,
         view,
         above_keys,
     }

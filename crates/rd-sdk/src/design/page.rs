@@ -2,7 +2,7 @@
 
 use super::Tone;
 use super::dialog::Dialog;
-use super::{Id, Tree, Words};
+use super::{Icon, Id, Tree, Words};
 use crate::Typed;
 
 /// A button in the top bar or the bottom one.
@@ -11,6 +11,8 @@ pub(crate) struct Action<M> {
     pub(crate) label: String,
     pub(crate) message: M,
     pub(crate) tone: Tone,
+    /// Drawn in a circle in place of the words.
+    pub(crate) symbol: Option<Icon>,
 }
 
 /// Keys that go to the page itself rather than to a box on it.
@@ -28,6 +30,8 @@ pub struct Page<M> {
     /// Another one starts at its top.
     pub(crate) key: String,
     pub(crate) back: Option<M>,
+    /// It lies over the page before, and back is a cross.
+    pub(crate) modal: bool,
     pub(crate) actions: Vec<Action<M>>,
     pub(crate) tabs: Vec<(String, M)>,
     pub(crate) tab: usize,
@@ -37,6 +41,10 @@ pub struct Page<M> {
     /// The bottom bar, and which of it is where the user is.
     pub(crate) bar: Vec<Action<M>>,
     pub(crate) chosen: Option<usize>,
+    /// A symbol for each place of the bottom bar, if they have them.
+    pub(crate) symbols: Vec<Icon>,
+    /// The round buttons over the bottom of the page.
+    pub(crate) rounds: Vec<(Icon, M, Tone)>,
     pub(crate) toast: String,
     /// What the passing word offers to do.
     pub(crate) offer: Option<(String, M)>,
@@ -61,6 +69,7 @@ impl<M> Page<M> {
             words: &Words::ENGLISH,
             key: String::new(),
             back: None,
+            modal: false,
             actions: Vec::new(),
             tabs: Vec::new(),
             tab: 0,
@@ -68,6 +77,8 @@ impl<M> Page<M> {
             tree: Tree::new(),
             bar: Vec::new(),
             chosen: None,
+            symbols: Vec::new(),
+            rounds: Vec::new(),
             toast: String::new(),
             offer: None,
             floating: None,
@@ -99,12 +110,42 @@ impl<M> Page<M> {
         self
     }
 
+    /// As [`Page::back`], for a page that lies over the one before, such as a form: a cross
+    /// closes it and the name is in the middle.
+    pub fn close(mut self, message: M) -> Self {
+        self.modal = true;
+        self.back(message)
+    }
+
+    /// The tick that finishes such a page.
+    pub fn confirm(mut self, message: M) -> Self {
+        self.actions.push(Action {
+            label: String::new(),
+            message,
+            tone: Tone::Usual,
+            symbol: Some(Icon::Check),
+        });
+        self
+    }
+
+    /// The three dots at the top right, for what is done less often.
+    pub fn more(mut self, message: M) -> Self {
+        self.actions.push(Action {
+            label: String::new(),
+            message,
+            tone: Tone::Quiet,
+            symbol: Some(Icon::More),
+        });
+        self
+    }
+
     /// A button in the top bar. There is room for two beside a back button.
     pub fn action(mut self, label: impl Into<String>, message: M) -> Self {
         self.actions.push(Action {
             label: label.into(),
             message,
             tone: Tone::Usual,
+            symbol: None,
         });
         self
     }
@@ -115,6 +156,7 @@ impl<M> Page<M> {
             label: label.into(),
             message,
             tone: Tone::Danger,
+            symbol: None,
         });
         self
     }
@@ -144,6 +186,7 @@ impl<M> Page<M> {
             label: label.into(),
             message,
             tone,
+            symbol: None,
         });
         self
     }
@@ -154,6 +197,27 @@ impl<M> Page<M> {
             self = self.tool(label, message, Tone::Quiet);
         }
         self.chosen = Some(chosen);
+        self
+    }
+
+    /// As [`Page::nav`], with a symbol over each name, on a bar that floats.
+    pub fn nav_symbols<const N: usize>(
+        mut self,
+        chosen: usize,
+        places: [(Icon, &str, M); N],
+    ) -> Self {
+        for (symbol, label, message) in places {
+            self.symbols.push(symbol);
+            self = self.tool(label, message, Tone::Quiet);
+        }
+        self.chosen = Some(chosen);
+        self
+    }
+
+    /// A round button at the bottom of the page, in the middle with any others: what is done
+    /// here. One of [`Tone::Usual`] is the larger.
+    pub fn round(mut self, symbol: Icon, message: M, tone: Tone) -> Self {
+        self.rounds.push((symbol, message, tone));
         self
     }
 

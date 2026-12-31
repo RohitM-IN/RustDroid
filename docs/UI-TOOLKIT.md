@@ -21,20 +21,22 @@ What `rd_sdk::design` has beside Android's Views, Compose and Material component
 | Button, switch, checkbox, radio button, slider, progress, spinner | Yes |
 | Disabled state | `enabled` on any part or group |
 | Filter chips | `chips` |
-| Segmented buttons, tabs, navigation bar | Yes |
+| Segmented buttons, tabs, navigation bar | Yes; `nav_symbols` floats it, with a symbol over each name |
+| Full-screen dialog | `close` and `confirm`, a cross and a tick |
+| List item with trailing text | `Item::value` |
 | Navigation drawer | `drawer`, from a button; it scrolls, and is swiped out and away |
 | Badge | On the navigation bar |
-| Floating action button | `floating`, with a word rather than an icon |
+| Floating action button | `floating`, with a word; `round`, round buttons with a symbol |
 | Snackbar | `snackbar`; the application takes it away |
 | Divider | `divider` |
 | Scroll indicator | Yes; it cannot be dragged |
 | Swipe to dismiss | `Item::dismiss` |
 | Swipe between tabs | Yes |
 | Lists and grids that make only what shows | `list`, `tiles` |
-| Dialog, menu | Yes; a menu comes up from the bottom, as a sheet |
+| Dialog, menu | Yes; a menu comes up from the bottom, as a sheet. `popup` drops a short one from the top right (`more`, the three dots) or `under` a row |
 | Drop-down, search bar | `dropdown`, which opens in place; `search`, a field with a way to clear it |
 | Two panes | `panes`, side by side from 600 units wide |
-| Date and time pickers | Stepped with `date` and `time`; `calendar` and `clock`, grids to choose from; `dial`, clock faces |
+| Date and time pickers | Stepped with `date` and `time`; `calendar` (`calendar_from` for weeks from Sunday) and `clock`, grids to choose from; `dial`, clock faces |
 | Icon buttons and tooltips | `icon`, whose name shows while a finger rests on it; `tip` on any part |
 | Text of several styles | `rich`, with links and pictures |
 | Bottom sheet | `sheet`, of any parts |

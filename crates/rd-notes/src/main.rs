@@ -26,7 +26,7 @@ impl App for Notes {
         }
         let page = Page::new("Notes")
             .action("Open", Message::Pick)
-            .action("New", Message::New)
+            .floating("New", Message::New)
             .note(word);
         if self.notes.is_empty() {
             return page.empty("No notes yet", "Choose New to write one");

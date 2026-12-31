@@ -36,7 +36,15 @@ impl<M: Clone> Layout<'_, M> {
                 let whole = Rect::new(0, 0, area.width, height);
                 picture_of(screen, whole, placed.carded, |brush, whole| {
                     let skin = brush.theme.look.skin();
-                    item(brush, skin, units, whole, &made, &detail, down);
+                    item(
+                        brush,
+                        skin,
+                        units,
+                        whole,
+                        &made,
+                        &detail,
+                        (down, placed.carded),
+                    );
                 })
             });
             screen

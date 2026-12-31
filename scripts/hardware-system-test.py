@@ -13,15 +13,14 @@ tap(360, 812, "[LAUNCHER] dock changed")
 save("launcher-dock")
 # A timer rings although its application is not on screen.
 def start_timer():
-    click(131, 908)
-    time.sleep(0.5)
-    click(510, 768)
+    # The first of the ready-made timers, ten seconds.
+    click(360, 732)
     time.sleep(1)
 
 
 launch(279, "clock")
 # A clock just opened is not on its timer.
-tap(577, 200, "[CLOCK] Timer")
+tap(606, 1284, "[CLOCK] Timer")
 rung = count("[CLOCK] time is up")
 start_timer()
 tap(*HANDLE, "[APPS] home")

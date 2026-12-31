@@ -1,6 +1,8 @@
 use super::*;
 use crate::design::Tone;
-use crate::design::{Cell, Drawing, Height, Justify, Measure, TextStyle, dialog, item, menu};
+use crate::design::{
+    Cell, Drawing, Height, Justify, Measure, TextStyle, dialog, item, menu, popup,
+};
 
 const PHONE: Rect = Rect::new(0, 0, 720, 1368);
 
@@ -370,4 +372,22 @@ fn a_handle_under_a_sheet_is_not_taken() {
         Layout::new(&page, &Fixed, PHONE, 0, 0).handle_at(x, y),
         None
     );
+}
+
+#[test]
+fn a_drop_down_hangs_at_the_top_right_or_from_its_row() {
+    let page = |under: &'static str| {
+        Page::new("Set")
+            .item(item("First"))
+            .item(item("Second"))
+            .dialog(Some(popup(0).under(under).choice("A", 1, Tone::Quiet)))
+    };
+    let area = Rect::new(0, 0, 360, 720);
+    let top = page("");
+    let top = Layout::new(&top, &Fixed, area, 0, 0);
+    let top = top.dialog.as_ref().unwrap().panel;
+    let under = page("Second");
+    let under = Layout::new(&under, &Fixed, area, 0, 0);
+    assert!(under.dialog.as_ref().unwrap().panel.y > top.y + 56);
+    assert!(matches!(under.tapped(1, 700), Some(Hit::Message(0))));
 }

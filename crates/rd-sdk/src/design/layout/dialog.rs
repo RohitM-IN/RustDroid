@@ -1,8 +1,8 @@
 //! Where the parts of a question go.
 
-use super::lines;
+use super::{Layout, lines};
 use crate::Rect;
-use crate::design::{Dialog, Measure, TextStyle, Units};
+use crate::design::{Block, Dialog, Measure, TextStyle, Units};
 
 pub(in crate::design) struct DialogAt {
     pub(in crate::design) panel: Rect,
@@ -25,6 +25,9 @@ impl DialogAt {
         bottom: u32,
     ) -> Self {
         let px = |u| units.px(u);
+        if dialog.popup.is_some() {
+            return Self::popup(dialog.choices.len() as u32, units, (x, width));
+        }
         let inside = width.saturating_sub(px(40));
         let mut text = if dialog.text.is_empty() {
             Vec::new()
@@ -98,6 +101,70 @@ impl DialogAt {
     }
 }
 
+impl DialogAt {
+    /// A drop-down of `count` rows at the top right.
+    fn popup(count: u32, units: Units, (x, width): (u32, u32)) -> Self {
+        let px = |u| units.px(u);
+        let wide = px(200).min(width);
+        let left = (x + width).saturating_sub(wide + px(8));
+        let top = units.area.y + px(24);
+        let choices = (0..count)
+            .map(|at| Rect::new(left, top + px(8) + at * px(52), wide, px(52)))
+            .collect();
+        let none = Rect::new(0, 0, 0, 0);
+        Self {
+            panel: Rect::new(left, top, wide, count * px(52) + px(16)),
+            title: none,
+            text: Vec::new(),
+            input: None,
+            progress: None,
+            cancel: none,
+            choices,
+        }
+    }
+
+    /// Moves a drop-down so that it hangs from `row`, or stands over it where there is no
+    /// room below, above `bottom`.
+    pub(super) fn hang(&mut self, row: Rect, bottom: u32, units: Units) {
+        let gap = units.px(8);
+        let tall = self.panel.height;
+        let below = row.y + units.px(44);
+        let top = if below + tall + gap <= bottom {
+            below
+        } else {
+            (row.y + units.px(12)).saturating_sub(tall)
+        };
+        let left = (row.x + row.width).saturating_sub(self.panel.width + gap);
+        let (from_x, from_y) = (self.panel.x, self.panel.y);
+        for area in std::iter::once(&mut self.panel).chain(&mut self.choices) {
+            area.x = area.x + left - from_x;
+            area.y = area.y + top - from_y;
+        }
+    }
+}
+
 fn area_top(units: Units) -> u32 {
     units.area.y
+}
+
+impl<M: Clone> Layout<'_, M> {
+    /// Puts a drop-down under the row it is for.
+    pub(super) fn hung(mut self) -> Self {
+        let Some(title) = self.page.dialog.as_ref().and_then(|d| d.popup.as_ref()) else {
+            return self;
+        };
+        let found = self.nodes.iter().position(|node| match &node.block {
+            Block::Item(item) => item.title == *title,
+            _ => false,
+        });
+        if let (Some(at), Some(dialog)) = (found, &mut self.dialog) {
+            let area = self.blocks[at];
+            let y = i64::from(self.view.y + area.y)
+                - i64::from(self.shift[at])
+                - i64::from(self.scroll);
+            let row = Rect::new(area.x, y.max(0) as u32, area.width, area.height);
+            dialog.hang(row, self.view.y + self.view.height, self.units);
+        }
+        self
+    }
 }

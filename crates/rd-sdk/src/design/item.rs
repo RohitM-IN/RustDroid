@@ -33,6 +33,8 @@ pub(crate) type Movable<M> = (usize, fn(usize, usize) -> M);
 pub struct Item<M> {
     pub(crate) title: String,
     pub(crate) detail: String,
+    /// What the row is set to, shown at its end.
+    pub(crate) value: String,
     pub(crate) accessory: Accessory,
     pub(crate) art: Option<Art>,
     pub(crate) progress: Option<u32>,
@@ -49,6 +51,7 @@ pub fn item<M>(title: impl Into<String>) -> Item<M> {
     Item {
         title: title.into(),
         detail: String::new(),
+        value: String::new(),
         accessory: Accessory::None,
         art: None,
         progress: None,
@@ -65,6 +68,12 @@ impl<M> Item<M> {
     /// A second, quieter line.
     pub fn detail(mut self, text: impl Into<String>) -> Self {
         self.detail = text.into();
+        self
+    }
+
+    /// What the row is set to, at its end, with a mark that choosing it changes it.
+    pub fn value(mut self, text: impl Into<String>) -> Self {
+        self.value = text.into();
         self
     }
 
@@ -137,6 +146,10 @@ impl<M> Item<M> {
         };
         let end = handle
             + units.px(match self.accessory {
+                // About as wide as the value is, up to what it is cut at.
+                Accessory::None if !self.value.is_empty() => {
+                    (40 + 9 * self.value.chars().count() as u32).min(200)
+                }
                 Accessory::None if self.selected.is_none() => 16,
                 _ => 76,
             });

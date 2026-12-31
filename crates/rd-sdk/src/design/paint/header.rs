@@ -2,8 +2,21 @@
 
 use super::text::{Line, line};
 use crate::Rect;
+use crate::design::icon::{self, Icon};
 use crate::design::{Layout, TextStyle, Tone};
 use rd_ui::skin::Brush;
+
+/// A round button in the middle of `area`.
+fn circle(brush: &mut Brush, area: Rect, colour: u32, alpha: u8) {
+    let side = area.width.min(area.height);
+    let at = Rect::new(
+        area.x + (area.width - side) / 2,
+        area.y + (area.height - side) / 2,
+        side,
+        side,
+    );
+    brush.canvas.round(at, side as f32 / 2.0, colour, alpha);
+}
 
 impl<M: Clone> Layout<'_, M> {
     pub(super) fn header(&self, brush: &mut Brush) {
@@ -35,14 +48,47 @@ impl<M: Clone> Layout<'_, M> {
         }
     }
 
-    /// Back, and the actions.
+    /// Back, and the actions: an arrow and words, as Android's top bar has, not filled
+    /// buttons.
     fn header_buttons(&self, brush: &mut Brush) {
-        let skin = brush.theme.look.skin();
+        let theme = brush.theme;
+        let units = self.units;
+        let side = units.px(22);
         if let Some(back) = self.back {
-            skin.button(brush, back, "Back", Tone::Quiet);
+            let symbol = if self.page.modal {
+                circle(brush, back, theme.text, 30);
+                Icon::Close
+            } else {
+                Icon::Previous
+            };
+            icon::draw(brush.canvas, back, side, symbol, theme.text);
         }
         for (area, action) in self.actions.iter().zip(&self.page.actions) {
-            skin.button(brush, *area, &action.label, action.tone);
+            if let Some(symbol) = action.symbol {
+                // Filled for the one that finishes a page, grey for any other.
+                let ink = if action.tone == Tone::Quiet {
+                    circle(brush, *area, theme.text, 30);
+                    theme.text
+                } else {
+                    circle(brush, *area, theme.accent, 255);
+                    theme.on_accent
+                };
+                icon::draw(brush.canvas, *area, side, symbol, ink);
+                continue;
+            }
+            let colour = match action.tone {
+                Tone::Usual => theme.accent,
+                Tone::Danger => theme.danger,
+                Tone::Quiet => theme.text,
+            };
+            let words = Line {
+                text: &action.label,
+                style: TextStyle::Action,
+                strong: true,
+                colour,
+                centred: true,
+            };
+            line(brush, units, *area, words);
         }
     }
 
@@ -69,10 +115,16 @@ impl<M: Clone> Layout<'_, M> {
             .back
             .or(self.menu)
             .map_or(left + units.px(16), |b| b.x + b.width + units.px(12));
+        // Between two circles, whether or not there is a second.
         let to = self
             .actions
             .first()
             .map_or(left + width - units.px(16), |a| a.x - units.px(8));
+        let (from, to) = if self.page.modal {
+            (left + units.px(96), left + width - units.px(96))
+        } else {
+            (from, to)
+        };
         let title = Rect::new(
             from,
             units.area.y + units.px(28),
@@ -118,7 +170,7 @@ impl<M: Clone> Layout<'_, M> {
                     },
                     strong: true,
                     colour: theme.text,
-                    centred: false,
+                    centred: self.page.modal,
                 };
                 line(brush, units, title, words);
             }

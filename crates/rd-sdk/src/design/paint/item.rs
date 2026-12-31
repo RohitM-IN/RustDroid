@@ -10,6 +10,7 @@ use crate::design::Art;
 use crate::design::Item;
 use crate::design::TextStyle;
 use crate::design::Units;
+use crate::design::icon::{self, Icon};
 use rd_ui::skin::Brush;
 use rd_ui::skin::Skin;
 
@@ -77,11 +78,14 @@ pub(super) fn item<M>(
     area: Rect,
     item: &Item<M>,
     detail: &[String],
-    pressed: bool,
+    (pressed, carded): (bool, bool),
 ) {
     let theme = brush.theme;
     let px = |u| units.px(u);
-    skin.card(brush, area);
+    // A row in a card is part of it.
+    if !carded {
+        skin.card(brush, area);
+    }
     if pressed {
         skin.pressed(brush, area);
     }
@@ -130,6 +134,28 @@ pub(super) fn item<M>(
     }
     if let Some(on) = item.selected {
         tick(brush, units, (end - px(12), middle), on);
+    }
+    if !item.value.is_empty() {
+        let side = px(14);
+        let mark = Rect::new(end - side, middle - side / 2, side, side);
+        // The mark says that there is something to choose.
+        let after = if item.tap.is_some() {
+            icon::draw(brush.canvas, mark, side, Icon::Next, theme.muted);
+            px(24)
+        } else {
+            0
+        };
+        let size = units.text(skin.design().size(TextStyle::Detail));
+        let wide = brush.fonts.regular.width(&item.value, size).min(px(168));
+        let at = Rect::new(end - after - wide, area.y, wide, px(56));
+        let words = Line {
+            text: &item.value,
+            style: TextStyle::Detail,
+            strong: false,
+            colour: theme.muted,
+            centred: false,
+        };
+        line(brush, units, at, words);
     }
     match item.accessory {
         Accessory::None => {}

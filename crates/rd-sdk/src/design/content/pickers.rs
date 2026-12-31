@@ -13,6 +13,18 @@ impl<M> Page<M> {
         turn: impl Fn(Date) -> M,
         pick: impl Fn(Date) -> M,
     ) -> Self {
+        self.calendar_from(false, chosen, shown, turn, pick)
+    }
+
+    /// As [`Page::calendar`], with each week beginning on Sunday if `sunday`, else Monday.
+    pub fn calendar_from(
+        self,
+        sunday: bool,
+        chosen: Date,
+        shown: Date,
+        turn: impl Fn(Date) -> M,
+        pick: impl Fn(Date) -> M,
+    ) -> Self {
         let month = shown.month.clamp(1, 12);
         let of = |year, month, day| Date { year, month, day };
         let before = if month == 1 {
@@ -27,7 +39,13 @@ impl<M> Page<M> {
         };
         let name = format!("{} {}", self.words.months[month as usize - 1], shown.year);
         let (empty, days) = steps::month(shown.year, month);
-        let mut cells: Vec<Cell<M>> = self.words.week.iter().map(|day| Cell::word(*day)).collect();
+        let mut week = self.words.week;
+        let mut empty = empty;
+        if sunday {
+            week.rotate_right(1);
+            empty = (empty + 1) % 7;
+        }
+        let mut cells: Vec<Cell<M>> = week.iter().map(|day| Cell::word(*day)).collect();
         cells.extend((0..empty).map(|_| Cell::blank()));
         cells.extend((1..=days).map(|day| {
             let date = of(shown.year, month, day);

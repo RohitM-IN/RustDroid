@@ -154,6 +154,9 @@ impl<M: Clone> Layout<'_, M> {
         if let Some(at) = self.actions.iter().position(|a| a.contains(x, y)) {
             return message(&self.page.actions[at].message);
         }
+        if let Some(at) = self.rounds.iter().position(|a| a.contains(x, y)) {
+            return message(&self.page.rounds[at].1);
+        }
         if let Some(at) = self.bar.iter().position(|a| a.contains(x, y)) {
             return message(&self.page.bar[at].message);
         }
@@ -287,7 +290,10 @@ impl<M: Clone> Layout<'_, M> {
         let Block::Slider { changed, .. } = self.nodes.get(at).map(|node| &node.block)? else {
             return None;
         };
-        Some(changed(crate::along(self.blocks[at], x)))
+        let (area, inset) = (self.blocks[at], self.units.px(super::SLIDER_INSET));
+        let width = area.width.saturating_sub(inset * 2);
+        let track = Rect::new(area.x + inset, area.y, width, area.height);
+        Some(changed(crate::along(track, x)))
     }
 
     /// The message of a gesture, if the page shows a picture to move about.

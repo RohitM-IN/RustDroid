@@ -2,12 +2,14 @@
 
 use super::text::{Line, line};
 use crate::Rect;
+use crate::design::icon;
 use crate::design::{Block, Layout, TextStyle, Tone};
 use rd_ui::skin::Brush;
 
 impl<M: Clone> Layout<'_, M> {
     pub(super) fn foot(&self, brush: &mut Brush) {
         self.bottom_bar(brush);
+        self.round_buttons(brush);
         self.badges(brush);
         self.scroll_mark(brush);
         self.floating_button(brush);
@@ -15,13 +17,105 @@ impl<M: Clone> Layout<'_, M> {
         self.passing_word(brush);
     }
 
-    /// The places or tools of the bar at the bottom.
+    /// The places of the bar at the bottom, the chosen one on a pill, or its tools as
+    /// buttons.
     fn bottom_bar(&self, brush: &mut Brush) {
         let skin = brush.theme.look.skin();
+        let theme = brush.theme;
+        let units = self.units;
+        let symbols = &self.page.symbols;
+        // One pill holds the places that have symbols.
+        if !symbols.is_empty()
+            && let (Some(first), Some(last)) = (self.bar.first(), self.bar.last())
+        {
+            let edge = units.px(4);
+            let track = Rect::new(
+                first.x - edge,
+                first.y - edge,
+                last.x + last.width - first.x + edge * 2,
+                first.height + edge * 2,
+            );
+            let round = track.height as f32 / 2.0;
+            brush.canvas.shadow(track, round, units.px(12), 90);
+            brush.canvas.round(track, round, theme.text, 46);
+        }
         for (at, (area, action)) in self.bar.iter().zip(&self.page.bar).enumerate() {
-            let on = self.page.chosen == Some(at);
-            let tone = if on { Tone::Usual } else { action.tone };
-            skin.button(brush, *area, &action.label, tone);
+            let Some(chosen) = self.page.chosen else {
+                skin.button(brush, *area, &action.label, action.tone);
+                continue;
+            };
+            let on = chosen == at;
+            let symbol = symbols.get(at);
+            if on {
+                let wide = units.px(104).min(area.width);
+                let tall = if symbol.is_some() {
+                    area.height
+                } else {
+                    units.px(40)
+                };
+                let pill = Rect::new(
+                    area.x + (area.width - wide) / 2,
+                    area.y + area.height.saturating_sub(tall) / 2,
+                    wide,
+                    tall,
+                );
+                brush
+                    .canvas
+                    .round(pill, tall as f32 / 2.0, theme.bottom, 190);
+            }
+            let colour = if on { theme.accent } else { theme.text };
+            let mut name = *area;
+            if let Some(&symbol) = symbol {
+                let side = units.px(26);
+                let top = Rect::new(area.x, area.y + units.px(10), area.width, side);
+                icon::draw(brush.canvas, top, side, symbol, colour);
+                name = Rect::new(area.x, area.y + units.px(40), area.width, units.px(20));
+            }
+            let words = Line {
+                text: &action.label,
+                style: if symbol.is_some() {
+                    TextStyle::Caption
+                } else {
+                    TextStyle::Action
+                },
+                strong: on,
+                colour,
+                centred: true,
+            };
+            line(brush, units, name, words);
+        }
+    }
+
+    /// The round buttons, the larger one in the accent with its glow.
+    fn round_buttons(&self, brush: &mut Brush) {
+        let theme = brush.theme;
+        for (area, &(symbol, _, tone)) in self.rounds.iter().zip(&self.page.rounds) {
+            let round = area.height as f32 / 2.0;
+            let ink = if tone == Tone::Usual {
+                let centre = (
+                    (area.x + area.width / 2) as i32,
+                    (area.y + area.height / 2) as i32,
+                );
+                brush.canvas.glow(centre, area.width, theme.accent, 70);
+                brush.canvas.round(*area, round, theme.accent, 255);
+                let rim = self.units.px(1).max(1);
+                let within = Rect::new(
+                    area.x + rim,
+                    area.y + rim,
+                    area.width - rim * 2,
+                    area.height - rim * 2,
+                );
+                brush
+                    .canvas
+                    .round(within, within.height as f32 / 2.0, theme.bottom, 96);
+                theme.on_accent
+            } else {
+                brush
+                    .canvas
+                    .round(*area, round, theme.card, theme.card_alpha);
+                theme.text
+            };
+            icon::draw(brush.canvas, *area, area.width * 2 / 5, symbol, ink);
         }
     }
 

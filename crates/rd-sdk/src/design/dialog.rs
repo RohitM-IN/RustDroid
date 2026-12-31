@@ -22,6 +22,9 @@ pub struct Dialog<M> {
     /// What back and a tap outside give, if not the cancel.
     pub(crate) dismiss: Option<M>,
     pub(crate) choices: Vec<(String, M, Tone)>,
+    /// A short list dropped over the page instead: under the row of this title, or at the top
+    /// right if it is empty.
+    pub(crate) popup: Option<String>,
 }
 
 /// A question with one way to answer it besides cancelling.
@@ -36,6 +39,15 @@ pub fn dialog<M>(
         .choice(confirm.0, confirm.1, confirm.2)
 }
 
+/// A short list dropped from the top right, as the three dots bring out. Add to it with
+/// [`Dialog::choice`]; one of [`Tone::Usual`] is marked as chosen. A tap outside gives
+/// `dismiss`.
+pub fn popup<M>(dismiss: M) -> Dialog<M> {
+    let mut popup = menu("", ("", dismiss));
+    popup.popup = Some(String::new());
+    popup
+}
+
 /// A list of choices under a title. Add them with [`Dialog::choice`].
 pub fn menu<M>(title: impl Into<String>, cancel: (&str, M)) -> Dialog<M> {
     Dialog {
@@ -47,10 +59,19 @@ pub fn menu<M>(title: impl Into<String>, cancel: (&str, M)) -> Dialog<M> {
         dismiss: None,
         cancel: (cancel.0.into(), cancel.1),
         choices: Vec::new(),
+        popup: None,
     }
 }
 
 impl<M> Dialog<M> {
+    /// Drops a [`popup`] from the row of this title, rather than from the top.
+    pub fn under(mut self, row: impl Into<String>) -> Self {
+        if self.popup.is_some() {
+            self.popup = Some(row.into());
+        }
+        self
+    }
+
     /// An explanation under the title, on as many lines as it needs.
     pub fn text(mut self, text: impl Into<String>) -> Self {
         self.text = text.into();

@@ -80,17 +80,17 @@ impl HomeStyle {
 }
 
 pub const DARK: Theme = Theme {
-    top: 0x17_1426,
-    bottom: 0x0B_0B12,
-    warm: 0xE8_6A3C,
-    cool: 0x5B_4BD6,
+    top: 0x00_0000,
+    bottom: 0x00_0000,
+    warm: 0x6A_2A28,
+    cool: 0x23_2B45,
     glow_alpha: 120,
     card: 0xFF_FFFF,
-    card_alpha: 22,
-    text: 0xF6_F3FA,
-    muted: 0xA9_A3B8,
-    accent: 0xFF_8A5C,
-    on_accent: 0x23_0F07,
+    card_alpha: 33,
+    text: 0xF2_F2F2,
+    muted: 0x9C_9C9C,
+    accent: 0xE8_605A,
+    on_accent: 0xFF_FFFF,
     danger: 0xE5_484D,
     on_danger: 0xFF_FFFF,
     look: Look::Standard,
@@ -100,16 +100,16 @@ pub const DARK: Theme = Theme {
 };
 
 pub const LIGHT: Theme = Theme {
-    top: 0xF8_F4F2,
-    bottom: 0xEC_EAF4,
+    top: 0xF4_F4F4,
+    bottom: 0xEE_EEEE,
     warm: 0xFF_B08A,
-    cool: 0xA9_9CFF,
+    cool: 0xC4_CCE8,
     glow_alpha: 120,
     card: 0xFF_FFFF,
-    card_alpha: 200,
+    card_alpha: 255,
     text: 0x1C_1826,
-    muted: 0x6A_6478,
-    accent: 0xC2_4E20,
+    muted: 0x6B_6B6B,
+    accent: 0xD1_3F39,
     on_accent: 0xFF_FFFF,
     danger: 0xE5_484D,
     on_danger: 0xFF_FFFF,
@@ -149,7 +149,7 @@ impl Theme {
         let plain = if self.is_light() { LIGHT } else { DARK };
         let (text, muted, card_alpha) = match (contrast, self.is_light()) {
             (false, _) => (plain.text, plain.muted, plain.card_alpha),
-            (true, false) => (0xFF_FFFF, 0xE4_E0EE, 56),
+            (true, false) => (0xFF_FFFF, 0xE4_E4E4, 56),
             (true, true) => (0x00_0000, 0x26_2230, 255),
         };
         Self {

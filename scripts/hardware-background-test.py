@@ -24,11 +24,10 @@ def card(y):
 def ring_timer():
     """Sets the clock's timer for ten seconds, leaves, and waits for it to ring."""
     launch(279, "clock")
-    tap(577, 200, "[CLOCK] Timer")
-    # Reset, ten seconds more, start.
-    for at_key in ((210, 768), (131, 908), (510, 768)):
-        time.sleep(0.7)
-        click(*at_key)
+    tap(606, 1284, "[CLOCK] Timer")
+    # The first of the ready-made timers, ten seconds.
+    time.sleep(0.7)
+    click(360, 732)
     rung = count("[CLOCK] time is up")
     time.sleep(1)
     tap(*HANDLE, "[APPS] home")
@@ -80,7 +79,7 @@ launch(603, "notes")
 # A note opened earlier is still open. On the list, this is only the title.
 click(116, 96)
 time.sleep(1)
-tap(590, 96, "[NOTES] new")
+tap(620, 1296, "[NOTES] new")
 time.sleep(1)
 for at_key in ((431, 1124), (184, 1028), (640, 1124)):
     tap(*at_key, "[NOTES] typed")

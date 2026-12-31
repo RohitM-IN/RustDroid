@@ -14,6 +14,15 @@ pub enum Icon {
     Search,
     Previous,
     Next,
+    Play,
+    Pause,
+    Stop,
+    Flag,
+    Reset,
+    Alarm,
+    Globe,
+    Stopwatch,
+    Hourglass,
 }
 
 /// The strokes of a symbol, on a square 100 across around its middle.
@@ -28,6 +37,49 @@ fn strokes(icon: Icon) -> &'static [(i32, i32, i32, i32)] {
         Icon::Search => &[(12, 12, 38, 38)],
         Icon::Previous => &[(14, -34, -18, 0), (-18, 0, 14, 34)],
         Icon::Next => &[(-14, -34, 18, 0), (18, 0, -14, 34)],
+        Icon::Pause => &[(-16, -28, -16, 28), (16, -28, 16, 28)],
+        Icon::Flag => &[(-22, -34, -22, 36), (-22, -32, 26, -18), (26, -18, -22, -2)],
+        // Most of a circle, with a head where it ends.
+        Icon::Reset => &[
+            (0, -30, 21, -21),
+            (21, -21, 30, 0),
+            (30, 0, 21, 21),
+            (21, 21, 0, 30),
+            (0, 30, -21, 21),
+            (-21, 21, -30, 0),
+            (-30, 0, -22, -20),
+            (-22, -20, -38, -18),
+            (-22, -20, -18, -4),
+        ],
+        // The hands, and the bells over them.
+        Icon::Alarm => &[
+            (0, 6, 0, -14),
+            (0, 6, 14, 12),
+            (-38, -22, -22, -38),
+            (22, -38, 38, -22),
+        ],
+        Icon::Globe => &[
+            (-34, 0, 34, 0),
+            (0, -34, -16, -18),
+            (-16, -18, -16, 18),
+            (-16, 18, 0, 34),
+            (0, -34, 16, -18),
+            (16, -18, 16, 18),
+            (16, 18, 0, 34),
+        ],
+        Icon::Stopwatch => &[(-10, -40, 10, -40), (0, -40, 0, -26), (0, 8, 0, -10)],
+        Icon::Hourglass => &[
+            (-24, -36, 24, -36),
+            (-24, 36, 24, 36),
+            (-20, -36, -20, -26),
+            (-20, -26, 20, 26),
+            (20, 26, 20, 36),
+            (20, -36, 20, -26),
+            (20, -26, -20, 26),
+            (-20, 26, -20, 36),
+        ],
+        // Filled, so drawn row by row instead.
+        Icon::Play | Icon::Stop => &[],
     }
 }
 
@@ -51,6 +103,28 @@ pub(super) fn draw(canvas: &mut Canvas, area: Rect, side: u32, icon: Icon, colou
         let centre = (centre.0.max(0) as u32, centre.1.max(0) as u32);
         let radius = side as f32 * 0.26;
         canvas.ring(centre, radius, thick as f32, colour, 255);
+    }
+    // A circle of its own, by how far down its middle is and how wide it is.
+    let round = match icon {
+        Icon::Alarm => Some((6, 0.30)),
+        Icon::Globe => Some((0, 0.34)),
+        Icon::Stopwatch => Some((8, 0.32)),
+        _ => None,
+    };
+    if let Some((down, radius)) = round {
+        let (x, y) = at(0, down);
+        let centre = (x.max(0) as u32, y.max(0) as u32);
+        canvas.ring(centre, side as f32 * radius, thick as f32, colour, 255);
+    }
+    if matches!(icon, Icon::Play | Icon::Stop) {
+        for y in -28..=28 {
+            let (from, to) = match icon {
+                Icon::Stop => (-24, 24),
+                // Narrower towards the top and the bottom.
+                _ => (-18, -18 + 52 * (28 - i32::abs(y)) / 28),
+            };
+            canvas.line(&mut ink, at(from, y), at(to, y), thick, colour);
+        }
     }
     let dots = icon == Icon::More;
     let radius = if dots { thick * 2 } else { thick };

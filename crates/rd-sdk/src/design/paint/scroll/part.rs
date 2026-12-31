@@ -72,6 +72,7 @@ impl<M: Clone> Layout<'_, M> {
             picked,
             lines: lines.as_ref(),
             pressed,
+            carded: placed.carded,
             chips: &self.chips[at],
             pieces: &self.pieces[at],
         };

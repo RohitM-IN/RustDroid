@@ -34,7 +34,10 @@ pub(super) fn chips<M>(brush: &mut Brush, area: Rect, chips: &[Chip<M>], places:
 
 pub(super) fn slider(brush: &mut Brush, units: Units, area: Rect, done: u32) {
     let theme = brush.theme;
-    let track = Rect::new(area.x, area.y + units.px(17), area.width, units.px(6));
+    // In from the ends by the knob, which would else be cut off.
+    let inset = units.px(crate::design::layout::SLIDER_INSET);
+    let width = area.width.saturating_sub(inset * 2);
+    let track = Rect::new(area.x + inset, area.y + units.px(17), width, units.px(6));
     theme
         .look
         .skin()

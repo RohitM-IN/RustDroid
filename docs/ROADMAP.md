@@ -288,6 +288,12 @@ Media library:
 - [ ] Cover art has not been looked at in Music's full-screen or mini player
 - [ ] Very large JPEGs have not been opened inside the running system, only in the picture code
 
+Look and applications (black theme with a coral accent, Clock redone; still to do):
+
+- [ ] Music, Sketch and Themes are drawn by hand, not with the design system
+- [ ] Files and Settings have not been reworked for the new look, nor has Browser
+- [ ] Clock: ringing, snooze, the calendar and the light theme have not been tried on screen
+
 Design system ([UI-TOOLKIT.md](UI-TOOLKIT.md) lists what is missing beside Android's):
 
 - [ ] Not tried on screen: tooltips, holding a card, drag to reorder, pinch zoom in the picture

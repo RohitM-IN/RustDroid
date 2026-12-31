@@ -31,6 +31,8 @@ pub(super) struct State<'a> {
     /// The lines of an editor.
     pub(super) lines: Option<&'a Lines>,
     pub(super) pressed: bool,
+    /// It is on a card already.
+    pub(super) carded: bool,
     /// Where each chip is within the block.
     pub(super) chips: &'a [Rect],
     /// The piece each run of a paragraph of many styles is of.
@@ -85,7 +87,10 @@ pub(super) fn block<M>(
             lines, align, card, ..
         } => figures::figures(brush, units, area, lines, *align, *card),
         Block::Grid(grid) => cells::cells(brush, units, area, grid, cell_of),
-        Block::Item(row) => item(brush, skin, units, area, row, state.said, state.pressed),
+        Block::Item(row) => {
+            let held = (state.pressed, state.carded);
+            item(brush, skin, units, area, row, state.said, held);
+        }
         Block::Picture { picture, .. } => picture.0.draw(brush.canvas, area),
     }
 }

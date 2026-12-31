@@ -55,7 +55,7 @@ pub use block::{Align, Height, Justify};
 pub use cache::Cache;
 pub use content::Figures;
 pub use content::Piece;
-pub use dialog::{Dialog, dialog, menu};
+pub use dialog::{Dialog, dialog, menu, popup};
 pub use edit::apply as type_at;
 pub use host::{App, run};
 pub use icon::Icon;
