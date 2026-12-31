@@ -135,8 +135,18 @@ already done, and CI pulls it from `rohitmin/rustdroid-dev:prebuilt`. Push it by
 `docker/` or `board/` changes; until then CI keeps using the old tools and rebuilds what differs.
 
 ```sh
-docker compose build
+scripts/image.sh
 docker build -f docker/prebuilt.Dockerfile -t rohitmin/rustdroid-dev:prebuilt .
 docker login
 docker push rohitmin/rustdroid-dev:prebuilt
+```
+
+## Disk space
+
+Build the image with `scripts/image.sh`, run on this computer. It builds and then removes the
+untagged images of this project that the build replaced.
+
+The containers keep the crates, the compiler cache, downloads and all build output in the `work`
+volume, which every run mounts again. The unit tests' output is what grows: `scripts/build.sh` and
+the test scripts remove it once it is over 8 GB (`RD_CACHE_GB`).
 ```

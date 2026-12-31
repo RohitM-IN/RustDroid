@@ -4,6 +4,7 @@
 #   --list says what would run and runs nothing.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
+scripts/trim.sh
 
 LIST=0
 [[ ${1:-} == --list ]] && { LIST=1; shift; }

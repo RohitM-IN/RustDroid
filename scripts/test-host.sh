@@ -2,6 +2,7 @@
 # Format, lint, unit tests and static-link check.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
+scripts/trim.sh
 TARGET=x86_64-unknown-linux-musl
 
 cargo fmt --all -- --check

@@ -29,3 +29,7 @@ RUN \
 ENV CARGO_HOME=/work/cargo CARGO_TARGET_DIR=/work/target BR2_DL_DIR=/work/dl
 USER ubuntu
 WORKDIR /src
+
+# Last, so that changing it rebuilds nothing else. By it scripts/image.sh knows which old
+# images are this project's to remove.
+LABEL org.rustdroid.image=dev

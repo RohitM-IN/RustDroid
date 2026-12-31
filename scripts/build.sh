@@ -2,6 +2,7 @@
 # Builds userspace, kernel and initramfs into dist/.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
+scripts/trim.sh
 
 OUT=/work/br-output
 TARGET=x86_64-unknown-linux-musl
