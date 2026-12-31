@@ -391,3 +391,15 @@ fn a_drop_down_hangs_at_the_top_right_or_from_its_row() {
     assert!(under.dialog.as_ref().unwrap().panel.y > top.y + 56);
     assert!(matches!(under.tapped(1, 700), Some(Hit::Message(0))));
 }
+
+#[test]
+fn an_open_dropdown_is_over_the_page_and_picks() {
+    let page = Page::new("Set")
+        .dropdown("Size", &["S", "L"], 0, true, 9, |at| at as u32)
+        .dialog(None);
+    let layout = Layout::new(&page, &Fixed, Rect::new(0, 0, 360, 720), 0, 0);
+    let choice = layout.dialog.as_ref().unwrap().choices[1];
+    let (x, y) = (choice.x as i32 + 1, choice.y as i32 + 1);
+    assert!(matches!(layout.tapped(x, y), Some(Hit::Message(1))));
+    assert!(matches!(layout.tapped(1, 700), Some(Hit::Message(9))));
+}

@@ -278,8 +278,9 @@ impl<M> Page<M> {
         self.dialog.is_some()
     }
 
+    /// Puts a question over the page. `None` leaves an open [`Page::dropdown`] as it is.
     pub fn dialog(mut self, dialog: Option<Dialog<M>>) -> Self {
-        self.dialog = dialog;
+        self.dialog = dialog.or(self.dialog);
         self
     }
 }

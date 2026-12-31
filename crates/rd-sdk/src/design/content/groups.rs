@@ -2,7 +2,7 @@
 
 use crate::Keys;
 use crate::design::tree::Style;
-use crate::design::{Align, Block, Group, Justify, Page, Tone, item};
+use crate::design::{Align, Block, Group, Justify, Page, Tone, item, popup};
 
 impl<M> Page<M> {
     fn group(mut self, group: Group, parts: impl FnOnce(Self) -> Self) -> Self {
@@ -36,8 +36,9 @@ impl<M> Page<M> {
         self.group(Group::Scroll(height), parts)
     }
 
-    /// A choice of one of `options`, which shows the `chosen` one. While `open` they are all
-    /// listed under it. `toggle` opens or closes, and `pick` is given the place of one chosen.
+    /// A choice of one of `options`, on a row that shows the `chosen` one. While `open` they
+    /// drop down from the row, over the page: for a short list, as it does not scroll. `toggle`
+    /// opens or closes, and `pick` is given the place of one chosen.
     pub fn dropdown(
         mut self,
         title: &str,
@@ -46,18 +47,25 @@ impl<M> Page<M> {
         open: bool,
         toggle: M,
         pick: impl Fn(usize) -> M,
-    ) -> Self {
+    ) -> Self
+    where
+        M: Clone,
+    {
         let now = options.get(chosen).copied().unwrap_or_default();
-        self = self.item(item(title).detail(now).tap(toggle));
+        self = self.item(item(title).value(now).tap(toggle.clone()));
         if !open {
             return self;
         }
-        self.card(|mut card| {
-            for (at, option) in options.iter().enumerate() {
-                card = card.item(item(*option).radio(at == chosen, pick(at)));
-            }
-            card
-        })
+        let mut list = popup(toggle).under(title);
+        for (at, &option) in options.iter().enumerate() {
+            let tone = if at == chosen {
+                Tone::Usual
+            } else {
+                Tone::Quiet
+            };
+            list = list.choice(option, pick(at), tone);
+        }
+        self.dialog(Some(list))
     }
 
     /// A field to search with, and a way to clear it once something is in it.

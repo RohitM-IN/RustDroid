@@ -34,7 +34,7 @@ What `rd_sdk::design` has beside Android's Views, Compose and Material component
 | Swipe between tabs | Yes |
 | Lists and grids that make only what shows | `list`, `tiles` |
 | Dialog, menu | Yes; a menu comes up from the bottom, as a sheet. `popup` drops a short one from the top right (`more`, the three dots) or `under` a row |
-| Drop-down, search bar | `dropdown`, which opens in place; `search`, a field with a way to clear it |
+| Drop-down, search bar | `dropdown`, a row whose choices drop from it; `search`, a field with a way to clear it |
 | Two panes | `panes`, side by side from 600 units wide |
 | Date and time pickers | Stepped with `date` and `time`; `calendar` (`calendar_from` for weeks from Sunday) and `clock`, grids to choose from; `dial`, clock faces |
 | Icon buttons and tooltips | `icon`, whose name shows while a finger rests on it; `tip` on any part |
