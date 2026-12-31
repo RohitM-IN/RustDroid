@@ -74,6 +74,11 @@ fn profile(name: &str) -> Option<Profile> {
             sees_others: true,
             ..closed
         },
+        // Copies the file the user chose, between the shared folders and the application's own.
+        "picker" => Profile {
+            write: &["/run/rd", "/data/shared", "/sdcard"],
+            ..closed
+        },
         "indexd" => Profile {
             read: &["/data/shared", "/sdcard"],
             write: &["/run/rd"],

@@ -11,6 +11,11 @@ impl Storage {
         Self(directory.into())
     }
 
+    #[cfg(target_os = "linux")]
+    pub(crate) fn directory(&self) -> &std::path::Path {
+        &self.0
+    }
+
     /// A name is one file in the directory: no paths, and nothing hidden.
     fn path(&self, name: &str) -> io::Result<PathBuf> {
         if name.is_empty() || name.starts_with('.') || name.contains(['/', '\\']) {

@@ -36,6 +36,7 @@ boots_of() {
         rd-lockscreen | rd-keyboard) echo "hardware-look hardware-background lock" ;;
         rd-system-bars | rd-notifyd) echo "hardware-look hardware-background" ;;
         rd-dialog | rd-permissiond) echo "hardware-permissions sdk" ;;
+        rd-picker) echo "hardware-apps" ;;
         rd-appmanager) echo "hardware-permissions hardware-background" ;;
         rd-timed) echo "hardware-system" ;;
         rd-indexd) echo "music hardware-apps" ;;

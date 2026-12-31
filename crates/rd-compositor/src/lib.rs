@@ -83,6 +83,9 @@ pub struct Manager {
     clipboard: String,
     /// Surfaces of this user stay above every application.
     dialog: Option<u32>,
+    /// Surfaces of this user, the file picker, are kept there too. Unlike the dialog's, they
+    /// take the swipe back.
+    picker: Option<u32>,
     /// Whether applications are shown only while in the foreground.
     managed: bool,
     foreground: Option<u32>,
@@ -118,6 +121,7 @@ impl Manager {
             keyboard_keys: Keys::Text,
             clipboard: String::new(),
             dialog: None,
+            picker: None,
             managed: false,
             foreground: None,
             animated: false,
@@ -164,6 +168,12 @@ impl Manager {
     /// Keeps the surfaces of the system dialog's user above applications.
     pub fn with_dialog(mut self, uid: u32) -> Self {
         self.dialog = Some(uid);
+        self
+    }
+
+    /// Keeps the surfaces of the file picker's user above applications.
+    pub fn with_picker(mut self, uid: u32) -> Self {
+        self.picker = Some(uid);
         self
     }
 

@@ -64,4 +64,4 @@ Each step builds and passes its tests before the next.
 
 - Browsing by artist or album in Music: the details are there for it, the screens are not.
 - A gallery application.
-- Access to single files for applications without `shared_files`: that is the picker, step 6.
+- Access to single files for applications without `shared_files`: that is the picker ([PACKAGES.md](PACKAGES.md)).

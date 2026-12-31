@@ -38,6 +38,7 @@ pub mod network;
 pub mod notifications;
 pub mod packages;
 pub mod permissions;
+pub mod picker;
 pub mod power;
 pub mod sensors;
 pub mod storage;

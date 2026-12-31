@@ -230,6 +230,7 @@ pub fn run() -> io::Result<()> {
                 .with_lock(ids::LOCK)
                 .with_keyboard(ids::KEYBOARD)
                 .with_dialog(ids::DIALOG)
+                .with_picker(ids::PICKER)
                 .with_back_gesture()
                 .with_apps()
                 .with_transitions(),

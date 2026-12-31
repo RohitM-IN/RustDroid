@@ -13,16 +13,16 @@ impl Manager {
         !self.managed || !application || self.foreground == Some(uid)
     }
 
-    /// Home at the bottom, then others, the foreground application, the keyboard, the dialog,
+    /// Home at the bottom, then others, the foreground application, the keyboard, the dialog and picker,
     /// the bar and the lock screen.
     pub(crate) fn restack(&mut self) {
         let (home, bar, dialog, foreground) = (self.home, self.bar, self.dialog, self.foreground);
-        let (lock, keyboard) = (self.lock, self.keyboard);
+        let (lock, keyboard, picker) = (self.lock, self.keyboard, self.picker);
         self.surfaces.sort_by_key(|s| match Some(s.owner.uid) {
             uid if uid == home => 0,
             uid if uid == lock => 6,
             uid if uid == bar => 5,
-            uid if uid == dialog => 4,
+            uid if uid == dialog || uid == picker => 4,
             uid if uid == keyboard => 3,
             uid if uid == foreground => 2,
             _ => 1,

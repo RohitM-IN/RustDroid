@@ -971,6 +971,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "rd-picker"
+version = "0.5.0"
+dependencies = [
+ "nix 0.30.1",
+ "rd-interfaces",
+ "rd-ipc-core",
+ "rd-sdk",
+ "rd-service",
+ "rd-ui",
+]
+
+[[package]]
 name = "rd-picture"
 version = "0.5.0"
 dependencies = [

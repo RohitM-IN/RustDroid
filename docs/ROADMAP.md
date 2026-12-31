@@ -143,6 +143,7 @@ that needs it, in this order. Those in a group depend on the groups above.
 
 Running today: supervision, service manager, log, configuration, events, compositor, packages,
 application manager, permissions, storage and network information, audio, file index, media library,
+file picker,
 boot health,
 push delivery, alarms, kept logs and crash records.
 
@@ -186,7 +187,7 @@ Rules for every such service:
 | 3 | Done: notifications, which the user can turn off for each application | `NotificationManager` |
 | 4 | Done: an application saves its state on leaving, and is given it on return | Saved instance state |
 | 5 | Done: media library on the file index: track details and thumbnails ([MEDIA-PLAN.md](MEDIA-PLAN.md)) | `MediaStore` |
-| 6 | File picker, "Save to" and "Share": the user's choice gives access to one file | Storage Access Framework, intents |
+| 6 | Done: file picker ("Open"), "Save to" and "Share": the user's choice gives access to one file | Storage Access Framework, intents |
 | 7 | Done: clipboard, read only by the application on screen | `ClipboardManager` |
 | 8 | Done: one system keyboard | Input method service |
 | 9 | Done: audio focus: an alarm pauses other sound, which carries on after it; a short sound can lower it instead | `AudioManager` |
@@ -269,8 +270,15 @@ As of 31 December 2026, on branch `v0.7`.
 The media library (v0.7 step 5) is done. The whole suite passed with it in Music; after the later
 changes to thumbnails, only the tests for what changed were run, and they passed.
 
-Left of v0.7: the file picker and "Save to" (step 6; sharing text works) and background work
-(step 10). Do the file picker first, as it builds on the media library.
+The file picker and "Save to" (step 6) are done, and Notes uses both.
+
+Left of v0.7: background work (step 10).
+
+File picker:
+
+- [ ] A file is passed as a copy: an application cannot write back to the one it opened
+- [ ] No screen test uses an application without `shared_files`, or the SD card, or scrolls the list
+- [ ] "Open with" still needs `shared_files` on both sides
 
 Media library:
 

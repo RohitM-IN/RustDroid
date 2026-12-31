@@ -1,6 +1,6 @@
 //! Applications run on RustDroid. This lets them be checked on other systems.
 
-use crate::{Access, App, Indexed, Media, MediaKind, Permission, Thumbnail};
+use crate::{Access, App, Chosen, Indexed, Media, MediaKind, Permission, Thumbnail};
 
 pub struct Device;
 
@@ -18,6 +18,18 @@ impl Device {
     }
 
     pub fn received_text(&mut self) -> Option<String> {
+        None
+    }
+
+    pub fn pick(&mut self, _endings: &[&str]) -> bool {
+        false
+    }
+
+    pub fn save_to(&mut self, _name: &str, _contents: &[u8]) -> bool {
+        false
+    }
+
+    pub fn chosen(&mut self) -> Option<Chosen> {
         None
     }
 

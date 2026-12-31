@@ -42,6 +42,8 @@ pub(crate) enum Message {
     New,
     Open(usize),
     Back,
+    /// Choose a file to make a note of.
+    Pick,
     Export,
     Delete,
     Changed(String),
@@ -102,21 +104,15 @@ impl Notes {
         self.exported = None;
     }
 
-    /// Copies a note to the shared folder.
+    /// Asks the user where to keep a copy of a note.
     pub(crate) fn export(&mut self, at: usize, device: &mut Device) {
-        let Some(shared) = device.shared() else {
-            return;
-        };
         let note = &self.notes[at];
-        let name = shared.unused(&format!("Note {}", note.number), "txt");
-        self.failed = shared.write(&name, note.text.as_bytes()).is_err();
-        if !self.failed {
-            println!("[NOTES] exported {name}");
-            self.exported = Some(name);
-        }
+        let name = format!("Note {}.txt", note.number);
+        self.failed = !device.save_to(&name, note.text.as_bytes());
+        self.exported = None;
     }
 
-    /// Takes a copy of a file Files was asked to open here, as a new note.
+    /// Takes a copy of a file chosen in the picker, or in Files, as a new note.
     pub(crate) fn import(&mut self, path: &std::path::Path, storage: &Storage) {
         // No more than a note holds, however long the file is.
         let mut start = Vec::new();

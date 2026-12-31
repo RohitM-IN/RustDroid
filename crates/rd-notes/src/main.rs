@@ -3,8 +3,8 @@
 mod notes;
 
 use notes::{Message, Notes, PAUSE};
-use rd_sdk::Device;
 use rd_sdk::design::{App, Page, item};
+use rd_sdk::{Chosen, Device};
 use std::time::Duration;
 
 impl App for Notes {
@@ -13,18 +13,21 @@ impl App for Notes {
     fn page(&self) -> Page<Message> {
         let word = match &self.exported {
             _ if self.failed => "Could not save".into(),
-            Some(name) if self.open().is_some() => format!("Exported as {name}"),
+            Some(name) if self.open().is_some() => format!("Saved as {name}"),
             _ => String::new(),
         };
         if let Some(note) = self.open().and_then(|at| self.notes.get(at)) {
             return Page::new("Note")
                 .back(Message::Back)
-                .action("Export", Message::Export)
+                .action("Save to", Message::Export)
                 .danger("Delete", Message::Delete)
                 .note(word)
                 .text_area(&note.text, Message::Changed);
         }
-        let page = Page::new("Notes").action("New", Message::New).note(word);
+        let page = Page::new("Notes")
+            .action("Open", Message::Pick)
+            .action("New", Message::New)
+            .note(word);
         if self.notes.is_empty() {
             return page.empty("No notes yet", "Choose New to write one");
         }
@@ -48,6 +51,9 @@ impl App for Notes {
             (Message::Back, _) => {
                 self.close(&storage);
                 println!("[NOTES] closed: {}", self.notes.len());
+            }
+            (Message::Pick, _) => {
+                device.pick(&["txt", "md"]);
             }
             (Message::Export, Some(at)) => self.export(at, device),
             (Message::Delete, Some(at)) => {
@@ -85,6 +91,15 @@ impl App for Notes {
     fn tick(&mut self, device: &mut Device) {
         if let Some(path) = device.opened() {
             self.import(&path, &device.storage());
+        }
+        match device.chosen() {
+            Some(Chosen::Opened { path, .. }) => self.import(&path, &device.storage()),
+            Some(Chosen::Saved(name)) => {
+                println!("[NOTES] saved {name}");
+                self.exported = Some(name);
+            }
+            Some(Chosen::Failed) => self.failed = true,
+            Some(Chosen::Cancelled) | None => {}
         }
         if let Some(text) = device.received_text() {
             self.take_in(&text, &device.storage());

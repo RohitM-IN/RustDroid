@@ -215,3 +215,9 @@ application on screen can share, and at most 16 KiB.
 
 `device.open_with(path)` is the same for a shared file, listing those whose manifest says
 `takes_files = true`. Both the sender and the one chosen need `shared_files`.
+
+`device.pick(&["txt"])` puts up the system's file picker, and `device.save_to("name.txt", bytes)`
+asks where to keep a file. `App::update` then finds how it went in `device.chosen()`: for a file
+opened, the path of a copy in the application's own storage, kept until the next one. Neither
+needs `shared_files` nor a permission: the user's choice gives access to that one file. Only the
+application on screen can ask, and a file of up to 512 MB can be passed.

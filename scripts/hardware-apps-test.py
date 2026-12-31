@@ -51,10 +51,30 @@ def files_back():
     wait_for("back within Files", lambda: count("[FILES] back") > before)
 
 
-# A note exported, seen in Files, and deleted there. Back from an app's first screen goes home.
+# A note saved with the picker, opened again with it, seen in Files and deleted there. Back from an app's first screen goes home.
 launch(603, "notes")
 tap(360, 236, "[NOTES] opened")
-tap(479, 96, "[NOTES] exported Note 1.txt")
+tap(479, 96, "[PICKER] asked by com.rustdroid.notes")
+save("picker-places")
+tap(360, 280, "[PICKER] in Shared")
+tap(360, 1300, "[NOTES] saved Note 1.txt")
+tap(64, 96, "[NOTES] closed: 1")
+# "Open" gives a copy of the one file chosen. Back from the picker's first screen gives it up,
+# and so does going home.
+tap(480, 96, "[PICKER] asked by com.rustdroid.notes")
+time.sleep(1)
+drag([(4, 700), (300, 700)])
+wait_for("the picker to go", logged("[PICKER] cancelled"))
+tap(480, 96, "[PICKER] asked by com.rustdroid.notes")
+tap(*HANDLE, "[PICKER] cancelled")
+launch(603, "notes")
+tap(480, 96, "[PICKER] asked by com.rustdroid.notes")
+tap(360, 280, "[PICKER] in Shared")
+save("picker-open")
+tap(360, 280, "[NOTES] imported")
+if count("[PICKER] opened Note 1.txt") != 1:
+    fail("the file was not the one chosen")
+tap(631, 96, "[NOTES] deleted: 1")
 tap(*HANDLE, "[APPS] home")
 launch(441, "files")
 tap(360, 748, "[FILES] place: Shared")

@@ -98,6 +98,7 @@ Each crate has a `README.md` saying what is in it.
 | `rd-ui` | Text, rectangles and windows for applications |
 | `rd-picture` | Reading, writing and drawing pictures |
 | `rd-mediad` | Media library: details and thumbnails of shared pictures and sounds |
+| `rd-picker` | File picker: gives an application the one file the user chooses |
 | `rd-settings-*` | The sections of Settings ([STRUCTURE-PLAN.md](STRUCTURE-PLAN.md)) |
 | `rd-launcher`, `rd-system-bars`, `rd-lockscreen`, `rd-keyboard`, `rd-dialog`, `rd-settings` | The system's screens, one crate and process each |
 | `rd-hello-service` | Example service |
@@ -220,7 +221,7 @@ then drops to the application's user and starts the program:
   ends the process.
 
 An application whose manifest says `shared_files = true` also has `/shared` (`/data/shared`,
-open to one group only): Notes and Sketch export there, and Files browses and manages what is there: copy, move,
+open to one group only): Sketch exports there, and Files browses and manages what is there: copy, move,
 rename, delete and new folders.
 Deleted files go to a hidden `.trash` folder in the same place. Files may ask the application
 manager to open one of these files in Notes, which takes the path once; no other application may.

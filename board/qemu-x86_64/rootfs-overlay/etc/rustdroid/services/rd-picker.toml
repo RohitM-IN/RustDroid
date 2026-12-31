@@ -1,0 +1,6 @@
+name = "rd-picker"
+exec = "/usr/bin/rd-picker"
+uid = 929
+sandbox = "picker"
+shared_files = true
+after = ["rd-compositor", "rd-configd", "rd-appmanager", "rd-packaged"]

@@ -34,3 +34,17 @@ pub enum Access {
     /// Not decided; asking will put the question.
     NotAsked,
 }
+
+/// How asking the user for a file went: see [`crate::Device::chosen`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Chosen {
+    /// A copy of the file the user chose, kept until the next one, and what it is called.
+    Opened {
+        path: std::path::PathBuf,
+        name: String,
+    },
+    /// Kept where the user chose, under this name.
+    Saved(String),
+    Cancelled,
+    Failed,
+}

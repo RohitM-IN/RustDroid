@@ -1,0 +1,16 @@
+[package]
+name = "rd-picker"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+nix.workspace = true
+rd-interfaces.workspace = true
+rd-ipc-core.workspace = true
+rd-sdk.workspace = true
+rd-service.workspace = true
+rd-ui.workspace = true

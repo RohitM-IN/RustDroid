@@ -11,6 +11,7 @@ mod media;
 mod network;
 mod notifications;
 mod permissions;
+mod picker;
 mod space;
 mod system;
 
