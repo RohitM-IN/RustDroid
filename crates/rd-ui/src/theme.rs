@@ -1,6 +1,7 @@
 //! The colours of the system, and which look paints with them. Applications take them from here,
 //! so that screens match. Shapes and sizes are the look's: see [`crate::skin`].
 
+use crate::font::{self, Typeface};
 use crate::icons::Pack;
 use crate::skin::Look;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -29,6 +30,8 @@ pub struct Theme {
     pub look: Look,
     /// How icons look.
     pub pack: Pack,
+    /// What everything is written in.
+    pub font: Typeface,
     /// How the home screen is laid out.
     pub style: HomeStyle,
     /// Text and cards stand out as far as they can.
@@ -160,6 +163,7 @@ pub const DARK: Theme = Theme {
     on_danger: 0xFF_FFFF,
     look: Look::Standard,
     pack: Pack::Orbit,
+    font: Typeface::Inter,
     style: HomeStyle::Ribbon,
     contrast: false,
 };
@@ -181,6 +185,7 @@ pub const LIGHT: Theme = Theme {
     on_danger: 0xFF_FFFF,
     look: Look::Standard,
     pack: Pack::Orbit,
+    font: Typeface::Inter,
     style: HomeStyle::Ribbon,
     contrast: false,
 };
@@ -249,6 +254,11 @@ impl Theme {
         Self { style, ..self }
     }
 
+    /// The same theme in another typeface.
+    pub fn with_font(self, font: Typeface) -> Self {
+        Self { font, ..self }
+    }
+
     /// The same theme with text as large as `large` says.
     pub fn with_large_text(self, large: bool) -> Self {
         let look = if large { Look::Large } else { Look::Standard };
@@ -283,12 +293,13 @@ impl Theme {
             .with_contrast(self.contrast);
         Self {
             look: self.look,
+            font: self.font,
             ..other
         }
     }
 
     /// The theme for a value of the `ui.theme` setting: `dark` or `light`, then optionally the
-    /// icon pack and the home style, each after a colon. Colours of its own follow as `paint=`
+    /// icon pack and the home style, each after a colon. A typeface follows as `font=`. Colours of its own follow as `paint=`
     /// and five colours: accent, top, bottom and the two lights. Anything not understood, and
     /// colours nothing could be read on, give the default.
     pub fn named(setting: Option<&str>) -> Self {
@@ -304,8 +315,13 @@ impl Theme {
             .find_map(|part| part.strip_prefix("paint="))
             .and_then(palette)
             .and_then(|palette| plain.with_palette(palette).ok());
+        let face = asked
+            .iter()
+            .find_map(|part| part.strip_prefix("font="))
+            .and_then(Typeface::named);
         painted
             .unwrap_or(plain)
+            .with_font(face.unwrap_or_default())
             .with_style(style.unwrap_or(HomeStyle::Ribbon))
             .with_large_text(asked.contains(&"large"))
             .with_contrast(asked.contains(&"contrast"))
@@ -330,7 +346,12 @@ impl Theme {
             } = own;
             format!(":paint={accent:06x}.{top:06x}.{bottom:06x}.{warm:06x}.{cool:06x}")
         };
-        format!("{mode}:{pack}:{style}{paint}{large}{contrast}")
+        let face = if self.font == Typeface::default() {
+            String::new()
+        } else {
+            format!(":font={}", self.font.name())
+        };
+        format!("{mode}:{pack}:{style}{paint}{face}{large}{contrast}")
     }
 }
 
@@ -372,6 +393,7 @@ pub fn current() -> Result<Theme, rd_service::Error> {
     let chosen = rd_service::connect(NAME)?.invoke::<Get>(&THEME.into())?;
     let theme = Theme::named(chosen.as_deref());
     LARGE.store(theme.large_text(), Ordering::Relaxed);
+    font::follow(theme.font);
     Ok(theme)
 }
 
@@ -424,6 +446,15 @@ mod tests {
         );
         assert_eq!(Theme::named(Some(&sea.value())), sea);
         assert_eq!(sea.with_contrast(true).palette(), SEA);
+    }
+
+    #[test]
+    fn a_typeface_is_kept_in_the_setting() {
+        let serif = DARK.with_font(Typeface::Plex);
+        assert_eq!(serif.value(), "dark:orbit:ribbon:font=plex");
+        assert_eq!(Theme::named(Some(&serif.value())), serif);
+        assert_eq!(serif.with_light(true).font, Typeface::Plex);
+        assert_eq!(Theme::named(Some("dark:orbit:ribbon:font=comic")), DARK);
     }
 
     #[test]

@@ -9,3 +9,4 @@ glow = ["#BFE0F5", "#D5E2F0"]
 
 icons = "line"
 home = "split"
+font = "lato"

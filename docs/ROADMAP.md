@@ -290,6 +290,9 @@ downloaded from a server as data files that are checked for legibility. See
 [rd-themes](../crates/rd-themes/README.md). Still to come: HTTPS, and a store that is not on the
 computer running the emulator.
 
+Fonts are a part of a theme and a tab of the store: five ship with the system. Later:
+downloadable fonts, and Always On Display with its own tab.
+
 Where to carry on, in this order (the app refresh was asked for first):
 
 1. Files and Settings: new layouts, drop-downs and the three dots.

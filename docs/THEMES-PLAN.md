@@ -22,7 +22,8 @@ The renderer is the processor alone, so these are requirements.
 | Home style | Where things are on the home screen: Ribbon, Dial, Split, Monogram | `rd-launcher`, one module each |
 | Icon pack | How an application's symbol is drawn | `rd_ui::icons` |
 | Wallpaper | The background | `rd_ui` |
-| Theme | A named choice of the four above, in one data file | Theme Store (`rd-themes`) |
+| Font | What everything is written in: one of those the system ships | `rd_ui::Typeface` |
+| Theme | A named choice of the five above, in one data file | Theme Store (`rd-themes`) |
 
 Each part is chosen separately, and a theme is a preset of all of them.
 
@@ -61,3 +62,5 @@ Done: 1 to 4, with a fourth icon pack, Comet, and a fifth style, Horizon.
 4. Dial, Split and Monogram styles.
 5. Wallpapers and accent colours. Done, as parts of a theme.
 6. Installable icon packs.
+7. Fonts. Done: five that ship with the system. Downloaded fonts are still to come.
+8. Always On Display: a later feature.

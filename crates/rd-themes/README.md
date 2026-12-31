@@ -1,6 +1,6 @@
 # rd-themes
 
-The Theme Store: themes, wallpapers, icon sets and home screen layouts, previewed with the real
+The Theme Store: themes, wallpapers, icon sets, fonts and home screen layouts, previewed with the real
 home screen and applied to the whole system. It is part of the system, with a user of its own,
 because what it changes is what everyone sees.
 
@@ -30,6 +30,7 @@ glow = ["#15525F", "#23345C"]         # its two patches of light
 
 icons = "line"                        # orbit, line, mono or comet
 home = "horizon"                      # ribbon, horizon, monogram, split or dial
+font = "lato"                         # inter, lato, comfortaa, quicksand or plex; may be left out
 ```
 
 The file's name is the theme's id: lower-case letters, digits and `-`.
@@ -46,6 +47,16 @@ would hide them is refused, by the store and by every program that reads the set
 In practice a dark theme wants deep backgrounds and glows, and a light one pale ones. The system
 puts white or near-black on the accent, whichever reads better. A test reads every file in
 `themes/` and `themes/store/`, so `cargo test -p rd-themes` says what is wrong with a new one.
+
+## Fonts
+
+Five open-licensed typefaces come with the system: Inter, Lato, Comfortaa, Quicksand and IBM Plex
+Serif. Their licences are beside them in `/usr/share/rustdroid/fonts`. A theme chooses one by
+name, as does the Fonts tab. Fonts cannot yet be downloaded: every program reads them, so a
+downloaded one would need a place all of them may read and a check of what is in the file.
+
+To add one, give it a name in `rd_ui::Typeface` (`crates/rd-ui/src/font.rs`), its two files in
+`scripts/post-build.sh` and its package in `docker/Dockerfile`.
 
 ## Publishing to a store
 

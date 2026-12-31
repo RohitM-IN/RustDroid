@@ -7,6 +7,7 @@ use crate::store::{self, Offer};
 use rd_interfaces::config;
 use rd_sdk::Device;
 use rd_sdk::design::{App, Page};
+use rd_ui::Typeface;
 use rd_ui::icons::Pack;
 use rd_ui::theme::{self, HomeStyle, Theme};
 use std::path::Path;
@@ -25,6 +26,7 @@ pub enum Tab {
     Themes,
     Wallpapers,
     Icons,
+    Fonts,
     Home,
 }
 
@@ -46,6 +48,7 @@ pub enum What {
     /// A theme's wallpaper and colours, with the icons and home screen in force.
     Wallpaper(String),
     Icons(Pack),
+    Font(Typeface),
     Home(HomeStyle),
 }
 
@@ -117,6 +120,7 @@ impl Shelf {
                 let from = self.theme(id)?.look;
                 let mut look = from.with_style(now.style);
                 look.pack = now.pack;
+                look.font = now.font;
                 eased(look)
             }
             What::Icons(pack) => {
@@ -124,6 +128,7 @@ impl Shelf {
                 look.pack = *pack;
                 look
             }
+            What::Font(face) => now.with_font(*face),
             What::Home(style) => now.with_style(*style),
         })
     }

@@ -228,10 +228,7 @@ impl Canvas {
 
     /// Draws one line of text with its top left corner at `x`, `y`.
     pub fn text(&mut self, font: &Font, text: &str, x: u32, y: u32, size: f32, rgb: u32) {
-        let ascent = font
-            .font
-            .horizontal_line_metrics(size)
-            .map_or(size, |m| m.ascent);
+        let ascent = font.ascent(size);
         let baseline = i64::from(y) + ascent.round() as i64;
         let mut pen = x as f32;
         for character in text.chars() {

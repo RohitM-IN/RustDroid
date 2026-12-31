@@ -6,6 +6,7 @@ use rd_launcher::ribbon::{Art, Home};
 use rd_launcher::{data, layout};
 use rd_sdk::design::Paint;
 use rd_sdk::{Canvas, Fonts, Rect, sized, sizedf};
+use rd_ui::Typeface;
 use rd_ui::icons::{AppIcon, Glyph};
 use rd_ui::screen_size;
 use rd_ui::theme::Theme;
@@ -26,6 +27,8 @@ pub struct Pictures {
     /// Goes up whenever what the pictures are drawn from changes.
     turn: Rc<Cell<u32>>,
     drawn: Rc<RefCell<Drawn>>,
+    /// Each typeface once loaded.
+    faces: Rc<RefCell<HashMap<Typeface, Rc<Fonts>>>>,
 }
 
 impl Pictures {
@@ -59,6 +62,16 @@ impl Pictures {
             .is_none_or(|home| home.apps.is_empty())
     }
 
+    /// The fonts of one typeface.
+    pub fn face(&self, face: Typeface) -> Option<Rc<Fonts>> {
+        if let Some(found) = self.faces.borrow().get(&face) {
+            return Some(found.clone());
+        }
+        let loaded = Rc::new(Fonts::of(face).ok()?);
+        self.faces.borrow_mut().insert(face, loaded.clone());
+        Some(loaded)
+    }
+
     /// The home screen in `look`, `width` by `height` pixels.
     pub fn home(&self, fonts: &Fonts, look: Theme, width: u32, height: u32) -> Rc<Canvas> {
         let key = (look.value(), width, height);
@@ -72,6 +85,9 @@ impl Pictures {
                 home.theme = look;
                 let mut motion = Motion::new();
                 motion.pages = layout::pages(home.apps.len());
+                // In the look's own typeface, which need not be the one in force.
+                let own = self.face(look.font);
+                let fonts = own.as_deref().unwrap_or(fonts);
                 Art::new(fonts, home).compose(&mut canvas, &motion, 1.0, None);
                 // The Home bar, which belongs to another program.
                 let pill = Rect::new(rd_sdk::across(250), high - sized(42), sized(220), sized(12));
@@ -190,4 +206,35 @@ pub fn banner(paint: &mut Paint<'_>, words: [&str; 2], line: &str, looks: [Theme
         units.text(24.0),
         0xFF_FFFF,
     );
+}
+
+/// A card that shows a typeface: large letters and a line in it.
+pub fn specimen(paint: &mut Paint<'_>, fonts: &Fonts, look: &Theme, area: Rect) {
+    let units = paint.units;
+    let radius = units.px(20) as f32;
+    paint.canvas.shaded(area, radius, look.cool, look.warm);
+    // Dimmed, so that the letters read on any theme's lights.
+    paint.canvas.round(area, radius, 0x00_0000, 110);
+    let lines = [
+        ("Aa", 92.0, area.height / 6, true),
+        ("The quick brown fox", 22.0, area.height * 5 / 8, false),
+        (
+            "0123456789",
+            22.0,
+            area.height * 5 / 8 + units.px(22),
+            false,
+        ),
+    ];
+    for (text, size, down, strong) in lines {
+        let font = if strong {
+            &fonts.semibold
+        } else {
+            &fonts.regular
+        };
+        let size = units.text(size);
+        let x = area.x + area.width.saturating_sub(font.width(text, size)) / 2;
+        paint
+            .canvas
+            .text(font, text, x, area.y + down, size, 0xFF_FFFF);
+    }
 }

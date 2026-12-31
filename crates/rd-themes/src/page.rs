@@ -5,6 +5,7 @@ use crate::art::{self, banner, centred};
 use crate::catalogue::{Entry, Source};
 use rd_sdk::Rect;
 use rd_sdk::design::{Drawing, Height, Icon, Page, Tone};
+use rd_ui::Typeface;
 use rd_ui::icons::Pack;
 use rd_ui::theme::{HomeStyle, Theme};
 use std::hash::{DefaultHasher, Hash, Hasher};
@@ -21,6 +22,7 @@ enum Picture {
     Home,
     Wallpaper,
     Icons,
+    Font,
 }
 
 /// One thing on the shelf.
@@ -77,11 +79,11 @@ fn drawn(themes: &Themes, item: Card, height: u32) -> Drawing<Message> {
         // A screen is twice as tall as it is wide.
         let width = area.width.min(room / 2);
         let height = match item.picture {
-            Picture::Icons => room.min(area.width),
+            Picture::Icons | Picture::Font => room.min(area.width),
             _ => width * 2,
         };
         let width = match item.picture {
-            Picture::Icons => height,
+            Picture::Icons | Picture::Font => height,
             _ => width,
         };
         let frame = Rect::new((area.width - width) / 2, units.px(3), width, height);
@@ -108,6 +110,11 @@ fn drawn(themes: &Themes, item: Card, height: u32) -> Drawing<Message> {
                 paint.canvas.rounded(&small, frame, radius);
             }
             Picture::Icons => art::icons(&mut paint, &item.look, frame),
+            Picture::Font => {
+                if let Some(fonts) = pictures.face(item.look.font) {
+                    art::specimen(&mut paint, &fonts, &item.look, frame);
+                }
+            }
         }
         let under = frame.y + frame.height + units.px(6);
         let across = Rect::new(0, 0, area.width, area.height);
@@ -400,6 +407,23 @@ fn icon_sets(page: Page<Message>, themes: &Themes) -> Page<Message> {
     found(page, themes, cards, 2, 208)
 }
 
+fn typefaces(page: Page<Message>, themes: &Themes) -> Page<Message> {
+    let page = page.drawing(poster(
+        themes,
+        5,
+        ["TYPE", "FACES"],
+        "Another voice for every word",
+        Tab::Fonts,
+    ));
+    let query = themes.query.to_lowercase();
+    let cards = Typeface::ALL
+        .iter()
+        .filter(|f| f.title().to_lowercase().contains(&query))
+        .filter_map(|&f| card(themes, What::Font(f), f.title(), Picture::Font))
+        .collect();
+    found(page, themes, cards, 2, 208)
+}
+
 fn home_styles(page: Page<Message>, themes: &Themes) -> Page<Message> {
     let page = page.drawing(poster(
         themes,
@@ -431,11 +455,12 @@ fn places(page: Page<Message>, mine: bool) -> Page<Message> {
     )
 }
 
-const TABS: [(&str, Tab); 5] = [
+const TABS: [(&str, Tab); 6] = [
     ("Featured", Tab::Featured),
     ("Themes", Tab::Themes),
     ("Wallpapers", Tab::Wallpapers),
     ("Icons", Tab::Icons),
+    ("Fonts", Tab::Fonts),
     ("Home", Tab::Home),
 ];
 
@@ -505,6 +530,7 @@ fn store(themes: &Themes) -> Page<Message> {
         Tab::Themes => all_themes(page, themes),
         Tab::Wallpapers => wallpapers(page, themes),
         Tab::Icons => icon_sets(page, themes),
+        Tab::Fonts => typefaces(page, themes),
         Tab::Home => home_styles(page, themes),
     };
     places(page, false)
@@ -551,6 +577,7 @@ fn detail(themes: &Themes, what: &What) -> Option<Page<Message>> {
         What::Wallpaper(_) => (entry?.name.clone(), "Wallpaper and colours only".to_owned()),
         What::Icons(pack) => (pack.title().to_owned(), "Icons only".to_owned()),
         What::Home(style) => (style.title().to_owned(), "Home screen only".to_owned()),
+        What::Font(face) => (face.title().to_owned(), "Font only".to_owned()),
     };
     let look = themes.shelf.look(what, now)?;
     let pictures = themes.pictures.clone();

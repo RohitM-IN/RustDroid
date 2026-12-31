@@ -18,7 +18,7 @@ mod window;
 pub use canvas::Ink;
 pub use canvas::Sprite;
 pub use canvas::{Canvas, changes};
-pub use font::{Font, Fonts, REGULAR, SEMIBOLD, centred};
+pub use font::{Font, Fonts, Typeface, centred};
 pub use rect::Rect;
 #[cfg(target_os = "linux")]
 pub use window::Window;

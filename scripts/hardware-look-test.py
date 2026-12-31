@@ -73,7 +73,7 @@ open_store()
 wait_for("the store to answer", logged("[THEMES] store offers 6"))
 time.sleep(2)
 save("themes")
-tab(242, "Themes")
+tab(211, "Themes")
 apply(532, 890, "light:orbit:horizon")
 wait_for("the bar to follow the theme", shows({HANDLE: LIGHT_HANDLE}))
 save("themes-light")
@@ -98,7 +98,7 @@ time.sleep(2)
 apply(188, 890, "dark:orbit:ribbon")
 
 # A wallpaper brings its colours alone, and Mine goes back to the system's dark ones.
-tab(398, "Wallpapers")
+tab(345, "Wallpapers")
 apply(532, 890, "light:orbit:ribbon")
 click(522, 1285)
 time.sleep(2)
@@ -107,8 +107,14 @@ tap(198, 288, "[THEMES] appearance = dark:orbit:ribbon")
 click(196, 1285)
 time.sleep(2)
 
+# A typeface changes the words everywhere, and nothing else.
+tab(567, "Fonts")
+apply(531, 740, "dark:orbit:ribbon:font=lato")
+save("themes-fonts")
+apply(188, 740, "dark:orbit:ribbon")
+
 # Every other home style, one after another. Each card: whether it is at the end, and where.
-tab(648, "Home")
+tab(654, "Home")
 STYLES = {
     "horizon": (False, 532, 890),
     "monogram": (True, 188, 150),
@@ -123,12 +129,12 @@ for style, (at_end, x, y) in STYLES.items():
 
 # Another icon set, on the last of those.
 scroll(False)
-tab(546, "Icons")
+tab(473, "Icons")
 apply(531, 1130, "dark:comet:dial")
 save("themes-comet")
 leave("home-comet", filled=False)
 open_store()
-tab(242, "Themes")
+tab(211, "Themes")
 apply(188, 890, "dark:orbit:ribbon")
 tap(*HANDLE, "[THEMES] closed")
 wait_for("the home screen in the first theme", shows(ICONS))

@@ -5,7 +5,7 @@ ARG BUILDROOT_VERSION=2026.02.3
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     bash bc binutils build-essential bzip2 ca-certificates cmake cpio curl diffutils dosfstools file \
-    findutils fonts-inter git gzip libncurses-dev mtools patch perl python3 qemu-system-x86 rsync sed tar \
+    findutils fonts-comfortaa fonts-ibm-plex fonts-inter fonts-lato fonts-quicksand git gzip libncurses-dev mtools patch perl python3 qemu-system-x86 rsync sed tar \
     unzip wget which xz-utils \
     clang libclang-dev llvm-dev m4 gperf pkg-config \
     libegl1-mesa-dev libgles2-mesa-dev libgl1-mesa-dri libfontconfig1-dev libfreetype-dev \

@@ -50,10 +50,19 @@ done
 rm -rf "$TEST"
 
 # The font, and the licence that must travel with it.
-rm -f "$TARGET_DIR"/usr/share/rustdroid/font*
-install -D -m 0644 /usr/share/fonts/opentype/inter/Inter-Regular.otf \
-    "$TARGET_DIR/usr/share/rustdroid/font-regular.otf"
-install -D -m 0644 /usr/share/fonts/opentype/inter/Inter-SemiBold.otf \
-    "$TARGET_DIR/usr/share/rustdroid/font-semibold.otf"
-install -D -m 0644 /usr/share/doc/fonts-inter/copyright \
-    "$TARGET_DIR/usr/share/rustdroid/font.LICENSE"
+rm -rf "$TARGET_DIR"/usr/share/rustdroid/font*
+FONTS="$TARGET_DIR/usr/share/rustdroid/fonts"
+# name:regular:heavier
+for face in \
+    inter:opentype/inter/Inter-Regular.otf:opentype/inter/Inter-SemiBold.otf \
+    lato:truetype/lato/Lato-Regular.ttf:truetype/lato/Lato-Bold.ttf \
+    comfortaa:truetype/comfortaa/Comfortaa-Regular.ttf:truetype/comfortaa/Comfortaa-Bold.ttf \
+    quicksand:truetype/quicksand/Quicksand-Regular.ttf:truetype/quicksand/Quicksand-Bold.ttf \
+    plex:truetype/ibm-plex/IBMPlexSerif-Regular.ttf:truetype/ibm-plex/IBMPlexSerif-SemiBold.ttf; do
+    IFS=: read -r name regular heavier <<<"$face"
+    install -D -m 0644 "/usr/share/fonts/$regular" "$FONTS/$name-regular"
+    install -D -m 0644 "/usr/share/fonts/$heavier" "$FONTS/$name-semibold"
+done
+for package in inter lato comfortaa quicksand ibm-plex; do
+    install -D -m 0644 "/usr/share/doc/fonts-$package/copyright" "$FONTS/$package.LICENSE"
+done

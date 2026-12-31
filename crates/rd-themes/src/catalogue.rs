@@ -1,6 +1,7 @@
 //! Theme files and where they come from. A theme is data only: five colours, an icon pack and a
 //! home style. Anything more, and colours nothing could be read on, is refused.
 
+use rd_ui::Typeface;
 use rd_ui::icons::Pack;
 use rd_ui::theme::{self, HomeStyle, Palette, Theme};
 use serde::Deserialize;
@@ -25,6 +26,8 @@ struct File {
     glow: [String; 2],
     icons: String,
     home: String,
+    #[serde(default)]
+    font: Option<String>,
 }
 
 /// Where a theme is.
@@ -97,6 +100,10 @@ pub fn parse(id: &str, text: &str, source: Source) -> Result<Entry, String> {
     let pack = Pack::named(&file.icons).ok_or_else(|| format!("no icons `{}`", file.icons))?;
     let style =
         HomeStyle::named(&file.home).ok_or_else(|| format!("no home style `{}`", file.home))?;
+    let face = match &file.font {
+        Some(name) => Typeface::named(name).ok_or_else(|| format!("no font `{name}`"))?,
+        None => Typeface::default(),
+    };
     let [top, bottom] = &file.background;
     let [warm, cool] = &file.glow;
     let palette = Palette {
@@ -108,6 +115,7 @@ pub fn parse(id: &str, text: &str, source: Source) -> Result<Entry, String> {
     };
     let look = Theme::new(light, pack)
         .with_style(style)
+        .with_font(face)
         .with_palette(palette)
         .map_err(|why| why.to_string())?;
     Ok(Entry {
