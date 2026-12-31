@@ -94,6 +94,14 @@ scrolling, `Device::shared` gives the shared folder to an application whose mani
 The same applications can ask for the shared pictures and sounds with their details (`Device::media`,
 and `Device::media_version` to learn of changes) and for a small picture of one (`Device::thumbnail`, whose `picture()` is that picture if there is one).
 
+For what must happen while the application is not on screen, `Device::schedule` leaves `Work` with
+the system and `App::work` does it. The work has a number of the application's own, and may wait
+(`after`), repeat (`every`, at most once in 15 minutes) and need a network or external power. The
+system starts the application for it, without showing it, if it has been stopped, and keeps the
+work across restarts of the device. `work` returns `false` to have it tried again later: after
+30 seconds, then twice as long each time, up to an hour. Nothing else in the application happens
+while it works, so it must be quick. An application may leave 16; force stopping it drops them.
+
 [examples/tally](../examples/tally/) is a complete application in a workspace of its own. Copy it,
 change the `id` and `name` in `manifest.toml`, and point the `rd-sdk` dependency at this
 repository. Then, after `scripts/build.sh` has made the system image:

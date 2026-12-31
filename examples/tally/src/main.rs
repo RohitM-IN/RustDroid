@@ -1,15 +1,19 @@
 //! Counts taps, can say how much room is left, and shows the first shared picture.
 
 use rd_sdk::{
-    Access, App, Device, MediaKind, Permission, Picture, Rect, Screen, rect, sized, sizedf,
+    Access, App, Device, MediaKind, Permission, Picture, Rect, Screen, Work, rect, sized, sizedf,
 };
 use std::rc::Rc;
+use std::time::Duration;
 
 fn add() -> Rect {
     rect(68, 560, 584, 120)
 }
 fn reset() -> Rect {
-    rect(68, 700, 584, 88)
+    rect(68, 700, 284, 88)
+}
+fn later() -> Rect {
+    rect(368, 700, 284, 88)
 }
 fn room_button() -> Rect {
     rect(68, 1100, 584, 88)
@@ -61,6 +65,7 @@ impl App for Tally {
         screen.centred(&self.count.to_string(), sized(240), sizedf(220.0));
         screen.button(add(), "Add one");
         screen.button(reset(), "Start again");
+        screen.button(later(), "One later");
 
         screen.card(rect(36, 900, 648, 320));
         let room = match (self.access, self.free_mib) {
@@ -84,11 +89,20 @@ impl App for Tally {
         } else if reset().contains(x, y) {
             self.count = 0;
             println!("[TALLY] count 0");
+        } else if later().contains(x, y) {
+            // Long enough for the system to have stopped the application first, in its test.
+            let work = Work::new(1).after(Duration::from_secs(40));
+            println!("[TALLY] left work {}", device.schedule(work));
         } else if room_button().contains(x, y) {
             self.access = Some(device.ask(Permission::StorageInfo));
         } else if picture_button().contains(x, y) {
             self.looked = Some(None);
         }
+    }
+
+    fn work(&mut self, id: u32, device: &mut Device) -> bool {
+        println!("[TALLY] work {id}");
+        device.notify(1, "Tally", "Done while you were away")
     }
 
     fn update(&mut self, device: &mut Device) {

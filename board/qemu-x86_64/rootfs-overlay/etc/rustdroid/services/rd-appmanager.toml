@@ -5,3 +5,4 @@ after = ["rd-compositor", "rd-packaged"]
 
 [test_args]
 hardware = ["--forget-soon", "com.rustdroid.notes", "15"]
+sdk = ["--forget-soon", "com.example.tally", "20"]

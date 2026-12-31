@@ -5,7 +5,6 @@ use serde::Deserialize;
 
 const MAX_ID: usize = 64;
 const MAX_NAME: usize = 30;
-const MAX_ICON: usize = 32;
 pub(crate) const MAX_MANIFEST: usize = 4 * 1024;
 
 /// Something an application may be allowed to do once the user agrees.
@@ -99,8 +98,7 @@ impl Manifest {
         if !valid_name(&manifest.name) {
             return Err(bad("invalid name"));
         }
-        let plain = |b: u8| b.is_ascii_lowercase() || b == b'-';
-        if manifest.icon.len() > MAX_ICON || !manifest.icon.bytes().all(plain) {
+        if !manifest.icon.is_empty() && !rd_ui::icons::is_icon_name(&manifest.icon) {
             return Err(bad("invalid icon"));
         }
         if manifest.version == 0 {

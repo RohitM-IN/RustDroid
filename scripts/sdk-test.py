@@ -29,6 +29,24 @@ tap(360, 620, "[TALLY] count 3")
 if count("[TALLY] opened") != 1:
     qmp.fail("the application did not stay running")
 
+# Work left for later is done although the system has stopped the application by then, and
+# without bringing it on screen.
+tap(*HANDLE, "[APPS] home")
+tap(278, 1258, "[APPS] ")
+tap(510, 744, "[TALLY] left work true")
+tap(*HANDLE, "[APPS] home")
+deadline = time.monotonic() + 90
+while not logged("[TALLY] work 1")():
+    if time.monotonic() > deadline:
+        qmp.fail("the work was not done")
+    time.sleep(1)
+if count("[TALLY] opened") != 2:
+    qmp.fail("the application was not stopped and started again for its work")
+time.sleep(2)
+if qmp.pixel(qmp.screenshot()[2], 232, 1258) != bytes.fromhex("d95b35"):
+    qmp.fail("the work brought the application on screen")
+save("work")
+
 # Holding its icon offers to uninstall it, which its page in Settings does.
 tap(*HANDLE, "[APPS] home")
 time.sleep(1)

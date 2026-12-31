@@ -14,6 +14,7 @@ mod permissions;
 mod picker;
 mod space;
 mod system;
+mod work;
 
 /// What the system can tell an application.
 pub struct Device;

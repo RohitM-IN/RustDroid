@@ -89,7 +89,7 @@ Each crate has a `README.md` saying what is in it.
 | `rd-info` | Device info, an application that needs permissions |
 | `rd-music` | Music player, shipped as a package |
 | `rd-indexd` | Index of the shared files, kept up to date with inotify |
-| `rd-timed` | Alarms: opens an application at the time it asked for, even if it was stopped |
+| `rd-timed` | Alarms and background work: opens or starts an application when what it asked for is due |
 | `rd-notifyd` | Notifications, which the user can turn off for each application |
 | `rd-package` | Application package format and `rd-pack` ([PACKAGES.md](PACKAGES.md)) |
 | `rd-rom` | The `.rdrom` format and `rd-rom` |

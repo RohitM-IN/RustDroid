@@ -94,6 +94,14 @@ pub trait App: Clone + PartialEq {
         None
     }
 
+    /// Does work left with [`Device::schedule`], on screen or not; the system starts the
+    /// application for it if need be. `false` if it could not be done, to be tried again later.
+    /// Nothing else happens meanwhile, so it must be quick, and what it changes that matters
+    /// must be kept in storage or given by [`App::save`].
+    fn work(&mut self, _id: u32, _device: &mut Device) -> bool {
+        true
+    }
+
     /// Called after input, and about once a second otherwise, while on screen. For what changes
     /// by itself, such as the answer to a permission question.
     fn update(&mut self, _device: &mut Device) {}

@@ -55,7 +55,7 @@ mod screen;
 mod types;
 pub use app::App;
 pub use screen::Screen;
-pub use types::{Access, Chosen, Permission, System};
+pub use types::{Access, Chosen, Permission, System, Work};
 
 #[cfg(target_os = "linux")]
 mod device;

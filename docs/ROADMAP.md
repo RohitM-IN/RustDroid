@@ -191,7 +191,7 @@ Rules for every such service:
 | 7 | Done: clipboard, read only by the application on screen | `ClipboardManager` |
 | 8 | Done: one system keyboard | Input method service |
 | 9 | Done: audio focus: an alarm pauses other sound, which carries on after it; a short sound can lower it instead | `AudioManager` |
-| 10 | Background work the system schedules, and keeping the device awake for it | `WorkManager`, wake locks |
+| 10 | Done: background work the system schedules. Nothing suspends the device yet, so there are no wake locks | `WorkManager`, wake locks |
 
 Already in place in some form: packages (`PackageManager`), permissions asked when first used,
 application lifecycle (`ActivityManager`), one user and a sandbox per application, sound played
@@ -272,7 +272,7 @@ changes to thumbnails, only the tests for what changed were run, and they passed
 
 The file picker and "Save to" (step 6) are done, and Notes uses both.
 
-Left of v0.7: background work (step 10).
+Background work (step 10) is done, which finishes the v0.7 plan. Wake locks come with suspend.
 
 Since then Clock was rebuilt on a darker toolkit, the gallery was brought up to date, and alarms and
 the timer now ring over the lock screen. All of it is committed on `v0.7`, none of it pushed. The
@@ -296,12 +296,18 @@ Icon packs are data and can be added without rebuilding: downloaded, imported as
 Fonts are a part of a theme and a tab of the store: five ship with the system. Later:
 downloadable fonts, and Always On Display with its own tab.
 
+Also to come for icons:
+
+- [ ] A standard list of icon names (`mail`, `maps`, `bank`, `shopping` and so on), so that
+  packs and applications use the same words
+- [ ] A small preview file for each pack in the store, which now downloads whole packs to list
+  them and holds them all in memory; a large pack has not been tried
+
 Where to carry on, in this order (the app refresh was asked for first):
 
 1. Files and Settings: new layouts, drop-downs and the three dots.
 2. Browser: the same for its bars and menus.
 3. Check the light theme everywhere, and add a screen test for the gallery.
-4. Background work (v0.7 step 10).
 
 File picker:
 

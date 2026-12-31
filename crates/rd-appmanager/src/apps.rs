@@ -71,6 +71,15 @@ impl Apps {
         self.foreground = Some(id.into());
     }
 
+    /// An application, which is running as `uid`, has been started to work in the background.
+    /// Its time there starts again.
+    pub fn work(&mut self, id: &str, uid: u32, now: Instant) {
+        if system_uid(id).is_none() && self.foreground.as_deref() != Some(id) {
+            let left = Some(now);
+            self.running.insert(id.into(), App { uid, left });
+        }
+    }
+
     /// Sends whatever is on screen to the background.
     pub fn home(&mut self, now: Instant) {
         if let Some(id) = self.foreground.take()
@@ -160,6 +169,24 @@ mod tests {
         assert!(apps.reconcile(&both, &both, now).is_empty());
         let later = now + BACKGROUND_LIMIT;
         assert_eq!(apps.reconcile(&both, &both, later), both);
+    }
+
+    #[test]
+    fn work_starts_an_application_without_showing_it() {
+        let now = Instant::now();
+        let mut apps = Apps::default();
+        apps.open("a.a", 10_100, now);
+        apps.work("b.b", 10_101, now);
+        assert_eq!(apps.foreground(), Some("a.a"));
+        assert_eq!(apps.running_as(10_101), Some("b.b".into()));
+        // The one on screen stays there.
+        apps.work("a.a", 10_100, now);
+        assert_eq!(apps.foreground(), Some("a.a"));
+        let both = ids_of(&["a.a", "b.b"]);
+        assert_eq!(
+            apps.reconcile(&both, &both, now + BACKGROUND_LIMIT),
+            ["b.b"]
+        );
     }
 
     #[test]

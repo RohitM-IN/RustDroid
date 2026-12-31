@@ -2,6 +2,67 @@
 
 use std::time::Duration;
 
+/// Work to leave with the system: see [`crate::Device::schedule`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Work {
+    /// The application's own number for it.
+    pub id: u32,
+    /// How long from now before it is first done.
+    pub after: Duration,
+    /// How often it is done again. The system does nothing oftener than every 15 minutes.
+    pub every: Option<Duration>,
+    /// Whether it waits for a network, and for external power.
+    pub network: bool,
+    pub charging: bool,
+}
+
+impl Work {
+    /// Done once, as soon as can be, needing nothing.
+    pub fn new(id: u32) -> Self {
+        Self {
+            id,
+            after: Duration::ZERO,
+            every: None,
+            network: false,
+            charging: false,
+        }
+    }
+
+    pub fn after(self, after: Duration) -> Self {
+        Self { after, ..self }
+    }
+
+    pub fn every(self, every: Duration) -> Self {
+        let every = Some(every);
+        Self { every, ..self }
+    }
+
+    pub fn needs_network(self) -> Self {
+        Self {
+            network: true,
+            ..self
+        }
+    }
+
+    pub fn needs_charging(self) -> Self {
+        Self {
+            charging: true,
+            ..self
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    pub(crate) fn written(self) -> rd_interfaces::time::Work {
+        rd_interfaces::time::Work {
+            id: self.id,
+            after: self.after.as_millis() as u64,
+            every: self.every.map_or(0, |every| every.as_millis() as u64),
+            network: self.network,
+            charging: self.charging,
+        }
+    }
+}
+
 /// What any application may know about the device.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct System {

@@ -38,7 +38,7 @@ pub struct App {
     pub removable: bool,
 }
 
-methods!("rustdroid.apps" version 10 {
+methods!("rustdroid.apps" version 11 {
     Open = 0 (String) -> ();
     Home = 1 (()) -> ();
     List = 2 (()) -> Vec<App>;
@@ -70,4 +70,8 @@ methods!("rustdroid.apps" version 10 {
     // Lets the calling application lie over the lock screen, or ends that. Only the Clock
     // that came with the system, while on screen, may.
     OverLock = 14 (bool) -> ();
+    // Starts an application without showing it, for work it left. Only the time service may.
+    Run = 15 (String) -> ();
+    // Whether the calling application is the one on screen.
+    OnScreen = 16 (()) -> bool;
 });

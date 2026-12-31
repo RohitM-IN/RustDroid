@@ -3,11 +3,12 @@
 
 mod events;
 mod touch;
+mod work;
 
 use crate::share::Sheet;
 use crate::{App, Device, Rect, Screen};
-use rd_interfaces::apps;
 use rd_interfaces::window::{Event, Placement};
+use rd_interfaces::{apps, ids};
 use rd_ipc_core::CallError;
 use rd_service::{ClientError, Error, connect};
 use rd_ui::theme::{self, Theme};
@@ -50,6 +51,23 @@ fn chosen_theme() -> Theme {
     theme::current().unwrap_or(theme::DARK)
 }
 
+/// Whether this is an application that was installed, and not a part of the system.
+fn installed() -> bool {
+    rustix::process::getuid().as_raw() >= ids::FIRST_APP
+}
+
+/// Whether this application is the one on screen: it may have been started to work out of
+/// sight. The system's own parts run from the start, and take it that they are.
+fn on_screen() -> bool {
+    if !installed() {
+        return true;
+    }
+    let apps = connect(apps::NAME);
+    apps.ok()
+        .and_then(|mut apps| apps.invoke::<apps::OnScreen>(&()).ok())
+        .unwrap_or(true)
+}
+
 /// One application on screen: its window, and what the user is doing to it.
 struct Session<'a, A: App> {
     app: &'a mut A,
@@ -69,6 +87,7 @@ struct Session<'a, A: App> {
     momentum: Option<Momentum>,
     /// "Share with", while it is up over the application.
     sharing: Option<Sheet>,
+    work: work::Watched,
 }
 
 impl<A: App> Session<'_, A> {
@@ -117,6 +136,7 @@ impl<A: App> Session<'_, A> {
                 touched |= self.handle(event);
             }
             touched |= self.wait_out();
+            touched |= self.do_work();
             if let Some(sheet) = Sheet::asked() {
                 (self.sharing, self.finger, self.momentum) = (Some(sheet), None, None);
                 touched = true;
@@ -153,7 +173,7 @@ fn session(app: &mut impl App, fonts: &Fonts) -> Result<Infallible, Error> {
         width,
         height,
     })?;
-    Session {
+    let session = Session {
         app,
         fonts,
         window,
@@ -168,8 +188,11 @@ fn session(app: &mut impl App, fonts: &Fonts) -> Result<Infallible, Error> {
         updated: Instant::now(),
         momentum: None,
         sharing: None,
-    }
-    .run()
+        work: work::Watched::new(),
+    };
+    // Asked once the window is there: any later change is told to it.
+    let visible = on_screen();
+    Session { visible, ..session }.run()
 }
 
 /// Shows the application until the system ends it.

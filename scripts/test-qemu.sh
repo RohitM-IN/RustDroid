@@ -13,7 +13,7 @@ case $MODE in
     # Its five parts, each on a machine of its own, side by side.
     hardware) printf "%s\n" look permissions apps system background | xargs -P 5 -I{} "scripts/test-qemu.sh" hardware-{}; exit ;;
     persist)  DURATION=90;  ARGS=(--test persist); EXPECTED=0 ;;
-    sdk)      DURATION=300; ARGS=(); EXPECTED=0 ;;
+    sdk)      DURATION=300; ARGS=(--test sdk); EXPECTED=0 ;;
     music)    DURATION=150; ARGS=(); EXPECTED=0 ;;
     touch)    DURATION=150; ARGS=(); EXPECTED=0 ;;
     lock)     DURATION=150; ARGS=(); EXPECTED=0 ;;

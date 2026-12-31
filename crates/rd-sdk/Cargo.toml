@@ -17,4 +17,4 @@ taffy = { version = "0.17.0", default-features = false, features = ["std", "flex
 rd-common.workspace = true
 rd-service.workspace = true
 rd-ipc-core.workspace = true
-rustix = { workspace = true, features = ["fs", "system"] }
+rustix = { workspace = true, features = ["fs", "process", "system"] }

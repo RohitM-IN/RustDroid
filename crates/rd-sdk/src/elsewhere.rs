@@ -93,6 +93,14 @@ impl Device {
         false
     }
 
+    pub fn schedule(&mut self, _work: crate::Work) -> bool {
+        false
+    }
+
+    pub fn cancel_work(&mut self, _id: u32) -> bool {
+        false
+    }
+
     pub fn cancel_alarm(&mut self, _id: u32) -> bool {
         false
     }

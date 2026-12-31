@@ -47,6 +47,15 @@ pub(super) fn open(apps: &mut Apps, id: &str) -> Result<(), Error> {
     show(apps)
 }
 
+/// Starts it, or finds it running, without showing it.
+pub(super) fn work(apps: &mut Apps, id: &str) -> Result<(), Error> {
+    if system_uid(id).is_none() {
+        let uid = init_process()?.invoke::<init::Start>(&id.to_owned())?;
+        apps.work(id, uid, Instant::now());
+    }
+    Ok(())
+}
+
 /// Catches up with applications that exited or were removed, and with a new compositor.
 pub(super) fn tick(apps: &mut Apps) -> Result<(), Error> {
     let running = init_process()?.invoke::<init::Running>(&())?;

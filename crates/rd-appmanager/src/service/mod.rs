@@ -12,15 +12,16 @@ mod system;
 use crate::apps::Apps;
 use handover::Waiting;
 use rd_interfaces::apps::{
-    CLOCK, Current, Home, List, NAME, Open, OverLock, STATE, SaveState, Size, Stop, TakeState,
+    CLOCK, Current, Home, List, NAME, OnScreen, Open, OverLock, Run, STATE, SaveState, Size, Stop,
+    TakeState,
 };
-use rd_interfaces::init;
+use rd_interfaces::{ids, init};
 use rd_ipc_core::{CallError, Method, dispatch};
 use rd_service::Error;
 use std::io;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
-use system::{cancel_alarms, init_process, installed, open, over_lock, show, tick};
+use system::{cancel_alarms, init_process, installed, open, over_lock, show, tick, work};
 
 fn failed(error: Error) -> CallError {
     CallError::Failed(error.to_string())
@@ -54,7 +55,7 @@ pub fn run() -> io::Result<()> {
         let leaving = front && request.method == Home::ID;
         let handing = front && handover::handles(request.method);
         // Its own state, saved as it leaves the screen and so from the background.
-        let own = [SaveState::ID, TakeState::ID]
+        let own = [SaveState::ID, TakeState::ID, OnScreen::ID]
             .contains(&request.method)
             .then(|| apps.running_as(peer.uid))
             .flatten();
@@ -76,6 +77,15 @@ pub fn run() -> io::Result<()> {
                 println!("[APPS] opened {id}");
                 Ok(())
             }),
+            Run::ID => dispatch::<Run>(request, |id| {
+                if peer.uid != ids::TIME {
+                    return Err(CallError::PermissionDenied);
+                }
+                work(&mut apps, &id).map_err(failed)?;
+                println!("[APPS] started {id} in the background");
+                Ok(())
+            }),
+            OnScreen::ID => dispatch::<OnScreen>(request, |()| Ok(front)),
             OverLock::ID => dispatch::<OverLock>(request, |on| {
                 over_lock(on.then_some(peer.uid)).map_err(failed)
             }),
