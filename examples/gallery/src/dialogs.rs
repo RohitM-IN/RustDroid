@@ -1,8 +1,8 @@
 //! The dialogs, which lie over whichever page is showing.
 
 use crate::msg::Msg;
-use crate::state::{Ask, Gallery};
-use rd_sdk::design::{Dialog, Tone, dialog, menu};
+use crate::state::{Ask, Gallery, SIZES};
+use rd_sdk::design::{Dialog, Tone, dialog, menu, popup};
 
 impl Gallery {
     pub(crate) fn asked(&self) -> Option<Dialog<Msg>> {
@@ -15,6 +15,21 @@ impl Gallery {
                 cancel,
                 ("Reset", Msg::Reset, Tone::Danger),
             ),
+            Ask::More => popup(Msg::Cancel)
+                .choice("Edit", Msg::Cancel, Tone::Quiet)
+                .choice("Settings", Msg::Cancel, Tone::Quiet),
+            Ask::Size => {
+                let mut list = popup(Msg::Cancel).under("Size");
+                for (at, name) in SIZES.into_iter().enumerate() {
+                    let tone = if at == self.picked {
+                        Tone::Usual
+                    } else {
+                        Tone::Quiet
+                    };
+                    list = list.choice(name, Msg::Pick(at), tone);
+                }
+                list
+            }
             Ask::Menu => menu("Choose one", cancel)
                 .choice("This", Msg::Cancel, Tone::Usual)
                 .choice("That", Msg::Cancel, Tone::Usual),

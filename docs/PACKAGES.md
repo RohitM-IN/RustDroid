@@ -164,6 +164,8 @@ fn main() {
 | `dropdown`, `search`, `chips` | One of many, something to look for, filters |
 | `row`, `column`, `card`, `scroll`, `panes` | Parts side by side, together, in a box of their own, or in two panes |
 | `sheet`, `drawer`, `floating`, `snackbar` | What lies over the page |
+| `close`, `confirm`, `more`, `popup` | A form over the page, the three dots and short lists that drop down |
+| `nav_symbols`, `round` | A floating bar with symbols, and round buttons for what is done here |
 | `refresh`, `reorderable` | Pulled down to fetch again, dragged into another order |
 | `calendar`, `clock`, `dial` | A date or time chosen from a grid or a clock face |
 | `icon`, `rich`, `tip` | A symbol button, text of several styles, a name shown under a resting finger |

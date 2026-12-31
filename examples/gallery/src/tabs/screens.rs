@@ -20,6 +20,12 @@ fn whole_pages(page: Page<Msg>) -> Page<Msg> {
                 "Bars above and below",
                 Screen::Places,
             ),
+            open(
+                "Floating bar",
+                "Round buttons, and the three dots",
+                Screen::Floating,
+            ),
+            open("A form", "A cross and a tick", Screen::Form),
             open("Tools", "A bar of things to do", Screen::Tools),
             open("Two panes", "Side by side when wide", Screen::Panes),
             open("Nothing here", "What an empty page says", Screen::Empty),

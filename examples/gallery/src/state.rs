@@ -19,6 +19,8 @@ pub(crate) enum Tab {
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) enum Screen {
     Places,
+    Floating,
+    Form,
     Tools,
     Panes,
     Empty,
@@ -35,6 +37,10 @@ pub(crate) enum Ask {
     Menu,
     Name,
     Job,
+    /// Dropped from the three dots.
+    More,
+    /// Dropped from the row of the size.
+    Size,
 }
 
 #[derive(Clone, PartialEq, Default)]
@@ -81,6 +87,7 @@ pub(crate) struct Gallery {
 }
 
 pub(crate) const NAMES: [&str; 3] = ["First", "Second", "Third"];
+pub(crate) const SIZES: [&str; 3] = ["Small", "Medium", "Large"];
 
 pub(crate) const FIRST_DAY: Date = Date {
     year: 2027,

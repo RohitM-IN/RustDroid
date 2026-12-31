@@ -70,12 +70,27 @@ impl Gallery {
                 .icon(Icon::Previous, "Previous", Msg::Press)
                 .icon(Icon::Next, "Next", Msg::Press)
         })
+        .row(|row| {
+            row.icon(Icon::Play, "Play", Msg::Press)
+                .icon(Icon::Pause, "Pause", Msg::Press)
+                .icon(Icon::Stop, "Stop", Msg::Press)
+                .icon(Icon::Flag, "Lap", Msg::Press)
+                .icon(Icon::Reset, "Reset", Msg::Press)
+        })
+        .row(|row| {
+            row.icon(Icon::Alarm, "Alarm", Msg::Press)
+                .icon(Icon::Globe, "World", Msg::Press)
+                .icon(Icon::Stopwatch, "Stopwatch", Msg::Press)
+                .icon(Icon::Hourglass, "Timer", Msg::Press)
+        })
     }
 
     /// Times and days chosen from grids.
     fn clock_and_calendar(&self, page: Page<Msg>) -> Page<Msg> {
         page.clock(self.alarm, Msg::Alarm)
             .calendar(self.day(), self.shown(), Msg::Month, Msg::Day)
+            .header("Weeks that begin on Sunday")
+            .calendar_from(true, self.day(), self.shown(), Msg::Month, Msg::Day)
     }
 
     /// Rows put in order, a slider, a stepper and a drawing.

@@ -41,7 +41,10 @@ impl Gallery {
             Msg::Month(month) => self.month = Some(month),
             Msg::Move(from, to) => self.reorder(from, to),
             Msg::Open => self.open = !self.open,
-            Msg::Pick(at) => (self.picked, self.open) = (at, false),
+            Msg::Pick(at) => {
+                (self.picked, self.open) = (at, false);
+                self.asking = None;
+            }
             Msg::Secret(secret) => self.secret = secret,
             Msg::Chip(at) => self.chips[at] = !self.chips[at],
             Msg::Away(n) => self.swipe_away(n),
