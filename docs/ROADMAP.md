@@ -81,11 +81,11 @@ Android applications, are one row each. Update the table when a row of FEATURES.
 | 0.5 | Application platform | Native runtime, lifecycle, package manager, permissions | Done |
 | 0.6 | Mobile hardware | ARM64, display, touch, Wi-Fi, audio, sensors, power | Done, simulated |
 | 0.7 | System services for applications | Alarms, notifications, saved state, media library, file picker, clipboard, keyboard, audio focus, background work | Done |
-| **0.8** | **Network** | Internet permission, network setup, Wi-Fi settings, downloads, network time | **In progress** |
-| 0.9 | Daily use and developers | Recent apps, status bar, media controls, default apps, screenshots, `adb`-like tool, logs, backup, reset | |
+| **0.8** | **Network** | Internet permission, network setup, Wi-Fi settings, network time, HTTPS, downloads | **In progress** |
+| 0.9 | Daily use and developers | `adb`-like tool, logs, recent apps, status bar, media controls, default apps, screenshots, backup, reset, initial setup | |
 | 0.10 | Real device | A first phone, GPU drawing, memory limits, lock screen, encrypted data, verified boot, updates | |
-| 0.11 | Phone hardware | Camera, location, Bluetooth, telephony, fingerprint | |
-| 1.0 | Usable as a daily phone | Browser, accessibility, languages, stability and security review | Browser started early |
+| 0.11 | Phone hardware | Sensors, location, recording, camera, Bluetooth, telephony, fingerprint | |
+| 1.0 | Usable as a daily phone | Languages, accessibility, browser, stability and security review | Browser started early |
 | Later | [AOSP parity](#aosp-parity-the-end-goal) | Android applications, and the rest of what AOSP does | |
 | Later | [React Native](#react-native-applications) | Applications written with React Native | |
 
@@ -93,68 +93,99 @@ Versions after 0.8 are an order of work, not a promise of dates, and will change
 
 ## Now: 0.8, network
 
+In the order to do them. Each builds on those above it.
+
+Done:
+
 - [x] Wi-Fi networks listed and joined in Settings (simulated; open and WPA2)
 - [x] Internet permission for installed applications (`internet = true` in the manifest), which
       the user can turn off in Settings
-- [ ] Decide how an application is verified, and have the internet on by default only for verified
-      ones; until then it is on for every application that asks
-- [ ] Network setup
-- [ ] More Wi-Fi settings
-- [ ] Downloads
-- [ ] Network time
 
-Next, in this order:
+To do:
 
-1. Network setup, downloads and network time.
+1. [ ] Network setup: address, name servers and proxy set by hand, and saved networks listed and
+       forgotten
+2. [ ] More Wi-Fi settings: hidden networks and WPA3
+3. [ ] The right icon in the status bar over Wi-Fi, which shows the wired network's too
+4. [ ] Airplane mode, and network switches in quick settings that switch something
+5. [ ] Tests for a wrong password, forgetting a network and joining again after a restart
+6. [ ] Network time, as secure connections are refused when the clock is wrong
+7. [ ] Secure connections (HTTPS) for applications in the SDK and for the Theme Store
+8. [ ] Downloads: carried on in the background, with progress in a notification
+
+Not decided, and holding nothing up: how an application is verified. The internet is meant to be on
+by default only for verified ones; until then it is on for every application that asks.
 
 ## What is left, by version
 
 0.8 is above. What is partly built and still open is under
-[Known issues](#known-issues-and-where-to-carry-on).
+[Known issues](#known-issues-and-where-to-carry-on). Each list is in the order to do it.
 
 ### 0.9: daily use and developers
 
+Tools first, as they make everything after them quicker to build.
+
+- [ ] An `adb`-like developer tool
+- [ ] A reader for logs and crash reports, on that tool and on the device
 - [ ] Recent apps
-- [ ] A fuller status bar and quick settings
+- [ ] A fuller status bar and [quick settings](#quick-settings-buttons-still-to-implement)
+- [ ] [Look and feel](#look-and-feel-brought-forward): ripple, page transitions, swipe up to go home
+- [ ] Notifications with sound, buttons and pop-ups
 - [ ] Media controls
-- [ ] Default apps
 - [ ] Share and "Open with", finished
+- [ ] Default apps
 - [ ] A screen to install packages
 - [ ] Screenshots
-- [ ] An `adb`-like developer tool
-- [ ] A reader for logs and crash reports
 - [ ] Backup and restore
 - [ ] Factory reset
+- [ ] Initial setup, below
+
+#### Initial setup (important)
+
+What a new or reset device walks through before the home screen, as Android's setup wizard does. It
+comes last in 0.9, as it uses Wi-Fi (0.8), backup and factory reset. The steps, in the order shown:
+
+1. [ ] Language: only English until 1.0
+2. [ ] Country or region, which sets time zone, formats and later Wi-Fi channels
+3. [ ] Join Wi-Fi
+4. [ ] Date, time and time zone, filled in from the network
+5. [ ] Check for a system update: the step is there but skipped internally for now, until updates
+       work on a device (0.10)
+6. [ ] Restore from a backup
+7. [ ] Set a screen lock
+
+Steps that can wait can be skipped, and setup is shown only once.
 
 ### 0.10: real device
 
-- [ ] Choose a first phone and boot on it, with its drivers
+- [ ] Choose a first phone (a decision to make early, as its drivers shape the rest)
+- [ ] Boot on it, with display, touch, storage and Wi-Fi drivers
 - [ ] GPU drawing
 - [ ] End applications when memory is short
 - [ ] Suspend and wake locks
-- [ ] A full lock screen
-- [ ] A key service and encrypted data
+- [ ] A key service, then encrypted data
+- [ ] A full lock screen, with passwords and patterns
 - [ ] Verified boot
-- [ ] Updates and rollback on the device
+- [ ] Updates and rollback on the device, and the setup step that checks for them
 
 ### 0.11: phone hardware
 
-- [ ] Camera
-- [ ] Sound recording
+- [ ] Sensors that act on something, such as rotation or brightness
 - [ ] Location
+- [ ] Sound recording
+- [ ] Camera
 - [ ] Bluetooth
 - [ ] Telephony and SMS
-- [ ] Fingerprint
-- [ ] Sensors that act on something, such as rotation or brightness
+- [ ] Fingerprint, which needs the key service of 0.10
 
 ### 1.0: usable as a daily phone
 
-- [ ] Browser: video and sound
-- [ ] Browser: sites that do not draw
-- [ ] Browser: the ARM64 build
-- [ ] A screen reader and other accessibility
-- [ ] Other languages, scripts and input methods
+- [ ] Other languages, scripts and input methods, with fonts for them
 - [ ] Keyboard suggestions
+- [ ] A screen reader and other accessibility
+- [ ] Browser: the ARM64 build
+- [ ] Browser: sites that do not draw
+- [ ] Browser: video and sound
 - [ ] Stability review
 - [ ] Security review
 
@@ -190,12 +221,6 @@ Theme Store:
 Browser (it has the three dots and a floating bar now):
 
 - [ ] Chinese and other scripts draw as boxes: the system ships no font for them
-
-Wi-Fi (the `wifi` boot test joins the pretend network; it had never worked before that):
-
-- [ ] The status bar shows the wired network's icon over Wi-Fi too
-- [ ] No test covers a wrong password, forgetting the network or joining again after a restart;
-  each has been tried by hand
 
 File picker:
 
@@ -335,7 +360,7 @@ Most features rest on services applications never see. Each is built before the 
 that needs it, in this order. Those in a group depend on the groups above.
 
 Running today: supervision, service manager, log, configuration, events, compositor, packages,
-application manager, permissions, storage and network information, audio, file index, media library,
+application manager, permissions, time, storage and network information, audio, file index, media library,
 file picker,
 boot health,
 push delivery, alarms, kept logs and crash records.
@@ -357,8 +382,9 @@ push delivery, alarms, kept logs and crash records.
 | 3. For applications | Input method | The one keyboard | Every text field, languages |
 | 3. For applications | Updates | Fetches and applies system updates | Real devices |
 
-Push delivery, time and logs come first: alarms need the first two, and the third makes every
-later service quicker to debug.
+Push delivery, time and logs came first: alarms needed the first two, and the third makes every
+later service quicker to debug. Of the rest, the network manager is wanted in 0.8, and resources,
+keys and updates in 0.10.
 
 # History
 
@@ -448,7 +474,7 @@ by the system, and an index of the shared files.
 - [x] Service exit is detected and the service restarts
 - [x] Ten-minute stability test passes
 - [x] Clean rebuild succeeds
-- [ ] CI passes on GitHub
+- [x] CI passes on GitHub
 
 ## v0.2 checklist
 
@@ -461,7 +487,7 @@ by the system, and an index of the shared files.
 - [x] QEMU restart and shutdown tests pass
 - [x] Ten-minute stability test passes
 - [x] Clean rebuild succeeds
-- [ ] CI passes on GitHub
+- [x] CI passes on GitHub
 
 ## v0.2.1 checklist
 
@@ -476,7 +502,7 @@ by the system, and an index of the shared files.
 - [x] QEMU tests: screen pixels and key press verified
 - [x] Ten-minute stability test passes
 - [x] Clean rebuild succeeds
-- [ ] CI passes on GitHub
+- [x] CI passes on GitHub
 
 ## v0.4 checklist
 
@@ -487,4 +513,4 @@ by the system, and an index of the shared files.
 - [x] Launcher and settings with text
 - [x] Ten-minute stability test passes
 - [x] Clean rebuild succeeds
-- [ ] CI passes on GitHub
+- [x] CI passes on GitHub
