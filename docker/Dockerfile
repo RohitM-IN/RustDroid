@@ -3,7 +3,8 @@ FROM ubuntu:24.04
 ARG RUST_VERSION=stable
 ARG BUILDROOT_VERSION=2026.02.3
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# The base image lags behind Ubuntu's security fixes.
+RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
     bash bc binutils build-essential bzip2 ca-certificates cmake cpio curl diffutils dosfstools file \
     findutils fonts-comfortaa fonts-ibm-plex fonts-inter fonts-lato fonts-quicksand git gzip libncurses-dev mtools patch perl python3 qemu-system-arm qemu-system-x86 rsync sed tar \
     unzip wget which xz-utils \

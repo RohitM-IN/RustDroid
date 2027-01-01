@@ -10,6 +10,10 @@ BR2_TOOLCHAIN_EXTERNAL=y
 BR2_TOOLCHAIN_EXTERNAL_BOOTLIN=y
 BR2_TOOLCHAIN_EXTERNAL_BOOTLIN_X86_64_GLIBC_STABLE=y
 BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES="/src/board/qemu-x86_64/linux.fragment"
+# A newer kernel than the defconfig's, for its security fixes, and in the same long-term series, so
+# the headers still match. Its checksum is in board/patches. ARM64 takes this file too.
+BR2_LINUX_KERNEL_CUSTOM_VERSION_VALUE="6.18.71"
+BR2_GLOBAL_PATCH_DIR="board/qemu/patches /src/board/patches"
 # Reuses compiled objects across rebuilds.
 BR2_CCACHE=y
 BR2_CCACHE_DIR="/work/ccache"
