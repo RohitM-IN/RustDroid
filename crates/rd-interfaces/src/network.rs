@@ -31,6 +31,8 @@ pub struct Access {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Wifi {
+    /// Whether the user has it switched on.
+    pub enabled: bool,
     /// The network joined, by name.
     pub connected: Option<String>,
     /// Strongest first.
@@ -132,7 +134,7 @@ pub struct Setup {
 
 // Everything but `Interfaces` and `ActiveProxy` is for the system alone: which networks are in range says where
 // the device is.
-methods!("rustdroid.network" version 4 {
+methods!("rustdroid.network" version 5 {
     Interfaces = 0 (()) -> Vec<Interface>;
     // Nothing, if the device has no Wi-Fi.
     Status = 1 (()) -> Option<Wifi>;
@@ -147,6 +149,12 @@ methods!("rustdroid.network" version 4 {
     Configure = 7 ((Option<String>, Setup)) -> ();
     // The proxy of the network in use, for applications that may use the network.
     ActiveProxy = 8 (()) -> Option<Proxy>;
+    // What the network is using now, however it came by it, if it is the one connected.
+    Using = 9 (Option<String>) -> Option<Manual>;
+    // Switches Wi-Fi on or off.
+    Enable = 10 (bool) -> ();
+    // Leaves the Wi-Fi network joined, until one is chosen again.
+    Disconnect = 11 (()) -> ();
 });
 
 #[cfg(test)]

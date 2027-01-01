@@ -93,6 +93,7 @@ pub fn wifi(status: &str, scan: &str, list: &str) -> Wifi {
     let mut seen = std::collections::HashSet::new();
     networks.retain(|n| seen.insert(n.ssid.clone()));
     Wifi {
+        enabled: true,
         connected,
         networks,
     }
@@ -181,6 +182,14 @@ mod control {
         pub fn scan(&self) -> io::Result<()> {
             // It refuses while already scanning, which is just as good.
             self.ask("SCAN").map(drop)
+        }
+
+        pub fn disconnect(&self) -> io::Result<()> {
+            self.tell("DISCONNECT")
+        }
+
+        pub fn reconnect(&self) -> io::Result<()> {
+            self.tell("RECONNECT")
         }
 
         pub fn joined(&self) -> io::Result<Option<String>> {

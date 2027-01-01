@@ -9,6 +9,8 @@ use std::path::PathBuf;
 #[derive(Default, Serialize, Deserialize)]
 struct Kept {
     #[serde(default)]
+    wifi_off: bool,
+    #[serde(default)]
     wired: Setup,
     #[serde(default)]
     wifi: BTreeMap<String, Setup>,
@@ -25,6 +27,15 @@ impl Setups {
         let text = std::fs::read_to_string(&file).unwrap_or_default();
         let kept = toml::from_str(&text).unwrap_or_default();
         Self { file, kept }
+    }
+
+    pub fn wifi_enabled(&self) -> bool {
+        !self.kept.wifi_off
+    }
+
+    pub fn enable_wifi(&mut self, on: bool) -> io::Result<()> {
+        self.kept.wifi_off = !on;
+        self.save()
     }
 
     /// The Wi-Fi network of this name, or the wired one.
@@ -88,6 +99,8 @@ mod tests {
         let mut again = Setups::open(file.clone());
         assert_eq!(again.get(Some("A \"b\".c")), setup);
         assert_eq!(again.get(None), Setup::default());
+        again.enable_wifi(false).unwrap();
+        assert!(!Setups::open(file.clone()).wifi_enabled());
         again.set(Some("A \"b\".c"), Setup::default()).unwrap();
         assert!(Setups::open(file.clone()).kept.wifi.is_empty());
         std::fs::remove_file(file).unwrap();

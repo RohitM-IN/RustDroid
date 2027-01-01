@@ -85,20 +85,26 @@ impl Draft {
             text: Default::default(),
         };
         draft.text[Field::Prefix as usize] = "24".into();
-        if let Some(manual) = &setup.manual {
-            let shown = |a: Option<&Ipv4Addr>| a.map(Ipv4Addr::to_string).unwrap_or_default();
-            draft.text[Field::Address as usize] = manual.address.to_string();
-            draft.text[Field::Prefix as usize] = manual.prefix.to_string();
-            draft.text[Field::Gateway as usize] = shown(manual.gateway.as_ref());
-            draft.text[Field::FirstDns as usize] = shown(manual.dns.first());
-            draft.text[Field::SecondDns as usize] = shown(manual.dns.get(1));
-        }
+        draft.start_from(setup.manual.as_ref());
         if let Some(proxy) = &setup.proxy {
             draft.text[Field::Host as usize] = proxy.host.clone();
             draft.text[Field::Port as usize] = proxy.port.to_string();
             draft.text[Field::Bypass as usize] = proxy.bypass.join(",");
         }
         draft
+    }
+
+    /// Fills the address's fields with these, if there are any.
+    fn start_from(&mut self, manual: Option<&Manual>) {
+        let Some(manual) = manual else {
+            return;
+        };
+        let shown = |a: Option<&Ipv4Addr>| a.map(Ipv4Addr::to_string).unwrap_or_default();
+        self.text[Field::Address as usize] = manual.address.to_string();
+        self.text[Field::Prefix as usize] = manual.prefix.to_string();
+        self.text[Field::Gateway as usize] = shown(manual.gateway.as_ref());
+        self.text[Field::FirstDns as usize] = shown(manual.dns.first());
+        self.text[Field::SecondDns as usize] = shown(manual.dns.get(1));
     }
 
     fn get(&self, field: Field) -> &str {
@@ -190,7 +196,12 @@ impl Panel for Page {
 
     fn load(&mut self) -> Result<(), Error> {
         if self.draft.is_none() {
-            self.draft = Some(Draft::new(&service::read(&self.network)?));
+            let mut draft = Draft::new(&service::read(&self.network)?);
+            if !draft.fixed {
+                let using = crate::wifi::using(self.network.as_deref())?;
+                draft.start_from(using.as_ref());
+            }
+            self.draft = Some(draft);
         }
         Ok(())
     }
@@ -254,7 +265,7 @@ impl Panel for Page {
             "save" => match draft.setup() {
                 Ok(setup) => {
                     service::write(&self.network, setup)?;
-                    self.said = "Saved";
+                    return Ok(Outcome::Leave);
                 }
                 Err(why) => self.said = why,
             },

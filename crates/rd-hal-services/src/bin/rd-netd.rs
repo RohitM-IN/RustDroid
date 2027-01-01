@@ -11,8 +11,8 @@ fn main() -> std::io::Result<()> {
     use rd_hal_services::wifi::Supplicant;
     use rd_hal_services::{Current, allow, hardware_error, keep_connected, keep_network};
     use rd_interfaces::network::{
-        ActiveProxy, Configure, Forget, Interfaces, Join, NAME, ReadSetup, Saved, Scan, Setup,
-        Status,
+        ActiveProxy, Configure, Disconnect, Enable, Forget, Interfaces, Join, Manual, NAME,
+        ReadSetup, Saved, Scan, Setup, Status, Using, Wifi,
     };
     use rd_interfaces::permissions::{INTERNET, NETWORK_STATE};
     use rd_ipc_core::{CallError, Method, dispatch};
@@ -51,6 +51,16 @@ fn main() -> std::io::Result<()> {
         })
         .flatten();
     let wireless = supplicant.is_some();
+    // It starts connecting by itself, so is told not to if it was left off.
+    let off = !setups
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .wifi_enabled();
+    if let Some(radio) = supplicant.as_ref().filter(|_| off)
+        && let Err(error) = radio.disconnect()
+    {
+        println!("[NETD] cannot switch Wi-Fi off: {error}");
+    }
     // Asking and answering share one socket, so one at a time.
     let supplicant = Arc::new(Mutex::new(supplicant));
     // The Wi-Fi network joined, if any.
@@ -119,8 +129,58 @@ fn main() -> std::io::Result<()> {
         };
         match request.method {
             Status::ID => dispatch::<Status>(request, |()| {
-                let status = supplicant.as_ref().map(Supplicant::status);
-                status.transpose().map_err(hardware_error)
+                let enabled = setups
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .wifi_enabled();
+                let Some(radio) = supplicant.as_ref() else {
+                    return Ok(None);
+                };
+                // Nothing is looked for while it is off.
+                if !enabled {
+                    return Ok(Some(Wifi {
+                        enabled,
+                        connected: None,
+                        networks: Vec::new(),
+                    }));
+                }
+                radio.status().map(Some).map_err(hardware_error)
+            }),
+            Enable::ID => dispatch::<Enable>(request, |on| {
+                println!("[NETD] Wi-Fi {}", if on { "on" } else { "off" });
+                let radio = radio()?;
+                let switched = if on {
+                    radio.reconnect()
+                } else {
+                    radio.disconnect()
+                };
+                switched.map_err(hardware_error)?;
+                let mut setups = setups.lock().unwrap_or_else(PoisonError::into_inner);
+                setups.enable_wifi(on).map_err(hardware_error)
+            }),
+            Disconnect::ID => {
+                dispatch::<Disconnect>(request, |()| radio()?.disconnect().map_err(hardware_error))
+            }
+            Using::ID => dispatch::<Using>(request, |name| {
+                // The link it would be on, if it is the network connected.
+                let interface = match &name {
+                    Some(name) => {
+                        let joined = supplicant.as_ref().map(Supplicant::joined);
+                        let joined = joined.transpose().map_err(hardware_error)?.flatten();
+                        (joined.as_ref() == Some(name)).then_some(WIRELESS)
+                    }
+                    None => Some(WIRED),
+                };
+                let link = links.iter().find(|(n, _)| Some(*n) == interface);
+                Ok(link.and_then(|(_, current)| {
+                    let lease = current.lock().unwrap_or_else(PoisonError::into_inner);
+                    lease.as_ref().map(|l| Manual {
+                        address: l.address,
+                        prefix: l.prefix,
+                        gateway: l.gateway,
+                        dns: l.dns.clone(),
+                    })
+                }))
             }),
             Scan::ID => dispatch::<Scan>(request, |()| radio()?.scan().map_err(hardware_error)),
             Join::ID => dispatch::<Join>(request, |(ssid, password)| {

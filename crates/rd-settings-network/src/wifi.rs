@@ -1,16 +1,31 @@
 //! The Wi-Fi networks in range, and the page of each.
 
-use rd_interfaces::network::{Access, Wifi};
+use crate::details;
+use rd_interfaces::network::{Access, Manual, Wifi};
 use rd_settings_kit::{Error, Outcome, Panel, Row, Section, group};
 
 #[cfg(target_os = "linux")]
 mod service {
     use super::*;
-    use rd_interfaces::network::{Forget, Join, NAME, Saved, Scan, Status};
+    use rd_interfaces::network::{
+        Disconnect, Enable, Forget, Join, NAME, Saved, Scan, Status, Using,
+    };
     use rd_service::connect;
 
     pub fn status() -> Result<Option<Wifi>, Error> {
         Ok(connect(NAME)?.invoke::<Status>(&())?)
+    }
+
+    pub fn using(network: Option<&str>) -> Result<Option<Manual>, Error> {
+        Ok(connect(NAME)?.invoke::<Using>(&network.map(str::to_owned))?)
+    }
+
+    pub fn enable(on: bool) -> Result<(), Error> {
+        Ok(connect(NAME)?.invoke::<Enable>(&on)?)
+    }
+
+    pub fn disconnect() -> Result<(), Error> {
+        Ok(connect(NAME)?.invoke::<Disconnect>(&())?)
     }
 
     pub fn saved() -> Result<Vec<String>, Error> {
@@ -39,6 +54,18 @@ mod service {
         Ok(None)
     }
 
+    pub fn using(_network: Option<&str>) -> Result<Option<Manual>, Error> {
+        Ok(None)
+    }
+
+    pub fn enable(_on: bool) -> Result<(), Error> {
+        Ok(())
+    }
+
+    pub fn disconnect() -> Result<(), Error> {
+        Ok(())
+    }
+
     pub fn saved() -> Result<Vec<String>, Error> {
         Ok(Vec::new())
     }
@@ -56,7 +83,12 @@ mod service {
     }
 }
 
-pub use service::{saved, scan, status};
+pub use service::{enable, saved, scan, status, using};
+
+/// Joins a network that needs no password typed.
+pub fn join(ssid: &str) -> Result<(), Error> {
+    service::join(ssid, None)
+}
 
 /// How a signal of so many dBm is described.
 fn strength(signal: i32) -> &'static str {
@@ -67,34 +99,51 @@ fn strength(signal: i32) -> &'static str {
     }
 }
 
+/// As on Android: the network joined comes first, and choosing another joins it, unless it
+/// needs a password typed, which its own page asks for.
 pub fn sections(wifi: &Wifi) -> Vec<Section> {
-    let mut rows: Vec<Row> = wifi
+    if !wifi.enabled {
+        let off = Row::new("Wi-Fi is off", "Switch it on to see networks");
+        return group(vec![off]);
+    }
+    let row = |n: &Access| {
+        let joined = wifi.connected.as_ref() == Some(&n.ssid);
+        let state = if joined {
+            "Connected"
+        } else if n.refused {
+            "Check password"
+        } else if n.saved {
+            "Saved"
+        } else if n.secured {
+            "Secured"
+        } else {
+            "Open"
+        };
+        let row = Row::new(&n.ssid, format!("{state} · {}", strength(n.signal)))
+            .found_by("wifi wireless");
+        if joined || n.refused || (n.secured && !n.saved) {
+            row.opens(format!("network/wifi/{}", n.ssid))
+        } else {
+            row.does(format!("join/{}", n.ssid))
+        }
+    };
+    let (joined, others): (Vec<&Access>, Vec<&Access>) = wifi
         .networks
         .iter()
-        .map(|n| {
-            let state = if wifi.connected.as_ref() == Some(&n.ssid) {
-                "Connected"
-            } else if n.refused {
-                "Check password"
-            } else if n.saved {
-                "Saved"
-            } else if n.secured {
-                "Secured"
-            } else {
-                "Open"
-            };
-            Row::new(&n.ssid, format!("{state} · {}", strength(n.signal)))
-                .found_by("wifi wireless")
-                .opens(format!("network/wifi/{}", n.ssid))
-        })
-        .collect();
+        .partition(|n| wifi.connected.as_ref() == Some(&n.ssid));
+    let mut sections = Vec::new();
+    if !joined.is_empty() {
+        sections.extend(group(joined.into_iter().map(row).collect()));
+    }
+    let mut rows: Vec<Row> = others.into_iter().map(row).collect();
     rows.push(Row::new("Refresh", "Look for networks again").does("scan"));
     rows.push(
         Row::new("Saved networks", "")
             .found_by("wifi forget")
             .opens("network/saved"),
     );
-    vec![Section::new("Wi-Fi", rows)]
+    sections.push(Section::new("Available networks", rows));
+    sections
 }
 
 /// One network.
@@ -103,6 +152,10 @@ pub struct Page {
     wifi: Option<Wifi>,
     /// Whether it is kept, in range or not.
     saved: bool,
+    /// What it is using, while connected.
+    using: Option<Manual>,
+    /// The hardware address of the radio.
+    mac: Option<String>,
     /// Why the last password was not tried.
     refused: bool,
 }
@@ -113,6 +166,8 @@ impl Page {
             ssid: ssid.into(),
             wifi: None,
             saved: false,
+            using: None,
+            mac: None,
             refused: false,
         }
     }
@@ -141,6 +196,8 @@ impl Panel for Page {
     fn load(&mut self) -> Result<(), Error> {
         self.wifi = service::status()?;
         self.saved = service::saved()?.contains(&self.ssid);
+        self.using = using(Some(&self.ssid))?;
+        self.mac = details::mac("wlan0")?;
         Ok(())
     }
 
@@ -150,16 +207,19 @@ impl Panel for Page {
         let mut rows = Vec::new();
         if self.connected() {
             rows.push(Row::new("Connected", ""));
+            rows.push(Row::new("Disconnect", "").does("leave"));
         } else if found.is_none() {
             rows.push(Row::new("Not in range", ""));
+        } else if found.is_some_and(|n| n.refused) {
+            rows.push(Row::new("Could not connect", "Check the password"));
         } else if saved || !secured {
             rows.push(Row::new("Connect", "").does("join"));
         }
         if saved {
-            let setup = format!("network/ip/{}", self.ssid);
-            rows.push(Row::new("IP address and proxy", "").opens(setup));
             let detail = "The password will be asked for again";
             rows.push(Row::new("Forget", detail).does("forget"));
+            let setup = format!("network/ip/{}", self.ssid);
+            rows.push(Row::new("IP and proxy", "Edit").opens(setup));
         } else if secured {
             let detail = if self.refused {
                 "A password is 8 to 63 characters"
@@ -168,7 +228,18 @@ impl Panel for Page {
             };
             rows.push(Row::new("Password", detail));
         }
-        group(rows)
+        let mut sections = group(rows);
+        let mut about = Vec::new();
+        if let Some(network) = found {
+            about.push(Row::new("Signal strength", strength(network.signal)));
+            let security = if network.secured { "WPA2" } else { "None" };
+            about.push(Row::new("Security", security));
+        }
+        about.extend(details::rows(self.using.as_ref(), self.mac.as_deref()));
+        if saved || self.connected() {
+            sections.push(Section::new("Network details", about));
+        }
+        sections
     }
 
     fn prompt(&self) -> Option<&'static str> {
@@ -186,10 +257,10 @@ impl Panel for Page {
     }
 
     fn act(&mut self, command: &str) -> Result<Outcome, Error> {
-        if command == "forget" {
-            service::forget(&self.ssid)?;
-        } else {
-            service::join(&self.ssid, None)?;
+        match command {
+            "forget" => service::forget(&self.ssid)?,
+            "leave" => service::disconnect()?,
+            _ => service::join(&self.ssid, None)?,
         }
         Ok(Outcome::Leave)
     }

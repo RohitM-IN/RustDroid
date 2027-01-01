@@ -1,8 +1,9 @@
 //! Network & internet.
 
 use rd_interfaces::network::{Interface, Wifi};
-use rd_settings_kit::{Entry, Error, Icon, Outcome, Panel, Row, Section, group};
+use rd_settings_kit::{Control, Entry, Error, Icon, Outcome, Panel, Row, Section, group};
 
+mod details;
 mod saved;
 mod setup;
 mod wifi;
@@ -40,13 +41,16 @@ pub fn summary() -> String {
 }
 
 /// `""` for the section's page, `wifi/NAME` for one Wi-Fi network's, `saved` for those kept,
-/// and `ip` or `ip/NAME` for how the wired or a Wi-Fi network is set up.
+/// `wired` for the wired network's, and `ip` or `ip/NAME` for setting one up by hand.
 pub fn open(rest: &str) -> Option<Box<dyn Panel>> {
     if rest.is_empty() {
         return Some(Box::<Network>::default());
     }
     if rest == "saved" {
         return Some(Box::<saved::Page>::default());
+    }
+    if rest == "wired" {
+        return Some(Box::<details::Wired>::default());
     }
     if rest == "ip" {
         return Some(Box::new(setup::Page::new(None)));
@@ -56,6 +60,21 @@ pub fn open(rest: &str) -> Option<Box<dyn Panel>> {
     }
     let ssid = rest.strip_prefix("wifi/")?;
     Some(Box::new(wifi::Page::new(ssid)))
+}
+
+/// The wired network's row, if there is a wired interface. With simulated Wi-Fi there is none.
+fn ethernet(interfaces: &[Interface]) -> Option<Row> {
+    let wired = interfaces.iter().find(|i| i.name == "eth0")?;
+    let state = match (&wired.address, wired.up) {
+        (Some(_), true) => "Connected",
+        (None, true) => "No address",
+        _ => "Off",
+    };
+    Some(
+        Row::new("Ethernet", state)
+            .found_by("wired static dns gateway proxy ip address")
+            .opens("network/wired"),
+    )
 }
 
 #[derive(Default)]
@@ -76,7 +95,7 @@ impl Panel for Network {
 
     fn load(&mut self) -> Result<(), Error> {
         self.interfaces = interfaces()?;
-        // The page still has the interfaces to show when Wi-Fi does not answer.
+        // The page still has the wired network to show when Wi-Fi does not answer.
         self.wifi = wifi::status().unwrap_or_else(|e| {
             println!("[SETTINGS] Wi-Fi: {e}");
             None
@@ -85,37 +104,34 @@ impl Panel for Network {
     }
 
     fn sections(&self) -> Vec<Section> {
-        let mut sections = self.wifi.as_ref().map(wifi::sections).unwrap_or_default();
-        if self.interfaces.is_empty() {
-            sections.extend(group(vec![Row::new("No interfaces", "")]));
-            return sections;
+        let mut sections = Vec::new();
+        if let Some(wifi) = &self.wifi {
+            let switch = Row::new("Wi-Fi", "")
+                .control(Control::Switch(wifi.enabled))
+                .found_by("wireless")
+                .does(if wifi.enabled { "off" } else { "on" });
+            sections.extend(group(vec![switch]));
+            sections.extend(wifi::sections(wifi));
         }
-        let rows = self
-            .interfaces
-            .iter()
-            .map(|i| {
-                let state = match (&i.address, i.up) {
-                    (Some(address), true) => address.as_str(),
-                    (None, true) => "No address",
-                    _ => "Off",
-                };
-                Row::new(&i.name, format!("{state} · {}", i.mac))
-                    .found_by("ethernet mac ip address")
-            })
-            .collect();
-        sections.push(Section::new("Interfaces", rows));
-        // With simulated Wi-Fi there is no wired interface.
-        if self.interfaces.iter().any(|i| i.name == "eth0") {
-            let row = Row::new("Wired network", "IP address and proxy")
-                .found_by("ethernet static dns gateway proxy")
-                .opens("network/ip");
+        if let Some(row) = ethernet(&self.interfaces) {
             sections.extend(group(vec![row]));
+        }
+        if sections.is_empty() {
+            sections = group(vec![Row::new("No network hardware", "")]);
         }
         sections
     }
 
-    fn act(&mut self, _command: &str) -> Result<Outcome, Error> {
-        wifi::scan()?;
+    fn act(&mut self, command: &str) -> Result<Outcome, Error> {
+        match command {
+            "on" | "off" => wifi::enable(command == "on")?,
+            "scan" => wifi::scan()?,
+            _ => {
+                if let Some(ssid) = command.strip_prefix("join/") {
+                    wifi::join(ssid)?;
+                }
+            }
+        }
         Ok(Outcome::Stay)
     }
 }
