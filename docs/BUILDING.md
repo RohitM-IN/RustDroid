@@ -102,6 +102,7 @@ boot tests set it.
 
 `RD_WIFI=1` takes the wired interface away from the system and puts it behind a pretend access
 point. In Settings, under Network & internet, join `RustDroid` with the password `rustdroid`.
+There is also a hidden WPA3 network, `attic`, with the same password, for Add network.
 
 ```sh
 docker compose run --rm -e RD_WIFI=1 -e RD_VNC=1 --publish 127.0.0.1:5999:5900 dev scripts/qemu.sh

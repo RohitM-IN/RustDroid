@@ -1,19 +1,24 @@
 //! The Wi-Fi networks in range, and the page of each.
 
 use crate::details;
-use rd_interfaces::network::{Access, Manual, Wifi};
+use rd_interfaces::network::{Access, Manual, Security, Wifi};
 use rd_settings_kit::{Error, Outcome, Panel, Row, Section, group};
 
 #[cfg(target_os = "linux")]
 mod service {
     use super::*;
     use rd_interfaces::network::{
-        Disconnect, Enable, Forget, Join, NAME, Saved, Scan, Status, Using,
+        Add, Disconnect, Enable, Forget, Join, NAME, Saved, Scan, Status, Using,
     };
     use rd_service::connect;
 
     pub fn status() -> Result<Option<Wifi>, Error> {
         Ok(connect(NAME)?.invoke::<Status>(&())?)
+    }
+
+    pub fn add(ssid: &str, security: Security, password: Option<&str>) -> Result<(), Error> {
+        let args = (ssid.to_owned(), security, password.map(str::to_owned));
+        Ok(connect(NAME)?.invoke::<Add>(&args)?)
     }
 
     pub fn using(network: Option<&str>) -> Result<Option<Manual>, Error> {
@@ -54,6 +59,10 @@ mod service {
         Ok(None)
     }
 
+    pub fn add(_ssid: &str, _security: Security, _password: Option<&str>) -> Result<(), Error> {
+        Ok(())
+    }
+
     pub fn using(_network: Option<&str>) -> Result<Option<Manual>, Error> {
         Ok(None)
     }
@@ -83,11 +92,21 @@ mod service {
     }
 }
 
-pub use service::{enable, saved, scan, status, using};
+pub use service::{add, enable, saved, scan, status, using};
 
 /// Joins a network that needs no password typed.
 pub fn join(ssid: &str) -> Result<(), Error> {
     service::join(ssid, None)
+}
+
+/// What a kind of protection is called.
+pub fn named(security: Security) -> &'static str {
+    match security {
+        Security::Open => "None",
+        Security::Wpa2 => "WPA2",
+        Security::Wpa2Wpa3 => "WPA2/WPA3",
+        Security::Wpa3 => "WPA3",
+    }
 }
 
 /// How a signal of so many dBm is described.
@@ -114,14 +133,14 @@ pub fn sections(wifi: &Wifi) -> Vec<Section> {
             "Check password"
         } else if n.saved {
             "Saved"
-        } else if n.secured {
+        } else if n.security != Security::Open {
             "Secured"
         } else {
             "Open"
         };
         let row = Row::new(&n.ssid, format!("{state} · {}", strength(n.signal)))
             .found_by("wifi wireless");
-        if joined || n.refused || (n.secured && !n.saved) {
+        if joined || n.refused || (n.security != Security::Open && !n.saved) {
             row.opens(format!("network/wifi/{}", n.ssid))
         } else {
             row.does(format!("join/{}", n.ssid))
@@ -136,6 +155,11 @@ pub fn sections(wifi: &Wifi) -> Vec<Section> {
         sections.extend(group(joined.into_iter().map(row).collect()));
     }
     let mut rows: Vec<Row> = others.into_iter().map(row).collect();
+    rows.push(
+        Row::new("Add network", "Hidden, or not listed")
+            .found_by("wifi hidden wpa3")
+            .opens("network/add"),
+    );
     rows.push(Row::new("Refresh", "Look for networks again").does("scan"));
     rows.push(
         Row::new("Saved networks", "")
@@ -203,13 +227,17 @@ impl Panel for Page {
 
     fn sections(&self) -> Vec<Section> {
         let (saved, found) = (self.saved, self.found());
-        let secured = found.is_some_and(|n| n.secured);
+        let secured = found.is_some_and(|n| n.security != Security::Open);
         let mut rows = Vec::new();
         if self.connected() {
             rows.push(Row::new("Connected", ""));
             rows.push(Row::new("Disconnect", "").does("leave"));
         } else if found.is_none() {
+            // A hidden network is not seen until it is asked for.
             rows.push(Row::new("Not in range", ""));
+            if saved {
+                rows.push(Row::new("Connect", "").does("join"));
+            }
         } else if found.is_some_and(|n| n.refused) {
             rows.push(Row::new("Could not connect", "Check the password"));
         } else if saved || !secured {
@@ -232,8 +260,7 @@ impl Panel for Page {
         let mut about = Vec::new();
         if let Some(network) = found {
             about.push(Row::new("Signal strength", strength(network.signal)));
-            let security = if network.secured { "WPA2" } else { "None" };
-            about.push(Row::new("Security", security));
+            about.push(Row::new("Security", named(network.security)));
         }
         about.extend(details::rows(self.using.as_ref(), self.mac.as_deref()));
         if saved || self.connected() {
@@ -243,7 +270,7 @@ impl Panel for Page {
     }
 
     fn prompt(&self) -> Option<&'static str> {
-        let secured = self.found().is_some_and(|n| n.secured);
+        let secured = self.found().is_some_and(|n| n.security != Security::Open);
         (secured && !self.saved && !self.connected()).then_some("Password")
     }
 

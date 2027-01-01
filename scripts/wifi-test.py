@@ -97,7 +97,44 @@ print("[PASS] an address set by hand replaces the one given out")
 
 tap(360, 448, MAIN)
 time.sleep(3)
-tap(360, 648, "[SETTINGS] page: Saved networks")
+tap(360, 764, "[SETTINGS] page: Saved networks")
 save("wifi-forgotten")
 print("[PASS] a saved network is forgotten")
+
+# A WPA3 network that does not say its name, added by typing it.
+KEYS |= {"a": (79, 1121), "c": (289, 1217)}
+
+
+def spell(text):
+    time.sleep(1.5)
+    for letter in text:
+        click(*KEYS[letter])
+        time.sleep(0.4)
+    click(*ENTER)
+    time.sleep(1)
+
+
+tap(95, 96, MAIN)
+time.sleep(4)
+tap(360, 532, "[SETTINGS] page: Add network")
+time.sleep(1)
+click(360, 216)
+spell("attic")
+tap(360, 332, "[SETTINGS] choices: Security")
+time.sleep(1)
+save("wifi-security")
+click(362, 640)
+time.sleep(1)
+click(360, 448)
+spell("rustdroid")
+save("wifi-add")
+addresses = count("[NETD] wlan0: 10.0.2.15/24")
+tap(360, 564, "[NETD] adding attic")
+wait_for("its address", lambda: count("[NETD] wlan0: 10.0.2.15/24") > addresses)
+time.sleep(4)
+save("wifi-attic")
+tap(360, 352, "[SETTINGS] page: attic")
+time.sleep(3)
+save("wifi-attic-details")
+print("[PASS] a hidden WPA3 network is added and joined")
 qmp.command("quit")

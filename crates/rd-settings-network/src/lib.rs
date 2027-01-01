@@ -3,6 +3,7 @@
 use rd_interfaces::network::{Interface, Wifi};
 use rd_settings_kit::{Control, Entry, Error, Icon, Outcome, Panel, Row, Section, group};
 
+mod add;
 mod details;
 mod saved;
 mod setup;
@@ -40,11 +41,14 @@ pub fn summary() -> String {
     }
 }
 
-/// `""` for the section's page, `wifi/NAME` for one Wi-Fi network's, `saved` for those kept,
+/// `""` for the section's page, `wifi/NAME` for one Wi-Fi network's, `add` for joining one by name, `saved` for those kept,
 /// `wired` for the wired network's, and `ip` or `ip/NAME` for setting one up by hand.
 pub fn open(rest: &str) -> Option<Box<dyn Panel>> {
     if rest.is_empty() {
         return Some(Box::<Network>::default());
+    }
+    if rest == "add" {
+        return Some(Box::<add::Page>::default());
     }
     if rest == "saved" {
         return Some(Box::<saved::Page>::default());

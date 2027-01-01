@@ -346,7 +346,7 @@ impl Screen {
         };
         let outcome = panel.enter(&self.query).map_err(failed)?;
         // A password stays, as it may want correcting; anything else is gone once entered.
-        if panel.digits() || !panel.secret() {
+        if panel.digits() || !panel.secret() || panel.prompt().is_none() {
             self.clear_typed();
         }
         match outcome {
@@ -430,7 +430,7 @@ impl Screen {
                 };
                 let outcome = panel.act(&command).map_err(failed)?;
                 // A box that has just been asked for starts empty, and in sight.
-                if !panel.secret() && panel.prompt().is_some() {
+                if panel.prompt().is_some() {
                     self.scroll = 0;
                     self.clear_typed();
                 }

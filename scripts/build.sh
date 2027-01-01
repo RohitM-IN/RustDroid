@@ -41,6 +41,7 @@ make -C "$OUT" olddefconfig
 # olddefconfig silently drops symbols it does not recognise.
 for key in "BR2_TOOLCHAIN_EXTERNAL_BOOTLIN_${TOOLCHAIN}_GLIBC_STABLE=y" BR2_CCACHE=y BR2_TARGET_ROOTFS_CPIO=y BR2_TARGET_ROOTFS_CPIO_GZIP=y post-build.sh \
     BR2_PACKAGE_WPA_SUPPLICANT=y BR2_PACKAGE_WPA_SUPPLICANT_CTRL_IFACE=y BR2_PACKAGE_HOSTAPD=y \
+    BR2_PACKAGE_WPA_SUPPLICANT_WPA3=y BR2_PACKAGE_HOSTAPD_WPA3=y \
     BR2_PACKAGE_IW=y BR2_PACKAGE_IPROUTE2=y 'BR2_LINUX_KERNEL_VERSION="6.18.71"'; do
     grep -q -- "$key" "$OUT/.config" || { echo "Buildroot config lost: $key"; exit 1; }
 done

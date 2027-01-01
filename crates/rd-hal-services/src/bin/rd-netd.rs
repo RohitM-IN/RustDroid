@@ -11,7 +11,7 @@ fn main() -> std::io::Result<()> {
     use rd_hal_services::wifi::Supplicant;
     use rd_hal_services::{Current, allow, hardware_error, keep_connected, keep_network};
     use rd_interfaces::network::{
-        ActiveProxy, Configure, Disconnect, Enable, Forget, Interfaces, Join, Manual, NAME,
+        ActiveProxy, Add, Configure, Disconnect, Enable, Forget, Interfaces, Join, Manual, NAME,
         ReadSetup, Saved, Scan, Setup, Status, Using, Wifi,
     };
     use rd_interfaces::permissions::{INTERNET, NETWORK_STATE};
@@ -187,6 +187,12 @@ fn main() -> std::io::Result<()> {
                 println!("[NETD] joining {ssid}");
                 radio()?
                     .join(&ssid, password.as_deref())
+                    .map_err(hardware_error)
+            }),
+            Add::ID => dispatch::<Add>(request, |(ssid, security, password)| {
+                println!("[NETD] adding {ssid}");
+                radio()?
+                    .create(&ssid, security, password.as_deref(), true)
                     .map_err(hardware_error)
             }),
             Forget::ID => dispatch::<Forget>(request, |ssid| {

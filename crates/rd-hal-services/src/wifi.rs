@@ -1,6 +1,33 @@
 //! Wi-Fi, through the control socket of `wpa_supplicant`: short text commands and replies.
 
-use rd_interfaces::network::{Access, Wifi};
+use rd_interfaces::network::{Access, Security, Wifi};
+
+/// From the flags of a scan result, such as `[WPA2-PSK+SAE-CCMP][ESS]`.
+fn security(flags: &str) -> Security {
+    match (flags.contains("SAE"), flags.contains("PSK")) {
+        (true, true) => Security::Wpa2Wpa3,
+        (true, false) => Security::Wpa3,
+        _ if flags.contains("WPA") || flags.contains("WEP") => Security::Wpa2,
+        _ => Security::Open,
+    }
+}
+
+/// The settings a network of this security needs, besides its name.
+fn settings(security: Security, password: &str) -> Vec<(&'static str, String)> {
+    let psk = ("psk", format!("\"{password}\""));
+    // WPA3 insists on protected management frames, and a network taking both allows them.
+    let (keys, frames) = match security {
+        Security::Open => return vec![("key_mgmt", "NONE".into())],
+        Security::Wpa2 => return vec![psk],
+        Security::Wpa2Wpa3 => ("WPA-PSK SAE", "1"),
+        Security::Wpa3 => ("SAE", "2"),
+    };
+    vec![
+        ("key_mgmt", keys.into()),
+        ("ieee80211w", frames.into()),
+        psk,
+    ]
+}
 
 /// Undoes the escapes `wpa_supplicant` writes network names with.
 fn unescape(text: &str) -> String {
@@ -81,7 +108,7 @@ pub fn wifi(status: &str, scan: &str, list: &str) -> Wifi {
             // A hidden network has no name to show.
             (!ssid.trim_matches('\0').is_empty()).then(|| Access {
                 signal: signal.parse().unwrap_or(i32::MIN),
-                secured: ["WPA", "WEP", "SAE"].iter().any(|f| flags.contains(f)),
+                security: security(flags),
                 saved: known.iter().any(|(_, s)| *s == ssid),
                 refused: failed.contains(&ssid),
                 ssid,
@@ -209,32 +236,63 @@ mod control {
 
         /// Joins a network. A password replaces whatever was saved for it.
         pub fn join(&self, ssid: &str, password: Option<&str>) -> io::Result<()> {
+            let old = self.number(ssid)?;
+            match (old, password) {
+                (Some(id), None) => self.select(id),
+                _ => {
+                    // As it was last seen to be protected.
+                    let scan = self.ask("SCAN_RESULTS")?;
+                    let seen = wifi("", &scan, "").networks;
+                    let security = match (password, seen.iter().find(|n| n.ssid == ssid)) {
+                        (None, _) => Security::Open,
+                        (Some(_), Some(n)) if n.security != Security::Open => n.security,
+                        _ => Security::Wpa2,
+                    };
+                    // One added by name has to go on being looked for by name.
+                    let hidden = match old {
+                        Some(id) => self.ask(&format!("GET_NETWORK {id} scan_ssid"))?.trim() == "1",
+                        None => false,
+                    };
+                    self.create(ssid, security, password, hidden)
+                }
+            }
+        }
+
+        /// Keeps a network, in place of any of the same name, and joins it. A `hidden` one is
+        /// asked for by name, as it does not say it is there.
+        pub fn create(
+            &self,
+            ssid: &str,
+            security: Security,
+            password: Option<&str>,
+            hidden: bool,
+        ) -> io::Result<()> {
             if ssid.is_empty() || ssid.len() > 32 {
                 return Err(io::Error::other("not the name of a network"));
             }
-            if password.is_some_and(|p| !acceptable(p)) {
+            let password = password.filter(|_| security != Security::Open);
+            if security != Security::Open && !password.is_some_and(acceptable) {
                 return Err(io::Error::other("a password is 8 to 63 characters"));
             }
-            let old = self.number(ssid)?;
-            let id = match (old, password) {
-                (Some(id), None) => id,
-                _ => {
-                    if let Some(id) = old {
-                        self.tell(&format!("REMOVE_NETWORK {id}"))?;
-                    }
-                    let id = self.ask("ADD_NETWORK")?;
-                    let id: u32 = id.trim().parse().map_err(|_| io::ErrorKind::InvalidData)?;
-                    // As hexadecimal, so that no name can be taken for anything else.
-                    let name: String = ssid.bytes().map(|b| format!("{b:02x}")).collect();
-                    self.tell(&format!("SET_NETWORK {id} ssid {name}"))?;
-                    match password {
-                        Some(p) => self.tell(&format!("SET_NETWORK {id} psk \"{p}\""))?,
-                        None => self.tell(&format!("SET_NETWORK {id} key_mgmt NONE"))?,
-                    }
-                    id
-                }
-            };
-            // Leaves any other for this one, then lets the others be used again later.
+            if let Some(id) = self.number(ssid)? {
+                self.tell(&format!("REMOVE_NETWORK {id}"))?;
+            }
+            let id = self.ask("ADD_NETWORK")?;
+            let id: u32 = id.trim().parse().map_err(|_| io::ErrorKind::InvalidData)?;
+            // As hexadecimal, so that no name can be taken for anything else.
+            let name: String = ssid.bytes().map(|b| format!("{b:02x}")).collect();
+            self.tell(&format!("SET_NETWORK {id} ssid {name}"))?;
+            if hidden {
+                self.tell(&format!("SET_NETWORK {id} scan_ssid 1"))?;
+            }
+            for (key, value) in settings(security, password.unwrap_or_default()) {
+                self.tell(&format!("SET_NETWORK {id} {key} {value}"))?;
+            }
+            self.select(id)
+        }
+
+        /// Leaves any other network for this one, then lets the others be used again later.
+        fn select(&self, id: u32) -> io::Result<()> {
             self.tell(&format!("SELECT_NETWORK {id}"))?;
             self.tell("ENABLE_NETWORK all")?;
             self.tell("SAVE_CONFIG")
@@ -276,9 +334,21 @@ mod tests {
         assert_eq!(found.connected.as_deref(), Some("Home"));
         let names: Vec<_> = found.networks.iter().map(|n| n.ssid.as_str()).collect();
         assert_eq!(names, ["Home", "Caf\u{e9}"]);
-        assert!(found.networks[0].saved && found.networks[0].secured);
+        assert!(found.networks[0].saved);
+        assert_eq!(found.networks[0].security, Security::Wpa2);
         assert_eq!(found.networks[0].signal, -30);
-        assert!(!found.networks[1].saved && !found.networks[1].secured);
+        assert!(!found.networks[1].saved);
+        assert_eq!(found.networks[1].security, Security::Open);
+    }
+
+    #[test]
+    fn a_network_is_joined_as_it_is_protected() {
+        assert_eq!(security("[WPA2-PSK+SAE-CCMP][ESS]"), Security::Wpa2Wpa3);
+        assert_eq!(security("[WPA2-SAE-CCMP][SAE-H2E][ESS]"), Security::Wpa3);
+        let wpa3 = settings(Security::Wpa3, "rustdroid");
+        assert!(wpa3.contains(&("key_mgmt", "SAE".into())));
+        assert!(wpa3.contains(&("ieee80211w", "2".into())));
+        assert_eq!(settings(Security::Open, ""), [("key_mgmt", "NONE".into())]);
     }
 
     #[test]

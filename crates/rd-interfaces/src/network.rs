@@ -15,14 +15,23 @@ pub struct Interface {
     pub address: Option<String>,
 }
 
+/// How a Wi-Fi network is protected.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Security {
+    Open,
+    Wpa2,
+    /// Takes either.
+    Wpa2Wpa3,
+    Wpa3,
+}
+
 /// A Wi-Fi network in range.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Access {
     pub ssid: String,
     /// In dBm: nearer to zero is stronger.
     pub signal: i32,
-    /// Whether it asks for a password.
-    pub secured: bool,
+    pub security: Security,
     /// Whether it has been joined before, and so needs no password now.
     pub saved: bool,
     /// Whether joining it failed lately, as it does with a wrong password.
@@ -134,7 +143,7 @@ pub struct Setup {
 
 // Everything but `Interfaces` and `ActiveProxy` is for the system alone: which networks are in range says where
 // the device is.
-methods!("rustdroid.network" version 5 {
+methods!("rustdroid.network" version 6 {
     Interfaces = 0 (()) -> Vec<Interface>;
     // Nothing, if the device has no Wi-Fi.
     Status = 1 (()) -> Option<Wifi>;
@@ -155,6 +164,9 @@ methods!("rustdroid.network" version 5 {
     Enable = 10 (bool) -> ();
     // Leaves the Wi-Fi network joined, until one is chosen again.
     Disconnect = 11 (()) -> ();
+    // Joins a network by a name typed, which need not be one that says its name. The password
+    // is for all but an open one.
+    Add = 12 ((String, Security, Option<String>)) -> ();
 });
 
 #[cfg(test)]
