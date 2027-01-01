@@ -1,8 +1,9 @@
-//! Keeping the wired interface configured, with what the network's DHCP server says.
+//! Keeping an interface configured, with what the user set or the network's DHCP server says.
 
 use crate::dhcp::{self, Kind, Lease};
 use nix::sys::socket::{setsockopt, sockopt};
 use rd_hal_linux::netlink;
+use rd_interfaces::network::Manual;
 use std::fs::{self, Permissions};
 use std::io;
 use std::net::{Ipv4Addr, UdpSocket};
@@ -17,6 +18,10 @@ const PATIENCE: Duration = Duration::from_secs(3);
 const RESEND: Duration = Duration::from_millis(500);
 /// Between attempts that failed.
 const RETRY: Duration = Duration::from_secs(5);
+/// How often to look whether another network was joined, or it was set up otherwise.
+const LOOK: Duration = Duration::from_secs(1);
+/// How often what was set by hand is applied again.
+const AGAIN: Duration = Duration::from_secs(60);
 
 /// Where programs look up which servers translate names: `/etc/resolv.conf` points here.
 const RESOLVER: &str = "/run/rd/resolv.conf";
@@ -95,20 +100,56 @@ fn obtain(interface: &str, id: u32) -> io::Result<Lease> {
     }
 }
 
+/// The network an interface is on, by its Wi-Fi name if it has one, and what was set for it by
+/// hand. `None` while it is on no network.
+pub type Wanted = Option<(Option<String>, Option<Manual>)>;
+
+fn index(interface: &str) -> io::Result<u32> {
+    let index = attribute(interface, "ifindex")?.parse();
+    Ok(index.map_err(|_| io::ErrorKind::InvalidData)?)
+}
+
+/// Takes the address away, and with it the routes through it.
+fn release(interface: &str, current: &Current) {
+    let mut held = current.lock().unwrap_or_else(PoisonError::into_inner);
+    let Some(old) = held.take() else {
+        return;
+    };
+    let removed =
+        index(interface).and_then(|index| netlink::remove_address(index, old.address, old.prefix));
+    if let Err(error) = removed {
+        println!("[NETD] {interface}: cannot remove {}: {error}", old.address);
+    }
+    let _ = write_resolver(&[]);
+}
+
 /// Configures the interface and returns how long that is good for.
-fn connect(interface: &str, id: u32, current: &Current) -> io::Result<Duration> {
-    let index: u32 = attribute(interface, "ifindex")?
-        .parse()
-        .map_err(|_| io::ErrorKind::InvalidData)?;
-    netlink::bring_up(index)?;
-    let lease = obtain(interface, id)?;
+fn connect(
+    interface: &str,
+    id: u32,
+    manual: Option<&Manual>,
+    current: &Current,
+) -> io::Result<Duration> {
+    let number = index(interface)?;
+    netlink::bring_up(number)?;
+    let lease = match manual {
+        Some(set) => Lease {
+            address: set.address,
+            prefix: set.prefix,
+            gateway: set.gateway,
+            dns: set.dns.clone(),
+            server: Ipv4Addr::UNSPECIFIED,
+            seconds: 0,
+        },
+        None => obtain(interface, id)?,
+    };
     let mut held = current.lock().unwrap_or_else(PoisonError::into_inner);
     if let Some(old) = held.as_ref().filter(|old| old.address != lease.address) {
-        netlink::remove_address(index, old.address, old.prefix)?;
+        netlink::remove_address(number, old.address, old.prefix)?;
     }
-    netlink::set_address(index, lease.address, lease.prefix)?;
+    netlink::set_address(number, lease.address, lease.prefix)?;
     if let Some(gateway) = lease.gateway {
-        netlink::set_gateway(index, gateway)?;
+        netlink::set_gateway(number, gateway)?;
     }
     if held.as_ref() != Some(&lease) {
         let gateway = lease.gateway.map_or("none".into(), |g| g.to_string());
@@ -121,31 +162,52 @@ fn connect(interface: &str, id: u32, current: &Current) -> io::Result<Duration> 
     if let Err(error) = write_resolver(&lease.dns) {
         println!("[NETD] cannot write {RESOLVER}: {error}");
     }
-    // Renewed halfway through, and no more often than once a minute.
-    let good = Duration::from_secs(u64::from(lease.seconds / 2).max(60));
+    // A lease is renewed halfway through, and no more often than once a minute.
+    let good = match manual {
+        Some(_) => AGAIN,
+        None => Duration::from_secs(u64::from(lease.seconds / 2)).max(AGAIN),
+    };
     *held = Some(lease);
     Ok(good)
 }
 
-/// Connects in the background, and keeps the lease renewed. An interface that is missing or has
-/// no server is tried again, and reported once.
-pub fn keep_connected(interface: &'static str, current: Current) {
+/// Connects in the background, keeps the lease renewed, and starts over when `wanted` changes.
+/// An interface that is missing or has no server is tried again, and reported once.
+pub fn keep_connected(
+    interface: &'static str,
+    current: Current,
+    wanted: impl Fn() -> io::Result<Wanted> + Send + 'static,
+) {
     thread::spawn(move || {
         let mut failing = false;
-        for id in std::process::id()..=u32::MAX {
-            let wait = match connect(interface, id, &current) {
-                Ok(good) => {
-                    failing = false;
-                    good
-                }
-                Err(error) => {
-                    if !std::mem::replace(&mut failing, true) {
-                        println!("[NETD] {interface}: cannot connect: {error}");
+        let mut applied: Wanted = None;
+        let mut due = Instant::now();
+        let mut id = std::process::id();
+        loop {
+            // If it cannot be told, what there is stays.
+            if let Ok(now) = wanted()
+                && now != applied
+            {
+                release(interface, &current);
+                (applied, due, failing) = (now, Instant::now(), false);
+            }
+            if let Some((_, manual)) = applied.as_ref().filter(|_| Instant::now() >= due) {
+                id = id.wrapping_add(1);
+                let wait = match connect(interface, id, manual.as_ref(), &current) {
+                    Ok(good) => {
+                        failing = false;
+                        good
                     }
-                    RETRY
-                }
-            };
-            thread::sleep(wait);
+                    Err(error) => {
+                        if !std::mem::replace(&mut failing, true) {
+                            println!("[NETD] {interface}: cannot connect: {error}");
+                        }
+                        RETRY
+                    }
+                };
+                due = Instant::now() + wait;
+            }
+            thread::sleep(LOOK);
         }
     });
 }

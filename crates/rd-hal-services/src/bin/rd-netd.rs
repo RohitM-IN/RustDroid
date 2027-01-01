@@ -7,13 +7,17 @@
 fn main() -> std::io::Result<()> {
     use rd_hal::NetworkHal;
     use rd_hal_linux::SysfsNetwork;
+    use rd_hal_services::setups::Setups;
     use rd_hal_services::wifi::Supplicant;
     use rd_hal_services::{Current, allow, hardware_error, keep_connected, keep_network};
-    use rd_interfaces::network::{Forget, Interfaces, Join, NAME, Scan, Status};
-    use rd_interfaces::permissions::NETWORK_STATE;
+    use rd_interfaces::network::{
+        ActiveProxy, Configure, Forget, Interfaces, Join, NAME, ReadSetup, Saved, Scan, Setup,
+        Status,
+    };
+    use rd_interfaces::permissions::{INTERNET, NETWORK_STATE};
     use rd_ipc_core::{CallError, Method, dispatch};
     use std::path::Path;
-    use std::sync::PoisonError;
+    use std::sync::{Arc, Mutex, PoisonError};
 
     /// The interface QEMU's network card appears as.
     const WIRED: &str = "eth0";
@@ -31,30 +35,57 @@ fn main() -> std::io::Result<()> {
     };
     keep_network(uid, gid)?;
 
-    let mut links = vec![(WIRED, Current::default())];
+    let kept = Path::new(KEPT);
+    let folder = if kept.is_dir() {
+        kept
+    } else {
+        Path::new("/run/rd")
+    };
+    let setups = Arc::new(Mutex::new(Setups::open(folder.join("networks.toml"))));
     let radio = Path::new("/sys/class/net").join(WIRELESS).exists();
     let supplicant = radio
         .then(|| {
-            let kept = Path::new(KEPT);
-            let folder = if kept.is_dir() {
-                kept
-            } else {
-                Path::new("/run/rd")
-            };
             Supplicant::start(WIRELESS, &folder.join("wpa.conf"))
                 .inspect_err(|e| println!("[NETD] cannot start Wi-Fi: {e}"))
                 .ok()
         })
         .flatten();
-    if supplicant.is_some() {
-        links.push((WIRELESS, Current::default()));
-    }
-    for (interface, current) in &links {
-        keep_connected(interface, current.clone());
+    let wireless = supplicant.is_some();
+    // Asking and answering share one socket, so one at a time.
+    let supplicant = Arc::new(Mutex::new(supplicant));
+    // The Wi-Fi network joined, if any.
+    let joined = {
+        let supplicant = supplicant.clone();
+        move || {
+            let supplicant = supplicant.lock().unwrap_or_else(PoisonError::into_inner);
+            supplicant.as_ref().map_or(Ok(None), Supplicant::joined)
+        }
+    };
+    let setup = {
+        let setups = setups.clone();
+        move |network: Option<&str>| {
+            let setups = setups.lock().unwrap_or_else(PoisonError::into_inner);
+            setups.get(network)
+        }
+    };
+
+    let mut links = vec![(WIRED, Current::default())];
+    let wired = setup.clone();
+    keep_connected(WIRED, links[0].1.clone(), move || {
+        Ok(Some((None, wired(None).manual)))
+    });
+    if wireless {
+        let current = Current::default();
+        links.push((WIRELESS, current.clone()));
+        let (joined, setup) = (joined.clone(), setup.clone());
+        keep_connected(WIRELESS, current, move || {
+            Ok(joined()?.map(|name| {
+                let manual = setup(Some(&name)).manual;
+                (Some(name), manual)
+            }))
+        });
     }
 
-    // Asking and answering share one socket, so one at a time.
-    let supplicant = std::sync::Mutex::new(supplicant);
     let network = SysfsNetwork::default();
     rd_service::publish_to_apps(NAME, move |peer, request, _| {
         if request.method == Interfaces::ID {
@@ -68,6 +99,13 @@ fn main() -> std::io::Result<()> {
                     }
                 }
                 Ok(found)
+            });
+        }
+        if request.method == ActiveProxy::ID {
+            allow(peer.uid, INTERNET)?;
+            return dispatch::<ActiveProxy>(request, |()| {
+                let name = joined().map_err(hardware_error)?;
+                Ok(setup(name.as_deref()).proxy)
             });
         }
         if !rd_service::is_system(peer.uid) {
@@ -91,8 +129,25 @@ fn main() -> std::io::Result<()> {
                     .join(&ssid, password.as_deref())
                     .map_err(hardware_error)
             }),
-            _ => dispatch::<Forget>(request, |ssid| {
-                radio()?.forget(&ssid).map_err(hardware_error)
+            Forget::ID => dispatch::<Forget>(request, |ssid| {
+                radio()?.forget(&ssid).map_err(hardware_error)?;
+                let mut setups = setups.lock().unwrap_or_else(PoisonError::into_inner);
+                let forgotten = setups.set(Some(&ssid), Setup::default());
+                forgotten.map_err(hardware_error)
+            }),
+            Saved::ID => dispatch::<Saved>(request, |()| {
+                let saved = supplicant.as_ref().map(Supplicant::saved);
+                Ok(saved
+                    .transpose()
+                    .map_err(hardware_error)?
+                    .unwrap_or_default())
+            }),
+            ReadSetup::ID => dispatch::<ReadSetup>(request, |name| Ok(setup(name.as_deref()))),
+            _ => dispatch::<Configure>(request, |(name, new)| {
+                let shown = name.as_deref().unwrap_or("the wired network");
+                println!("[NETD] setting up {shown}");
+                let mut setups = setups.lock().unwrap_or_else(PoisonError::into_inner);
+                setups.set(name.as_deref(), new).map_err(hardware_error)
             }),
         }
     })

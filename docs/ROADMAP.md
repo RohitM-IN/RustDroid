@@ -103,8 +103,9 @@ Done:
 
 To do:
 
-1. [ ] Network setup: address, name servers and proxy set by hand, and saved networks listed and
-       forgotten
+1. [x] Network setup: address, name servers and proxy set by hand, and saved networks listed and
+       forgotten. The proxy has not been tried with a real one, and the browser takes a change to it
+       only when it starts
 2. [ ] More Wi-Fi settings: hidden networks and WPA3
 3. [ ] The right icon in the status bar over Wi-Fi, which shows the wired network's too
 4. [ ] Airplane mode, and network switches in quick settings that switch something

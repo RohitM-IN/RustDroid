@@ -65,11 +65,18 @@ impl Engine {
             .make_current()
             .map_err(|e| format!("cannot use the context: {e:?}"))?;
         // Sites are to treat this as the phone it is.
-        let preferences = Preferences {
+        let mut preferences = Preferences {
             user_agent: UserAgentPlatform::Android.to_user_agent_string(),
             viewport_meta_enabled: true,
             ..Preferences::default()
         };
+        // As it is when the browser starts; a change is taken up the next time.
+        if let Some(proxy) = rd_sdk::Device.proxy() {
+            let address = format!("http://{}:{}", proxy.host, proxy.port);
+            preferences.network_http_proxy_uri = address.clone();
+            preferences.network_https_proxy_uri = address;
+            preferences.network_http_no_proxy = proxy.bypass.join(",");
+        }
         let mut engine = Self {
             servo: ServoBuilder::default()
                 .preferences(preferences)

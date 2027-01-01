@@ -3,6 +3,8 @@
 use rd_interfaces::network::{Interface, Wifi};
 use rd_settings_kit::{Entry, Error, Icon, Outcome, Panel, Row, Section, group};
 
+mod saved;
+mod setup;
 mod wifi;
 
 pub const ENTRY: Entry = Entry {
@@ -37,10 +39,20 @@ pub fn summary() -> String {
     }
 }
 
-/// `""` for the section's page, or `wifi/NAME` for one Wi-Fi network's.
+/// `""` for the section's page, `wifi/NAME` for one Wi-Fi network's, `saved` for those kept,
+/// and `ip` or `ip/NAME` for how the wired or a Wi-Fi network is set up.
 pub fn open(rest: &str) -> Option<Box<dyn Panel>> {
     if rest.is_empty() {
         return Some(Box::<Network>::default());
+    }
+    if rest == "saved" {
+        return Some(Box::<saved::Page>::default());
+    }
+    if rest == "ip" {
+        return Some(Box::new(setup::Page::new(None)));
+    }
+    if let Some(ssid) = rest.strip_prefix("ip/") {
+        return Some(Box::new(setup::Page::new(Some(ssid))));
     }
     let ssid = rest.strip_prefix("wifi/")?;
     Some(Box::new(wifi::Page::new(ssid)))
@@ -92,6 +104,13 @@ impl Panel for Network {
             })
             .collect();
         sections.push(Section::new("Interfaces", rows));
+        // With simulated Wi-Fi there is no wired interface.
+        if self.interfaces.iter().any(|i| i.name == "eth0") {
+            let row = Row::new("Wired network", "IP address and proxy")
+                .found_by("ethernet static dns gateway proxy")
+                .opens("network/ip");
+            sections.extend(group(vec![row]));
+        }
         sections
     }
 

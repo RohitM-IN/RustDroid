@@ -28,12 +28,17 @@ pub trait Panel {
         Ok(Outcome::Stay)
     }
 
-    /// What to ask for, if the page takes a password typed on the keyboard.
     /// Whether what [`Panel::prompt`] asks for is digits.
     fn digits(&self) -> bool {
         false
     }
 
+    /// Whether it is to be hidden as it is typed, as a password is.
+    fn secret(&self) -> bool {
+        true
+    }
+
+    /// What to ask for, if the page takes something typed on the keyboard.
     fn prompt(&self) -> Option<&'static str> {
         None
     }

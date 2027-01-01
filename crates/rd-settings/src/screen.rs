@@ -61,6 +61,8 @@ fn open(route: &str) -> Result<Page, Error> {
 const LONGEST_QUERY: usize = 24;
 /// As long as a Wi-Fi password may be.
 const LONGEST_PASSWORD: usize = 63;
+/// As long as the name of a host may be.
+const LONGEST_TYPED: usize = 253;
 
 pub struct Screen {
     fonts: Fonts,
@@ -134,6 +136,11 @@ impl Screen {
         !self.searching() && self.hint().is_some()
     }
 
+    /// Whether what is typed is hidden.
+    fn secret(&self) -> bool {
+        self.prompting() && matches!(self.path.last(), Some((Page::Panel(p), _)) if p.secret())
+    }
+
     /// Whether the keyboard is wanted.
     pub fn typing(&self) -> bool {
         self.hint().is_some()
@@ -176,7 +183,7 @@ impl Screen {
         };
         self.title = page.title();
         let field = self.hint().map(|hint| {
-            let value = if self.prompting() {
+            let value = if self.secret() {
                 self.masked.as_str()
             } else {
                 self.query.as_str()
@@ -203,7 +210,7 @@ impl Screen {
     /// Where the cursor is in what the box shows, where a password is all dots.
     fn shown_caret(&self) -> Option<usize> {
         let caret = self.caret?;
-        Some(if self.prompting() {
+        Some(if self.secret() {
             self.query[..caret].chars().count() * '\u{2022}'.len_utf8()
         } else {
             caret
@@ -216,7 +223,7 @@ impl Screen {
         let Some(at) = self.lay().cursor(shown).caret_at(&self.fonts, x, y) else {
             return;
         };
-        self.caret = Some(if self.prompting() {
+        self.caret = Some(if self.secret() {
             let before = at / '\u{2022}'.len_utf8();
             let mut places = self.query.char_indices();
             places.nth(before).map_or(self.query.len(), |(at, _)| at)
@@ -338,10 +345,9 @@ impl Screen {
             return Ok(());
         };
         let outcome = panel.enter(&self.query).map_err(failed)?;
-        // A PIN is gone once entered; what may want correcting, such as a password, stays.
-        if panel.digits() {
-            self.query.clear();
-            self.caret = None;
+        // A password stays, as it may want correcting; anything else is gone once entered.
+        if panel.digits() || !panel.secret() {
+            self.clear_typed();
         }
         match outcome {
             Outcome::Stay => self.refresh(),
@@ -351,11 +357,11 @@ impl Screen {
 
     /// Types on the search page, or into a page's password box.
     pub fn key(&mut self, typed: Typed) -> Result<(), Error> {
-        let secret = self.prompting();
-        let longest = if secret {
-            LONGEST_PASSWORD
-        } else {
-            LONGEST_QUERY
+        let (prompting, secret) = (self.prompting(), self.secret());
+        let longest = match (prompting, secret) {
+            (_, true) => LONGEST_PASSWORD,
+            (true, false) => LONGEST_TYPED,
+            (false, false) => LONGEST_QUERY,
         };
         match typed {
             Typed::Char(_) if self.query.chars().count() >= longest => return Ok(()),
@@ -367,7 +373,7 @@ impl Screen {
                 (self.query, self.caret) = (query, Some(caret));
             }
             // Chooses what was searched for: the first found.
-            Typed::Enter if secret => return self.enter(),
+            Typed::Enter if prompting => return self.enter(),
             Typed::Enter => {
                 let first = match self.path.last() {
                     Some((Page::Search(index), _)) => {
@@ -398,7 +404,7 @@ impl Screen {
         self.masked = "\u{2022}".repeat(self.query.chars().count());
         self.scroll = 0;
         self.arrange()?;
-        if secret {
+        if prompting {
             return Ok(());
         }
         let results = match self.path.last() {
@@ -422,7 +428,13 @@ impl Screen {
                 let Some((Page::Panel(panel), _)) = self.path.last_mut() else {
                     return Ok(());
                 };
-                match panel.act(&command).map_err(failed)? {
+                let outcome = panel.act(&command).map_err(failed)?;
+                // A box that has just been asked for starts empty, and in sight.
+                if !panel.secret() && panel.prompt().is_some() {
+                    self.scroll = 0;
+                    self.clear_typed();
+                }
+                match outcome {
                     Outcome::Stay => self.refresh(),
                     Outcome::Leave => self.back(),
                 }

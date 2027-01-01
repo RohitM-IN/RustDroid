@@ -1,16 +1,20 @@
 //! The Wi-Fi networks in range, and the page of each.
 
-use rd_interfaces::network::Wifi;
+use rd_interfaces::network::{Access, Wifi};
 use rd_settings_kit::{Error, Outcome, Panel, Row, Section, group};
 
 #[cfg(target_os = "linux")]
 mod service {
     use super::*;
-    use rd_interfaces::network::{Forget, Join, NAME, Scan, Status};
+    use rd_interfaces::network::{Forget, Join, NAME, Saved, Scan, Status};
     use rd_service::connect;
 
     pub fn status() -> Result<Option<Wifi>, Error> {
         Ok(connect(NAME)?.invoke::<Status>(&())?)
+    }
+
+    pub fn saved() -> Result<Vec<String>, Error> {
+        Ok(connect(NAME)?.invoke::<Saved>(&())?)
     }
 
     pub fn scan() -> Result<(), Error> {
@@ -35,6 +39,10 @@ mod service {
         Ok(None)
     }
 
+    pub fn saved() -> Result<Vec<String>, Error> {
+        Ok(Vec::new())
+    }
+
     pub fn scan() -> Result<(), Error> {
         Ok(())
     }
@@ -48,7 +56,7 @@ mod service {
     }
 }
 
-pub use service::{scan, status};
+pub use service::{saved, scan, status};
 
 /// How a signal of so many dBm is described.
 fn strength(signal: i32) -> &'static str {
@@ -81,6 +89,11 @@ pub fn sections(wifi: &Wifi) -> Vec<Section> {
         })
         .collect();
     rows.push(Row::new("Refresh", "Look for networks again").does("scan"));
+    rows.push(
+        Row::new("Saved networks", "")
+            .found_by("wifi forget")
+            .opens("network/saved"),
+    );
     vec![Section::new("Wi-Fi", rows)]
 }
 
@@ -88,6 +101,8 @@ pub fn sections(wifi: &Wifi) -> Vec<Section> {
 pub struct Page {
     ssid: String,
     wifi: Option<Wifi>,
+    /// Whether it is kept, in range or not.
+    saved: bool,
     /// Why the last password was not tried.
     refused: bool,
 }
@@ -97,6 +112,7 @@ impl Page {
         Self {
             ssid: ssid.into(),
             wifi: None,
+            saved: false,
             refused: false,
         }
     }
@@ -106,12 +122,10 @@ impl Page {
         joined == Some(&self.ssid)
     }
 
-    /// Whether it is saved, and whether it asks for a password.
-    fn known(&self) -> (bool, bool) {
+    /// What the last look found of it, if it is in range.
+    fn found(&self) -> Option<&Access> {
         let mut found = self.wifi.iter().flat_map(|w| &w.networks);
-        found
-            .find(|n| n.ssid == self.ssid)
-            .map_or((false, false), |n| (n.saved, n.secured))
+        found.find(|n| n.ssid == self.ssid)
     }
 }
 
@@ -126,18 +140,24 @@ impl Panel for Page {
 
     fn load(&mut self) -> Result<(), Error> {
         self.wifi = service::status()?;
+        self.saved = service::saved()?.contains(&self.ssid);
         Ok(())
     }
 
     fn sections(&self) -> Vec<Section> {
-        let (saved, secured) = self.known();
+        let (saved, found) = (self.saved, self.found());
+        let secured = found.is_some_and(|n| n.secured);
         let mut rows = Vec::new();
         if self.connected() {
             rows.push(Row::new("Connected", ""));
+        } else if found.is_none() {
+            rows.push(Row::new("Not in range", ""));
         } else if saved || !secured {
             rows.push(Row::new("Connect", "").does("join"));
         }
         if saved {
+            let setup = format!("network/ip/{}", self.ssid);
+            rows.push(Row::new("IP address and proxy", "").opens(setup));
             let detail = "The password will be asked for again";
             rows.push(Row::new("Forget", detail).does("forget"));
         } else if secured {
@@ -152,8 +172,8 @@ impl Panel for Page {
     }
 
     fn prompt(&self) -> Option<&'static str> {
-        let (saved, secured) = self.known();
-        (secured && !saved && !self.connected()).then_some("Password")
+        let secured = self.found().is_some_and(|n| n.secured);
+        (secured && !self.saved && !self.connected()).then_some("Password")
     }
 
     fn enter(&mut self, text: &str) -> Result<Outcome, Error> {

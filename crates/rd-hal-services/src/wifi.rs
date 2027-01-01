@@ -52,16 +52,21 @@ fn refused(list: &str) -> Vec<String> {
         .collect()
 }
 
-/// Puts together the replies to `STATUS`, `SCAN_RESULTS` and `LIST_NETWORKS`.
-pub fn wifi(status: &str, scan: &str, list: &str) -> Wifi {
+/// The network joined, from the reply to `STATUS`.
+pub fn joined(status: &str) -> Option<String> {
     let field = |name: &str| {
         status
             .lines()
             .find_map(|line| line.strip_prefix(name)?.strip_prefix('='))
     };
-    let connected = (field("wpa_state") == Some("COMPLETED"))
+    (field("wpa_state") == Some("COMPLETED"))
         .then(|| field("ssid").map(unescape))
-        .flatten();
+        .flatten()
+}
+
+/// Puts together the replies to `STATUS`, `SCAN_RESULTS` and `LIST_NETWORKS`.
+pub fn wifi(status: &str, scan: &str, list: &str) -> Wifi {
+    let connected = joined(status);
     let known = saved(list);
     let failed = refused(list);
     let mut networks: Vec<Access> = scan
@@ -176,6 +181,16 @@ mod control {
         pub fn scan(&self) -> io::Result<()> {
             // It refuses while already scanning, which is just as good.
             self.ask("SCAN").map(drop)
+        }
+
+        pub fn joined(&self) -> io::Result<Option<String>> {
+            Ok(joined(&self.ask("STATUS")?))
+        }
+
+        /// The names of the networks kept.
+        pub fn saved(&self) -> io::Result<Vec<String>> {
+            let list = saved(&self.ask("LIST_NETWORKS")?);
+            Ok(list.into_iter().map(|(_, name)| name).collect())
         }
 
         fn number(&self, ssid: &str) -> io::Result<Option<u32>> {

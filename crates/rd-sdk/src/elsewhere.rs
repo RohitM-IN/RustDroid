@@ -81,6 +81,10 @@ impl Device {
         None
     }
 
+    pub fn proxy(&mut self) -> Option<crate::Proxy> {
+        None
+    }
+
     pub fn online(&mut self) -> Option<bool> {
         None
     }

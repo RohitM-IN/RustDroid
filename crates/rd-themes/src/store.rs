@@ -59,10 +59,38 @@ fn body(mut reply: Vec<u8>) -> Result<Vec<u8>, String> {
     Ok(reply.split_off(at + 4))
 }
 
+/// The proxy to reach `host:port` through, as `host:port`, if the network has one for it.
+#[cfg(target_os = "linux")]
+fn through(server: &str) -> Option<String> {
+    use rd_interfaces::network::{ActiveProxy, NAME};
+    let mut network = rd_service::connect(NAME).ok()?;
+    let proxy = network.invoke::<ActiveProxy>(&()).ok()??;
+    let host = server.rsplit_once(':').map_or(server, |(host, _)| host);
+    proxy
+        .used_for(host)
+        .then(|| format!("{}:{}", proxy.host, proxy.port))
+}
+
+#[cfg(not(target_os = "linux"))]
+fn through(_server: &str) -> Option<String> {
+    None
+}
+
 /// Fetches `file` from `server`, which is `host:port`, taking at most `limit` bytes.
 fn get(server: &str, file: &str, limit: usize) -> Result<Vec<u8>, String> {
+    get_through(through(server), server, file, limit)
+}
+
+fn get_through(
+    proxy: Option<String>,
+    server: &str,
+    file: &str,
+    limit: usize,
+) -> Result<Vec<u8>, String> {
     let fail = |error: std::io::Error| error.to_string();
-    let address = server
+    let address = proxy
+        .as_deref()
+        .unwrap_or(server)
         .to_socket_addrs()
         .map_err(fail)?
         .next()
@@ -71,7 +99,9 @@ fn get(server: &str, file: &str, limit: usize) -> Result<Vec<u8>, String> {
     stream.set_read_timeout(Some(PATIENCE)).map_err(fail)?;
     stream.set_write_timeout(Some(PATIENCE)).map_err(fail)?;
     // HTTP 1.0 has the server send the body whole and close.
-    let request = format!("GET /{file} HTTP/1.0\r\nHost: {server}\r\n\r\n");
+    // A proxy is asked for the whole address.
+    let origin = proxy.map_or_else(String::new, |_| format!("http://{server}"));
+    let request = format!("GET {origin}/{file} HTTP/1.0\r\nHost: {server}\r\n\r\n");
     stream.write_all(request.as_bytes()).map_err(fail)?;
     let mut reply = Vec::new();
     stream
@@ -139,6 +169,23 @@ mod tests {
     use std::net::TcpListener;
 
     const EMBER: &str = include_str!("../../../themes/store/ember.rdtheme");
+
+    #[test]
+    fn a_proxy_is_asked_for_the_whole_address() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let proxy = listener.local_addr().unwrap().to_string();
+        let asked = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut request = [0; 256];
+            let length = stream.read(&mut request).unwrap();
+            stream.write_all(b"HTTP/1.0 200 OK\r\n\r\nyes").unwrap();
+            String::from_utf8_lossy(&request[..length]).into_owned()
+        });
+        let got = get_through(Some(proxy), "store.test:8000", "index.toml", 100);
+        assert_eq!(got.unwrap(), b"yes");
+        let request = asked.join().unwrap();
+        assert!(request.starts_with("GET http://store.test:8000/index.toml HTTP/1.0\r\n"));
+    }
 
     #[test]
     fn what_a_server_lists_is_fetched_and_checked() {

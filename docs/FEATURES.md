@@ -73,7 +73,7 @@ its drivers, firmware, and probably a browser engine.
 | Feature | Status |
 |---|---|
 | List of network interfaces | Done |
-| Internet for applications, network setup | Partly: applications that ask get the network; setup 0.8 |
+| Internet for applications, network setup | Partly: applications that ask get the network; address, name servers and proxy set in Settings (IPv4 only) |
 | Wi-Fi | Partly: simulated; open and WPA2 networks, chosen in Settings. More settings 0.8 |
 | Bluetooth, location, telephony and SMS | 0.11 |
 | Sensors | Partly: accelerometer and light, recorded values; nothing acts on them yet |

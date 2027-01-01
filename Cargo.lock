@@ -860,8 +860,10 @@ dependencies = [
  "rd-ipc-core",
  "rd-service",
  "rustix",
+ "serde",
  "symphonia",
  "symphonia-opus",
+ "toml",
 ]
 
 [[package]]
