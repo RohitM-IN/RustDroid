@@ -1,6 +1,6 @@
 # Roadmap
 
-Where RustDroid stands, what is next, and what is left. As of 1 January 2027, on branch `v0.8`.
+Where RustDroid stands, what is next, and what is left. As of 1 January 2027.
 [FEATURES.md](FEATURES.md) compares what there is with Android, feature by feature.
 
 ## Progress
@@ -102,10 +102,8 @@ Versions after 0.8 are an order of work, not a promise of dates, and will change
 
 Next, in this order:
 
-1. Run the whole suite and ARM64, and merge into `main`, which is far behind: it stops at
-   push messages and alarms.
-2. The internet permission, as downloads and the rest should sit behind it.
-3. Network setup, downloads and network time.
+1. The internet permission, as downloads and the rest should sit behind it.
+2. Network setup, downloads and network time.
 
 ## What is left, by version
 
@@ -164,7 +162,8 @@ Also done since 0.7: Clock rebuilt, alarms ringing over the lock screen, the The
 icon packs and fonts, Music, Files, Settings, Themes and Sketch redesigned, hardening of the kernel
 and sandboxes, the ARM64 build, and the light theme put right.
 
-The whole suite and ARM64 have not been run since the latest changes to Files and Settings.
+Before the merge into `main` on 1 January 2027 the whole suite and the ROM flashing test passed, and
+on ARM64 the build and the `restart`, `shutdown`, `hardware-permissions` and `wifi` boot tests.
 
 Notifications, permissions and applications:
 
