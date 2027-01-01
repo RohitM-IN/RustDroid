@@ -107,6 +107,57 @@ Next, in this order:
 2. The internet permission, as downloads and the rest should sit behind it.
 3. Network setup, downloads and network time.
 
+## What is left, by version
+
+0.8 is above. What is partly built and still open is under
+[Known issues](#known-issues-and-where-to-carry-on).
+
+### 0.9: daily use and developers
+
+- [ ] Recent apps
+- [ ] A fuller status bar and quick settings
+- [ ] Media controls
+- [ ] Default apps
+- [ ] Share and "Open with", finished
+- [ ] A screen to install packages
+- [ ] Screenshots
+- [ ] An `adb`-like developer tool
+- [ ] A reader for logs and crash reports
+- [ ] Backup and restore
+- [ ] Factory reset
+
+### 0.10: real device
+
+- [ ] Choose a first phone and boot on it, with its drivers
+- [ ] GPU drawing
+- [ ] End applications when memory is short
+- [ ] Suspend and wake locks
+- [ ] A full lock screen
+- [ ] A key service and encrypted data
+- [ ] Verified boot
+- [ ] Updates and rollback on the device
+
+### 0.11: phone hardware
+
+- [ ] Camera
+- [ ] Sound recording
+- [ ] Location
+- [ ] Bluetooth
+- [ ] Telephony and SMS
+- [ ] Fingerprint
+- [ ] Sensors that act on something, such as rotation or brightness
+
+### 1.0: usable as a daily phone
+
+- [ ] Browser: video and sound
+- [ ] Browser: sites that do not draw
+- [ ] Browser: the ARM64 build
+- [ ] A screen reader and other accessibility
+- [ ] Other languages, scripts and input methods
+- [ ] Keyboard suggestions
+- [ ] Stability review
+- [ ] Security review
+
 ## Known issues and where to carry on
 
 Also done since 0.7: Clock rebuilt, alarms ringing over the lock screen, the Theme Store with
@@ -114,6 +165,17 @@ icon packs and fonts, Music, Files, Settings, Themes and Sketch redesigned, hard
 and sandboxes, the ARM64 build, and the light theme put right.
 
 The whole suite and ARM64 have not been run since the latest changes to Files and Settings.
+
+Notifications, permissions and applications:
+
+- [ ] Notifications have no sound, buttons or pop-up
+- [ ] Permissions cover only the network list and storage figures
+- [ ] Only Calculator, Notes and Files save their state, and only until restart
+
+Picking files:
+
+- [ ] Several files or a whole folder cannot be picked
+- [ ] An application cannot keep access to what was picked
 
 Theme Store:
 
@@ -196,16 +258,18 @@ Get these right early, as each costs more to change the more is built on it:
 
 What AOSP has that no version above covers:
 
-| Gap | Contents |
-|---|---|
-| Android applications | ART, the framework bridge and the framework services behind it |
-| Compatibility testing | A measure of how close we are, such as parts of Android's compatibility tests |
-| Screens and windows | Rotation, other sizes, several screens, split screen, home screen widgets |
-| Media | Video, and the codecs that go with it |
-| Connections | NFC, USB modes |
-| Security | An SELinux-like policy, face unlock |
-| Users | Several users, work profile |
-| Applications from others | A store and automatic updates, which AOSP itself leaves to others |
+- [ ] Android applications: ART, the framework bridge and the framework services behind it
+- [ ] Compatibility testing: a measure of how close we are, such as parts of Android's compatibility tests
+- [ ] Screens and windows: rotation, other sizes, several screens
+- [ ] Split screen and home screen widgets
+- [ ] Video, and the codecs that go with it
+- [ ] NFC
+- [ ] USB modes
+- [ ] An SELinux-like policy
+- [ ] Face unlock
+- [ ] Several users and a work profile
+- [ ] A stable platform API
+- [ ] A store and automatic updates for applications from others, which AOSP itself leaves to others
 
 "Partly" in [FEATURES.md](FEATURES.md) is a gap too: many such features are simulated or cover
 only the simplest case.
