@@ -3,7 +3,7 @@
 
 mod symbols;
 
-pub use symbols::Symbol;
+pub use symbols::{Symbol, signal};
 
 use crate::theme::Theme;
 use crate::{Canvas, Fonts, Ink, Rect, centred};

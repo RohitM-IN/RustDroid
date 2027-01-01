@@ -108,7 +108,7 @@ To do:
        The proxy has not been tried with a real one, and the browser takes a change to it
        only when it starts
 2. [x] More Wi-Fi settings: hidden networks and WPA3
-3. [ ] The right icon in the status bar over Wi-Fi, which shows the wired network's too
+3. [x] The right icon in the status bar over Wi-Fi, which shows the wired network's too
 4. [ ] Airplane mode, and network switches in quick settings that switch something
 5. [ ] Tests for a wrong password, forgetting a network and joining again after a restart
 6. [ ] Network time, as secure connections are refused when the clock is wrong

@@ -17,8 +17,12 @@ pub struct Status {
     pub date: String,
     /// The address of the network, if there is one.
     pub address: Option<String>,
+    /// Whether the device has Wi-Fi.
+    pub radio: bool,
     /// The Wi-Fi network joined.
     pub wifi: Option<String>,
+    /// Its signal in dBm.
+    pub signal: i32,
     pub battery: Option<Battery>,
     /// What is playing and how loud. `None` if there is no audio service.
     pub playback: Option<Playback>,
@@ -158,6 +162,36 @@ fn network_icon(canvas: &mut Canvas, x: u32, y: u32, colour: u32) {
     }
 }
 
+/// What the status bar shows of the network.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Link {
+    /// Joined, with a signal reaching this many of three arcs, and with an address or not.
+    Wifi(u8, bool),
+    Wired,
+    /// There is only a wire, and it has no address.
+    Unplugged,
+    /// Wi-Fi is off or has joined nothing, which is shown by showing nothing.
+    None,
+}
+
+fn link(status: &Status) -> Link {
+    let online = status.address.is_some();
+    if status.wifi.is_some() {
+        let reach = match status.signal {
+            -55.. => 3,
+            -70.. => 2,
+            _ => 1,
+        };
+        Link::Wifi(reach, online)
+    } else if online {
+        Link::Wired
+    } else if status.radio {
+        Link::None
+    } else {
+        Link::Unplugged
+    }
+}
+
 /// How far down the status bar's contents start, to be in the middle of it.
 fn down() -> u32 {
     status_height().saturating_sub(sized(44)) / 2
@@ -198,11 +232,6 @@ pub fn status(canvas: &mut Canvas, fonts: &Fonts, theme: &Theme, status: &Status
         sizedf(24.0),
         theme.text,
     );
-    let colour = if status.address.is_some() {
-        theme.text
-    } else {
-        theme.muted
-    };
     if status.notified {
         let after = sized(32) + fonts.semibold.width(&status.time, sizedf(24.0));
         let middle = status_height() / 2;
@@ -214,8 +243,21 @@ pub fn status(canvas: &mut Canvas, fonts: &Fonts, theme: &Theme, status: &Status
     // Left of the battery, where there is one.
     let from_right = if status.battery.is_some() { 180 } else { 58 };
     let x = screen_size().0 - sized(from_right);
-    network_icon(canvas, x, down() + sized(9), colour);
-    if status.address.is_none() {
+    let link = link(status);
+    let warned = matches!(link, Link::Wifi(_, false) | Link::Unplugged);
+    let colour = if warned { theme.muted } else { theme.text };
+    match link {
+        Link::Wifi(reach, _) => {
+            let (width, height) = canvas.size();
+            let mut ink = Ink::new(width, height);
+            let centre = (x + sized(13), down() + sized(22));
+            let colours = (colour, theme.muted);
+            quick::signal(canvas, &mut ink, centre, sized(36), reach, colours);
+        }
+        Link::Wired | Link::Unplugged => network_icon(canvas, x, down() + sized(9), colour),
+        Link::None => {}
+    }
+    if warned {
         canvas.text(
             &fonts.semibold,
             "!",
@@ -466,5 +508,36 @@ pub fn panel(
     }
     if let Some(message) = message {
         quick::toast(canvas, fonts, theme, message, panel_size().1 - sized(100));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_icon_is_that_of_what_the_device_is_on() {
+        let mut status = Status {
+            time: String::new(),
+            date: String::new(),
+            address: None,
+            radio: false,
+            wifi: None,
+            signal: 0,
+            battery: None,
+            playback: None,
+            notified: false,
+        };
+        assert_eq!(link(&status), Link::Unplugged);
+        status.address = Some("10.0.2.15".into());
+        assert_eq!(link(&status), Link::Wired);
+        status.wifi = Some("Home".into());
+        status.signal = -60;
+        assert_eq!(link(&status), Link::Wifi(2, true));
+        status.address = None;
+        status.signal = -80;
+        assert_eq!(link(&status), Link::Wifi(1, false));
+        (status.wifi, status.radio) = (None, true);
+        assert_eq!(link(&status), Link::None);
     }
 }

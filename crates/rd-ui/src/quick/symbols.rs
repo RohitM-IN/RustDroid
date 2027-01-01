@@ -112,6 +112,34 @@ impl Pen<'_> {
     }
 }
 
+/// The Wi-Fi symbol about `centre`, with as many of its three arcs in `colour` as the signal
+/// reaches, and the others in `rest`.
+pub fn signal(
+    canvas: &mut Canvas,
+    ink: &mut Ink,
+    centre: (u32, u32),
+    side: u32,
+    reach: u8,
+    (colour, rest): (u32, u32),
+) {
+    let mut pen = Pen {
+        canvas,
+        ink,
+        centre: (centre.0 as f32, centre.1 as f32),
+        unit: side as f32 / 48.0,
+        colour,
+    };
+    pen.dot(0, 13, 4);
+    for (at, radius) in [13.0, 23.0, 32.0].into_iter().enumerate() {
+        pen.colour = if at < usize::from(reach) {
+            colour
+        } else {
+            rest
+        };
+        pen.arc((0, 13), radius, 227, 313);
+    }
+}
+
 impl Symbol {
     /// Draws it about `centre`, `side` pixels across. `ink` must be of the canvas's size.
     pub fn draw(

@@ -35,11 +35,19 @@ fn address() -> Option<String> {
     found.into_iter().find_map(|i| i.address)
 }
 
-fn wifi() -> Option<String> {
-    let found = connect(network::NAME)
+/// `None` if the device has no Wi-Fi.
+fn wifi() -> Option<network::Wifi> {
+    connect(network::NAME)
         .and_then(|mut n| Ok(n.invoke::<network::Status>(&())?))
-        .ok()?;
-    found?.connected
+        .ok()?
+}
+
+/// The Wi-Fi network joined, and its signal. One not in the last look counts as strong.
+fn joined(wifi: Option<&network::Wifi>) -> (Option<String>, i32) {
+    let name = wifi.and_then(|w| w.connected.clone());
+    let mut networks = wifi.into_iter().flat_map(|w| &w.networks);
+    let found = networks.find(|n| Some(&n.ssid) == name.as_ref());
+    (name, found.map_or(0, |n| n.signal))
 }
 
 fn battery() -> Option<power::Battery> {
@@ -92,6 +100,8 @@ impl Bars {
         let offset = time::offset();
         let (now, date) = time::now(offset);
         let theme = theme::current()?;
+        let radio = wifi();
+        let (joined, signal) = joined(radio.as_ref());
         Ok(Self {
             fonts: Fonts::load()?,
             backdrop: view::backdrop(&theme),
@@ -104,7 +114,9 @@ impl Bars {
                 time: now,
                 date,
                 address: address(),
-                wifi: wifi(),
+                radio: radio.is_some(),
+                wifi: joined,
+                signal,
                 battery: battery(),
                 playback: None,
                 notified: false,
@@ -435,7 +447,9 @@ impl Bars {
             self.status.notified = !self.notices.list.is_empty();
             if self.looked.elapsed() >= LOOK {
                 self.status.address = address();
-                self.status.wifi = wifi();
+                let radio = wifi();
+                self.status.radio = radio.is_some();
+                (self.status.wifi, self.status.signal) = joined(radio.as_ref());
                 self.status.battery = battery();
                 self.looked = Instant::now();
             }
