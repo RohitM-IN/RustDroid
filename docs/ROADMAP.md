@@ -1,312 +1,128 @@
 # Roadmap
 
-| Version | Theme | Contents |
-|---|---|---|
-| 0.1 | Bootable foundation | Linux boot, Rust init, supervision, QEMU x86-64 |
-| 0.2 | Infrastructure | IPC core and Unix socket transport, service manager, logging, configuration, events, platform API |
-| 0.2.1 | Hardening | A user per service, per-user connection limit, persistent data partition |
-| 0.3 | Hardware abstraction | Display, input, storage and network interfaces |
-| 0.4 | Graphics | Compositor, window manager, input manager, launcher, settings |
-| 0.5 | Application platform | Native runtime, lifecycle, package manager, permissions |
-| 0.6 | Mobile hardware | ARM64, display, touch, Wi-Fi, audio, sensors, power |
-| 0.7 | System services for applications | Alarms, notifications, saved state, media library, file picker, clipboard, keyboard, audio focus, background work |
-| 0.8 | Network | Internet permission, network setup, Wi-Fi settings, downloads, network time |
-| 0.9 | Daily use and developers | Recent apps, status bar, media controls, default apps, screenshots, `adb`-like tool, logs, backup, reset |
-| 0.10 | Real device | ARM64, a first phone, GPU drawing, memory limits, lock screen, encrypted data, verified boot, updates |
-| 0.11 | Phone hardware | Camera, location, Bluetooth, telephony, fingerprint |
-| 1.0 | Usable as a daily phone | Browser, accessibility, languages, stability and security review |
-| Later | [AOSP parity](#aosp-parity-the-end-goal) | Android applications, and the rest of what AOSP does |
-| Later | [React Native](#react-native-applications) | Applications written with React Native |
-
-Versions after 0.7 are an order of work, not a promise of dates, and will change as we learn.
+Where RustDroid stands, what is next, and what is left. As of 1 January 2027, on branch `v0.8`.
 [FEATURES.md](FEATURES.md) compares what there is with Android, feature by feature.
 
-v0.2 is done when independent processes can register, discover and call each other through typed
-interfaces.
+## Progress
 
-## AOSP parity: the end goal
-
-The aim is to match AOSP. 1.0, a phone usable every day, is a stage on the way and not the end.
-
-Get these right early, as each costs more to change the more is built on it:
-
-| Area | Why early | Planned |
+| Target | By effort | By feature count |
 |---|---|---|
-| A real device and ARM64 | QEMU does not show how drivers, the GPU, power or memory pressure behave. Phone drivers are mostly written for Android's interfaces, so the choice of the first phone matters | 0.6 step 6, 0.10 |
-| GPU drawing | The system draws in software, and changing that touches the compositor and the SDK | 0.10 |
-| Services that behave as Android's do | Android applications will need them behind the framework bridge | From 0.7 |
-| A stable platform API | Applications from others must not break between versions | Not scheduled |
+| **Matching AOSP, the end goal** | **about 12%** | under 42% |
+| 1.0, a phone usable every day | about 31% | 50% |
 
-What AOSP has that no version above covers:
+AOSP `██░░░░░░░░░░░░░░░░░░` 12%\
+1.0&nbsp; `██████░░░░░░░░░░░░░░` 31%
 
-| Gap | Contents |
-|---|---|
-| Android applications | ART, the framework bridge and the framework services behind it |
-| Compatibility testing | A measure of how close we are, such as parts of Android's compatibility tests |
-| Screens and windows | Rotation, other sizes, several screens, split screen, home screen widgets |
-| Media | Video, and the codecs that go with it |
-| Connections | NFC, USB modes |
-| Security | An SELinux-like policy, face unlock |
-| Users | Several users, work profile |
-| Applications from others | A store and automatic updates, which AOSP itself leaves to others |
+### By effort
 
-"Partly" in [FEATURES.md](FEATURES.md) is a gap too: many such features are simulated or cover
-only the simplest case.
+Each area has a size in points, relative to the others, and a share done. Both are judgement, not
+measurement, so read the totals as rough: they could easily be out by a third, and the AOSP one is
+more likely too high than too low.
 
-## React Native applications
-
-The aim is to support applications written with React Native. It is not scheduled. Today
-applications are Rust programs built on `rd_sdk`, and there is no React Native port for them.
-[REACT-NATIVE-PLAN.md](REACT-NATIVE-PLAN.md) has the plan.
-
-| Step | Contents |
-|---|---|
-| 1 | A tree of nodes in the design system, with flexbox layout ([UI-TOOLKIT.md](UI-TOOLKIT.md)) |
-| 2 | A JavaScript engine, such as Hermes, built for the system and packaged for applications |
-| 3 | A renderer from React components to `rd_sdk::design` |
-| 4 | Bridges to the system APIs, under the same permissions as Rust applications. [Craby](https://github.com/leegeunhyeok/craby), which makes bindings for native modules in Rust, is a candidate, not yet tried |
-| 5 | Packaging and developer tools, so that a React Native project builds into a package |
-
-## Before v0.6
-
-- [x] All five boot tests pass with the SD card and the new Files (CI on `main`)
-- [x] JPG and PNG pictures, not only BMP
-- [x] A data disk large enough to copy big files into the shared folder (now 1 GiB)
-
-## Virtual ROM flashing
-
-After the list above and before v0.6. A new system is installed into the inactive one of two
-slots, booted, and dropped for the old one if it does not come up. It runs in Docker on x86-64;
-ARM64 is the last step of v0.6.
-
-| Step | Contents |
-|---|---|
-| 1 | Done: `rd-health` reports a successful boot to the host over `virtio-serial`, once everything has started and stayed up |
-| 2 | Done: a `.rdrom` file: manifest, kernel and initramfs. The manifest holds the SHA-256 of each file and is signed with Ed25519, as packages are |
-| 3 | Done: `rdvm create` and `flash`: two slots, and a device state written atomically |
-| 4 | Done: `rdvm boot` and `rollback`: a new slot is kept only after a successful boot, and dropped after two failed attempts |
-| 5 | Done: the data disk is copied before the first boot of a new slot, so that rollback can restore what the old system can read |
-
-- Flashing keeps the data disk. It overwrites the inactive slot, so after a successful upgrade the
-  next flash replaces the older system, and the running one is what there is to fall back to.
-- Slot selection is done on the host. It tests the workflow, and does not stand for a bootloader.
-
-## Before v0.6: push messages and alarms
-
-Done: steps 1 and 2 of the v0.7 plan, brought forward because the Clock timer was lost, and logs
-and crash records that are kept across restarts. Push messages are used for the file index and
-settings so far.
-
-## v0.6 plan: simulated hardware
-
-There is no physical device, so everything is built and tested in QEMU. The devices named are
-the intended ones; none has been tried yet.
-
-| Step | Contents | Simulated with |
+| Needed for 1.0 | Size | Done |
 |---|---|---|
-| 1 | Done: an audio service and a Music app, for the common sound formats | `virtio-sound`; VNC clients mostly carry no sound, so tests record to a WAV file |
-| 2 | Done: display and multi-touch, pinch to zoom pictures in Files | `virtio-gpu` and `virtio-multitouch` |
-| 3 | Done: Wi-Fi, listed and joined in Settings (`RD_WIFI=1`). The wired interface gets online over DHCP | The kernel's `mac80211_hwsim` radios, and `hostapd` as the router |
-| 4 | Done: power and battery, in the status bar and Settings | The kernel's `test_power` supply |
-| 5 | Done: sensors, shown in Settings. Reads the kernel's industrial I/O devices where there are any | The service replays recorded values |
-| 6 | Done: ARM64 build and boot (`RD_ARCH=aarch64`). Not yet the browser, ROM flashing or a real device | `qemu-system-aarch64 -machine virt`, emulated on an x86-64 host and so slower |
+| Boot, init, services and IPC | 8 | 90% |
+| Compositor, input, home screen and system bars | 10 | 70% |
+| Application platform, sandbox, SDK and toolkit | 12 | 70% |
+| Services for applications | 10 | 60% |
+| Included applications | 8 | 60% |
+| Network | 6 | 25% |
+| Browser | 8 | 30% |
+| A real phone and its drivers | 20 | 10% |
+| GPU drawing | 8 | 0% |
+| Camera, Bluetooth, telephony, location, fingerprint | 20 | 0% |
+| Encryption, verified boot and updates | 8 | 20% |
+| Recent apps, developer tool, backup and reset | 6 | 10% |
+| Accessibility and languages | 8 | 5% |
+| Stability and security review | 6 | 10% |
+| **Total to 1.0** | **138** | **31%** |
 
-## Look and feel: brought forward
+| Needed for AOSP as well | Size | Done |
+|---|---|---|
+| Android applications: ART, framework bridge and services | 150 | 0% |
+| Compatibility testing | 20 | 0% |
+| Rotation, screen sizes, split screen, widgets | 10 | 0% |
+| Video and codecs | 8 | 0% |
+| NFC and USB modes | 4 | 0% |
+| SELinux-like policy and face unlock | 8 | 0% |
+| Several users and work profile | 6 | 0% |
+| A stable platform API | 5 | 0% |
+| **Total to AOSP, with the above** | **349** | **12%** |
 
-Done: a status bar with a pull-down panel of quick settings, apps animating as they open and
-close, the panel following the finger, and lists in applications carrying on after a flick.
-How it feels has not been judged by eye yet.
+Change the sizes or shares as work shows them to be wrong, and work the totals out again as the
+sum of size times share, over the sum of sizes. React Native is not part of AOSP and is not counted.
 
-Done since, not yet tried: in applications written with the design system, a highlight under the
-finger (not yet on tiles) and pages sliding in (from the right, going back too).
+### By feature count
 
-Next, to feel closer to Android, in this order:
+| Area | Done | Partly | Not started | Complete |
+|---|---|---|---|---|
+| Applications | 4 | 5 | 2 | 59% |
+| Files and media | 4 | 2 | 3 | 56% |
+| System | 1 | 5 | 1 | 50% |
+| Screen and input | 2 | 5 | 2 | 50% |
+| Network and devices | 1 | 2 | 2 | 40% |
+| Security, care and reach | 0 | 3 | 2 | 30% |
+| **All, to 1.0** | **12** | **22** | **12** | **50%** |
 
-1. A press highlight or ripple on whatever is tapped. Settings and the launcher highlight what is
-   pressed; the design system has a ripple, not yet tried.
-2. Pages sliding in and out within Settings and Files.
-3. Applications opening out of the icon that was tapped.
-4. A stretch at the end of a list. Done in the design system, not yet tried.
-5. Swiping up to go home, following the finger.
+Each row of [FEATURES.md](FEATURES.md) counts once, "Done" as 1, "Partly" as a half and anything
+else as nothing. The figure to 1.0 leaves out the 9 rows marked "Later" or "Not scheduled"; the
+AOSP one counts them. It reads higher than effort does because the largest jobs, such as running
+Android applications, are one row each. Update the table when a row of FEATURES.md changes.
 
-Done, brought forward from v0.10: a basic lock screen, shown at start and from the panel, swiped
-up to unlock, with a ripple under the finger. A PIN can be set; passwords and patterns are not offered.
+## Versions
 
-Notifications (v0.7 step 3) and the battery figure (v0.6 step 4) are in the status bar.
-
-All six steps of v0.6 are done.
-
-## Internal services first
-
-Most features rest on services applications never see. Each is built before the first feature
-that needs it, in this order. Those in a group depend on the groups above.
-
-Running today: supervision, service manager, log, configuration, events, compositor, packages,
-application manager, permissions, storage and network information, audio, file index, media library,
-file picker,
-boot health,
-push delivery, alarms, kept logs and crash records.
-
-| Group | Service | Does | Needed by |
+| Version | Theme | Contents | Status |
 |---|---|---|---|
-| 1. Foundations | Push delivery, in IPC | Tells a subscriber of a change | Nearly everything below |
-| 1. Foundations | Time | Clock, time zone, wake-ups at a given time | Alarms, background work, network time |
-| 1. Foundations | Power | Wake locks, suspend, battery state | Alarms, playback, downloads |
-| 1. Foundations | Devices | Notices hardware added or removed; today it is found only at start | SD card, USB, sensors, network |
-| 1. Foundations | Logs and crashes | Keeps them across restarts | Developer tool, fixing everything else |
-| 2. Core | Resources | Control groups, memory pressure, ending applications | Background work, a real device |
-| 2. Core | Jobs | Runs work when its conditions are met | Downloads, sync, backup |
-| 2. Core | Keys | Holds secrets and encrypts data | Lock screen, accounts, encryption |
-| 2. Core | Network manager | Connects and configures, and reports it | Internet, Wi-Fi, downloads |
-| 3. For applications | Notifications | Takes, keeps and shows them | Alarms, downloads, messages |
-| 3. For applications | Media library | Track details and thumbnails over the file index | Music, gallery, picker |
-| 3. For applications | Broker | Gives one application one file or item the user chose | Picker, share, clipboard |
-| 3. For applications | Input method | The one keyboard | Every text field, languages |
-| 3. For applications | Updates | Fetches and applies system updates | Real devices |
+| 0.1 | Bootable foundation | Linux boot, Rust init, supervision, QEMU x86-64 | Done |
+| 0.2 | Infrastructure | IPC core and Unix socket transport, service manager, logging, configuration, events, platform API | Done |
+| 0.2.1 | Hardening | A user per service, per-user connection limit, persistent data partition | Done |
+| 0.3 | Hardware abstraction | Display, input, storage and network interfaces | Done |
+| 0.4 | Graphics | Compositor, window manager, input manager, launcher, settings | Done |
+| 0.5 | Application platform | Native runtime, lifecycle, package manager, permissions | Done |
+| 0.6 | Mobile hardware | ARM64, display, touch, Wi-Fi, audio, sensors, power | Done, simulated |
+| 0.7 | System services for applications | Alarms, notifications, saved state, media library, file picker, clipboard, keyboard, audio focus, background work | Done |
+| **0.8** | **Network** | Internet permission, network setup, Wi-Fi settings, downloads, network time | **In progress** |
+| 0.9 | Daily use and developers | Recent apps, status bar, media controls, default apps, screenshots, `adb`-like tool, logs, backup, reset | |
+| 0.10 | Real device | A first phone, GPU drawing, memory limits, lock screen, encrypted data, verified boot, updates | |
+| 0.11 | Phone hardware | Camera, location, Bluetooth, telephony, fingerprint | |
+| 1.0 | Usable as a daily phone | Browser, accessibility, languages, stability and security review | Browser started early |
+| Later | [AOSP parity](#aosp-parity-the-end-goal) | Android applications, and the rest of what AOSP does | |
+| Later | [React Native](#react-native-applications) | Applications written with React Native | |
 
-Push delivery, time and logs come first: alarms need the first two, and the third makes every
-later service quicker to debug.
+Versions after 0.8 are an order of work, not a promise of dates, and will change as we learn.
 
-## v0.7 plan: system services for applications
+## Now: 0.8, network
 
-A job every application would otherwise do itself belongs to the system. Android is the guide to
-which jobs those are and how they behave. Its API is not copied, and compatibility with it stays
-a later, separate layer.
+- [x] Wi-Fi networks listed and joined in Settings (simulated; open and WPA2)
+- [ ] Internet permission for installed applications, which get no network today
+- [ ] Network setup
+- [ ] More Wi-Fi settings
+- [ ] Downloads
+- [ ] Network time
 
-Rules for every such service:
+Next, in this order:
 
-- It gives a caller only what that caller may do itself, or what the user has just chosen. It
-  is never a way round a permission.
-- It tells applications when something changes, rather than being asked again and again.
-- It keeps working while the application that asked is stopped.
-
-| Step | Contents | As in Android |
-|---|---|---|
-| 1 | Done: messages pushed from services to applications, replacing polling | Broadcasts, content observers |
-| 2 | Done: alarms and timers that ring although the application is stopped. Fixes Clock, whose timer is lost after five minutes in the background | `AlarmManager` |
-| 3 | Done: notifications, which the user can turn off for each application | `NotificationManager` |
-| 4 | Done: an application saves its state on leaving, and is given it on return | Saved instance state |
-| 5 | Done: media library on the file index: track details and thumbnails ([MEDIA-PLAN.md](MEDIA-PLAN.md)) | `MediaStore` |
-| 6 | Done: file picker ("Open"), "Save to" and "Share": the user's choice gives access to one file | Storage Access Framework, intents |
-| 7 | Done: clipboard, read only by the application on screen | `ClipboardManager` |
-| 8 | Done: one system keyboard | Input method service |
-| 9 | Done: audio focus: an alarm pauses other sound, which carries on after it; a short sound can lower it instead | `AudioManager` |
-| 10 | Done: background work the system schedules. Nothing suspends the device yet, so there are no wake locks | `WorkManager`, wake locks |
-
-Already in place in some form: packages (`PackageManager`), permissions asked when first used,
-application lifecycle (`ActivityManager`), one user and a sandbox per application, sound played
-by the system, and an index of the shared files.
-
-## Quick settings: buttons still to implement
-
-The panel is laid out as a phone's is. These are drawn, and only say "Work in progress":
-
-- [ ] Edit (rearrange the buttons) and More
-- [ ] Airplane mode
-- [ ] Previous and next track
-- [ ] Vibrate and mute
-- [ ] Do Not Disturb
-- [ ] Brightness (the slider stands at half)
-- [ ] Bluetooth, Auto-rotate, Flashlight, Location and Hotspot
-
-Network and mobile data only open Settings; neither switches anything off. There is room for two
-notifications, so the rest wait until the panel can scroll.
-
-## v0.1 release checklist
-
-- [x] Workspace builds; format, Clippy and unit tests pass
-- [x] Both executables are statically linked
-- [x] Kernel and compressed initramfs are produced
-- [x] QEMU boots with `rd-init` as PID 1
-- [x] The service starts and prints heartbeats
-- [x] Service exit is detected and the service restarts
-- [x] Ten-minute stability test passes
-- [x] Clean rebuild succeeds
-- [ ] CI passes on GitHub
-
-## v0.2 checklist
-
-- [x] Typed, versioned IPC over Unix sockets
-- [x] Service manager: register, discover, drop dead services
-- [x] Independent processes call each other through typed interfaces
-- [x] Log, configuration and event services
-- [x] Platform API with a Linux implementation
-- [x] Init: service files, start order, crash-loop backoff, orderly shutdown
-- [x] QEMU restart and shutdown tests pass
-- [x] Ten-minute stability test passes
-- [x] Clean rebuild succeeds
-- [ ] CI passes on GitHub
-
-## v0.2.1 checklist
-
-- [x] A user ID per service; shipped configuration runs none as root
-- [x] Per-user connection limit
-- [x] Data partition: configuration survives a reboot
-
-## v0.3 checklist
-
-- [x] Display, input, storage and network interfaces
-- [x] Linux implementations and a service for each
-- [x] QEMU tests: screen pixels and key press verified
-- [x] Ten-minute stability test passes
-- [x] Clean rebuild succeeds
-- [ ] CI passes on GitHub
-
-## v0.4 checklist
-
-- [x] DRM/KMS display with page flips
-- [x] Keyboard and absolute pointer input
-- [x] Shared buffers between processes
-- [x] Compositor: windows, stacking, focus, input routing
-- [x] Launcher and settings with text
-- [x] Ten-minute stability test passes
-- [x] Clean rebuild succeeds
-- [ ] CI passes on GitHub
+1. Run the whole suite and ARM64, and merge into `main`, which is far behind: it stops at
+   push messages and alarms.
+2. The internet permission, as downloads and the rest should sit behind it.
+3. Network setup, downloads and network time.
 
 ## Known issues and where to carry on
 
-As of 31 December 2026, on branch `v0.7`.
+Also done since 0.7: Clock rebuilt, alarms ringing over the lock screen, the Theme Store with
+icon packs and fonts, Music, Files, Settings, Themes and Sketch redesigned, hardening of the kernel
+and sandboxes, the ARM64 build, and the light theme put right.
 
-The media library (v0.7 step 5) is done. The whole suite passed with it in Music; after the later
-changes to thumbnails, only the tests for what changed were run, and they passed.
+The whole suite and ARM64 have not been run since the latest changes to Files and Settings.
 
-The file picker and "Save to" (step 6) are done, and Notes uses both.
+Theme Store:
 
-Background work (step 10) is done, which finishes the v0.7 plan. Wake locks come with suspend.
-
-Since then Clock was rebuilt on a darker toolkit, the gallery was brought up to date, and alarms and
-the timer now ring over the lock screen. All of it is committed on `v0.7`, none of it pushed. The
-whole suite has not been run since, and must be before merging into `main`.
-
-Music has since been rebuilt with the design system, and the volume keys now work: the system
-bar changes the volume and shows it, so Music has no slider of its own. The tests of what that
-touched passed.
-
-Themes and Sketch have since moved to the design system, and the screen tests of what that
-touched passed.
-
-Themes is now a Theme Store: tabs for themes, wallpapers, icon sets and home screens, and themes
-downloaded from a server as data files that are checked for legibility. See
-[rd-themes](../crates/rd-themes/README.md). Still to come: HTTPS, and a store that is not on the
-computer running the emulator.
-
-Icon packs are data and can be added without rebuilding: downloaded, imported as a
-`.rdtheme` file, or installed as a theme app. See [Themes and icon packs](THEMES.md).
-
-Fonts are a part of a theme and a tab of the store: five ship with the system. Later:
-downloadable fonts, and Always On Display with its own tab.
-
-Also to come for icons:
-
+- [ ] HTTPS, and a store that is not on the computer running the emulator
+- [ ] Downloadable fonts, and Always On Display with its own tab
 - [ ] A standard list of icon names (`mail`, `maps`, `bank`, `shopping` and so on), so that
   packs and applications use the same words
 - [ ] A small preview file for each pack in the store, which now downloads whole packs to list
   them and holds them all in memory; a large pack has not been tried
-
-The light theme has since been looked at screen by screen. Three things were wrong in it and are
-put right: the floating bar of places was a muddy grey, the round buttons were washed out and the
-volume had black corners. The gallery now has a screen test (`gallery`), which opens every place,
-whole page and dialog in the dark theme, and some again in the light one.
 
 Browser (it has the three dots and a floating bar now):
 
@@ -364,3 +180,246 @@ Building on Windows:
 
 - [ ] Screen tests time out when run from the mounted Windows folder; run them from a copy on
   the container's own disk
+
+## AOSP parity: the end goal
+
+The aim is to match AOSP. 1.0, a phone usable every day, is a stage on the way and not the end.
+
+Get these right early, as each costs more to change the more is built on it:
+
+| Area | Why early | Planned |
+|---|---|---|
+| A real device and ARM64 | QEMU does not show how drivers, the GPU, power or memory pressure behave. Phone drivers are mostly written for Android's interfaces, so the choice of the first phone matters | 0.6 step 6, 0.10 |
+| GPU drawing | The system draws in software, and changing that touches the compositor and the SDK | 0.10 |
+| Services that behave as Android's do | Android applications will need them behind the framework bridge | From 0.7 |
+| A stable platform API | Applications from others must not break between versions | Not scheduled |
+
+What AOSP has that no version above covers:
+
+| Gap | Contents |
+|---|---|
+| Android applications | ART, the framework bridge and the framework services behind it |
+| Compatibility testing | A measure of how close we are, such as parts of Android's compatibility tests |
+| Screens and windows | Rotation, other sizes, several screens, split screen, home screen widgets |
+| Media | Video, and the codecs that go with it |
+| Connections | NFC, USB modes |
+| Security | An SELinux-like policy, face unlock |
+| Users | Several users, work profile |
+| Applications from others | A store and automatic updates, which AOSP itself leaves to others |
+
+"Partly" in [FEATURES.md](FEATURES.md) is a gap too: many such features are simulated or cover
+only the simplest case.
+
+## React Native applications
+
+The aim is to support applications written with React Native. It is not scheduled. Today
+applications are Rust programs built on `rd_sdk`, and there is no React Native port for them.
+[REACT-NATIVE-PLAN.md](REACT-NATIVE-PLAN.md) has the plan.
+
+| Step | Contents |
+|---|---|
+| 1 | A tree of nodes in the design system, with flexbox layout ([UI-TOOLKIT.md](UI-TOOLKIT.md)) |
+| 2 | A JavaScript engine, such as Hermes, built for the system and packaged for applications |
+| 3 | A renderer from React components to `rd_sdk::design` |
+| 4 | Bridges to the system APIs, under the same permissions as Rust applications. [Craby](https://github.com/leegeunhyeok/craby), which makes bindings for native modules in Rust, is a candidate, not yet tried |
+| 5 | Packaging and developer tools, so that a React Native project builds into a package |
+
+## Quick settings: buttons still to implement
+
+The panel is laid out as a phone's is. These are drawn, and only say "Work in progress":
+
+- [ ] Edit (rearrange the buttons) and More
+- [ ] Airplane mode
+- [ ] Previous and next track
+- [ ] Vibrate and mute
+- [ ] Do Not Disturb
+- [ ] Brightness (the slider stands at half)
+- [ ] Bluetooth, Auto-rotate, Flashlight, Location and Hotspot
+
+Network and mobile data only open Settings; neither switches anything off. There is room for two
+notifications, so the rest wait until the panel can scroll.
+
+## Look and feel: brought forward
+
+Done: a status bar with a pull-down panel of quick settings, apps animating as they open and
+close, the panel following the finger, and lists in applications carrying on after a flick.
+How it feels has not been judged by eye yet.
+
+Done since, not yet tried: in applications written with the design system, a highlight under the
+finger (not yet on tiles) and pages sliding in (from the right, going back too).
+
+Next, to feel closer to Android, in this order:
+
+1. A press highlight or ripple on whatever is tapped. Settings and the launcher highlight what is
+   pressed; the design system has a ripple, not yet tried.
+2. Pages sliding in and out within Settings and Files.
+3. Applications opening out of the icon that was tapped.
+4. A stretch at the end of a list. Done in the design system, not yet tried.
+5. Swiping up to go home, following the finger.
+
+Done, brought forward from v0.10: a basic lock screen, shown at start and from the panel, swiped
+up to unlock, with a ripple under the finger. A PIN can be set; passwords and patterns are not offered.
+
+Notifications (v0.7 step 3) and the battery figure (v0.6 step 4) are in the status bar.
+
+All six steps of v0.6 are done.
+
+## Internal services first
+
+Most features rest on services applications never see. Each is built before the first feature
+that needs it, in this order. Those in a group depend on the groups above.
+
+Running today: supervision, service manager, log, configuration, events, compositor, packages,
+application manager, permissions, storage and network information, audio, file index, media library,
+file picker,
+boot health,
+push delivery, alarms, kept logs and crash records.
+
+| Group | Service | Does | Needed by |
+|---|---|---|---|
+| 1. Foundations | Push delivery, in IPC | Tells a subscriber of a change | Nearly everything below |
+| 1. Foundations | Time | Clock, time zone, wake-ups at a given time | Alarms, background work, network time |
+| 1. Foundations | Power | Wake locks, suspend, battery state | Alarms, playback, downloads |
+| 1. Foundations | Devices | Notices hardware added or removed; today it is found only at start | SD card, USB, sensors, network |
+| 1. Foundations | Logs and crashes | Keeps them across restarts | Developer tool, fixing everything else |
+| 2. Core | Resources | Control groups, memory pressure, ending applications | Background work, a real device |
+| 2. Core | Jobs | Runs work when its conditions are met | Downloads, sync, backup |
+| 2. Core | Keys | Holds secrets and encrypts data | Lock screen, accounts, encryption |
+| 2. Core | Network manager | Connects and configures, and reports it | Internet, Wi-Fi, downloads |
+| 3. For applications | Notifications | Takes, keeps and shows them | Alarms, downloads, messages |
+| 3. For applications | Media library | Track details and thumbnails over the file index | Music, gallery, picker |
+| 3. For applications | Broker | Gives one application one file or item the user chose | Picker, share, clipboard |
+| 3. For applications | Input method | The one keyboard | Every text field, languages |
+| 3. For applications | Updates | Fetches and applies system updates | Real devices |
+
+Push delivery, time and logs come first: alarms need the first two, and the third makes every
+later service quicker to debug.
+
+# History
+
+The plans of versions already finished, and their checklists.
+
+## Before v0.6
+
+- [x] All five boot tests pass with the SD card and the new Files (CI on `main`)
+- [x] JPG and PNG pictures, not only BMP
+- [x] A data disk large enough to copy big files into the shared folder (now 1 GiB)
+
+## Virtual ROM flashing
+
+After the list above and before v0.6. A new system is installed into the inactive one of two
+slots, booted, and dropped for the old one if it does not come up. It runs in Docker on x86-64;
+ARM64 is the last step of v0.6.
+
+| Step | Contents |
+|---|---|
+| 1 | Done: `rd-health` reports a successful boot to the host over `virtio-serial`, once everything has started and stayed up |
+| 2 | Done: a `.rdrom` file: manifest, kernel and initramfs. The manifest holds the SHA-256 of each file and is signed with Ed25519, as packages are |
+| 3 | Done: `rdvm create` and `flash`: two slots, and a device state written atomically |
+| 4 | Done: `rdvm boot` and `rollback`: a new slot is kept only after a successful boot, and dropped after two failed attempts |
+| 5 | Done: the data disk is copied before the first boot of a new slot, so that rollback can restore what the old system can read |
+
+- Flashing keeps the data disk. It overwrites the inactive slot, so after a successful upgrade the
+  next flash replaces the older system, and the running one is what there is to fall back to.
+- Slot selection is done on the host. It tests the workflow, and does not stand for a bootloader.
+
+## Before v0.6: push messages and alarms
+
+Done: steps 1 and 2 of the v0.7 plan, brought forward because the Clock timer was lost, and logs
+and crash records that are kept across restarts. Push messages are used for the file index and
+settings so far.
+
+## v0.6 plan: simulated hardware
+
+There is no physical device, so everything is built and tested in QEMU. The devices named are
+the intended ones; none has been tried yet.
+
+| Step | Contents | Simulated with |
+|---|---|---|
+| 1 | Done: an audio service and a Music app, for the common sound formats | `virtio-sound`; VNC clients mostly carry no sound, so tests record to a WAV file |
+| 2 | Done: display and multi-touch, pinch to zoom pictures in Files | `virtio-gpu` and `virtio-multitouch` |
+| 3 | Done: Wi-Fi, listed and joined in Settings (`RD_WIFI=1`). The wired interface gets online over DHCP | The kernel's `mac80211_hwsim` radios, and `hostapd` as the router |
+| 4 | Done: power and battery, in the status bar and Settings | The kernel's `test_power` supply |
+| 5 | Done: sensors, shown in Settings. Reads the kernel's industrial I/O devices where there are any | The service replays recorded values |
+| 6 | Done: ARM64 build and boot (`RD_ARCH=aarch64`). Not yet the browser, ROM flashing or a real device | `qemu-system-aarch64 -machine virt`, emulated on an x86-64 host and so slower |
+
+## v0.7 plan: system services for applications
+
+A job every application would otherwise do itself belongs to the system. Android is the guide to
+which jobs those are and how they behave. Its API is not copied, and compatibility with it stays
+a later, separate layer.
+
+Rules for every such service:
+
+- It gives a caller only what that caller may do itself, or what the user has just chosen. It
+  is never a way round a permission.
+- It tells applications when something changes, rather than being asked again and again.
+- It keeps working while the application that asked is stopped.
+
+| Step | Contents | As in Android |
+|---|---|---|
+| 1 | Done: messages pushed from services to applications, replacing polling | Broadcasts, content observers |
+| 2 | Done: alarms and timers that ring although the application is stopped. Fixes Clock, whose timer is lost after five minutes in the background | `AlarmManager` |
+| 3 | Done: notifications, which the user can turn off for each application | `NotificationManager` |
+| 4 | Done: an application saves its state on leaving, and is given it on return | Saved instance state |
+| 5 | Done: media library on the file index: track details and thumbnails ([MEDIA-PLAN.md](MEDIA-PLAN.md)) | `MediaStore` |
+| 6 | Done: file picker ("Open"), "Save to" and "Share": the user's choice gives access to one file | Storage Access Framework, intents |
+| 7 | Done: clipboard, read only by the application on screen | `ClipboardManager` |
+| 8 | Done: one system keyboard | Input method service |
+| 9 | Done: audio focus: an alarm pauses other sound, which carries on after it; a short sound can lower it instead | `AudioManager` |
+| 10 | Done: background work the system schedules. Nothing suspends the device yet, so there are no wake locks | `WorkManager`, wake locks |
+
+Already in place in some form: packages (`PackageManager`), permissions asked when first used,
+application lifecycle (`ActivityManager`), one user and a sandbox per application, sound played
+by the system, and an index of the shared files.
+
+## v0.1 release checklist
+
+- [x] Workspace builds; format, Clippy and unit tests pass
+- [x] Both executables are statically linked
+- [x] Kernel and compressed initramfs are produced
+- [x] QEMU boots with `rd-init` as PID 1
+- [x] The service starts and prints heartbeats
+- [x] Service exit is detected and the service restarts
+- [x] Ten-minute stability test passes
+- [x] Clean rebuild succeeds
+- [ ] CI passes on GitHub
+
+## v0.2 checklist
+
+- [x] Typed, versioned IPC over Unix sockets
+- [x] Service manager: register, discover, drop dead services
+- [x] Independent processes call each other through typed interfaces
+- [x] Log, configuration and event services
+- [x] Platform API with a Linux implementation
+- [x] Init: service files, start order, crash-loop backoff, orderly shutdown
+- [x] QEMU restart and shutdown tests pass
+- [x] Ten-minute stability test passes
+- [x] Clean rebuild succeeds
+- [ ] CI passes on GitHub
+
+## v0.2.1 checklist
+
+- [x] A user ID per service; shipped configuration runs none as root
+- [x] Per-user connection limit
+- [x] Data partition: configuration survives a reboot
+
+## v0.3 checklist
+
+- [x] Display, input, storage and network interfaces
+- [x] Linux implementations and a service for each
+- [x] QEMU tests: screen pixels and key press verified
+- [x] Ten-minute stability test passes
+- [x] Clean rebuild succeeds
+- [ ] CI passes on GitHub
+
+## v0.4 checklist
+
+- [x] DRM/KMS display with page flips
+- [x] Keyboard and absolute pointer input
+- [x] Shared buffers between processes
+- [x] Compositor: windows, stacking, focus, input routing
+- [x] Launcher and settings with text
+- [x] Ten-minute stability test passes
+- [x] Clean rebuild succeeds
+- [ ] CI passes on GitHub

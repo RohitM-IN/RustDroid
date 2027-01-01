@@ -29,7 +29,8 @@ Limits:
 
 - **No video or sound.** YouTube says "Your browser can't play this video": Servo 0.9.0 has no
   Media Source Extensions, which its player needs, and is built without a media backend.
-- **It is not sandboxed.** It runs as a system application, so a page that broke into the engine
-  could do what that user can. Keep it to the emulator.
+- It runs in a sandbox with its own user and group, sees only the files its profile lists, and is
+  refused what applications are refused. The profile is in
+  [rd-sandbox](../rd-sandbox/src/service.rs).
 - Some sites do not draw: github.com stays blank below its header.
 - The keyboard can cover the field being typed in.

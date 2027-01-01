@@ -3,10 +3,27 @@
 An independent mobile operating system with a Rust userspace on the Linux kernel.
 It is not an AOSP fork, an Android derivative or a launcher.
 
-**Status:** v0.5. It boots in QEMU to a lock screen, and swiping up shows a home screen with a settings app, drawn
-by its own compositor. It has a web browser, notifications with quick settings, a system keyboard and a clipboard, on a Rust userspace with per-service users and typed IPC. Signed application packages can be installed, run in a sandbox and
-ask for permissions. A small SDK builds them outside the workspace
-([Application packages](docs/PACKAGES.md#writing-one)). It runs only in the emulator.
+**Status:** 0.8 in progress. By effort it is about **12% of the way to matching AOSP**, the end goal,
+and 31% of the way to 1.0, a phone usable every day. Both are rough
+([how they are estimated](docs/ROADMAP.md#progress)). It runs only in the emulator (QEMU, x86-64 and
+ARM64); it has not run on a real phone.
+
+## What works today
+
+| Area | What there is |
+|---|---|
+| System | Rust init and supervision, a user per service and sandboxes for the exposed ones, typed IPC, two system slots with rollback (in a virtual machine) |
+| Screen | Own compositor, lock screen with PIN, home screen, status bar and quick settings, system keyboard, clipboard |
+| Applications | Signed packages, sandbox, permissions, notifications, alarms, background work, file picker, media library |
+| Included apps | Settings, Files, Music, Clock, Notes, Calculator, Sketch, Theme Store, web browser |
+| Hardware | Touch, sound, Wi-Fi, battery and sensors, all simulated |
+| Looks | Dark and light themes, wallpapers, icon packs, fonts and home screen styles |
+| Developers | A Rust SDK and UI toolkit that build applications outside the workspace |
+
+**Not there yet:** internet access for installed applications, recent apps, a real device, GPU
+drawing, camera, Bluetooth, telephony, encrypted data, other languages, and running Android
+applications. Several quick settings buttons only say "Work in progress".
+See the [roadmap](docs/ROADMAP.md).
 
 ## Screenshots
 
@@ -32,12 +49,13 @@ search through DuckDuckGo ([rd-browser](crates/rd-browser/README.md)).
 <table>
 <tr>
 <td align="center"><img src="docs/assets/browser-start.png" width="200" alt="Browser start page"><br>Start page</td>
-<td align="center"><img src="docs/assets/browser-web.png" width="200" alt="servo.org in the browser"><br>A page from the web</td>
+<td align="center"><img src="docs/assets/browser-web.png" width="200" alt="A page in the browser"><br>A page</td>
 <td align="center"><img src="docs/assets/browser-tabs.png" width="200" alt="Browser tabs"><br>Tabs</td>
 </tr>
 </table>
 
-It is early: there is no video or sound, some sites do not draw, and it is not yet sandboxed.
+It is early: there is no video or sound, and some sites do not draw. It runs in a sandbox, and is
+left out of the ARM64 build.
 
 ### Home styles and themes
 
@@ -46,7 +64,7 @@ It is early: there is no video or sound, some sites do not draw, and it is not y
 <td align="center"><img src="docs/assets/home-horizon.png" width="200" alt="Horizon"><br>Horizon</td>
 <td align="center"><img src="docs/assets/home-split.png" width="200" alt="Split"><br>Split</td>
 <td align="center"><img src="docs/assets/home-light.png" width="200" alt="Light, mono icons"><br>Light, mono icons</td>
-<td align="center"><img src="docs/assets/themes.png" width="200" alt="Themes"><br>Themes</td>
+<td align="center"><img src="docs/assets/themes.png" width="200" alt="Theme Store"><br>Theme Store</td>
 </tr>
 </table>
 
@@ -58,6 +76,7 @@ It is early: there is no video or sound, some sites do not draw, and it is not y
 <td align="center"><img src="docs/assets/files.png" width="200" alt="Files"><br>Files</td>
 <td align="center"><img src="docs/assets/sketch.png" width="200" alt="Sketch"><br>Sketch</td>
 <td align="center"><img src="docs/assets/calculator.png" width="200" alt="Calculator"><br>Calculator</td>
+<td align="center"><img src="docs/assets/clock.png" width="200" alt="Clock"><br>Clock</td>
 </tr>
 </table>
 
@@ -84,6 +103,27 @@ docker compose run --rm dev scripts/qemu.sh         # boot; exit with Ctrl+A, X
 docker compose run --rm dev scripts/test-qemu.sh    # automated boot and restart test
 ```
 
+Also:
+
+```sh
+docker compose run --rm dev scripts/app.sh examples/gallery run    # boot with the toolkit gallery installed
+docker compose run --rm dev scripts/test-changed.sh                # test only what has changed
+docker compose run --rm dev scripts/test-all.sh                    # everything, before merging into main
+docker compose run --rm -e RD_ARCH=aarch64 dev scripts/build.sh    # build for ARM64
+```
+
+QEMU uses `/dev/kvm`; [Building and testing](docs/BUILDING.md) says how to run without it, and with Podman.
+
+## Layout
+
+| Folder | Contents |
+|---|---|
+| [crates/](crates/) | The system: services, apps and libraries, one package each |
+| [examples/](examples/) | Applications built outside the workspace |
+| [board/](board/) | Kernel and image configuration for each target |
+| [scripts/](scripts/) | Building, booting and testing |
+| [docs/](docs/) | Design documents |
+
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md)
@@ -97,6 +137,7 @@ docker compose run --rm dev scripts/test-qemu.sh    # automated boot and restart
 - [Decisions](docs/DECISIONS.md)
 - [IPC protocol](docs/IPC.md)
 - [Application packages](docs/PACKAGES.md)
+- [Themes and icon packs](docs/THEMES.md)
 - [Display plan](docs/DISPLAY-PLAN.md)
 - [Code structure plan](docs/STRUCTURE-PLAN.md)
 
