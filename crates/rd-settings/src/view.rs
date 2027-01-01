@@ -45,6 +45,7 @@ fn art(icon: Icon) -> Option<Art> {
         Icon::About => symbol(Glyph::Info, 0x6A_6478),
         Icon::Battery => symbol(Glyph::Tally, 0x2F_9E6B),
         Icon::Sensors => symbol(Glyph::Maps, Glyph::Maps.colour()),
+        Icon::Wifi(reach, locked) => Some(Art::Wifi(reach, locked)),
         Icon::App(app) => Some(Art::App(app)),
     }
 }

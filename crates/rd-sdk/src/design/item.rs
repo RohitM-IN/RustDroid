@@ -22,6 +22,9 @@ pub enum Art {
     Tag(String, u32),
     /// A folder of a colour.
     Folder(u32),
+    /// A Wi-Fi network: the arcs its signal reaches, of three, and a lock if it asks for a
+    /// password.
+    Wifi(u8, bool),
     Image(Image),
 }
 

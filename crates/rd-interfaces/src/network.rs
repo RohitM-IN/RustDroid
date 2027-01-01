@@ -25,6 +25,15 @@ pub enum Security {
     Wpa3,
 }
 
+/// How many of the three arcs of the Wi-Fi symbol a signal of so many dBm reaches.
+pub fn reach(signal: i32) -> u8 {
+    match signal {
+        -55.. => 3,
+        -70.. => 2,
+        _ => 1,
+    }
+}
+
 /// A Wi-Fi network in range.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Access {

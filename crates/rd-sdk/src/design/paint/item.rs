@@ -11,6 +11,8 @@ use crate::design::Item;
 use crate::design::TextStyle;
 use crate::design::Units;
 use crate::design::icon::{self, Icon};
+use rd_ui::Ink;
+use rd_ui::quick::{self, Symbol};
 use rd_ui::skin::Brush;
 use rd_ui::skin::Skin;
 
@@ -60,6 +62,16 @@ pub(super) fn art(brush: &mut Brush, units: Units, (x, y): (u32, u32), art: &Art
             let round = units.px(3) as f32;
             brush.canvas.round(part(3, 6, 12, 8), round, *colour, 255);
             brush.canvas.round(part(3, 10, 26, 17), round, *colour, 255);
+        }
+        Art::Wifi(reach, locked) => {
+            let (width, height) = brush.canvas.size();
+            let mut ink = Ink::new(width, height);
+            let side = units.px(24);
+            quick::signal(brush.canvas, &mut ink, (x, y), side, *reach, theme.text);
+            if *locked {
+                let corner = (x + units.px(10), y + units.px(7));
+                Symbol::Lock.draw(brush.canvas, &mut ink, corner, units.px(14), theme.text);
+            }
         }
         Art::Image(picture) => picture.0.draw(brush.canvas, square),
     }

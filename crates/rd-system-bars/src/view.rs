@@ -2,6 +2,7 @@
 
 use rd_interfaces::audio::Playback;
 use rd_interfaces::device::{sized, sizedf};
+use rd_interfaces::network;
 use rd_interfaces::notifications::Notification;
 use rd_interfaces::power::Battery;
 use rd_interfaces::window::{bar_height, status_height};
@@ -177,11 +178,7 @@ enum Link {
 fn link(status: &Status) -> Link {
     let online = status.address.is_some();
     if status.wifi.is_some() {
-        let reach = match status.signal {
-            -55.. => 3,
-            -70.. => 2,
-            _ => 1,
-        };
+        let reach = network::reach(status.signal);
         Link::Wifi(reach, online)
     } else if online {
         Link::Wired
@@ -251,8 +248,7 @@ pub fn status(canvas: &mut Canvas, fonts: &Fonts, theme: &Theme, status: &Status
             let (width, height) = canvas.size();
             let mut ink = Ink::new(width, height);
             let centre = (x + sized(13), down() + sized(22));
-            let colours = (colour, theme.muted);
-            quick::signal(canvas, &mut ink, centre, sized(36), reach, colours);
+            quick::signal(canvas, &mut ink, centre, sized(36), reach, colour);
         }
         Link::Wired | Link::Unplugged => network_icon(canvas, x, down() + sized(9), colour),
         Link::None => {}

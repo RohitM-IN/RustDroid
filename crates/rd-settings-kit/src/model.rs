@@ -31,6 +31,8 @@ pub enum Icon {
     About,
     Battery,
     Sensors,
+    /// A Wi-Fi network: the arcs its signal reaches, and whether it asks for a password.
+    Wifi(u8, bool),
     /// An application's, as the launcher shows it.
     App(AppIcon),
 }

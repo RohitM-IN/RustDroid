@@ -112,16 +112,29 @@ impl Pen<'_> {
     }
 }
 
+/// `colour` three quarters of the way to what is drawn at `at`.
+fn dimmed(canvas: &Canvas, (x, y): (u32, u32), colour: u32) -> u32 {
+    let start = (y * canvas.size().0 + x) as usize * 4;
+    let behind = canvas.pixels().get(start..start + 3);
+    let behind = behind.map_or(0, |p| u32::from_le_bytes([p[0], p[1], p[2], 0]));
+    let part = |shift: u32| {
+        let (front, back) = ((colour >> shift) & 0xFF, (behind >> shift) & 0xFF);
+        ((front + 3 * back) / 4) << shift
+    };
+    part(16) | part(8) | part(0)
+}
+
 /// The Wi-Fi symbol about `centre`, with as many of its three arcs in `colour` as the signal
-/// reaches, and the others in `rest`.
+/// reaches, and the others dimmed most of the way into what is behind.
 pub fn signal(
     canvas: &mut Canvas,
     ink: &mut Ink,
     centre: (u32, u32),
     side: u32,
     reach: u8,
-    (colour, rest): (u32, u32),
+    colour: u32,
 ) {
+    let rest = dimmed(canvas, centre, colour);
     let mut pen = Pen {
         canvas,
         ink,

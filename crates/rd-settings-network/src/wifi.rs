@@ -1,8 +1,8 @@
 //! The Wi-Fi networks in range, and the page of each.
 
 use crate::details;
-use rd_interfaces::network::{Access, Manual, Security, Wifi};
-use rd_settings_kit::{Error, Outcome, Panel, Row, Section, group};
+use rd_interfaces::network::{Access, Manual, Security, Wifi, reach};
+use rd_settings_kit::{Error, Icon, Outcome, Panel, Row, Section, group};
 
 #[cfg(target_os = "linux")]
 mod service {
@@ -111,9 +111,9 @@ pub fn named(security: Security) -> &'static str {
 
 /// How a signal of so many dBm is described.
 fn strength(signal: i32) -> &'static str {
-    match signal {
-        -55.. => "Strong",
-        -70.. => "Fair",
+    match reach(signal) {
+        3 => "Strong",
+        2 => "Fair",
         _ => "Weak",
     }
 }
@@ -138,7 +138,9 @@ pub fn sections(wifi: &Wifi) -> Vec<Section> {
         } else {
             "Open"
         };
+        let locked = n.security != Security::Open;
         let row = Row::new(&n.ssid, format!("{state} · {}", strength(n.signal)))
+            .icon(Icon::Wifi(reach(n.signal), locked))
             .found_by("wifi wireless");
         if joined || n.refused || (n.security != Security::Open && !n.saved) {
             row.opens(format!("network/wifi/{}", n.ssid))
