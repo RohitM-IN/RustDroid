@@ -21,6 +21,8 @@ BR2_CCACHE_DIR="/work/ccache"
 # tools that set it up. `ip netns` is in iproute2, which BusyBox hides by default.
 BR2_PACKAGE_WPA_SUPPLICANT=y
 BR2_PACKAGE_WPA_SUPPLICANT_NL80211=y
+# The socket the network service gives it orders through.
+BR2_PACKAGE_WPA_SUPPLICANT_CTRL_IFACE=y
 BR2_PACKAGE_HOSTAPD=y
 BR2_PACKAGE_IW=y
 BR2_PACKAGE_BUSYBOX_SHOW_OTHERS=y

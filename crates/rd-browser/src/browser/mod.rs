@@ -16,6 +16,10 @@ pub enum Mode {
     Typing,
     /// Choosing among the tabs.
     Tabs,
+    /// The three dots' list, over the page.
+    Menu,
+    /// The same, over the tabs.
+    TabsMenu,
 }
 
 #[derive(Clone)]

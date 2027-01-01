@@ -2,6 +2,7 @@
 
 pub mod chrome;
 mod icons;
+pub mod menu;
 pub mod start;
 pub mod tabs;
 mod text;
@@ -25,11 +26,15 @@ pub fn in_page(y: i32) -> bool {
 pub fn draw(browser: &Browser, screen: &mut Screen) {
     // One mask for all the lines: it is as large as the screen.
     let mut ink = Ink::new(WIDTH, HEIGHT);
-    if browser.mode == Mode::Tabs {
-        return tabs::draw(browser, screen, &mut ink);
+    if matches!(browser.mode, Mode::Tabs | Mode::TabsMenu) {
+        tabs::draw(browser, screen, &mut ink);
+    } else {
+        draw_page(browser, screen, &mut ink);
+        chrome::draw(browser, screen, &mut ink);
     }
-    draw_page(browser, screen, &mut ink);
-    chrome::draw(browser, screen, &mut ink);
+    if matches!(browser.mode, Mode::Menu | Mode::TabsMenu) {
+        menu::draw(browser, screen);
+    }
 }
 
 /// The page, the start page, or why there is neither.

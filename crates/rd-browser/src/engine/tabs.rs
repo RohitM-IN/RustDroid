@@ -89,6 +89,13 @@ impl Engine {
         }
     }
 
+    /// Closes every tab, which leaves one new one.
+    pub fn close_all(&mut self) {
+        self.tabs.clear();
+        self.front = 0;
+        self.open();
+    }
+
     /// The title of a tab, and its small picture. The start page has none: the browser draws it,
     /// not Servo.
     pub fn thumbnail(&self, at: usize) -> Option<(String, Option<Rc<Canvas>>)> {

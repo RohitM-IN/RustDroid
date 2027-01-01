@@ -2,6 +2,7 @@
 
 use super::BOTTOM;
 use super::icons;
+use super::menu;
 use super::text::fitted;
 use crate::browser::Browser;
 use crate::engine::THUMBNAIL;
@@ -47,6 +48,7 @@ pub fn draw(browser: &Browser, screen: &mut Screen, ink: &mut Ink) {
     let theme = screen.theme;
     screen.canvas.gradient(theme.top, theme.bottom);
     screen.title("Tabs");
+    menu::draw_dots(screen);
     for at in 0..browser.view.tabs.min(MOST) {
         draw_card(browser, screen, ink, at);
     }

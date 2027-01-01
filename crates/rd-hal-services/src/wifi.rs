@@ -118,10 +118,14 @@ mod control {
                 let text = format!("ctrl_interface={SOCKETS}\nupdate_config=1\n");
                 std::fs::write(config, text)?;
             }
-            Command::new(PROGRAM)
+            let started = Command::new(PROGRAM)
                 .args(["-B", "-Dnl80211", "-i", interface, "-c"])
                 .arg(config)
                 .status()?;
+            // With `-B` it returns once it is listening, so a failure shows here.
+            if !started.success() {
+                return Err(io::Error::other(format!("wpa_supplicant: {started}")));
+            }
             Ok(Self {
                 socket: Path::new(SOCKETS).join(interface),
             })

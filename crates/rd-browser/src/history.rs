@@ -39,6 +39,13 @@ impl History {
         &self.sites
     }
 
+    /// Forgets them all.
+    pub fn clear(&mut self) {
+        self.sites.clear();
+        self.save();
+        println!("[BROWSER] recent sites cleared");
+    }
+
     /// Puts a page at the head of the list, and keeps the list.
     pub fn visit(&mut self, title: &str, url: &str) {
         let title: String = title.chars().filter(|c| !c.is_control()).collect();

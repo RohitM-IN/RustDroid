@@ -1,10 +1,11 @@
 # rd-browser
 
-The web browser: an address bar, tabs, a start page of shortcuts and recent sites, and search
+The web browser: an address bar, a menu, tabs, a start page of shortcuts and recent sites, and search
 through DuckDuckGo. [Servo](https://servo.org/) 0.9.0 loads, lays out and runs the pages.
 
 - `src/browser/`: what the application is doing, and what taps and keys do to it.
 - `src/ui/`: what is on the screen and what is where: `chrome.rs` (address and buttons),
+  `menu.rs` (the three dots),
   `start.rs` (start page), `tabs.rs` (tab list).
 - `src/engine/`: Servo: `tabs.rs`, `navigation.rs`, `input.rs` and `delegate.rs`, what Servo asks
   of the application.

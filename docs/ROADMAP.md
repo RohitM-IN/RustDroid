@@ -106,9 +106,9 @@ the intended ones; none has been tried yet.
 |---|---|---|
 | 1 | Done: an audio service and a Music app, for the common sound formats | `virtio-sound`; VNC clients mostly carry no sound, so tests record to a WAV file |
 | 2 | Done: display and multi-touch, pinch to zoom pictures in Files | `virtio-gpu` and `virtio-multitouch` |
-| 3 | Done, not yet tried: Wi-Fi, listed and joined in Settings (`RD_WIFI=1`). The wired interface gets online over DHCP | The kernel's `mac80211_hwsim` radios, and `hostapd` as the router |
-| 4 | Done, not yet tried: power and battery, in the status bar and Settings | The kernel's `test_power` supply |
-| 5 | Done, not yet tried: sensors, shown in Settings. Reads the kernel's industrial I/O devices where there are any | The service replays recorded values |
+| 3 | Done: Wi-Fi, listed and joined in Settings (`RD_WIFI=1`). The wired interface gets online over DHCP | The kernel's `mac80211_hwsim` radios, and `hostapd` as the router |
+| 4 | Done: power and battery, in the status bar and Settings | The kernel's `test_power` supply |
+| 5 | Done: sensors, shown in Settings. Reads the kernel's industrial I/O devices where there are any | The service replays recorded values |
 | 6 | Done: ARM64 build and boot (`RD_ARCH=aarch64`). Not yet the browser, ROM flashing or a real device | `qemu-system-aarch64 -machine virt`, emulated on an x86-64 host and so slower |
 
 ## Look and feel: brought forward
@@ -134,7 +134,7 @@ up to unlock, with a ripple under the finger. A PIN can be set; passwords and pa
 
 Notifications (v0.7 step 3) and the battery figure (v0.6 step 4) are in the status bar.
 
-All six steps of v0.6 are done. Wi-Fi, power and sensors have still not been tried by hand.
+All six steps of v0.6 are done.
 
 ## Internal services first
 
@@ -306,8 +306,18 @@ Also to come for icons:
 Where to carry on, in this order (the app refresh was asked for first):
 
 1. Files and Settings: new layouts, drop-downs and the three dots.
-2. Browser: the same for its bars and menus.
-3. Check the light theme everywhere, and add a screen test for the gallery.
+2. Check the light theme everywhere, and add a screen test for the gallery.
+
+Browser (it has the three dots and a floating bar now):
+
+- [ ] Not tried on screen: the light theme, Reload and Clear recent sites from the menu, Close
+  all tabs, and Copy link, which needs a page from the web
+
+Wi-Fi (the `wifi` boot test joins the pretend network; it had never worked before that):
+
+- [ ] Not tried on screen: a wrong password, forgetting the network, joining again after a
+  restart, and Wi-Fi on ARM64
+- [ ] The status bar shows the wired network's icon over Wi-Fi too
 
 File picker:
 
@@ -330,7 +340,7 @@ Look and applications (black theme with a coral accent, Clock redone; still to d
   glow behind the play button
 - [ ] The volume keys have only been sent by QEMU's monitor, the level does not show over the
   lock screen, and there is no mute key
-- [ ] Files and Settings have not been reworked for the new look, nor has Browser
+- [ ] Files and Settings have not been reworked for the new look
 - [ ] Clock: snooze running out, the calendar and the light theme have not been tried on screen
 - [ ] A ringing alarm or timer left unanswered stays over the lock screen until answered
 - [ ] The screen tests cover a timer over the lock screen, but not an alarm or a PIN

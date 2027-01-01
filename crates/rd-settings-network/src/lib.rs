@@ -57,9 +57,18 @@ impl Panel for Network {
         ENTRY.title.into()
     }
 
+    /// Joining and getting an address both finish after they were asked for.
+    fn live(&self) -> bool {
+        true
+    }
+
     fn load(&mut self) -> Result<(), Error> {
         self.interfaces = interfaces()?;
-        self.wifi = wifi::status()?;
+        // The page still has the interfaces to show when Wi-Fi does not answer.
+        self.wifi = wifi::status().unwrap_or_else(|e| {
+            println!("[SETTINGS] Wi-Fi: {e}");
+            None
+        });
         Ok(())
     }
 

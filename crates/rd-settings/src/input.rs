@@ -15,6 +15,9 @@ const FRAME: Duration = Duration::from_millis(16);
 /// A finger that rested this long before lifting does not fling.
 const RESTED: Duration = Duration::from_millis(80);
 
+/// How long a page that changes by itself is left before being read again.
+const REREAD: Duration = Duration::from_secs(2);
+
 /// A finger on the screen.
 struct Press {
     x: i32,
@@ -39,6 +42,10 @@ impl Touch {
     /// waiting.
     fn events(&mut self, screen: &mut Screen) -> Result<Vec<Event>, Error> {
         let Some((fling, at)) = &mut self.fling else {
+            // Waiting would leave a page that changes by itself as it was.
+            if self.press.is_none() && screen.live() {
+                return reread_until_touched(screen);
+            }
             return screen.window.next_events();
         };
         std::thread::sleep(FRAME);
@@ -104,6 +111,22 @@ impl Touch {
                 Fling::start(screen.scroll, press.speed).map(|fling| (fling, Instant::now()));
         }
         Ok(())
+    }
+}
+
+/// Reads the page again every [`REREAD`] until something happens.
+fn reread_until_touched(screen: &mut Screen) -> Result<Vec<Event>, Error> {
+    let mut read = Instant::now();
+    loop {
+        let events = screen.window.poll_events()?;
+        if !events.is_empty() {
+            return Ok(events);
+        }
+        if read.elapsed() >= REREAD {
+            screen.refresh()?;
+            read = Instant::now();
+        }
+        std::thread::sleep(FRAME);
     }
 }
 

@@ -17,9 +17,10 @@ case $MODE in
     music)    DURATION=150; ARGS=(); EXPECTED=0 ;;
     touch)    DURATION=150; ARGS=(); EXPECTED=0 ;;
     lock)     DURATION=150; ARGS=(); EXPECTED=0 ;;
+    wifi)     DURATION=150; ARGS=(); EXPECTED=0; export RD_WIFI=1 ;;
     browser)  DURATION=200; ARGS=(); EXPECTED=0 ;;
     audio)    DURATION=90;  ARGS=(--test audio); EXPECTED=0 ;;
-    *) echo "usage: $0 [restart|shutdown|persist|hardware[-part]|sdk|audio|browser|music|touch|lock|soak]"; exit 2 ;;
+    *) echo "usage: $0 [restart|shutdown|persist|hardware[-part]|sdk|audio|browser|music|touch|lock|wifi|soak]"; exit 2 ;;
 esac
 LOG="dist/qemu-$MODE.log"
 export RD_CONTROL="dist/qemu-$MODE.control"
@@ -113,7 +114,7 @@ fi
 
 echo "[TEST] $MODE: running QEMU for up to ${DURATION}s"
 STATUS=0
-if [[ $MODE == hardware-* || $MODE == sdk || $MODE == music || $MODE == touch || $MODE == browser || $MODE == lock ]]; then
+if [[ $MODE == hardware-* || $MODE == sdk || $MODE == music || $MODE == touch || $MODE == browser || $MODE == lock || $MODE == wifi ]]; then
     export RD_QMP="unix:/tmp/rd-qmp-$MODE,server,nowait"
     rm -f "$LOG"
     BOOT=(scripts/qemu.sh)
@@ -146,11 +147,14 @@ fi
 (($(count "[APP-PROBE] allowed [], surfaces 2, connections 8") >= 1)) || fail "an application was not held back"
 (($(count "[BOOT] Data partition mounted") == 1)) || fail "data partition not mounted"
 (($(count "[BOOT] SD card mounted") == 1)) || fail "SD card not mounted"
-(($(count "[NETD] eth0: 10.0.2.15/24") >= 1)) || fail "no address from the network"
+# With simulated Wi-Fi the wired port belongs to the router; the test joins and gets the address.
+LINK=eth0
+[[ $MODE == wifi ]] && LINK=wlan0
+(($(count "[NETD] $LINK: 10.0.2.15/24") >= 1)) || fail "no address from the network"
 (($(count "uid 901)") >= 1)) || fail "services not unprivileged"
 
 # These run long enough for the boot to be judged; the others power off first.
-if [[ $MODE == restart || $MODE == hardware-* || $MODE == sdk || $MODE == music || $MODE == touch || $MODE == browser || $MODE == soak ]]; then
+if [[ $MODE == restart || $MODE == hardware-* || $MODE == sdk || $MODE == music || $MODE == touch || $MODE == browser || $MODE == wifi || $MODE == soak ]]; then
     (($(count "[BOOT] Successful") == 1)) || fail "the boot did not succeed"
     grep -Fq '"event":"boot_success"' "$RD_CONTROL" || fail "the host was not told"
 fi

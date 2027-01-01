@@ -151,6 +151,11 @@ impl Screen {
         self.lay().most()
     }
 
+    /// Whether the page in front is to be read again now and then.
+    pub fn live(&self) -> bool {
+        matches!(self.path.last(), Some((Page::Panel(panel), _)) if panel.live())
+    }
+
     /// Reads the page's data again and draws it, as it may have changed.
     pub fn refresh(&mut self) -> Result<(), Error> {
         if let Some((Page::Panel(panel), _)) = self.path.last_mut() {

@@ -18,7 +18,9 @@ HARDWARE="hardware-look hardware-permissions hardware-apps hardware-system hardw
 # The boot tests that exercise each crate. Its unit tests and Clippy run whatever is here.
 boots_of() {
     case $1 in
-        rd-alsa | rd-hal-services) echo "audio music" ;;
+        rd-alsa) echo "audio music" ;;
+        rd-hal-services) echo "audio music wifi" ;;
+        rd-settings-network) echo "hardware-look hardware-permissions hardware-system wifi" ;;
         rd-music) echo "music" ;;
         rd-mediad) echo "sdk music" ;;
         rd-picture) echo "sdk music touch hardware-apps" ;;
@@ -51,7 +53,7 @@ boots_of() {
         # Run on the host; scripts/flash-test.sh tries them on a machine.
         rd-rom | rd-vm | rd-health) echo "" ;;
         # A crate not listed yet: better too much than nothing.
-        *) echo "restart sdk music touch lock browser audio persist shutdown $HARDWARE" ;;
+        *) echo "restart sdk music touch lock wifi browser audio persist shutdown $HARDWARE" ;;
     esac
 }
 

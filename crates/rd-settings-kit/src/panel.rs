@@ -43,6 +43,11 @@ pub trait Panel {
         Ok(Outcome::Stay)
     }
 
+    /// Whether what it shows changes by itself, so that it is to be read again while open.
+    fn live(&self) -> bool {
+        false
+    }
+
     /// Whether search should look through this page. Not for a list of choices.
     fn searchable(&self) -> bool {
         true

@@ -118,6 +118,10 @@ impl Panel for Page {
         self.ssid.clone()
     }
 
+    fn live(&self) -> bool {
+        true
+    }
+
     fn load(&mut self) -> Result<(), Error> {
         self.wifi = service::status()?;
         Ok(())

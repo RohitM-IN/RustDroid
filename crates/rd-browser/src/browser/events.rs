@@ -2,7 +2,7 @@
 
 use super::{Browser, Mode};
 use crate::address;
-use crate::ui::{self, chrome::Control, start, tabs};
+use crate::ui::{self, chrome::Control, menu, start, tabs};
 use rd_sdk::{App, Device, Screen, Typed};
 use std::time::Duration;
 
@@ -18,7 +18,39 @@ impl Browser {
         }
     }
 
+    /// A tap while the three dots' list is down: a row of it, or anywhere else to put it away.
+    fn tap_menu(&mut self, x: i32, y: i32, device: &mut Device) {
+        let item = menu::hit(x, y, self);
+        self.mode = if self.mode == Mode::TabsMenu {
+            Mode::Tabs
+        } else {
+            Mode::Page
+        };
+        let (Some(item), Some(engine)) = (item, self.engine.clone()) else {
+            return;
+        };
+        match item {
+            menu::Item::NewTab => engine.borrow_mut().open(),
+            menu::Item::Reload => engine.borrow_mut().reload(),
+            menu::Item::CopyLink => {
+                if device.copy(&self.view.url) {
+                    println!("[BROWSER] link copied");
+                }
+            }
+            menu::Item::ClearRecent => self.history.clear(),
+            menu::Item::CloseAll => {
+                engine.borrow_mut().close_all();
+                self.mode = Mode::Page;
+            }
+        }
+    }
+
     fn tap_tab_list(&mut self, x: i32, y: i32) {
+        if menu::DOTS.contains(x, y) {
+            self.mode = Mode::TabsMenu;
+            println!("[BROWSER] menu");
+            return;
+        }
         let Some(engine) = self.engine.clone() else {
             return;
         };
@@ -53,7 +85,11 @@ impl Browser {
             }
             Control::Tabs => self.show_tabs(),
             // While typing, the whole of the address is the field.
-            Control::Reload | Control::Address if self.mode == Mode::Typing => {}
+            Control::Reload | Control::Address | Control::Menu if self.mode == Mode::Typing => {}
+            Control::Menu => {
+                self.mode = Mode::Menu;
+                println!("[BROWSER] menu");
+            }
             Control::Reload => engine.borrow_mut().reload(),
             Control::Address => self.type_address(),
         }
@@ -65,11 +101,13 @@ impl App for Browser {
         ui::draw(self, screen);
     }
 
-    fn tap(&mut self, x: i32, y: i32, _device: &mut Device) {
+    fn tap(&mut self, x: i32, y: i32, device: &mut Device) {
         if self.engine.is_none() {
             return;
         }
-        if self.mode == Mode::Tabs {
+        if matches!(self.mode, Mode::Menu | Mode::TabsMenu) {
+            self.tap_menu(x, y, device);
+        } else if self.mode == Mode::Tabs {
             self.tap_tab_list(x, y);
         } else if let Some(control) = ui::chrome::hit(x, y) {
             self.tap_control(control);
@@ -93,6 +131,10 @@ impl App for Browser {
     }
 
     fn back(&mut self) -> bool {
+        if self.mode == Mode::TabsMenu {
+            self.mode = Mode::Tabs;
+            return true;
+        }
         if self.mode != Mode::Page {
             self.mode = Mode::Page;
             return true;
