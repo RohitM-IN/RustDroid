@@ -305,8 +305,7 @@ Also to come for icons:
 
 Where to carry on, in this order (the app refresh was asked for first):
 
-1. Settings: new layouts and drop-downs. Files has its search button and three dots.
-2. Check the light theme everywhere, and add a screen test for the gallery.
+1. Check the light theme everywhere, and add a screen test for the gallery.
 
 Browser (it has the three dots and a floating bar now):
 
@@ -339,7 +338,6 @@ Look and applications (black theme with a coral accent, Clock redone; still to d
   glow behind the play button
 - [ ] The volume keys have only been sent by QEMU's monitor, the level does not show over the
   lock screen, and there is no mute key
-- [ ] Settings has not been reworked for the new look
 - [ ] Clock: snooze running out, the calendar and the light theme have not been tried on screen
 - [ ] A ringing alarm or timer left unanswered stays over the lock screen until answered
 - [ ] The screen tests cover a timer over the lock screen, but not an alarm or a PIN

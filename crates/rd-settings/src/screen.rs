@@ -79,6 +79,8 @@ pub struct Screen {
     caret: Option<usize>,
     /// A dot for each character of a password.
     masked: String,
+    /// The title of the row whose choices are down.
+    dropped: Option<String>,
     /// How far down the list is.
     pub scroll: u32,
     /// The block lit up under a finger.
@@ -106,6 +108,7 @@ impl Screen {
             query: String::new(),
             caret: None,
             masked: String::new(),
+            dropped: None,
             scroll: 0,
             pressed: None,
         };
@@ -189,6 +192,7 @@ impl Screen {
             back: !home,
             search: home && !searching,
             field,
+            dropped: self.dropped.as_deref(),
         };
         self.shown = rd_settings::view::page(&shown, sections);
         self.scroll = self.scroll.min(self.most());
@@ -252,6 +256,7 @@ impl Screen {
     /// Puts a page on top of this one.
     fn push(&mut self, page: Page) -> Result<(), Error> {
         println!("[SETTINGS] page: {}", page.title());
+        self.dropped = None;
         // Remembered for coming back.
         if let Some((_, scroll)) = self.path.last_mut() {
             *scroll = self.scroll;
@@ -275,6 +280,7 @@ impl Screen {
         if self.prompting() {
             self.clear_typed();
         }
+        self.dropped = None;
         // The page left is dropped, with everything it read.
         self.path.pop();
         self.scroll = self.path.last().map_or(0, |(_, scroll)| *scroll);
@@ -299,6 +305,10 @@ impl Screen {
 
     /// The page before this one, or home from the first.
     pub fn go_back(&mut self) -> Result<(), Error> {
+        // Back puts a drop-down away before it leaves the page.
+        if self.dropped.take().is_some() {
+            return self.arrange();
+        }
         if self.path.len() > 1 {
             return self.back();
         }
@@ -310,6 +320,7 @@ impl Screen {
     pub fn reset(&mut self) -> Result<(), Error> {
         self.path.clear();
         self.path.push((open(ROOT)?, 0));
+        self.dropped = None;
         self.clear_typed();
         self.scroll = 0;
         self.arrange()
@@ -424,6 +435,19 @@ impl Screen {
             Some(Hit::Message(Msg::Act(action))) => self.act(action),
             Some(Hit::Message(Msg::Back)) => self.back(),
             Some(Hit::Message(Msg::Search)) => self.search(),
+            Some(Hit::Message(Msg::Drop(title))) => {
+                println!("[SETTINGS] choices: {title}");
+                self.dropped = Some(title);
+                self.arrange()
+            }
+            Some(Hit::Message(Msg::Pick(command))) => {
+                self.dropped = None;
+                self.act(Action::Do(command))
+            }
+            Some(Hit::Message(Msg::Dismiss)) => {
+                self.dropped = None;
+                self.arrange()
+            }
             Some(Hit::Focus(_)) => {
                 self.place_cursor(x, y);
                 Ok(())

@@ -13,4 +13,4 @@ mod permissions;
 
 pub use model::{Action, Control, Icon, Row, Section, group};
 pub use panel::{Entry, Error, Outcome, Panel, count};
-pub use permissions::{permission_name, permission_state};
+pub use permissions::{permission_name, permission_row, permission_state, picked_permission};

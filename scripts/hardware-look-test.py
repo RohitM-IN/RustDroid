@@ -159,11 +159,11 @@ wait_for("the home screen in the first theme", shows(ICONS))
 
 tap(114, 1258, "[SETTINGS] opened")
 # The network row's icon.
-wait_for("the settings list", shows({(80, 325): bytes.fromhex("2f7dd1")}))
+wait_for("the settings list", shows({(80, 189): bytes.fromhex("2f7dd1")}))
 save("settings")
 
 # Search finds a setting on a page below, and going back returns to the results.
-at(216, "[SETTINGS] page: Search")
+tap(632, 96, "[SETTINGS] page: Search")
 for letter, key in (("d", (220, 1124)), ("a", (80, 1124)), ("r", (255, 1028)), ("k", (570, 1124))):
     tap(*key, "[SETTINGS] search: " + "dark"[:"dark".index(letter) + 1])
 save("settings-search")
@@ -188,7 +188,7 @@ save("settings-scrolled")
 
 back("[SETTINGS] page: Settings")
 
-at(856, "[SETTINGS] page: Display")
+at(720, "[SETTINGS] page: Display")
 save("settings-display-dark")
 at(280, "[SETTINGS] theme = light")
 wait_for("the light theme", brightness(600, 765))

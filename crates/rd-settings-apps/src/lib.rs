@@ -1,10 +1,10 @@
 //! Apps: what is installed, and what can be done to each.
 
 use rd_interfaces::packages::Installed;
-use rd_interfaces::permissions::{AppPermissions, State};
+use rd_interfaces::permissions::{AppPermissions, Choice, State};
 use rd_settings_kit::{
     Control, Entry, Error, Icon, Outcome, Panel, Row, Section, count, group, permission_name,
-    permission_state,
+    permission_row, permission_state, picked_permission,
 };
 use rd_ui::icons::AppIcon;
 
@@ -27,6 +27,13 @@ mod system {
 
     pub fn permissions() -> Result<Vec<AppPermissions>, Error> {
         Ok(connect(permissions::NAME)?.invoke::<permissions::List>(&())?)
+    }
+
+    pub fn allow(uid: u32, permission: &str, choice: Choice) -> Result<(), Error> {
+        println!("[SETTINGS] {permission} = {choice:?}");
+        let args = (uid, permission.into(), choice);
+        connect(permissions::NAME)?.invoke::<permissions::Set>(&args)?;
+        Ok(())
     }
 
     pub fn size(id: &str) -> Option<(u64, u64)> {
@@ -71,6 +78,10 @@ mod system {
 
     pub fn permissions() -> Result<Vec<AppPermissions>, Error> {
         Ok(Vec::new())
+    }
+
+    pub fn allow(_uid: u32, _permission: &str, _choice: Choice) -> Result<(), Error> {
+        Ok(())
     }
 
     pub fn size(_id: &str) -> Option<(u64, u64)> {
@@ -186,13 +197,12 @@ impl Panel for App {
             .does("notify");
         let stop = Row::new("Force stop", "").does("stop");
         let mut sections = group(vec![stop, remove, notify]);
-        // The choice itself is the privacy section's page.
         let permissions: Vec<_> = self
             .permissions
             .iter()
             .map(|(permission, state)| {
-                let route = format!("privacy/{permission}/{}", self.id);
-                Row::new(permission_name(permission), permission_state(*state)).opens(route)
+                let row = Row::new(permission_name(permission), permission_state(*state));
+                permission_row(row, permission, *state)
             })
             .collect();
         if !permissions.is_empty() {
@@ -225,7 +235,13 @@ impl Panel for App {
                 system::uninstall(&self.id)?;
                 return Ok(Outcome::Leave);
             }
-            _ => {}
+            _ => {
+                if let Some((permission, choice)) = picked_permission(command)
+                    && let Some(app) = &self.installed
+                {
+                    system::allow(app.uid, permission, choice)?;
+                }
+            }
         }
         Ok(Outcome::Stay)
     }
@@ -235,7 +251,6 @@ impl Panel for App {
 mod tests {
     use super::*;
     use rd_interfaces::permissions::STORAGE_INFO;
-    use rd_settings_kit::Action;
 
     #[test]
     fn an_application_leads_to_its_permission_choices() {
@@ -271,8 +286,8 @@ mod tests {
             ]
         );
         assert_eq!(
-            rows[3].action,
-            Some(Action::Open("privacy/storage-info/a.a".into()))
+            picked_permission(&rows[3].choices[0].1),
+            Some((STORAGE_INFO, Choice::Allow))
         );
     }
 }

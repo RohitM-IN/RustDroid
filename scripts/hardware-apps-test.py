@@ -86,7 +86,7 @@ save("notes")
 tap(*HANDLE, "[APPS] home")
 # The note is still there for a new process.
 tap(114, 1258, "[SETTINGS] opened")
-at(488, "[SETTINGS] page: Apps")
+at(352, "[SETTINGS] page: Apps")
 at(796, "[SETTINGS] page: Notes")
 at(216, "[APPS] stopped com.rustdroid.notes")
 tap(*HANDLE, "[SETTINGS] closed")

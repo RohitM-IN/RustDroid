@@ -45,7 +45,7 @@ tap(*HANDLE, "[SETTINGS] closed")
 
 # Date and time, found by searching and chosen with the enter key.
 tap(114, 1258, "[SETTINGS] opened")
-at(216, "[SETTINGS] page: Search")
+tap(632, 96, "[SETTINGS] page: Search")
 for so_far, key in (("z", (154, 1216)), ("zo", (603, 1028)), ("zon", (498, 1216)), ("zone", (183, 1028))):
     tap(*key, f"[SETTINGS] search: {so_far} (")
 tap(652, 1312, "[SETTINGS] page: Date & time")
@@ -56,7 +56,7 @@ tap(*HANDLE, "[SETTINGS] closed")
 
 # Swiping in from a side goes back: a page, then home.
 tap(114, 1258, "[SETTINGS] opened")
-at(216, "[SETTINGS] page: Search")
+tap(632, 96, "[SETTINGS] page: Search")
 before = count("[SETTINGS] page: Settings")
 drag([(4, 700), (300, 700)])
 wait_for("the page before", lambda: count("[SETTINGS] page: Settings") > before)

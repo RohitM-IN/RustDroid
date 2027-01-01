@@ -46,6 +46,10 @@ pub struct Row {
     /// Used and total, drawn as a bar.
     pub bar: Option<(u64, u64)>,
     pub action: Option<Action>,
+    /// What choosing it drops down to pick from: each one's name and the command it is.
+    pub choices: Vec<(String, String)>,
+    /// Which of them is the case now.
+    pub chosen: usize,
 }
 
 impl Row {
@@ -58,6 +62,8 @@ impl Row {
             control: Control::None,
             bar: None,
             action: None,
+            choices: Vec::new(),
+            chosen: 0,
         }
     }
 
@@ -70,6 +76,13 @@ impl Row {
     /// Choosing it asks the page to do `command`.
     pub fn does(mut self, command: impl Into<String>) -> Self {
         self.action = Some(Action::Do(command.into()));
+        self
+    }
+
+    /// Choosing it drops a short list, and picking from that asks the page to do the command.
+    /// A few choices only, as the list does not scroll.
+    pub fn choose(mut self, chosen: usize, choices: Vec<(String, String)>) -> Self {
+        (self.chosen, self.choices) = (chosen, choices);
         self
     }
 

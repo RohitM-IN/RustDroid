@@ -16,7 +16,7 @@ ENTER = (652, 1312)
 time.sleep(3)
 tap(114, 1258, "[SETTINGS] opened")
 time.sleep(1)
-tap(360, 352, "[SETTINGS] page: Network & internet")
+tap(360, 216, "[SETTINGS] page: Network & internet")
 # The first look for networks starts when they are first asked for; the page reads again.
 time.sleep(8)
 save("wifi-networks")

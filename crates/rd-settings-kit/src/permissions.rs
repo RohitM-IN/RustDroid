@@ -1,6 +1,7 @@
 //! How permissions are worded, the same wherever they are shown.
 
-use rd_interfaces::permissions::{NETWORK_STATE, STORAGE_INFO, State};
+use crate::Row;
+use rd_interfaces::permissions::{Choice, NETWORK_STATE, STORAGE_INFO, State};
 
 /// The permission's name, as people read it.
 pub fn permission_name(permission: &str) -> &'static str {
@@ -19,4 +20,32 @@ pub fn permission_state(state: State) -> &'static str {
         State::Denied => "Not allowed",
         State::Undecided | State::Asking => "Ask every time",
     }
+}
+
+const CHOICES: [(&str, &str, Choice); 3] = [
+    ("Allow", "allow", Choice::Allow),
+    ("Ask every time", "ask", Choice::Ask),
+    ("Don't allow", "deny", Choice::Deny),
+];
+
+/// A row that drops down the choices for a permission. Each command is `about`, a space and
+/// the choice, which [`picked_permission`] reads back.
+pub fn permission_row(row: Row, about: &str, state: State) -> Row {
+    let current = match state {
+        State::Granted => Choice::Allow,
+        State::Denied => Choice::Deny,
+        State::Once | State::Undecided | State::Asking => Choice::Ask,
+    };
+    let chosen = CHOICES.iter().position(|(_, _, c)| *c == current);
+    let choices = CHOICES
+        .iter()
+        .map(|(title, word, _)| ((*title).to_owned(), format!("{about} {word}")));
+    row.choose(chosen.unwrap_or(0), choices.collect())
+}
+
+/// What a command of a [`permission_row`] is about, and the choice it makes.
+pub fn picked_permission(command: &str) -> Option<(&str, Choice)> {
+    let (about, word) = command.rsplit_once(' ')?;
+    let (_, _, choice) = CHOICES.iter().find(|(_, name, _)| *name == word)?;
+    Some((about, *choice))
 }

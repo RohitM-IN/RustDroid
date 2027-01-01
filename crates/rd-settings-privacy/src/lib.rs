@@ -1,11 +1,11 @@
 //! Privacy: each kind of permission, which applications ask for it, and what each may do.
 //!
-//! Routes: `privacy`, `privacy/<permission>`, `privacy/<permission>/<application>`.
+//! Routes: `privacy` and `privacy/<permission>`.
 
 use rd_interfaces::permissions::{AppPermissions, Choice, NETWORK_STATE, STORAGE_INFO, State};
 use rd_settings_kit::{
-    Control, Entry, Error, Icon, Outcome, Panel, Row, Section, count, group, permission_name,
-    permission_state,
+    Entry, Error, Icon, Outcome, Panel, Row, Section, count, group, permission_name,
+    permission_row, permission_state, picked_permission,
 };
 use rd_ui::icons::AppIcon;
 
@@ -77,16 +77,10 @@ pub fn open(rest: &str) -> Option<Box<dyn Panel>> {
     if permission.as_deref() == Some("lock") {
         return Some(Box::<lock::Lock>::default());
     }
-    let app = parts.next().map(str::to_owned);
     let apps = Vec::new();
-    Some(match (permission, app) {
-        (None, _) => Box::new(Kinds { apps }),
-        (Some(permission), None) => Box::new(Askers { permission, apps }),
-        (Some(permission), Some(app)) => Box::new(Choose {
-            permission,
-            app,
-            apps,
-        }),
+    Some(match permission {
+        None => Box::new(Kinds { apps }),
+        Some(permission) => Box::new(Askers { permission, apps }),
     })
 }
 
@@ -157,10 +151,9 @@ impl Panel for Askers {
             .iter()
             .filter_map(|a| {
                 let state = state_of(a, &self.permission)?;
-                let route = format!("privacy/{}/{}", self.permission, a.id);
                 let row = Row::new(&a.name, permission_state(state))
                     .icon(Icon::App(AppIcon::of(&a.id, &a.icon)));
-                Some(row.opens(route))
+                Some(permission_row(row, &a.id, state))
             })
             .collect();
         if rows.is_empty() {
@@ -169,60 +162,14 @@ impl Panel for Askers {
             group(rows)
         }
     }
-}
-
-/// What one application may do with one permission.
-struct Choose {
-    permission: String,
-    app: String,
-    apps: Vec<AppPermissions>,
-}
-
-const CHOICES: [(&str, &str, Choice); 3] = [
-    ("Allow", "allow", Choice::Allow),
-    ("Ask every time", "ask", Choice::Ask),
-    ("Don't allow", "deny", Choice::Deny),
-];
-
-impl Panel for Choose {
-    fn title(&self) -> String {
-        permission_name(&self.permission).into()
-    }
-
-    fn load(&mut self) -> Result<(), Error> {
-        self.apps = system::permissions()?;
-        Ok(())
-    }
-
-    fn sections(&self) -> Vec<Section> {
-        let app = self.apps.iter().find(|a| a.id == self.app);
-        let Some(state) = app.and_then(|a| state_of(a, &self.permission)) else {
-            return group(vec![Row::new("Not installed", "")]);
-        };
-        let current = match state {
-            State::Granted => Choice::Allow,
-            State::Denied => Choice::Deny,
-            State::Once | State::Undecided | State::Asking => Choice::Ask,
-        };
-        let rows = CHOICES.into_iter().map(|(title, command, choice)| {
-            Row::new(title, "")
-                .control(Control::Radio(choice == current))
-                .does(command)
-        });
-        group(rows.collect())
-    }
 
     fn act(&mut self, command: &str) -> Result<Outcome, Error> {
-        let app = self.apps.iter().find(|a| a.id == self.app);
-        let choice = CHOICES.iter().find(|(_, name, _)| *name == command);
-        if let (Some(app), Some(&(_, _, choice))) = (app, choice) {
+        if let Some((id, choice)) = picked_permission(command)
+            && let Some(app) = self.apps.iter().find(|a| a.id == id)
+        {
             system::set(app.uid, &self.permission, choice)?;
         }
         Ok(Outcome::Stay)
-    }
-
-    fn searchable(&self) -> bool {
-        false
     }
 }
 
@@ -232,9 +179,8 @@ mod tests {
 
     #[test]
     fn the_current_choice_is_marked() {
-        let page = Choose {
+        let page = Askers {
             permission: STORAGE_INFO.into(),
-            app: "a.a".into(),
             apps: vec![AppPermissions {
                 uid: 10_100,
                 id: "a.a".into(),
@@ -243,8 +189,8 @@ mod tests {
                 permissions: vec![(STORAGE_INFO.into(), State::Denied)],
             }],
         };
-        let rows = page.sections().remove(0).rows;
-        let chosen: Vec<_> = rows.iter().map(|r| r.control).collect();
-        assert_eq!(chosen, [false, false, true].map(Control::Radio));
+        let row = page.sections().remove(0).rows.remove(0);
+        let (_, command) = &row.choices[row.chosen];
+        assert_eq!(picked_permission(command), Some(("a.a", Choice::Deny)));
     }
 }

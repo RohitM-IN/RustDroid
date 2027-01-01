@@ -60,7 +60,7 @@ def uninstall_test_app():
     screen."""
     wait_for("the test app", logged("[PROBE] installed the test app"))
     tap(114, 1258, "[SETTINGS] opened")
-    at(488, "[SETTINGS] page: Apps")
+    at(352, "[SETTINGS] page: Apps")
     at(1028, "[SETTINGS] page: Test")
     save("settings-uninstall")
     at(332, "[SETTINGS] uninstalled org.example.test")

@@ -23,7 +23,7 @@ def press(keys, digits):
 time.sleep(3)
 tap(114, 1258, "[SETTINGS] opened")
 time.sleep(1)
-tap(360, 604, "[SETTINGS] page: Permission manager")
+tap(360, 468, "[SETTINGS] page: Permission manager")
 time.sleep(1)
 tap(360, 531, "[SETTINGS] page: Screen lock")
 time.sleep(1)
