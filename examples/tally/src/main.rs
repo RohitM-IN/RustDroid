@@ -3,6 +3,7 @@
 use rd_sdk::{
     Access, App, Device, MediaKind, Permission, Picture, Rect, Screen, Work, rect, sized, sizedf,
 };
+use std::net::UdpSocket;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -129,5 +130,11 @@ impl App for Tally {
 
 fn main() {
     println!("[TALLY] opened");
+    // Whether there is a way out: looks for a route to the gateway of QEMU's network, and sends nothing.
+    let route = UdpSocket::bind("0.0.0.0:0").and_then(|s| s.connect("10.0.2.2:9"));
+    match route {
+        Ok(()) => println!("[TALLY] network true"),
+        Err(error) => println!("[TALLY] network false: {}", error.kind()),
+    }
     rd_sdk::run(Tally::default())
 }

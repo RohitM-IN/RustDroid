@@ -2,8 +2,8 @@
 
 use crate::grants::Grants;
 use rd_interfaces::permissions::{
-    Answer, AppPermissions, Ask, Check, Choice, Decide, List, NAME, Request, Set, State, Status,
-    Wait,
+    Answer, AppPermissions, Ask, Check, Choice, Decide, INTERNET, List, NAME, Request, Set, State,
+    Status, Wait,
 };
 use rd_interfaces::{apps, ids, packages};
 use rd_ipc_core::{CallError, Method, dispatch};
@@ -47,12 +47,18 @@ fn save(grants: &Grants) -> io::Result<()> {
     std::fs::File::open(path.parent().unwrap_or(path))?.sync_all()
 }
 
+/// Every permission the application's manifest asks for.
+fn asked_for(app: &packages::Installed) -> impl Iterator<Item = &str> {
+    let internet = app.internet.then_some(INTERNET);
+    app.permissions.iter().map(String::as_str).chain(internet)
+}
+
 /// The installed application running as `uid`, if it says it wants this permission.
 fn declared(uid: u32, permission: &str) -> Result<packages::Installed, CallError> {
     installed()
         .map_err(|e| CallError::Failed(e.to_string()))?
         .into_iter()
-        .find(|a| a.uid == uid && a.permissions.iter().any(|p| p == permission))
+        .find(|a| a.uid == uid && asked_for(a).any(|p| p == permission))
         .ok_or(CallError::PermissionDenied)
 }
 
@@ -157,12 +163,10 @@ fn list(shared: &Shared) -> Result<Vec<AppPermissions>, CallError> {
     let grants = shared.lock();
     Ok(found
         .into_iter()
-        .filter(|a| !a.permissions.is_empty())
+        .filter(|a| asked_for(a).next().is_some())
         .map(|a| AppPermissions {
-            permissions: a
-                .permissions
-                .iter()
-                .map(|p| (p.clone(), grants.state(a.uid, p)))
+            permissions: asked_for(&a)
+                .map(|p| (p.to_owned(), grants.state(a.uid, p)))
                 .collect(),
             uid: a.uid,
             name: a.name,

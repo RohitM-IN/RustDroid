@@ -1,13 +1,14 @@
 //! How permissions are worded, the same wherever they are shown.
 
-use crate::Row;
-use rd_interfaces::permissions::{Choice, NETWORK_STATE, STORAGE_INFO, State};
+use crate::{Control, Row};
+use rd_interfaces::permissions::{Choice, INTERNET, NETWORK_STATE, STORAGE_INFO, State};
 
 /// The permission's name, as people read it.
 pub fn permission_name(permission: &str) -> &'static str {
     match permission {
         NETWORK_STATE => "Network connections",
         STORAGE_INFO => "Storage space",
+        INTERNET => "Internet",
         _ => "Unknown",
     }
 }
@@ -41,6 +42,15 @@ pub fn permission_row(row: Row, about: &str, state: State) -> Row {
         .iter()
         .map(|(title, word, _)| ((*title).to_owned(), format!("{about} {word}")));
     row.choose(chosen.unwrap_or(0), choices.collect())
+}
+
+/// A switch for a permission that is only ever on or off, such as the internet. Its command is
+/// read back by [`picked_permission`] too.
+pub fn permission_switch(row: Row, about: &str, state: State) -> Row {
+    let on = state != State::Denied;
+    let word = if on { "deny" } else { "allow" };
+    row.control(Control::Switch(on))
+        .does(format!("{about} {word}"))
 }
 
 /// What a command of a [`permission_row`] is about, and the choice it makes.

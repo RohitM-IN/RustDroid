@@ -1,10 +1,10 @@
 //! Apps: what is installed, and what can be done to each.
 
 use rd_interfaces::packages::Installed;
-use rd_interfaces::permissions::{AppPermissions, Choice, State};
+use rd_interfaces::permissions::{AppPermissions, Choice, INTERNET, State};
 use rd_settings_kit::{
     Control, Entry, Error, Icon, Outcome, Panel, Row, Section, count, group, permission_name,
-    permission_row, permission_state, picked_permission,
+    permission_row, permission_state, permission_switch, picked_permission,
 };
 use rd_ui::icons::AppIcon;
 
@@ -202,7 +202,11 @@ impl Panel for App {
             .iter()
             .map(|(permission, state)| {
                 let row = Row::new(permission_name(permission), permission_state(*state));
-                permission_row(row, permission, *state)
+                if permission == INTERNET {
+                    permission_switch(row, permission, *state)
+                } else {
+                    permission_row(row, permission, *state)
+                }
             })
             .collect();
         if !permissions.is_empty() {
@@ -240,6 +244,10 @@ impl Panel for App {
                     && let Some(app) = &self.installed
                 {
                     system::allow(app.uid, permission, choice)?;
+                    // The network is given as it starts, so it must start again.
+                    if permission == INTERNET {
+                        system::stop(&self.id)?;
+                    }
                 }
             }
         }
@@ -265,6 +273,7 @@ mod tests {
                 permissions: vec![STORAGE_INFO.into()],
                 system: false,
                 shared_files: false,
+                internet: false,
                 takes_text: false,
                 takes_files: false,
                 looks_only: false,

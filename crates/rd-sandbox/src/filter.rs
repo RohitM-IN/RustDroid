@@ -113,28 +113,53 @@ const OLD: &[libc::c_long] = &[
 #[cfg(not(target_arch = "x86_64"))]
 const OLD: &[libc::c_long] = &[];
 
-pub fn program() -> Result<BpfProgram, seccompiler::BackendError> {
+/// What using the network takes besides, receiving connections as well as making them.
+const NETWORK: &[libc::c_long] = &[libc::SYS_bind, libc::SYS_listen, libc::SYS_accept4];
+
+pub fn programs(internet: bool) -> Result<Vec<BpfProgram>, seccompiler::BackendError> {
     let mut rules: BTreeMap<i64, Vec<SeccompRule>> = ALLOWED
         .iter()
         .chain(OLD)
         .map(|&call| (call, Vec::new()))
         .collect();
-    // Only local sockets.
-    let local = SeccompCondition::new(
-        0,
-        SeccompCmpArgLen::Dword,
-        SeccompCmpOp::Eq,
-        libc::AF_UNIX as u64,
-    )?;
-    rules.insert(libc::SYS_socket, vec![SeccompRule::new(vec![local])?]);
+    // Local sockets and network ones. Which of the latter it may make is settled below.
+    let equals = |argument, value: u64| {
+        let condition =
+            SeccompCondition::new(argument, SeccompCmpArgLen::Dword, SeccompCmpOp::Eq, value)?;
+        SeccompRule::new(vec![condition])
+    };
+    let network = [libc::AF_INET, libc::AF_INET6];
+    if internet {
+        rules.extend(NETWORK.iter().map(|&call| (call, Vec::new())));
+        // The standard library makes a socket not block this way, to connect within a time.
+        // Its type differs between C libraries.
+        #[allow(clippy::unnecessary_cast)]
+        let nonblocking = libc::FIONBIO as u64;
+        rules.insert(libc::SYS_ioctl, vec![equals(1, nonblocking)?]);
+    }
+    let families = [libc::AF_UNIX].into_iter().chain(network);
+    let sockets = families.map(|family| equals(0, family as u64));
+    rules.insert(libc::SYS_socket, sockets.collect::<Result<_, _>>()?);
     let arch: TargetArch = std::env::consts::ARCH.try_into()?;
-    SeccompFilter::new(
+    let only = SeccompFilter::new(
         rules,
         SeccompAction::KillProcess,
         SeccompAction::Allow,
         arch,
     )?
-    .try_into()
+    .try_into()?;
+    let mut programs = Vec::new();
+    // As on Android, trying to use a network one may not is an error, not the end. Of two
+    // filters the stricter answer wins, so this refuses what the other lets by.
+    if !internet {
+        let refused = network.map(|family| equals(0, family as u64));
+        let refused = refused.into_iter().collect::<Result<_, _>>()?;
+        let sockets = BTreeMap::from([(libc::SYS_socket, refused)]);
+        let error = SeccompAction::Errno(libc::EACCES as u32);
+        programs.push(SeccompFilter::new(sockets, SeccompAction::Allow, error, arch)?.try_into()?);
+    }
+    programs.push(only);
+    Ok(programs)
 }
 
 /// What no service has any use for: calls that change the system itself, or look into other
@@ -204,7 +229,8 @@ pub fn refusing(network: bool) -> Result<BpfProgram, seccompiler::BackendError> 
 mod tests {
     #[test]
     fn the_filters_compile() {
-        assert!(!super::program().unwrap().is_empty());
+        assert_eq!(super::programs(false).unwrap().len(), 2);
+        assert_eq!(super::programs(true).unwrap().len(), 1);
         assert!(!super::refusing(true).unwrap().is_empty());
         assert!(!super::refusing(false).unwrap().is_empty());
     }

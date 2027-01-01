@@ -13,3 +13,4 @@ nix = { workspace = true, features = ["resource", "sched", "user", "process", "q
 seccompiler.workspace = true
 rd-interfaces.workspace = true
 rd-package.workspace = true
+rd-service.workspace = true

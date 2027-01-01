@@ -8,7 +8,7 @@ Where RustDroid stands, what is next, and what is left. As of 1 January 2027.
 | Target | By effort | By feature count |
 |---|---|---|
 | **Matching AOSP, the end goal** | **about 12%** | under 42% |
-| 1.0, a phone usable every day | about 31% | 50% |
+| 1.0, a phone usable every day | about 31% | 51% |
 
 AOSP `██░░░░░░░░░░░░░░░░░░` 12%\
 1.0&nbsp; `██████░░░░░░░░░░░░░░` 31%
@@ -26,7 +26,7 @@ more likely too high than too low.
 | Application platform, sandbox, SDK and toolkit | 12 | 70% |
 | Services for applications | 10 | 60% |
 | Included applications | 8 | 60% |
-| Network | 6 | 25% |
+| Network | 6 | 40% |
 | Browser | 8 | 30% |
 | A real phone and its drivers | 20 | 10% |
 | GPU drawing | 8 | 0% |
@@ -60,9 +60,9 @@ sum of size times share, over the sum of sizes. React Native is not part of AOSP
 | Files and media | 4 | 2 | 3 | 56% |
 | System | 1 | 5 | 1 | 50% |
 | Screen and input | 2 | 5 | 2 | 50% |
-| Network and devices | 1 | 2 | 2 | 40% |
+| Network and devices | 1 | 3 | 1 | 50% |
 | Security, care and reach | 0 | 3 | 2 | 30% |
-| **All, to 1.0** | **12** | **22** | **12** | **50%** |
+| **All, to 1.0** | **12** | **23** | **11** | **51%** |
 
 Each row of [FEATURES.md](FEATURES.md) counts once, "Done" as 1, "Partly" as a half and anything
 else as nothing. The figure to 1.0 leaves out the 9 rows marked "Later" or "Not scheduled"; the
@@ -94,7 +94,10 @@ Versions after 0.8 are an order of work, not a promise of dates, and will change
 ## Now: 0.8, network
 
 - [x] Wi-Fi networks listed and joined in Settings (simulated; open and WPA2)
-- [ ] Internet permission for installed applications, which get no network today
+- [x] Internet permission for installed applications (`internet = true` in the manifest), which
+      the user can turn off in Settings
+- [ ] Decide how an application is verified, and have the internet on by default only for verified
+      ones; until then it is on for every application that asks
 - [ ] Network setup
 - [ ] More Wi-Fi settings
 - [ ] Downloads
@@ -102,8 +105,7 @@ Versions after 0.8 are an order of work, not a promise of dates, and will change
 
 Next, in this order:
 
-1. The internet permission, as downloads and the rest should sit behind it.
-2. Network setup, downloads and network time.
+1. Network setup, downloads and network time.
 
 ## What is left, by version
 

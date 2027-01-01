@@ -7,6 +7,9 @@ pub const NAME: &str = "rustdroid.permissions";
 /// As written in a manifest.
 pub const NETWORK_STATE: &str = "network-state";
 pub const STORAGE_INFO: &str = "storage-info";
+/// Asked for by `internet = true`, not in the list of permissions. It is given until the user
+/// takes it away in Settings, so there is never a question about it.
+pub const INTERNET: &str = "internet";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum State {

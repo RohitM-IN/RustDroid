@@ -25,7 +25,7 @@ tap(114, 1258, "[SETTINGS] opened")
 time.sleep(1)
 tap(360, 468, "[SETTINGS] page: Permission manager")
 time.sleep(1)
-tap(360, 531, "[SETTINGS] page: Screen lock")
+tap(360, 648, "[SETTINGS] page: Screen lock")
 time.sleep(1)
 # Set a PIN, typed twice.
 click(360, 216)

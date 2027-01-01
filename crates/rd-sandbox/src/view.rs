@@ -59,6 +59,16 @@ pub fn lend(source: &str, target: &str) -> Result<(), Box<dyn Error>> {
     bind(source, target, MsFlags::MS_NOEXEC | MsFlags::MS_NODEV)
 }
 
+/// A name in the view standing for `to`, as seen from within it.
+pub fn link(to: &str, name: &str) -> Result<(), Box<dyn Error>> {
+    let at = format!("{ROOT}{name}");
+    if let Some(parent) = Path::new(&at).parent() {
+        fs::create_dir_all(parent)?;
+    }
+    std::os::unix::fs::symlink(to, at)?;
+    Ok(())
+}
+
 /// Makes the view the root. Nothing outside it can be reached after this.
 pub fn enter() -> Result<(), Box<dyn Error>> {
     let none = None::<&str>;

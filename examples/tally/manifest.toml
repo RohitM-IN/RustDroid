@@ -4,3 +4,4 @@ icon = "tally"
 version = 1
 permissions = ["storage-info"]
 shared_files = true
+internet = true

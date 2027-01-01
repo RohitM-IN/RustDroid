@@ -53,6 +53,9 @@ pub struct Manifest {
     /// Whether it may read and write the folder applications share.
     #[serde(default)]
     pub shared_files: bool,
+    /// Whether it may use the network. As on Android, it is given at install, without asking.
+    #[serde(default)]
+    pub internet: bool,
     /// Whether others may hand it text, as by "Share".
     #[serde(default)]
     pub takes_text: bool,
@@ -110,6 +113,7 @@ impl Manifest {
         }
         let asks = !manifest.permissions.is_empty()
             || manifest.shared_files
+            || manifest.internet
             || manifest.takes_text
             || manifest.takes_files;
         if manifest.looks_only() && asks {

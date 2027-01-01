@@ -2,10 +2,12 @@
 //!
 //! Routes: `privacy` and `privacy/<permission>`.
 
-use rd_interfaces::permissions::{AppPermissions, Choice, NETWORK_STATE, STORAGE_INFO, State};
+use rd_interfaces::permissions::{
+    AppPermissions, Choice, INTERNET, NETWORK_STATE, STORAGE_INFO, State,
+};
 use rd_settings_kit::{
     Entry, Error, Icon, Outcome, Panel, Row, Section, count, group, permission_name,
-    permission_row, permission_state, picked_permission,
+    permission_row, permission_state, permission_switch, picked_permission,
 };
 use rd_ui::icons::AppIcon;
 
@@ -39,6 +41,12 @@ mod system {
         Ok(answer)
     }
 
+    pub fn stop(id: &str) -> Result<(), Error> {
+        connect(rd_interfaces::apps::NAME)?.invoke::<rd_interfaces::apps::Stop>(&id.to_owned())?;
+        println!("[SETTINGS] stopped {id}");
+        Ok(())
+    }
+
     pub fn set(uid: u32, permission: &str, choice: Choice) -> Result<(), Error> {
         println!("[SETTINGS] {permission} = {choice:?}");
         connect(NAME)?.invoke::<Set>(&(uid, permission.into(), choice))?;
@@ -60,6 +68,10 @@ mod system {
 
     pub fn set_pin(_present: &str, _new: &str) -> Result<rd_interfaces::lock::Answer, Error> {
         Ok(rd_interfaces::lock::Answer::Done)
+    }
+
+    pub fn stop(_id: &str) -> Result<(), Error> {
+        Ok(())
     }
 
     pub fn set(_uid: u32, _permission: &str, _choice: Choice) -> Result<(), Error> {
@@ -108,6 +120,7 @@ impl Panel for Kinds {
         let kinds = [
             (NETWORK_STATE, Icon::Network),
             (STORAGE_INFO, Icon::Storage),
+            (INTERNET, Icon::Network),
         ];
         let rows = kinds.into_iter().map(|(permission, icon)| {
             let states: Vec<_> = self
@@ -153,7 +166,11 @@ impl Panel for Askers {
                 let state = state_of(a, &self.permission)?;
                 let row = Row::new(&a.name, permission_state(state))
                     .icon(Icon::App(AppIcon::of(&a.id, &a.icon)));
-                Some(permission_row(row, &a.id, state))
+                Some(if self.permission == INTERNET {
+                    permission_switch(row, &a.id, state)
+                } else {
+                    permission_row(row, &a.id, state)
+                })
             })
             .collect();
         if rows.is_empty() {
@@ -168,6 +185,10 @@ impl Panel for Askers {
             && let Some(app) = self.apps.iter().find(|a| a.id == id)
         {
             system::set(app.uid, &self.permission, choice)?;
+            // The network is given as it starts, so it must start again.
+            if self.permission == INTERNET {
+                system::stop(&app.id)?;
+            }
         }
         Ok(Outcome::Stay)
     }

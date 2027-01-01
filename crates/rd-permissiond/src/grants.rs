@@ -3,7 +3,7 @@
 //! As on Android: a permission can be allowed, allowed this once, or refused. A first refusal
 //! leaves the application free to ask again; after a second it is not asked any more.
 
-use rd_interfaces::permissions::{Answer, Ask, Choice, State};
+use rd_interfaces::permissions::{Answer, Ask, Choice, INTERNET, State};
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
@@ -84,6 +84,9 @@ impl Grants {
             _ if self.once.contains_key(&key) => State::Once,
             _ if asking => State::Asking,
             Some(Kept::Refused(_)) => State::Denied,
+            // Given at install, as on Android. It is meant to be for verified applications only, but
+            // how to verify one is not decided, so for now every application has it.
+            None if permission == INTERNET => State::Granted,
             None => State::Undecided,
         }
     }
@@ -186,6 +189,17 @@ mod tests {
             name: "A".into(),
             permission: P.into(),
         }
+    }
+
+    #[test]
+    fn the_network_is_given_until_taken_away() {
+        let mut grants = Grants::default();
+        assert!(grants.granted(1, INTERNET));
+        grants.set(1, INTERNET, Choice::Deny);
+        assert_eq!(grants.state(1, INTERNET), State::Denied);
+        assert!(!Grants::parse(&grants.serialize()).granted(1, INTERNET));
+        grants.set(1, INTERNET, Choice::Allow);
+        assert!(grants.granted(1, INTERNET));
     }
 
     #[test]

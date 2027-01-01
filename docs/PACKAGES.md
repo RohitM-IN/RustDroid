@@ -20,6 +20,7 @@ name = "Notes"              # shown in the launcher, at most 30 characters
 version = 1                 # an update must be higher
 icon = "notes"              # optional; a symbol of the system's icon pack
 permissions = []            # "network-state", "storage-info"
+internet = false            # whether it may use the network; given at install, without asking
 ```
 
 The icon pack has `settings`, `info`, `sketch`, `tally`, `browser`, `camera`, `phone`,
@@ -129,6 +130,14 @@ It may use 384 MB of memory, and is ended if it takes more, 64 threads, and 512 
 
 A permission must be listed in the manifest. Call `Device::ask` when the user does something that
 needs it, and `Device::access` to look without asking. Expect it to be taken away later.
+
+An application whose manifest says `internet = true` may use the network, through Rust's
+`std::net`. As on Android, it is given at install without asking. The user can turn it off in
+Settings, on the application's page or under Privacy, which stops the application so that it takes
+effect. Calls that wait for the network stop the screen, so keep them short or on a thread of
+their own. There is no encrypted connection (TLS) in the SDK: bring a library for it. Without the
+network, whether never asked for or turned off, making a network socket fails with "permission
+denied".
 
 ## Design system
 

@@ -219,10 +219,14 @@ then drops to the application's user and starts the program:
   `/app` (the installed application), all read-only, and `/data`, the one directory it can write
   to: its own, kept on the data partition as `/data/appdata/<id>`, with nothing in it executable.
   There is no `/proc` or `/sys`.
-- Mount, network, IPC and host name namespaces of its own, so no network interfaces to reach.
+- Mount, IPC and host name namespaces of its own, and a network namespace with no interfaces in
+  it. One whose manifest says `internet = true`, and whose user has not turned that off, shares
+  the system's network instead, and has `/etc/hosts` and `/etc/resolv.conf`. `rd-sandbox` asks
+  `rd-permissiond` before it builds the tree, and refuses the network if it cannot ask.
 - Limits of 64 open files, 64 processes and 512 MiB of address space; no core dumps.
-- A seccomp allowlist, with `no_new_privs`. Only Unix sockets can be made. Any other system call
-  ends the process.
+- A seccomp allowlist, with `no_new_privs`. Only Unix sockets can be made, and with `internet`
+  IPv4 and IPv6 ones; without it, asking for those returns "permission denied". Any other system
+  call ends the process.
 
 An application whose manifest says `shared_files = true` also has `/shared` (`/data/shared`,
 open to one group only): Sketch exports there, and Files browses and manages what is there: copy, move,

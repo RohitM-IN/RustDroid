@@ -2,12 +2,13 @@
 
 use crate::filter;
 use crate::limits::{self, Limits};
-use crate::view::{self, lend, show};
+use crate::view::{self, lend, link, show};
 use nix::sched::{CloneFlags, unshare};
 use nix::sys::prctl::set_no_new_privs;
 use nix::sys::resource::{Resource, setrlimit};
 use nix::unistd::{Gid, Uid, chown, setgid, setgroups, setuid};
 use rd_interfaces::ids;
+use rd_interfaces::permissions::{self, INTERNET};
 use rd_package::Manifest;
 use std::error::Error;
 use std::fs::{self, File, Permissions};
@@ -59,13 +60,8 @@ const MOST: Limits = Limits {
 /// What applications that ask for it read and write together.
 const SHARED: &str = "/data/shared";
 
-/// Whether this application's manifest asks for the shared folder. Makes the folder, which
-/// only its group may enter.
-fn shares(id: &str) -> Result<bool, Box<dyn Error>> {
-    let manifest = fs::read(format!("/data/apps/{id}/manifest.toml"))?;
-    if !Manifest::parse(&manifest)?.shared_files {
-        return Ok(false);
-    }
+/// Makes the shared folder, which only its group may enter.
+fn make_shared() -> Result<(), Box<dyn Error>> {
     fs::create_dir_all(SHARED)?;
     chown(
         Path::new(SHARED),
@@ -74,7 +70,7 @@ fn shares(id: &str) -> Result<bool, Box<dyn Error>> {
     )?;
     // New files belong to the group, whoever makes them.
     fs::set_permissions(SHARED, Permissions::from_mode(0o2770))?;
-    Ok(true)
+    Ok(())
 }
 
 /// The ID names one directory. Init checks it too; this is the last step before using it.
@@ -86,19 +82,33 @@ fn plain(id: &str) -> bool {
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"._".contains(&b))
 }
 
-fn confine(id: &str, uid: u32) -> Result<(), Box<dyn Error>> {
+/// Whether the user has left the application its network. Not, if that cannot be learnt.
+fn allowed(uid: u32) -> bool {
+    let asked = rd_service::connect(permissions::NAME).and_then(|mut service| {
+        Ok(service.invoke::<permissions::Check>(&(uid, INTERNET.to_owned()))?)
+    });
+    asked.unwrap_or_else(|error| {
+        eprintln!("[SANDBOX] no network for {uid}: cannot ask about it: {error}");
+        false
+    })
+}
+
+/// Returns whether the application may use the network.
+fn confine(id: &str, uid: u32) -> Result<bool, Box<dyn Error>> {
     if !plain(id) || uid == 0 {
         return Err("refused".into());
     }
     // Before the view is built, as what sets them is not in it.
     let storage = MOST.storage.filter(|_| id != FILES);
     limits::apply(id, uid, Limits { storage, ..MOST })?;
-    unshare(
-        CloneFlags::CLONE_NEWNS
-            | CloneFlags::CLONE_NEWNET
-            | CloneFlags::CLONE_NEWIPC
-            | CloneFlags::CLONE_NEWUTS,
-    )?;
+    let manifest = Manifest::parse(&fs::read(format!("/data/apps/{id}/manifest.toml"))?)?;
+    let mut apart = CloneFlags::CLONE_NEWNS | CloneFlags::CLONE_NEWIPC | CloneFlags::CLONE_NEWUTS;
+    let internet = manifest.internet && allowed(uid);
+    // With a network of its own, which has nothing in it, there is none to reach.
+    if !internet {
+        apart |= CloneFlags::CLONE_NEWNET;
+    }
+    unshare(apart)?;
     view::start()?;
     show("/dev/null", "/dev/null")?;
     show("/usr/share/rustdroid", "/usr/share/rustdroid")?;
@@ -109,8 +119,15 @@ fn confine(id: &str, uid: u32) -> Result<(), Box<dyn Error>> {
     }
     show(&format!("/data/apps/{id}"), "/app")?;
     lend(&own_data(id, uid)?, "/data")?;
-    let shared = shares(id)?;
+    // Where names are looked up. The list is replaced as the network changes, so it is linked to
+    // rather than shown.
+    if internet {
+        show("/etc/hosts", "/etc/hosts")?;
+        link("/run/rd/resolv.conf", "/etc/resolv.conf")?;
+    }
+    let shared = manifest.shared_files;
     if shared {
+        make_shared()?;
         lend(SHARED, "/shared")?;
         if Path::new("/sdcard").is_dir() {
             lend("/sdcard", "/sdcard")?;
@@ -141,18 +158,22 @@ fn confine(id: &str, uid: u32) -> Result<(), Box<dyn Error>> {
     setgid(Gid::from_raw(uid))?;
     setuid(Uid::from_raw(uid))?;
     set_no_new_privs()?;
-    Ok(())
+    Ok(internet)
 }
 
 /// Returns only if something failed.
 pub fn run(id: &str, uid: u32) -> String {
-    let prepared = confine(id, uid).and_then(|()| {
+    let prepared = confine(id, uid).and_then(|internet| {
         // Opened before the filter, as `/dev/null` is part of the view by now.
         let input = File::open("/dev/null")?;
-        Ok((input, filter::program()?))
+        Ok((input, filter::programs(internet)?))
     });
     match prepared {
-        Ok((input, program)) => match seccompiler::apply_filter(&program) {
+        // In order: the last of them may not allow adding another.
+        Ok((input, programs)) => match programs
+            .iter()
+            .try_for_each(|program| seccompiler::apply_filter(program))
+        {
             // Not the console's input: nothing typed there is for an application.
             Ok(()) => Command::new("/app/app")
                 .env_clear()
