@@ -45,6 +45,10 @@ impl StorageHal for Statvfs {
     }
 }
 
+/// Hardware types (`ARPHRD_*`) that carry no network anyone can join: tunnels the kernel makes
+/// by itself, such as `sit0`, and the radio monitor of the simulated Wi-Fi, `hwsim0`.
+const NOT_NETWORKS: [u32; 6] = [768, 769, 776, 778, 803, 823];
+
 pub struct SysfsNetwork {
     pub sysfs: PathBuf,
 }
@@ -73,6 +77,12 @@ impl NetworkHal for SysfsNetwork {
             ) else {
                 continue;
             };
+            let kind = attribute(path.join("type"))
+                .ok()
+                .and_then(|k| k.parse().ok());
+            if kind.is_some_and(|kind| NOT_NETWORKS.contains(&kind)) {
+                continue;
+            }
             let flags = u32::from_str_radix(flags.trim_start_matches("0x"), 16).unwrap_or(0);
             interfaces.push(Interface {
                 name: entry.file_name().to_string_lossy().into_owned(),
@@ -112,6 +122,10 @@ pub(crate) mod tests {
                 ("lo/mtu", "65536\n"),
                 ("lo/flags", "0x9\n"),
                 ("gone/mtu", "1\n"),
+                ("sit0/address", "00:00:00:00\n"),
+                ("sit0/mtu", "1480\n"),
+                ("sit0/flags", "0x80\n"),
+                ("sit0/type", "776\n"),
             ],
         );
         let found = SysfsNetwork { sysfs: root }.interfaces().unwrap();

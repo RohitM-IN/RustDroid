@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Boots RustDroid on the serial console. Extra arguments are passed to rd-init.
 # Exit QEMU with Ctrl+A, then X.
+# RD_ARCH=aarch64 boots the ARM64 build, on an emulated ARM64 machine.
 # The machine reaches this computer's network; RD_RESTRICT=on cuts it off from all but the
 # addresses it is given.
 # With RD_VNC=1 the screen is served over VNC on container port 5900; see docs/BUILDING.md.
@@ -10,18 +11,32 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-KERNEL=${RD_KERNEL:-dist/rustdroid-kernel}
-INITRAMFS=${RD_INITRAMFS:-dist/rustdroid-initramfs.cpio.gz}
+RD_ARCH=${RD_ARCH:-x86_64}
+case $RD_ARCH in
+    x86_64)
+        NAME=rustdroid MACHINE=q35 CPU=max CONSOLE=ttyS0 ACCELS="kvm tcg" ;;
+    aarch64)
+        NAME=rustdroid-aarch64 MACHINE=virt CPU=cortex-a72 CONSOLE=ttyAMA0 ACCELS=tcg
+        [[ $(uname -m) == aarch64 ]] && CPU=max ACCELS="kvm tcg" ;;
+    *) echo "RD_ARCH is x86_64 or aarch64, not $RD_ARCH"; exit 2 ;;
+esac
+KERNEL=${RD_KERNEL:-dist/$NAME-kernel}
+INITRAMFS=${RD_INITRAMFS:-dist/$NAME-initramfs.cpio.gz}
 [[ -s $KERNEL && -s $INITRAMFS ]] || { echo "Image missing: run scripts/build.sh"; exit 1; }
 
-CMDLINE=${RD_CMDLINE:-console=ttyS0 rdinit=/usr/bin/rd-init panic=1}
+CMDLINE=${RD_CMDLINE:-console=$CONSOLE rdinit=/usr/bin/rd-init panic=1}
 # `RD_WIFI=1` reaches the network over simulated Wi-Fi, through a pretend access point named
 # RustDroid with the password rustdroid. It is chosen in Settings, under Network & internet.
-[[ ${RD_WIFI:-0} == 1 ]] && CMDLINE+=" rd.wifi=1 mac80211_hwsim.radios=2"
+if [[ ${RD_WIFI:-0} == 1 ]]; then
+    CMDLINE+=" rd.wifi=1 mac80211_hwsim.radios=2"
+elif [[ $RD_ARCH == aarch64 ]]; then
+    # The x86-64 kernel has this built in.
+    CMDLINE+=" mac80211_hwsim.radios=0"
+fi
 (($#)) && CMDLINE+=" -- $*"
 
 # The data partition keeps its contents between boots; delete the file to reset it.
-DATA="${RD_DATA_DISK:-dist/rustdroid-data.img}"
+DATA="${RD_DATA_DISK:-dist/$NAME-data.img}"
 SIZE="${RD_DATA_SIZE:-1G}"
 # Held by QEMU for as long as it runs, so that a disk in use is not resized.
 exec 8>"$DATA.lock"
@@ -44,7 +59,7 @@ fi
 
 # A FAT disk standing in for an SD card, kept up to date with dist/sdcard/ (or `RD_SD_FILES`)
 # before each boot; see scripts/sync-card.py. `RD_SD_DISK=none` boots with no card.
-CARD="${RD_SD_DISK:-dist/rustdroid-sdcard.img}"
+CARD="${RD_SD_DISK:-dist/$NAME-sdcard.img}"
 CARD_DRIVE=()
 if [[ $CARD != none ]]; then
     FILES="${RD_SD_FILES:-dist/sdcard}"
@@ -70,6 +85,8 @@ CONTROL="${RD_CONTROL:-dist/rustdroid-control.log}"
 # number, and placed after the other disks so that theirs do not move. `RD_BROWSER_DISK=none`
 # boots without it.
 BROWSER="${RD_BROWSER_DISK:-dist/rustdroid-browser.img}"
+# The browser is built for x86-64 only.
+[[ $RD_ARCH == x86_64 ]] || BROWSER=none
 BROWSER_DRIVE=() MEMORY=1024
 if [[ -f $BROWSER ]]; then
     BROWSER_DRIVE=(-drive "file=$BROWSER,if=none,id=browser,format=raw,readonly=on"
@@ -82,6 +99,10 @@ AUDIO="none,id=audio"
 [[ -n ${RD_AUDIO_OUT:-} ]] && AUDIO="wav,id=audio,path=$RD_AUDIO_OUT"
 AUDIO=${RD_AUDIODEV:-$AUDIO}
 
+# The x86-64 machine comes with a keyboard, and with it the volume keys; the ARM64 one does not.
+KEYBOARD=()
+[[ $RD_ARCH == aarch64 ]] && KEYBOARD=(-device virtio-keyboard-pci)
+
 SCREEN=(-display none)
 [[ -n ${RD_SCREEN:-} ]] && read -ra SCREEN <<<"$RD_SCREEN"
 # Listens on every interface of the container; publish the port to localhost only.
@@ -91,7 +112,7 @@ SCREEN=(-display none)
 [[ -n ${RD_QMP:-} ]] && SCREEN+=(-qmp "$RD_QMP")
 
 ACCEL=()
-for accel in ${RD_ACCEL:-kvm tcg}; do ACCEL+=(-accel "$accel"); done
+for accel in ${RD_ACCEL:-$ACCELS}; do ACCEL+=(-accel "$accel"); done
 
 # The emulated screen is the one the model's profile describes.
 model() {
@@ -100,10 +121,11 @@ model() {
 
 # The touch screen comes before the tablet: button presses go to whichever started last, and
 # those of a mouse belong to the tablet.
-ARGS=(-machine q35 "${ACCEL[@]}" -cpu max -smp 2 -m "${RD_MEMORY:-$MEMORY}"
+ARGS=(-machine "$MACHINE" "${ACCEL[@]}" -cpu "$CPU" -smp 2 -m "${RD_MEMORY:-$MEMORY}"
     -kernel "$KERNEL" -initrd "$INITRAMFS" -append "$CMDLINE"
     -drive "file=$DATA,if=virtio,format=raw" ${CARD_DRIVE[@]+"${CARD_DRIVE[@]}"}
     ${BROWSER_DRIVE[@]+"${BROWSER_DRIVE[@]}"}
+    ${KEYBOARD[@]+"${KEYBOARD[@]}"}
     -device virtio-multitouch-pci -device virtio-tablet-pci
     -audiodev "$AUDIO" -device virtio-sound-pci,audiodev=audio
     -device virtio-serial-pci -chardev "file,id=control,path=$CONTROL"
@@ -117,8 +139,8 @@ if [[ -n ${RD_ARGS:-} ]]; then
 fi
 
 # Hardware virtualisation where the host offers it: emulating the processor is ten times slower.
-if [[ ! -w /dev/kvm ]]; then
+if [[ $ACCELS == *kvm* && ! -w /dev/kvm ]]; then
     echo "[WARN] /dev/kvm is not usable: emulating, which is slow. See docs/BUILDING.md."
 fi
 
-exec qemu-system-x86_64 "${ARGS[@]}"
+exec "qemu-system-$RD_ARCH" "${ARGS[@]}"

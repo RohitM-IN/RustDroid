@@ -26,7 +26,7 @@ def ask(button_y, choice, what, expected):
 
 
 # Each line a card has pushes its button, and what follows, down.
-NETWORK, STORAGE, LINE = 388, 912, 116
+NETWORK, STORAGE, LINE = 388, 680, 116
 tap(278, 1258, "[INFO] opened")
 ask(NETWORK, DENY, "network-state", "[INFO] network: denied")
 # Refused once: asking again puts the question again.

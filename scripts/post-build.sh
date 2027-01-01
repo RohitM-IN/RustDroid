@@ -3,7 +3,9 @@
 set -euo pipefail
 
 TARGET_DIR="${1:?Missing Buildroot target directory}"
-BIN_DIR="${CARGO_TARGET_DIR:?}/x86_64-unknown-linux-musl/release"
+BIN_DIR="${CARGO_TARGET_DIR:?}/${RD_ARCH:-x86_64}-unknown-linux-musl/release"
+# The packer runs here, whatever the image is for.
+RD_PACK="${CARGO_TARGET_DIR:?}/$(uname -m)-unknown-linux-musl/release/rd-pack"
 OVERLAY=/src/board/qemu-x86_64/rootfs-overlay
 
 source /src/scripts/programs.sh
@@ -25,12 +27,12 @@ BUNDLED="$TARGET_DIR/usr/share/rustdroid/apps"
 rm -rf "$BUNDLED" "$TARGET_DIR/usr/bin/rd-sketch" "$TARGET_DIR/usr/bin/rd-demo"
 mkdir -p "$BUNDLED"
 SYSTEM=$(mktemp -d)
-"$BIN_DIR/rd-pack" keygen "$SYSTEM.key" >/dev/null
+"$RD_PACK" keygen "$SYSTEM.key" >/dev/null
 for app in "${BUNDLED_APPS[@]}"; do
     IFS=: read -r program name <<<"$app"
     cp "/src/crates/$program/manifest.toml" "$SYSTEM/manifest.toml"
     cp "$BIN_DIR/$program" "$SYSTEM/app"
-    "$BIN_DIR/rd-pack" build "$SYSTEM" "$SYSTEM.key" "$BUNDLED/$name.rdpkg"
+    "$RD_PACK" build "$SYSTEM" "$SYSTEM.key" "$BUNDLED/$name.rdpkg"
 done
 rm -rf "$SYSTEM" "$SYSTEM.key"
 
@@ -40,12 +42,12 @@ PACKAGES="$TARGET_DIR/usr/share/rustdroid/test-packages"
 rm -rf "$PACKAGES"
 mkdir -p "$PACKAGES" "$TEST/app"
 cp "$BIN_DIR/rd-probe-app" "$TEST/app/app"
-"$BIN_DIR/rd-pack" keygen "$TEST/key" >/dev/null
-"$BIN_DIR/rd-pack" keygen "$TEST/other" >/dev/null
+"$RD_PACK" keygen "$TEST/key" >/dev/null
+"$RD_PACK" keygen "$TEST/other" >/dev/null
 for package in v1:1:key v2:2:key stranger:3:other; do
     IFS=: read -r name version key <<<"$package"
     printf 'id = "org.example.test"\nname = "Test"\nversion = %s\n' "$version" >"$TEST/app/manifest.toml"
-    "$BIN_DIR/rd-pack" build "$TEST/app" "$TEST/$key" "$PACKAGES/$name.rdpkg"
+    "$RD_PACK" build "$TEST/app" "$TEST/$key" "$PACKAGES/$name.rdpkg"
 done
 rm -rf "$TEST"
 

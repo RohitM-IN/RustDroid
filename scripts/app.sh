@@ -9,7 +9,13 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 (($# >= 1)) && [[ -f $1/manifest.toml ]] ||
     { echo "usage: $0 DIRECTORY [run]; DIRECTORY needs manifest.toml, and Cargo.toml for a program"; exit 2; }
 APP=$1
-TARGET=x86_64-unknown-linux-musl
+RD_ARCH=${RD_ARCH:-x86_64}
+TARGET=$RD_ARCH-unknown-linux-musl
+IMAGE=rustdroid
+if [[ $RD_ARCH != x86_64 ]]; then
+    IMAGE=rustdroid-$RD_ARCH
+    export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER=rust-lld
+fi
 KEY=${RD_KEY:-dist/developer.key}
 NAME=$(basename "$(realpath "$APP")")
 PACKAGE="dist/$NAME.rdpkg"
@@ -46,7 +52,7 @@ pack verify "$PACKAGE"
 echo "Built $PACKAGE"
 
 [[ ${2:-} == run ]] || exit 0
-INITRAMFS=dist/rustdroid-initramfs.cpio.gz
+INITRAMFS=dist/$IMAGE-initramfs.cpio.gz
 [[ -s $INITRAMFS ]] || { echo "Image missing: run scripts/build.sh"; exit 1; }
 # The kernel unpacks archives that follow one another, so the package is added to the image.
 (

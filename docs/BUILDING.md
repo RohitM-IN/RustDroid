@@ -76,6 +76,21 @@ it, QEMU emulates the processor and the system is about ten times slower.
 - If QEMU warns that `/dev/kvm` is not usable, set `RD_KVM_GID` to the group that owns it:
   `stat -c %g /dev/kvm`.
 
+## ARM64
+
+`RD_ARCH=aarch64` builds for ARM64 and boots it on QEMU's `virt` machine:
+
+```sh
+docker compose run --rm -e RD_ARCH=aarch64 dev scripts/build.sh
+docker compose run --rm -e RD_ARCH=aarch64 dev scripts/qemu.sh
+docker compose run --rm -e RD_ARCH=aarch64 dev scripts/test-qemu.sh restart
+```
+
+The same variable works with `scripts/app.sh`. The build has its own Buildroot tree, and its
+files are `dist/rustdroid-aarch64-*`, so it lives beside the x86-64 one. On an x86-64 computer the
+processor is emulated, which is slower. The web browser is not built for ARM64 yet, and
+`scripts/rom.sh` and `scripts/run.py` handle x86-64 only. No real ARM64 device has been tried.
+
 ## Network
 
 The machine gets an address from QEMU and reaches the internet through this computer. It can also

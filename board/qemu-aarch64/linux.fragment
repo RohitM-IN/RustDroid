@@ -1,0 +1,4 @@
+# ARM64: added after board/qemu-x86_64/linux.fragment. Buildroot's configuration for this machine
+# makes network interfaces of its own, which the x86-64 one does not.
+# CONFIG_DUMMY is not set
+# CONFIG_IPV6_SIT is not set

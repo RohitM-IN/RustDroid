@@ -109,7 +109,7 @@ the intended ones; none has been tried yet.
 | 3 | Done, not yet tried: Wi-Fi, listed and joined in Settings (`RD_WIFI=1`). The wired interface gets online over DHCP | The kernel's `mac80211_hwsim` radios, and `hostapd` as the router |
 | 4 | Done, not yet tried: power and battery, in the status bar and Settings | The kernel's `test_power` supply |
 | 5 | Done, not yet tried: sensors, shown in Settings. Reads the kernel's industrial I/O devices where there are any | The service replays recorded values |
-| 6 | ARM64 build and boot | `qemu-system-aarch64 -machine virt`, emulated on an x86-64 host and so slower |
+| 6 | Done: ARM64 build and boot (`RD_ARCH=aarch64`). Not yet the browser, ROM flashing or a real device | `qemu-system-aarch64 -machine virt`, emulated on an x86-64 host and so slower |
 
 ## Look and feel: brought forward
 
@@ -134,7 +134,7 @@ up to unlock, with a ripple under the finger. A PIN can be set; passwords and pa
 
 Notifications (v0.7 step 3) and the battery figure (v0.6 step 4) are in the status bar.
 
-Of v0.6, only step 6, ARM64, is left.
+All six steps of v0.6 are done. Wi-Fi, power and sensors have still not been tried by hand.
 
 ## Internal services first
 
