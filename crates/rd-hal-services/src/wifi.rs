@@ -44,6 +44,14 @@ pub fn saved(list: &str) -> Vec<(u32, String)> {
         .collect()
 }
 
+/// The names of the saved networks given up on for a while, from `LIST_NETWORKS`.
+fn refused(list: &str) -> Vec<String> {
+    list.lines()
+        .filter(|line| line.contains("[TEMP-DISABLED]"))
+        .filter_map(|line| line.split('\t').nth(1).map(unescape))
+        .collect()
+}
+
 /// Puts together the replies to `STATUS`, `SCAN_RESULTS` and `LIST_NETWORKS`.
 pub fn wifi(status: &str, scan: &str, list: &str) -> Wifi {
     let field = |name: &str| {
@@ -55,6 +63,7 @@ pub fn wifi(status: &str, scan: &str, list: &str) -> Wifi {
         .then(|| field("ssid").map(unescape))
         .flatten();
     let known = saved(list);
+    let failed = refused(list);
     let mut networks: Vec<Access> = scan
         .lines()
         .filter_map(|line| {
@@ -69,6 +78,7 @@ pub fn wifi(status: &str, scan: &str, list: &str) -> Wifi {
                 signal: signal.parse().unwrap_or(i32::MIN),
                 secured: ["WPA", "WEP", "SAE"].iter().any(|f| flags.contains(f)),
                 saved: known.iter().any(|(_, s)| *s == ssid),
+                refused: failed.contains(&ssid),
                 ssid,
             })
         })
@@ -219,6 +229,15 @@ mod control {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_network_given_up_on_is_marked() {
+        let scan = "header\naa\t2412\t-30\t[WPA2-PSK-CCMP][ESS]\tHome\n";
+        let list = "header\n0\tHome\tany\t[TEMP-DISABLED]\n";
+        assert!(wifi("", scan, list).networks[0].refused);
+        let list = "header\n0\tHome\tany\t\n";
+        assert!(!wifi("", scan, list).networks[0].refused);
+    }
 
     #[test]
     fn replies_become_a_list_of_networks() {

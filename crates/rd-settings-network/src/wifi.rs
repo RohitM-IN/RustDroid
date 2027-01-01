@@ -66,6 +66,8 @@ pub fn sections(wifi: &Wifi) -> Vec<Section> {
         .map(|n| {
             let state = if wifi.connected.as_ref() == Some(&n.ssid) {
                 "Connected"
+            } else if n.refused {
+                "Check password"
             } else if n.saved {
                 "Saved"
             } else if n.secured {

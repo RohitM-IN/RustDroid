@@ -310,14 +310,13 @@ Where to carry on, in this order (the app refresh was asked for first):
 
 Browser (it has the three dots and a floating bar now):
 
-- [ ] Not tried on screen: the light theme, Reload and Clear recent sites from the menu, Close
-  all tabs, and Copy link, which needs a page from the web
+- [ ] Chinese and other scripts draw as boxes: the system ships no font for them
 
 Wi-Fi (the `wifi` boot test joins the pretend network; it had never worked before that):
 
-- [ ] Not tried on screen: a wrong password, forgetting the network, joining again after a
-  restart, and Wi-Fi on ARM64
 - [ ] The status bar shows the wired network's icon over Wi-Fi too
+- [ ] No test covers a wrong password, forgetting the network or joining again after a restart;
+  each has been tried by hand
 
 File picker:
 

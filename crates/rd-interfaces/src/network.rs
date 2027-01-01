@@ -24,6 +24,8 @@ pub struct Access {
     pub secured: bool,
     /// Whether it has been joined before, and so needs no password now.
     pub saved: bool,
+    /// Whether joining it failed lately, as it does with a wrong password.
+    pub refused: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
