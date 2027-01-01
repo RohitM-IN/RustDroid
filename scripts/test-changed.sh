@@ -53,7 +53,7 @@ boots_of() {
         # Run on the host; scripts/flash-test.sh tries them on a machine.
         rd-rom | rd-vm | rd-health) echo "" ;;
         # A crate not listed yet: better too much than nothing.
-        *) echo "restart sdk music touch lock wifi browser audio persist shutdown $HARDWARE" ;;
+        *) echo "restart sdk gallery music touch lock wifi browser audio persist shutdown $HARDWARE" ;;
     esac
 }
 
@@ -69,11 +69,12 @@ for file in "${FILES[@]}"; do
             # A part of a library that only some tests reach.
             case $file in
                 crates/rd-sdk/src/device/media.rs) BOOTS+=(sdk music) ;;
-                crates/rd-sdk/src/design/*) BOOTS+=(hardware-apps) ;;
+                crates/rd-sdk/src/design/*) BOOTS+=(hardware-apps gallery) ;;
                 *) read -ra of <<<"$(boots_of "$crate")"; BOOTS+=(${of[@]+"${of[@]}"}) ;;
             esac
             ;;
         examples/tally/*) HOST=1 EXAMPLES+=(tally); BOOTS+=(sdk) ;;
+        examples/gallery/*) HOST=1 EXAMPLES+=(gallery); BOOTS+=(gallery) ;;
         examples/*) HOST=1; name=${file#examples/}; EXAMPLES+=("${name%%/*}") ;;
         board/*/services/*.toml)
             service=$(basename "$file" .toml)
@@ -93,7 +94,7 @@ once() { (($# == 0)) || printf '%s\n' "$@" | sort -u; }
 mapfile -t CRATES < <(for c in $(once ${CRATES[@]+"${CRATES[@]}"}); do [[ ! -f crates/$c/Cargo.toml ]] || echo "$c"; done)
 mapfile -t EXAMPLES < <(once ${EXAMPLES[@]+"${EXAMPLES[@]}"})
 mapfile -t BOOTS < <(for b in $(once ${BOOTS[@]+"${BOOTS[@]}"}); do
-    [[ $b != hardware-* && $b != sdk && $b != music && $b != touch && $b != browser && $b != lock ]] || [[ -f scripts/$b-test.py ]] || continue
+    [[ $b != hardware-* && $b != sdk && $b != gallery && $b != music && $b != touch && $b != browser && $b != lock ]] || [[ -f scripts/$b-test.py ]] || continue
     echo "$b"
 done)
 

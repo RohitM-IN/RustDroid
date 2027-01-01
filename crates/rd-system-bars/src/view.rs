@@ -378,6 +378,8 @@ pub fn loudness(canvas: &mut Canvas, fonts: &Fonts, theme: &Theme, level: u8) {
     let at = (width.saturating_sub(sized(104)), height / 2 - sized(18));
     let size = sizedf(30.0);
     canvas.text(&fonts.semibold, &text, at.0, at.1, size, theme.text);
+    // Nothing outside the pill: what is beneath shows round its ends.
+    canvas.veil(pill, round, 0);
 }
 
 /// The ringer, "Do Not Disturb" and the two sliders.

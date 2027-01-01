@@ -3,7 +3,7 @@
 use crate::photo::Photo;
 use rd_sdk::design::Date;
 
-#[derive(Clone, Copy, PartialEq, Default)]
+#[derive(Clone, Copy, PartialEq, Default, Debug)]
 pub(crate) enum Tab {
     #[default]
     Controls,
@@ -16,7 +16,7 @@ pub(crate) enum Tab {
 }
 
 /// What takes the whole page, left with the back button.
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq, Debug)]
 pub(crate) enum Screen {
     Places,
     Floating,
@@ -31,7 +31,7 @@ pub(crate) enum Screen {
 }
 
 /// Which dialog is up.
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq, Debug)]
 pub(crate) enum Ask {
     Reset,
     Menu,

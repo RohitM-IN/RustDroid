@@ -303,9 +303,10 @@ Also to come for icons:
 - [ ] A small preview file for each pack in the store, which now downloads whole packs to list
   them and holds them all in memory; a large pack has not been tried
 
-Where to carry on, in this order (the app refresh was asked for first):
-
-1. Check the light theme everywhere, and add a screen test for the gallery.
+The light theme has since been looked at screen by screen. Three things were wrong in it and are
+put right: the floating bar of places was a muddy grey, the round buttons were washed out and the
+volume had black corners. The gallery now has a screen test (`gallery`), which opens every place,
+whole page and dialog in the dark theme, and some again in the light one.
 
 Browser (it has the three dots and a floating bar now):
 
@@ -338,19 +339,19 @@ Look and applications (black theme with a coral accent, Clock redone; still to d
   glow behind the play button
 - [ ] The volume keys have only been sent by QEMU's monitor, the level does not show over the
   lock screen, and there is no mute key
-- [ ] Clock: snooze running out, the calendar and the light theme have not been tried on screen
+- [ ] Clock: snooze running out and the calendar have not been tried on screen
 - [ ] A ringing alarm or timer left unanswered stays over the lock screen until answered
 - [ ] The screen tests cover a timer over the lock screen, but not an alarm or a PIN
 
 Design system ([UI-TOOLKIT.md](UI-TOOLKIT.md) lists what is missing beside Android's):
 
 - [ ] Not tried on screen: tooltips, holding a card, drag to reorder, pinch zoom in the picture
-  viewer, the send and email keyboards, the light theme, the long-job and choice-list dialogs, and
-  two panes side by side, which needs a wider screen
+  viewer, the send and email keyboards, and two panes side by side, which needs a wider screen
 - [ ] Not tried on screen: closing the drawer by back or by tapping outside, tapping chips,
   typing a password, and badges (nothing shows one)
 - [ ] Only the gallery uses `drawer`
-- [ ] No screen test covers the gallery or any of the new parts
+- [ ] The gallery test opens each part but works few of them: it follows what is shown, not
+  whether it is drawn right
 
 Audio focus:
 

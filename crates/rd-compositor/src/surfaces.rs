@@ -164,9 +164,12 @@ impl Manager {
                         width: s.at.width,
                         height: s.at.height,
                         pixels: Arc::clone(pixels),
-                        // Only the system's dialog and keyboard may be seen through: an application
-                        // could otherwise pass its own picture off as part of another.
-                        blend: [self.dialog, self.keyboard].contains(&Some(s.owner.uid)),
+                        // Only the system may be seen through: an application could otherwise
+                        // pass its own picture off as part of another. That is the dialog, the
+                        // keyboard, and what the system bar shows narrower than the screen (the
+                        // volume); the rest of its surfaces are solid.
+                        blend: [self.dialog, self.keyboard].contains(&Some(s.owner.uid))
+                            || (Some(s.owner.uid) == self.bar && s.at.width < self.screen.0),
                     })
                 })
                 .collect(),

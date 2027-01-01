@@ -270,6 +270,20 @@ fn only_the_dialog_is_blended() {
 }
 
 #[test]
+fn only_what_the_bar_shows_narrower_than_the_screen_is_blended() {
+    let bar = Owner {
+        pid: 9,
+        uid: ids::BAR,
+    };
+    // A window is 60 wide: narrow on the first screen, the whole width of the second.
+    for (screen, expected) in [(100, true), (60, false)] {
+        let mut m = Manager::new(screen, 100, 0).with_bar(ids::BAR);
+        window(&mut m, bar, 0);
+        assert_eq!(m.frame().layers[0].blend, expected);
+    }
+}
+
+#[test]
 fn the_dialog_covers_the_application_that_asked() {
     let dialog = Owner {
         pid: 9,

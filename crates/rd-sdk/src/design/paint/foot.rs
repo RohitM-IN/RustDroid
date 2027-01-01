@@ -59,8 +59,14 @@ impl<M: Clone> Layout<'_, M> {
                 first.height + edge * 2,
             );
             let round = track.height as f32 / 2.0;
-            brush.canvas.shadow(track, round, units.px(12), 90);
-            brush.canvas.round(track, round, theme.text, 46);
+            let shade = if theme.is_light() { 50 } else { 90 };
+            brush.canvas.shadow(track, round, units.px(12), shade);
+            // A tint of the text colour lifts the pill off a dark page; on a light one it is mud.
+            if theme.is_light() {
+                brush.canvas.round(track, round, theme.card, 255);
+            } else {
+                brush.canvas.round(track, round, theme.text, 46);
+            }
         }
         for (at, (area, action)) in self.bar.iter().zip(&self.page.bar).enumerate() {
             let Some(chosen) = self.page.chosen else {
@@ -82,9 +88,12 @@ impl<M: Clone> Layout<'_, M> {
                     wide,
                     tall,
                 );
-                brush
-                    .canvas
-                    .round(pill, tall as f32 / 2.0, theme.bottom, 190);
+                let (colour, alpha) = if theme.is_light() {
+                    (theme.text, 20)
+                } else {
+                    (theme.bottom, 190)
+                };
+                brush.canvas.round(pill, tall as f32 / 2.0, colour, alpha);
             }
             let colour = if on { theme.accent } else { theme.text };
             let mut name = *area;
@@ -128,9 +137,12 @@ impl<M: Clone> Layout<'_, M> {
                     area.width - rim * 2,
                     area.height - rim * 2,
                 );
-                brush
-                    .canvas
-                    .round(within, within.height as f32 / 2.0, theme.bottom, 96);
+                // Shades the middle, leaving the rim bright. A light shade would fade it.
+                if !theme.is_light() {
+                    brush
+                        .canvas
+                        .round(within, within.height as f32 / 2.0, theme.bottom, 96);
+                }
                 theme.on_accent
             } else {
                 brush
