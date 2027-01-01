@@ -2,7 +2,7 @@
 
 use super::Msg;
 use crate::{Dialog, Files, Naming, Sure, items};
-use rd_sdk::design::{self, Tone, dialog as ask, menu};
+use rd_sdk::design::{self, Tone, dialog as ask, menu, popup};
 
 /// A long job, how far it has got and the way to stop it.
 fn job(files: &Files) -> design::Dialog<Msg> {
@@ -21,7 +21,13 @@ pub(super) fn dialog(files: &Files) -> Option<design::Dialog<Msg>> {
     }
     Some(match files.dialog.as_ref()? {
         Dialog::Menu(options) => {
-            let mut shown = menu(files.title(), ("Cancel", Msg::Dismiss));
+            // From the three dots it drops down beside them; for what is chosen, whose button
+            // is at the bottom, it comes up from there.
+            let mut shown = if files.selecting {
+                menu(files.title(), ("Cancel", Msg::Dismiss))
+            } else {
+                popup(Msg::Dismiss)
+            };
             for (at, &name) in options.iter().enumerate() {
                 let tone = if name.starts_with("Empty") {
                     Tone::Danger

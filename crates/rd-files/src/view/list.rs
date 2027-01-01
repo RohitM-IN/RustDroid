@@ -101,7 +101,7 @@ pub(super) fn page(files: &Files) -> Page<Msg> {
     page = if files.selecting {
         page.action("All", Msg::SelectAll)
     } else {
-        page.action("Search", Msg::Search).action("More", Msg::More)
+        page.search_button(Msg::Search).more(Msg::More)
     };
     for action in files.actions() {
         let tone = match action {

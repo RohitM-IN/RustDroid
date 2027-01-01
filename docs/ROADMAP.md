@@ -305,7 +305,7 @@ Also to come for icons:
 
 Where to carry on, in this order (the app refresh was asked for first):
 
-1. Files and Settings: new layouts, drop-downs and the three dots.
+1. Settings: new layouts and drop-downs. Files has its search button and three dots.
 2. Check the light theme everywhere, and add a screen test for the gallery.
 
 Browser (it has the three dots and a floating bar now):
@@ -339,7 +339,7 @@ Look and applications (black theme with a coral accent, Clock redone; still to d
   glow behind the play button
 - [ ] The volume keys have only been sent by QEMU's monitor, the level does not show over the
   lock screen, and there is no mute key
-- [ ] Files and Settings have not been reworked for the new look
+- [ ] Settings has not been reworked for the new look
 - [ ] Clock: snooze running out, the calendar and the light theme have not been tried on screen
 - [ ] A ringing alarm or timer left unanswered stays over the lock screen until answered
 - [ ] The screen tests cover a timer over the lock screen, but not an alarm or a PIN
@@ -352,7 +352,6 @@ Design system ([UI-TOOLKIT.md](UI-TOOLKIT.md) lists what is missing beside Andro
 - [ ] Not tried on screen: closing the drawer by back or by tapping outside, tapping chips,
   typing a password, and badges (nothing shows one)
 - [ ] Only the gallery uses `drawer`
-- [ ] The breadcrumbs in Files look uneven: a very wide first one, and "SD card" off centre
 - [ ] No screen test covers the gallery or any of the new parts
 
 Audio focus:

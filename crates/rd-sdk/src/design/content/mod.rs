@@ -102,7 +102,9 @@ impl<M> Page<M> {
                     row.button(name, message, Tone::Quiet)
                 } else {
                     row.label(name, TextStyle::Action)
-                };
+                }
+                // As wide as its name, not a share of the row.
+                .weight(0);
             }
             row
         })

@@ -131,6 +131,17 @@ impl<M> Page<M> {
         self
     }
 
+    /// A magnifying glass in the top bar.
+    pub fn search_button(mut self, message: M) -> Self {
+        self.actions.push(Action {
+            label: String::new(),
+            message,
+            tone: Tone::Quiet,
+            symbol: Some(Icon::Search),
+        });
+        self
+    }
+
     /// The three dots at the top right, for what is done less often.
     pub fn more(mut self, message: M) -> Self {
         self.actions.push(Action {
