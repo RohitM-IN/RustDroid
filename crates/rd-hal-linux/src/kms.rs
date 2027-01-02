@@ -280,6 +280,20 @@ fn draw_cursor(frame: &mut [u8], info: DisplayInfo, x: u32, y: u32) {
     }
 }
 
+/// Takes `dim` of 255 parts of the light out of what has been drawn in `area`.
+fn darken(frame: &mut [u8], info: DisplayInfo, area: Placement, dim: u8) {
+    let (Some(area), 1..) = (area.intersect(&screen(info)), dim) else {
+        return;
+    };
+    let keep = 255 - u32::from(dim);
+    for y in area.y..area.y + area.height {
+        let start = (y * info.stride + area.x * 4) as usize;
+        for byte in &mut frame[start..start + area.width as usize * 4] {
+            *byte = ((u32::from(*byte) * keep + 127) / 255) as u8;
+        }
+    }
+}
+
 impl DisplayHal for Kms {
     fn info(&self) -> io::Result<DisplayInfo> {
         Ok(self.info)
@@ -316,6 +330,8 @@ impl DisplayHal for Kms {
                         }
                     }
                 }
+                // With the area just drawn: one drawn again is painted afresh first.
+                darken(&mut pixels, self.info, area, frame.dim);
             }
             if let Some((x, y)) = frame.pointer {
                 let x = to_pixel(x, self.info.width);

@@ -1,11 +1,13 @@
 //! The bars as running windows: what they show and what touching them does.
 
 use crate::recents::{self, Card, Done, Recents};
-use crate::view::{self, Control, Status};
+use crate::view::{self, Control, Status, Waiting};
 use rd_buffer::Buffer;
 use rd_interfaces::device::sized;
 use rd_interfaces::window::{Event, Placement, bar_height, status_height};
-use rd_interfaces::{apps, audio, downloads, ids, lock, network, notifications, power, window};
+use rd_interfaces::{
+    apps, audio, config, downloads, ids, lock, network, notifications, power, time as clock, window,
+};
 use rd_service::{Error, connect};
 use rd_ui::notices::Notices;
 use rd_ui::quick;
@@ -96,6 +98,47 @@ fn playback() -> Option<audio::Playback> {
         .ok()
 }
 
+/// How bright the screen was last left.
+fn brightness() -> u8 {
+    let kept = connect(config::NAME)
+        .and_then(|mut c| Ok(c.invoke::<config::Get>(&config::BRIGHTNESS.into())?))
+        .ok()
+        .flatten();
+    kept.and_then(|level| level.parse().ok()).unwrap_or(100)
+}
+
+fn set_brightness(level: u8) -> Result<(), Error> {
+    connect(window::NAME)?.invoke::<window::SetBrightness>(&level)?;
+    Ok(())
+}
+
+fn alarm_set() -> bool {
+    let next = connect(clock::NAME).and_then(|mut t| Ok(t.invoke::<clock::Next>(&())?));
+    next.ok().flatten().is_some()
+}
+
+/// The applications these notifications are from, each once, in their order.
+fn waiting(list: &[notifications::Notification]) -> Vec<Waiting> {
+    if list.is_empty() {
+        return Vec::new();
+    }
+    let installed = connect(apps::NAME)
+        .and_then(|mut a| Ok(a.invoke::<apps::List>(&())?))
+        .unwrap_or_default();
+    let mut found: Vec<Waiting> = Vec::new();
+    for notice in list {
+        if found.iter().all(|w| w.id != notice.app) {
+            let app = installed.iter().find(|app| app.id == notice.app);
+            found.push(Waiting {
+                id: notice.app.clone(),
+                name: notice.name.clone(),
+                icon: app.map(|app| app.icon.clone()).unwrap_or_default(),
+            });
+        }
+    }
+    found
+}
+
 struct Bars {
     fonts: Fonts,
     theme: Theme,
@@ -110,8 +153,12 @@ struct Bars {
     /// Where the finger now down began.
     from: i32,
     pressed: bool,
-    /// Whether the finger now down is on the volume slider.
-    sliding: bool,
+    /// The slider the finger now down is on.
+    sliding: Option<Control>,
+    /// How far the list of notifications is scrolled.
+    scroll: u32,
+    /// How far it was when the finger now down began to scroll it.
+    scrolling: Option<u32>,
     backdrop: Canvas,
     /// What the panel says in passing, and when it was put up.
     message: Option<(&'static str, Instant)>,
@@ -119,6 +166,7 @@ struct Bars {
     drawn: Option<(
         Status,
         Vec<notifications::Notification>,
+        u32,
         Option<&'static str>,
     )>,
     notices: Notices,
@@ -144,11 +192,15 @@ impl Bars {
         let theme = theme::current()?;
         let radio = wifi();
         let (joined, signal) = joined(radio.as_ref());
+        let brightness = brightness();
+        set_brightness(brightness)?;
         Ok(Self {
             fonts: Fonts::load()?,
             backdrop: view::backdrop(&theme),
             theme,
-            sliding: false,
+            sliding: None,
+            scroll: 0,
+            scrolling: None,
             message: None,
             drawn: None,
             offset,
@@ -162,7 +214,9 @@ impl Bars {
                 signal,
                 battery: battery(),
                 playback: None,
-                notified: false,
+                waiting: Vec::new(),
+                alarm: alarm_set(),
+                brightness,
             },
             looked: Instant::now(),
             top: open(0, 0, screen_size().0, status_height())?,
@@ -208,7 +262,8 @@ impl Bars {
             .message
             .filter(|(_, put)| put.elapsed() < MESSAGE)
             .map(|(text, _)| text);
-        let now = (status, self.notices.list.clone(), message);
+        self.scroll = self.scroll.min(view::furthest(self.notices.list.len()));
+        let now = (status, self.notices.list.clone(), self.scroll, message);
         if self.drawn.as_ref() == Some(&now) {
             return Ok(());
         }
@@ -224,7 +279,7 @@ impl Bars {
             theme,
             &self.backdrop,
             &self.status,
-            list,
+            (list, self.scroll),
             message,
         );
         panel.show(&canvas)?;
@@ -240,6 +295,8 @@ impl Bars {
         self.panel = Some((window, Sheet::new(view::panel_size().1 as f32)));
         self.drawn = None;
         self.message = None;
+        self.scroll = 0;
+        self.scrolling = None;
         self.draw()
     }
 
@@ -269,12 +326,30 @@ impl Bars {
         Ok(())
     }
 
-    /// Sets the volume to what the finger at `y` asks of the slider.
-    fn slide_volume(&mut self, y: i32) -> Result<(), Error> {
-        let level = quick::level(view::volume(), y);
+    /// Sets what a slider is of, the volume or the brightness, to what the finger at `y` asks.
+    fn slide_to(&mut self, control: Control, y: i32) -> Result<(), Error> {
+        let level = quick::level(view::area(control), y);
+        if control == Control::Brightness {
+            set_brightness(level)?;
+            self.status.brightness = level;
+            return Ok(());
+        }
         connect(audio::NAME)?.invoke::<audio::SetVolume>(&level)?;
         if let Some(playback) = &mut self.status.playback {
             playback.volume = level;
+        }
+        Ok(())
+    }
+
+    /// The finger has left a slider. The brightness is kept for the next start.
+    fn let_go(&mut self, control: Control, y: i32) -> Result<(), Error> {
+        let level = quick::level(view::area(control), y);
+        if control == Control::Brightness {
+            let kept = (config::BRIGHTNESS.into(), level.to_string());
+            connect(config::NAME)?.invoke::<config::Set>(&kept)?;
+            println!("[BAR] brightness = {level}");
+        } else {
+            println!("[BAR] volume = {level}");
         }
         Ok(())
     }
@@ -393,7 +468,7 @@ impl Bars {
                 self.close_panel();
             }
             // Followed as the finger moves.
-            Control::Volume => {}
+            Control::Volume | Control::Brightness => {}
             // Shown, but with nothing behind them yet; docs/ROADMAP.md lists them.
             Control::Edit
             | Control::More
@@ -402,7 +477,6 @@ impl Bars {
             | Control::Vibrate
             | Control::Mute
             | Control::Disturb
-            | Control::Brightness
             | Control::Bluetooth
             | Control::Rotate
             | Control::Flashlight
@@ -491,23 +565,20 @@ impl Bars {
 
     /// A tap on a notification opens its application, or on its cross only takes it away.
     fn choose_notice(&mut self, x: i32, y: i32) -> Result<(), Box<dyn std::error::Error>> {
-        let shown = self.notices.list.iter().take(view::CARDS);
-        let found = shown
-            .enumerate()
-            .find(|(at, _)| view::card(*at).contains(x, y));
-        let Some((at, notice)) = found else {
+        let list = &self.notices.list;
+        let Some((at, crossed)) = view::notice_at(list.len(), self.scroll, x, y) else {
             return Ok(());
         };
+        let notice = &list[at];
         let (uid, id, app) = (notice.uid, notice.id, notice.app.clone());
         let ongoing = notice.ongoing;
-        let area = view::card(at);
-        if x < (area.x + area.width - view::cross()) as i32 {
+        if !crossed {
             self.close_panel();
             connect(apps::NAME)?.invoke::<apps::Open>(&app)?;
         }
         match ongoing {
             // Only a download is shown as going on by another than its application.
-            true if uid == ids::DOWNLOADS && x >= (area.x + area.width - view::cross()) as i32 => {
+            true if uid == ids::DOWNLOADS && crossed => {
                 connect(downloads::NAME)?.invoke::<downloads::Cancel>(&id)?;
             }
             true => {}
@@ -574,17 +645,29 @@ impl Bars {
                 } else if let Some((window, sheet)) = &mut self.panel
                     && window.id() == surface
                 {
-                    if pressed && view::volume().contains(x, y) {
-                        self.sliding = true;
-                        self.slide_volume(y)?;
-                    } else if self.sliding {
-                        self.sliding = false;
-                        println!("[BAR] volume = {}", quick::level(view::volume(), y));
+                    let slider = [Control::Volume, Control::Brightness]
+                        .into_iter()
+                        .find(|&control| view::area(control).contains(x, y));
+                    let scrolls =
+                        view::furthest(self.notices.list.len()) > 0 && view::list().contains(x, y);
+                    if pressed && let Some(control) = slider {
+                        self.sliding = Some(control);
+                        self.slide_to(control, y)?;
+                    } else if let Some(control) = self.sliding.take() {
+                        self.let_go(control, y)?;
+                    } else if pressed && scrolls {
+                        // The finger moves the list, and the panel stays.
+                        self.scrolling = Some(self.scroll);
                     } else if pressed {
                         sheet.hold(y);
                     } else {
-                        sheet.release();
-                        if (y - self.from).abs() <= slop() {
+                        let tapped = (y - self.from).abs() <= slop();
+                        if self.scrolling.take().is_none() {
+                            sheet.release();
+                        } else if !tapped {
+                            println!("[BAR] notifications scrolled");
+                        }
+                        if tapped {
                             self.choose(x, y)?;
                         }
                     }
@@ -599,8 +682,11 @@ impl Bars {
                 {
                     overview.drag((x, y));
                     self.draw_recents()?;
-                } else if self.sliding {
-                    self.slide_volume(y)?;
+                } else if let Some(control) = self.sliding {
+                    self.slide_to(control, y)?;
+                } else if let Some(began) = self.scrolling {
+                    let most = view::furthest(self.notices.list.len()) as i32;
+                    self.scroll = (began as i32 + self.from - y).clamp(0, most) as u32;
                 } else if let Some((_, sheet)) = &mut self.panel {
                     sheet.drag(y);
                 }
@@ -635,11 +721,13 @@ impl Bars {
             if self.panel.is_some() {
                 self.status.playback = playback();
             }
-            self.notices.refresh();
-            self.status.notified = !self.notices.list.is_empty();
+            if self.notices.refresh() {
+                self.status.waiting = waiting(&self.notices.list);
+            }
             if self.looked.elapsed() >= LOOK {
                 self.look_at_network();
                 self.status.battery = battery();
+                self.status.alarm = alarm_set();
                 self.looked = Instant::now();
             }
             self.draw()?;

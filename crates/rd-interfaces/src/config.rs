@@ -17,6 +17,9 @@ pub const DOCK: &str = "home.dock";
 /// The page Settings goes to when it is next shown; empty for none.
 pub const SETTINGS_ROUTE: &str = "settings.route";
 
+/// How bright the screen is, in percent. Full if unset.
+pub const BRIGHTNESS: &str = "screen.brightness";
+
 methods!("rustdroid.config" version 1 {
     Get = 0 (String) -> Option<String>;
     Set = 1 ((String, String)) -> ();

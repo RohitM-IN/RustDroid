@@ -162,7 +162,7 @@ pub fn keyboard_headroom() -> u32 {
 /// The most characters the clipboard keeps.
 pub const CLIPBOARD: usize = 4096;
 
-methods!("rustdroid.window" version 17 {
+methods!("rustdroid.window" version 18 {
     // Screen width and height.
     Info = 0 (()) -> (u32, u32);
     Create = 1 (Placement) -> u32;
@@ -196,4 +196,6 @@ methods!("rustdroid.window" version 17 {
     // Draws the application of this user, as it was last seen, at this size into the buffer
     // sent with the call. `false` if there is no picture of it. Only the system bar may.
     Snapshot = 15 ((u32, u32, u32)) -> bool;
+    // How bright the screen is, in percent. Only the system bar may say.
+    SetBrightness = 16 (u8) -> ();
 });

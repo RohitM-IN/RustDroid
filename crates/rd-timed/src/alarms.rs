@@ -96,6 +96,12 @@ impl Alarms {
         self.woken.insert(uid, now);
     }
 
+    /// When the first of those that have not gone off does.
+    pub fn next(&self) -> Option<u64> {
+        let due = self.list.iter().filter(|a| !a.rung);
+        due.map(|a| a.at).min()
+    }
+
     /// Drops every alarm of an application. `true` if it had any.
     pub fn cancel_all(&mut self, app: &str) -> bool {
         let before = self.list.len();

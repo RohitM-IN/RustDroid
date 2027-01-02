@@ -135,7 +135,9 @@ Tools first, as they make everything after them quicker to build.
 - [x] An `adb`-like developer tool, [`rdb`](BUILDING.md#the-developer-tool)
 - [x] A reader for logs and crash reports, on that tool and on the device (About phone)
 - [x] Recent apps: swipe up from the Home bar and hold
-- [ ] A fuller status bar and [quick settings](#quick-settings-buttons-still-to-implement)
+- [x] A fuller status bar and quick settings: brightness, every notification, and icons for
+      notifications and alarms. The [buttons left](#quick-settings-buttons-still-to-implement) come
+      with what they switch
 - [ ] [Look and feel](#look-and-feel-brought-forward): ripple, page transitions, swipe up to go home
 - [ ] Notifications with sound, buttons and pop-ups
 - [ ] Media controls
@@ -204,6 +206,13 @@ and sandboxes, the ARM64 build, and the light theme put right.
 
 Before the merge into `main` on 1 January 2027 the whole suite and the ROM flashing test passed, and
 on ARM64 the build and the `restart`, `shutdown`, `hardware-permissions` and `wifi` boot tests.
+
+Status bar and quick settings:
+
+- [ ] Brightness dims the picture, as QEMU has no backlight; a real device must set its own (0.10)
+- [ ] Scrolling the notifications has no boot test, and a list that scrolls cannot be swiped
+      closed by its cards
+- [ ] A notification shows as its application's icon, not one of its own
 
 Recent apps:
 
@@ -370,11 +379,11 @@ The panel is laid out as a phone's is. These are drawn, and only say "Work in pr
 - [ ] Previous and next track
 - [ ] Vibrate and mute
 - [ ] Do Not Disturb
-- [ ] Brightness (the slider stands at half)
 - [ ] Bluetooth, Auto-rotate, Flashlight, Location and Hotspot
 
-Wi-Fi, mobile data and airplane mode switch something. There is room for two
-notifications, so the rest wait until the panel can scroll.
+Wi-Fi, mobile data, airplane mode and the brightness do something. Vibrate, mute and Do Not
+Disturb come with notification sounds, the track buttons with media controls, and the rest with
+their hardware.
 
 ## Look and feel: brought forward
 

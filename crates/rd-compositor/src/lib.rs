@@ -48,6 +48,8 @@ struct Surface {
 
 pub struct Manager {
     screen: (u32, u32),
+    /// How much the screen is dimmed, of 255.
+    dim: u8,
     background: u32,
     /// Surfaces of this user stay beneath all others.
     home: Option<u32>,
@@ -104,6 +106,7 @@ impl Manager {
     pub fn new(width: u32, height: u32, background: u32) -> Self {
         Self {
             screen: (width, height),
+            dim: 0,
             background,
             home: None,
             surfaces: Vec::new(),

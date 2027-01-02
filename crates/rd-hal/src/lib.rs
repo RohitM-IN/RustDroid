@@ -54,6 +54,9 @@ pub struct Frame {
     pub pointer: Option<(u16, u16)>,
     /// The areas that differ from the frame before. Only these need drawing.
     pub damage: Vec<Placement>,
+    /// How many of 255 parts of the light are taken out of everything but the pointer, for a
+    /// screen dimmed. A device with a backlight of its own would turn that down instead.
+    pub dim: u8,
 }
 
 pub trait DisplayHal: Send + Sync {

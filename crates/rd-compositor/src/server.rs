@@ -8,7 +8,7 @@ use rd_hal_linux::{Evdev, Kms};
 use rd_interfaces::manager::Lookup;
 use rd_interfaces::window::{
     Commit, Copy, Create, Destroy, Event, Info, NAME, NextEvents, Paste, Placement, Poll, Ready,
-    Restyle, SetForeground, SetOverLock, Shift, Snapshot, Type, Typing,
+    Restyle, SetBrightness, SetForeground, SetOverLock, Shift, Snapshot, Type, Typing,
 };
 use rd_interfaces::{apps, config, ids, log, network, packages, permissions, storage};
 use rd_ipc_core::{CallError, Method, dispatch};
@@ -318,6 +318,17 @@ pub fn run() -> io::Result<()> {
             Poll::ID => {
                 dispatch::<Poll>(request, |()| Ok(shared.lock().manager.take_events(owner)))
             }
+            SetBrightness::ID => dispatch::<SetBrightness>(request, |percent| {
+                if owner.uid != ids::BAR {
+                    return Err(CallError::PermissionDenied);
+                }
+                let mut state = shared.lock();
+                if state.manager.set_brightness(percent) {
+                    state.dirty = true;
+                    shared.changed.notify_all();
+                }
+                Ok(())
+            }),
             Restyle::ID => dispatch::<Restyle>(request, |()| {
                 if !ids::is_system(owner.uid) {
                     return Err(CallError::PermissionDenied);

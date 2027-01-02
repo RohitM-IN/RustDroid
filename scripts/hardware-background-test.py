@@ -60,6 +60,18 @@ panel()
 if not card(CARD_ROW):
     fail("the notification is not in the panel")
 save("panel-notification")
+# The brightness slider dims the screen, and brings it back.
+def light():
+    """How light the round button of Settings, at the top of the panel, is."""
+    return sum(pixel(screenshot()[2], 500, 60))
+full = light()
+drag([(610, 470), (610, 660)])
+wait_for("the brightness to be kept", logged("[BAR] brightness = "))
+wait_for("a dimmer screen", lambda: light() < full * 3 // 4)
+save("panel-dimmed")
+drag([(610, 600), (610, 440)])
+wait_for("full brightness", logged("[BAR] brightness = 100"))
+wait_for("the screen as it was", lambda: light() >= full - 6)
 tap(603, 930, "[LOCK] locked")
 time.sleep(2)
 if not card(624):

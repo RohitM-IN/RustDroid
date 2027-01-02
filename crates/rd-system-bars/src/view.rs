@@ -6,6 +6,7 @@ use rd_interfaces::network;
 use rd_interfaces::notifications::Notification;
 use rd_interfaces::power::Battery;
 use rd_interfaces::window::{bar_height, status_height};
+use rd_ui::icons::AppIcon;
 use rd_ui::notices;
 use rd_ui::quick::{self, Symbol};
 use rd_ui::theme::Theme;
@@ -28,9 +29,24 @@ pub struct Status {
     pub battery: Option<Battery>,
     /// What is playing and how loud. `None` if there is no audio service.
     pub playback: Option<Playback>,
-    /// Whether there is any notification.
-    pub notified: bool,
+    /// The applications with a notification, newest first, as the status bar shows them.
+    pub waiting: Vec<Waiting>,
+    /// Whether any alarm or timer is set.
+    pub alarm: bool,
+    /// How bright the screen is, in percent.
+    pub brightness: u8,
 }
+
+/// An application with a notification.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Waiting {
+    pub id: String,
+    pub name: String,
+    pub icon: String,
+}
+
+/// How many applications' icons the status bar has room for; a dot stands for any more.
+const ICONS: usize = 3;
 
 /// The panel covers everything above the Home bar.
 pub fn panel_size() -> (u32, u32) {
@@ -141,17 +157,91 @@ pub fn control(x: i32, y: i32) -> Option<Control> {
         .find(|c| area(*c).contains(x, y))
 }
 
-/// How many notifications the panel has room for.
-pub const CARDS: usize = 2;
 /// The part of a card's right end that takes it away.
 pub fn cross() -> u32 {
     sized(96)
 }
 
-/// Where the notification at this place in the list is shown.
-pub fn card(at: usize) -> Rect {
-    let top = sized(1044) + at as u32 * notices::card_step();
-    Rect::new(across(36), top, sized(648), notices::card_height())
+/// Where the notifications are listed. Those that do not fit are reached by scrolling.
+pub fn list() -> Rect {
+    let top = sized(1044);
+    let height = panel_size().1.saturating_sub(top + sized(12));
+    Rect::new(across(36), top, sized(648), height)
+}
+
+/// How far a list of this many notifications scrolls.
+pub fn furthest(count: usize) -> u32 {
+    let step = notices::card_step();
+    let gap = step - notices::card_height();
+    let all = (count as u32 * step).saturating_sub(gap);
+    all.saturating_sub(list().height)
+}
+
+/// The notification at this place, in a list of `count` scrolled by `scroll`, and whether the
+/// place is on its cross.
+pub fn notice_at(count: usize, scroll: u32, x: i32, y: i32) -> Option<(usize, bool)> {
+    let list = list();
+    if !list.contains(x, y) {
+        return None;
+    }
+    let down = y as u32 - list.y + scroll;
+    let at = (down / notices::card_step()) as usize;
+    let on_card = down % notices::card_step() < notices::card_height();
+    let crossed = x >= (list.x + list.width - cross()) as i32;
+    (on_card && at < count).then_some((at, crossed))
+}
+
+/// The list, scrolled by `scroll`.
+fn notifications(
+    canvas: &mut Canvas,
+    fonts: &Fonts,
+    theme: &Theme,
+    shown: &[Notification],
+    scroll: u32,
+) {
+    let list = list();
+    let (step, height) = (notices::card_step(), notices::card_height());
+    let end = list.y + list.height;
+    // Drawn on a copy, of which only the list's rows are taken, so that cards partly out of
+    // the list are cut off at its edges.
+    let mut under = canvas.clone();
+    for (at, notice) in shown.iter().enumerate() {
+        let top = (list.y + at as u32 * step).saturating_sub(scroll);
+        if top + height <= list.y || top >= end {
+            continue;
+        }
+        let area = Rect::new(list.x, top, list.width, height);
+        notices::card(&mut under, fonts, theme, area, cross(), notice);
+        let x = area.x + area.width - cross() / 2;
+        let (y, ink) = (area.y + sized(44), theme.muted);
+        centred(
+            &mut under,
+            &fonts.regular,
+            "\u{d7}",
+            x,
+            y,
+            sizedf(36.0),
+            ink,
+        );
+    }
+    canvas.blit(&under, 0, 0, list.y, end);
+}
+
+/// An alarm clock, `sized(26)` across, about a point.
+fn alarm_icon(canvas: &mut Canvas, theme: &Theme, (x, y): (u32, u32)) {
+    canvas.circle(x, y, sized(11), theme.text);
+    canvas.circle(x, y, sized(8), theme.top);
+    canvas.fill(
+        Rect::new(x - sized(1), y - sized(6), sized(3), sized(8)),
+        theme.text,
+    );
+    canvas.fill(
+        Rect::new(x - sized(1), y - sized(1), sized(6), sized(3)),
+        theme.text,
+    );
+    for bell in [x - sized(9), x + sized(9)] {
+        canvas.circle(bell, y - sized(10), sized(3), theme.text);
+    }
 }
 
 /// A wired network: one box above two, joined.
@@ -233,10 +323,21 @@ pub fn status(canvas: &mut Canvas, fonts: &Fonts, theme: &Theme, status: &Status
         sizedf(24.0),
         theme.text,
     );
-    if status.notified {
-        let after = sized(32) + fonts.semibold.width(&status.time, sizedf(24.0));
-        let middle = status_height() / 2;
-        canvas.circle(after + sized(24), middle, sized(6), theme.accent);
+    let mut after = sized(48) + fonts.semibold.width(&status.time, sizedf(24.0));
+    for waiting in status.waiting.iter().take(ICONS) {
+        let side = sized(30);
+        let icon = Rect::new(after, (status_height() - side) / 2, side, side);
+        let symbol = AppIcon::of(&waiting.id, &waiting.icon);
+        canvas.app_icon(fonts, theme, symbol, &waiting.name, icon);
+        after += sized(40);
+    }
+    if status.waiting.len() > ICONS {
+        canvas.circle(
+            after + sized(6),
+            status_height() / 2,
+            sized(5),
+            theme.accent,
+        );
     }
     if let Some(battery) = status.battery {
         battery_level(canvas, fonts, theme, battery, screen_size().0 - sized(24));
@@ -264,6 +365,12 @@ pub fn status(canvas: &mut Canvas, fonts: &Fonts, theme: &Theme, status: &Status
         let mut ink = Ink::new(width, height);
         let centre = (x + sized(13) - left, down() + sized(22));
         Symbol::Airplane.draw(canvas, &mut ink, centre, sized(32), theme.text);
+    }
+    if status.alarm {
+        // Left of what the network shows.
+        let taken = u32::from(link != Link::None) + u32::from(status.modes.airplane);
+        let centre = x + sized(13) - taken * sized(46);
+        alarm_icon(canvas, theme, (centre, down() + sized(23)));
     }
     if warned {
         canvas.text(
@@ -471,7 +578,8 @@ fn sound(canvas: &mut Canvas, fonts: &Fonts, ink: &mut Ink, theme: &Theme, statu
     let level = status.playback.as_ref().map_or(0, |p| p.volume);
     quick::slider(canvas, ink, theme, volume(), level, Symbol::Speaker);
     let brightness = area(Control::Brightness);
-    quick::slider(canvas, ink, theme, brightness, 50, Symbol::Brightness);
+    let level = status.brightness;
+    quick::slider(canvas, ink, theme, brightness, level, Symbol::Brightness);
 }
 
 pub fn panel(
@@ -480,7 +588,7 @@ pub fn panel(
     theme: &Theme,
     backdrop: &Canvas,
     status: &Status,
-    shown: &[Notification],
+    (shown, scroll): (&[Notification], u32),
     message: Option<&str>,
 ) {
     canvas.blit(backdrop, 0, 0, 0, panel_size().1);
@@ -515,13 +623,7 @@ pub fn panel(
         let on = control == Control::Dark && !theme.is_light();
         quick::tile(canvas, fonts, ink, theme, area(control), (symbol, name), on);
     }
-    for (at, notice) in shown.iter().take(CARDS).enumerate() {
-        let area = card(at);
-        notices::card(canvas, fonts, theme, area, cross(), notice);
-        let x = area.x + area.width - cross() / 2;
-        let (y, ink) = (area.y + sized(44), theme.muted);
-        centred(canvas, &fonts.regular, "\u{d7}", x, y, sizedf(36.0), ink);
-    }
+    notifications(canvas, fonts, theme, shown, scroll);
     if let Some(message) = message {
         quick::toast(canvas, fonts, theme, message, panel_size().1 - sized(100));
     }
@@ -546,7 +648,9 @@ mod tests {
             signal: 0,
             battery: None,
             playback: None,
-            notified: false,
+            waiting: Vec::new(),
+            alarm: false,
+            brightness: 100,
         };
         assert_eq!(link(&status), Link::Unplugged);
         status.address = Some("10.0.2.15".into());
@@ -566,5 +670,21 @@ mod tests {
         status.modes.wired = Some(false);
         assert_eq!(link(&status), Link::None);
         assert_eq!(described(&status), ("Ethernet", "Off"));
+    }
+
+    #[test]
+    fn a_long_list_scrolls_to_its_last_notification() {
+        let (list, step) = (list(), notices::card_step());
+        assert_eq!(furthest(0), 0);
+        assert_eq!(furthest(2), 0);
+        let most = furthest(5);
+        assert!(most > 0);
+        let (x, cross_x) = (list.x as i32 + 1, (list.x + list.width) as i32 - 1);
+        let y = list.y as i32 + 1;
+        assert_eq!(notice_at(5, 0, x, y), Some((0, false)));
+        assert_eq!(notice_at(5, step, cross_x, y), Some((1, true)));
+        let bottom = (list.y + list.height) as i32 - 1;
+        assert!(notice_at(5, most, x, bottom).is_none_or(|(at, _)| at == 4));
+        assert_eq!(notice_at(5, 0, x, list.y as i32 - 1), None);
     }
 }

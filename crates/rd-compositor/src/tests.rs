@@ -505,3 +505,15 @@ fn volume_keys_go_to_the_bar_and_to_no_application() {
     assert_eq!(drain(&mut m, B), [heard(true), heard(false)]);
     assert_ne!(app, bar);
 }
+
+#[test]
+fn a_dimmed_screen_is_redrawn_and_never_black() {
+    let mut m = Manager::new(100, 100, 0);
+    m.frame();
+    assert!(!m.set_brightness(100));
+    assert!(m.set_brightness(0));
+    let frame = m.frame();
+    assert_eq!((frame.dim, frame.damage.len()), (215, 1));
+    assert!(m.set_brightness(50));
+    assert_eq!(m.frame().dim, 108);
+}

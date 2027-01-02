@@ -26,7 +26,7 @@ pub struct Work {
     pub charging: bool,
 }
 
-methods!("rustdroid.time" version 2 {
+methods!("rustdroid.time" version 3 {
     // Sets the alarm of this ID, replacing one already set: the ID, then when it goes off.
     Set = 0 ((u32, u64)) -> ();
     Cancel = 1 (u32) -> ();
@@ -45,4 +45,6 @@ methods!("rustdroid.time" version 2 {
     FinishWork = 8 ((u32, bool)) -> ();
     // A number that differs when there may be work to take. Subscribed to.
     WatchWork = 9 (()) -> u64;
+    // When the next alarm of any application goes off, for the status bar. Only it may ask.
+    Next = 10 (()) -> Option<u64>;
 });

@@ -4,7 +4,7 @@
 use crate::alarms::Alarms;
 use crate::jobs::{ALL, Conditions, Jobs};
 use rd_interfaces::time::{
-    Alarm, Cancel, CancelAll, CancelWork, FinishWork, List, NAME, Schedule, Set, TakeFired,
+    Alarm, Cancel, CancelAll, CancelWork, FinishWork, List, NAME, Next, Schedule, Set, TakeFired,
     TakeWork, WatchWork,
 };
 use rd_interfaces::{apps, ids, network, packages, power};
@@ -226,6 +226,13 @@ pub fn run() -> io::Result<()> {
                 }
                 Ok(())
             });
+        }
+        // Says nothing of whose it is.
+        if request.method == Next::ID {
+            if uid != ids::BAR {
+                return Err(CallError::PermissionDenied);
+            }
+            return dispatch::<Next>(request, |()| Ok(locked(&store).alarms.next()));
         }
         if uid < ids::FIRST_APP {
             return Err(CallError::PermissionDenied);

@@ -113,6 +113,25 @@ impl Manager {
         Ok(())
     }
 
+    /// Sets how bright the screen is, in percent. Returns whether that changed it.
+    pub fn set_brightness(&mut self, percent: u8) -> bool {
+        // Never quite dark, so that the slider can be found again.
+        let light = 40 + u32::from(percent.min(100)) * 215 / 100;
+        let dim = (255 - light) as u8;
+        if dim == self.dim {
+            return false;
+        }
+        self.dim = dim;
+        let (width, height) = self.screen;
+        self.damage.push(Placement {
+            x: 0,
+            y: 0,
+            width,
+            height,
+        });
+        true
+    }
+
     /// The pixels of the largest window a user has, whether shown or not, and its size.
     pub fn picture(&self, uid: u32) -> Option<Picture> {
         let mine = self.surfaces.iter().filter(|s| s.owner.uid == uid);
@@ -154,6 +173,7 @@ impl Manager {
         Frame {
             damage: std::mem::take(&mut self.damage),
             background: self.background,
+            dim: self.dim,
             layers: self
                 .surfaces
                 .iter()
