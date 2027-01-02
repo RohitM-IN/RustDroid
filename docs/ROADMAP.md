@@ -109,7 +109,8 @@ To do:
        only when it starts
 2. [x] More Wi-Fi settings: hidden networks and WPA3
 3. [x] The right icon in the status bar over Wi-Fi, which shows the wired network's too
-4. [ ] Airplane mode, and network switches in quick settings that switch something
+4. [x] Airplane mode, and network switches in quick settings that switch something. With no modem,
+      the emulator's wired network stands in for mobile data, and airplane mode switches it off too
 5. [ ] Tests for a wrong password, forgetting a network and joining again after a restart
 6. [ ] Network time, as secure connections are refused when the clock is wrong
 7. [ ] Secure connections (HTTPS) for applications in the SDK and for the Theme Store
@@ -321,14 +322,13 @@ applications are Rust programs built on `rd_sdk`, and there is no React Native p
 The panel is laid out as a phone's is. These are drawn, and only say "Work in progress":
 
 - [ ] Edit (rearrange the buttons) and More
-- [ ] Airplane mode
 - [ ] Previous and next track
 - [ ] Vibrate and mute
 - [ ] Do Not Disturb
 - [ ] Brightness (the slider stands at half)
 - [ ] Bluetooth, Auto-rotate, Flashlight, Location and Hotspot
 
-Network and mobile data only open Settings; neither switches anything off. There is room for two
+Wi-Fi, mobile data and airplane mode switch something. There is room for two
 notifications, so the rest wait until the panel can scroll.
 
 ## Look and feel: brought forward

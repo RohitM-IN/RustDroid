@@ -42,6 +42,15 @@ fn wifi() -> Option<network::Wifi> {
         .ok()?
 }
 
+/// Airplane mode off and no wired network, if it cannot be told.
+fn modes() -> network::Modes {
+    let found = connect(network::NAME).and_then(|mut n| Ok(n.invoke::<network::ReadModes>(&())?));
+    found.unwrap_or(network::Modes {
+        airplane: false,
+        wired: None,
+    })
+}
+
 /// The Wi-Fi network joined, and its signal. One not in the last look counts as strong.
 fn joined(wifi: Option<&network::Wifi>) -> (Option<String>, i32) {
     let name = wifi.and_then(|w| w.connected.clone());
@@ -79,10 +88,14 @@ struct Bars {
     /// Whether the finger now down is on the volume slider.
     sliding: bool,
     backdrop: Canvas,
-    /// When the message now shown was put up.
-    message: Option<Instant>,
+    /// What the panel says in passing, and when it was put up.
+    message: Option<(&'static str, Instant)>,
     /// What the panel was last drawn from, so that it is drawn again only when that changes.
-    drawn: Option<(Status, Vec<notifications::Notification>, bool)>,
+    drawn: Option<(
+        Status,
+        Vec<notifications::Notification>,
+        Option<&'static str>,
+    )>,
     notices: Notices,
 }
 
@@ -114,7 +127,8 @@ impl Bars {
                 time: now,
                 date,
                 address: address(),
-                radio: radio.is_some(),
+                radio: radio.as_ref().map(|r| r.enabled),
+                modes: modes(),
                 wifi: joined,
                 signal,
                 battery: battery(),
@@ -159,7 +173,10 @@ impl Bars {
             playback.position_ms = u64::from(!view::unfinished(playback));
             playback.duration_ms = 1;
         }
-        let message = self.message.is_some_and(|put| put.elapsed() < MESSAGE);
+        let message = self
+            .message
+            .filter(|(_, put)| put.elapsed() < MESSAGE)
+            .map(|(text, _)| text);
         let now = (status, self.notices.list.clone(), message);
         if self.drawn.as_ref() == Some(&now) {
             return Ok(());
@@ -169,7 +186,6 @@ impl Bars {
         };
         let mut canvas = Canvas::new(view::panel_size().0, view::panel_size().1);
         let (fonts, theme) = (&self.fonts, &self.theme);
-        let text = message.then_some("Work in progress");
         let list = &self.notices.list;
         view::panel(
             &mut canvas,
@@ -178,7 +194,7 @@ impl Bars {
             &self.backdrop,
             &self.status,
             list,
-            text,
+            message,
         );
         panel.show(&canvas)?;
         self.drawn = Some(now);
@@ -288,6 +304,38 @@ impl Bars {
         Ok(())
     }
 
+    fn say(&mut self, message: &'static str) {
+        self.message = Some((message, Instant::now()));
+    }
+
+    /// Looks at the network again.
+    fn look_at_network(&mut self) {
+        self.status.address = address();
+        self.status.modes = modes();
+        let radio = wifi();
+        self.status.radio = radio.as_ref().map(|r| r.enabled);
+        (self.status.wifi, self.status.signal) = joined(radio.as_ref());
+    }
+
+    /// A tap on one of the network's buttons.
+    fn switch(&mut self, control: Control) -> Result<(), Error> {
+        let modes = self.status.modes;
+        match control {
+            Control::Wifi => match self.status.radio {
+                Some(on) => connect(network::NAME)?.invoke::<network::Enable>(&!on)?,
+                None => self.say("No Wi-Fi"),
+            },
+            Control::Data => match modes.wired {
+                Some(_) if modes.airplane => self.say("Airplane mode is on"),
+                Some(on) => connect(network::NAME)?.invoke::<network::EnableWired>(&!on)?,
+                None => self.say("No mobile network"),
+            },
+            _ => connect(network::NAME)?.invoke::<network::SetAirplane>(&!modes.airplane)?,
+        }
+        self.look_at_network();
+        Ok(())
+    }
+
     /// Puts the panel away and shows an application.
     fn open_app(&mut self, id: &str) -> Result<(), Error> {
         self.close_panel();
@@ -301,7 +349,8 @@ impl Bars {
             return self.choose_notice(x, y);
         };
         match control {
-            Control::Settings | Control::Network | Control::Data => {
+            Control::Wifi | Control::Data | Control::Airplane => self.switch(control)?,
+            Control::Settings | Control::Network => {
                 self.open_app(apps::SETTINGS)?;
             }
             Control::Music => self.open_app("com.rustdroid.music")?,
@@ -317,7 +366,6 @@ impl Bars {
             // Shown, but with nothing behind them yet; docs/ROADMAP.md lists them.
             Control::Edit
             | Control::More
-            | Control::Airplane
             | Control::Previous
             | Control::Next
             | Control::Vibrate
@@ -330,7 +378,7 @@ impl Bars {
             | Control::Location
             | Control::Hotspot => {
                 println!("[BAR] not yet: {control:?}");
-                self.message = Some(Instant::now());
+                self.say("Work in progress");
             }
         }
         Ok(())
@@ -446,10 +494,7 @@ impl Bars {
             self.notices.refresh();
             self.status.notified = !self.notices.list.is_empty();
             if self.looked.elapsed() >= LOOK {
-                self.status.address = address();
-                let radio = wifi();
-                self.status.radio = radio.is_some();
-                (self.status.wifi, self.status.signal) = joined(radio.as_ref());
+                self.look_at_network();
                 self.status.battery = battery();
                 self.looked = Instant::now();
             }

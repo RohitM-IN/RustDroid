@@ -1,14 +1,15 @@
 //! The Wi-Fi networks in range, and the page of each.
 
 use crate::details;
-use rd_interfaces::network::{Access, Manual, Security, Wifi, reach};
+use rd_interfaces::network::{Access, Manual, Modes, Security, Wifi, reach};
 use rd_settings_kit::{Error, Icon, Outcome, Panel, Row, Section, group};
 
 #[cfg(target_os = "linux")]
 mod service {
     use super::*;
     use rd_interfaces::network::{
-        Add, Disconnect, Enable, Forget, Join, NAME, Saved, Scan, Status, Using,
+        Add, Disconnect, Enable, EnableWired, Forget, Join, NAME, ReadModes, Saved, Scan,
+        SetAirplane, Status, Using,
     };
     use rd_service::connect;
 
@@ -31,6 +32,18 @@ mod service {
 
     pub fn disconnect() -> Result<(), Error> {
         Ok(connect(NAME)?.invoke::<Disconnect>(&())?)
+    }
+
+    pub fn modes() -> Result<Option<Modes>, Error> {
+        Ok(Some(connect(NAME)?.invoke::<ReadModes>(&())?))
+    }
+
+    pub fn set_airplane(on: bool) -> Result<(), Error> {
+        Ok(connect(NAME)?.invoke::<SetAirplane>(&on)?)
+    }
+
+    pub fn enable_wired(on: bool) -> Result<(), Error> {
+        Ok(connect(NAME)?.invoke::<EnableWired>(&on)?)
     }
 
     pub fn saved() -> Result<Vec<String>, Error> {
@@ -75,6 +88,18 @@ mod service {
         Ok(())
     }
 
+    pub fn modes() -> Result<Option<Modes>, Error> {
+        Ok(None)
+    }
+
+    pub fn set_airplane(_on: bool) -> Result<(), Error> {
+        Ok(())
+    }
+
+    pub fn enable_wired(_on: bool) -> Result<(), Error> {
+        Ok(())
+    }
+
     pub fn saved() -> Result<Vec<String>, Error> {
         Ok(Vec::new())
     }
@@ -92,7 +117,7 @@ mod service {
     }
 }
 
-pub use service::{add, enable, saved, scan, status, using};
+pub use service::{add, enable, enable_wired, modes, saved, scan, set_airplane, status, using};
 
 /// Joins a network that needs no password typed.
 pub fn join(ssid: &str) -> Result<(), Error> {

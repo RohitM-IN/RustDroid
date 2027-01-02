@@ -68,7 +68,7 @@ in `/run/rd`, and clients look names up there.
 | `rustdroid.hello` | `Greet` |
 | `rustdroid.window` | `Info`, `Create`, `Commit` (a changed area), `Destroy`, `NextEvents`, `SetForeground`, `Poll` (without waiting), `Restyle`, `Ready`, `Shift`, `Typing`, `Type` (keyboard), `Copy`, `Paste` |
 | `rustdroid.storage` | `Volumes` |
-| `rustdroid.network` | `Interfaces`, `ActiveProxy`; for the system alone, `Status`, `Scan`, `Join`, `Forget`, `Saved` (Wi-Fi), `ReadSetup`, `Configure` (address, name servers and proxy), `Using`, `Enable`, `Disconnect`, `Add` |
+| `rustdroid.network` | `Interfaces`, `ActiveProxy`; for the system alone, `Status`, `Scan`, `Join`, `Forget`, `Saved` (Wi-Fi), `ReadSetup`, `Configure` (address, name servers and proxy), `Using`, `Enable`, `Disconnect`, `Add`, `ReadModes`, `SetAirplane`, `EnableWired` |
 | `rustdroid.power` | `Status` (the battery) |
 | `rustdroid.sensors` | `Read` |
 | `rustdroid.apps` | `Open`, `Home`, `List`, `Current`, `Stop`, `Size`, `OpenFile`, `TakeFile`, `SaveState`, `TakeState`, `TextTargets`, `SendText`, `TakeText`, `FileTargets` |
@@ -81,7 +81,7 @@ in `/run/rd`, and clients look names up there.
 | `rustdroid.init` (socket `init.sock`) | `Start`, `Stop`, `Running` |
 | `rustdroid.packages` | `Install` (with the package file), `Remove`, `List` |
 
-Definitions are in `crates/rd-interfaces`; `window` is at version 14, `apps` at 9, `packages` at 6, `network` at 6, `events` and `permissions` at 3,
+Definitions are in `crates/rd-interfaces`; `window` is at version 14, `apps` at 9, `packages` at 6, `network` at 7, `events` and `permissions` at 3,
 `init` at 2, the rest at 1.
 
 `NextEvents` holds the call for up to a second until there is an event. A surface belongs to the

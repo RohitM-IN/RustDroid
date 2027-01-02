@@ -150,9 +150,26 @@ pub struct Setup {
     pub proxy: Option<Proxy>,
 }
 
+/// What is switched for the device as a whole.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Modes {
+    /// Airplane mode: switching it on switches the radios and mobile data off.
+    pub airplane: bool,
+    /// Whether the user wants the wired network, which stands in for mobile data until there is
+    /// a modem. It is not used in airplane mode. `None` if the device has none.
+    pub wired: Option<bool>,
+}
+
+impl Modes {
+    /// Whether the wired network is in use, as far as these switches go.
+    pub fn wired_on(&self) -> bool {
+        self.wired == Some(true) && !self.airplane
+    }
+}
+
 // Everything but `Interfaces` and `ActiveProxy` is for the system alone: which networks are in range says where
 // the device is.
-methods!("rustdroid.network" version 6 {
+methods!("rustdroid.network" version 7 {
     Interfaces = 0 (()) -> Vec<Interface>;
     // Nothing, if the device has no Wi-Fi.
     Status = 1 (()) -> Option<Wifi>;
@@ -176,6 +193,10 @@ methods!("rustdroid.network" version 6 {
     // Joins a network by a name typed, which need not be one that says its name. The password
     // is for all but an open one.
     Add = 12 ((String, Security, Option<String>)) -> ();
+    ReadModes = 13 (()) -> Modes;
+    // Wi-Fi can be switched on again while it is on; leaving it restores what there was.
+    SetAirplane = 14 (bool) -> ();
+    EnableWired = 15 (bool) -> ();
 });
 
 #[cfg(test)]

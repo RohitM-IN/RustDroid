@@ -18,8 +18,9 @@ pub struct Status {
     pub date: String,
     /// The address of the network, if there is one.
     pub address: Option<String>,
-    /// Whether the device has Wi-Fi.
-    pub radio: bool,
+    /// Whether Wi-Fi is switched on. `None` if the device has none.
+    pub radio: Option<bool>,
+    pub modes: network::Modes,
     /// The Wi-Fi network joined.
     pub wifi: Option<String>,
     /// Its signal in dBm.
@@ -43,6 +44,8 @@ pub enum Control {
     Edit,
     More,
     Network,
+    /// The round button on the network's card that switches Wi-Fi.
+    Wifi,
     Data,
     Airplane,
     Previous,
@@ -105,6 +108,7 @@ pub fn area(control: Control) -> Rect {
         Control::Edit => about(578, 84, 68),
         Control::More => about(656, 84, 68),
         Control::Network => part(36, 164, 312, 134),
+        Control::Wifi => about(108, 230, 92),
         Control::Data => about(108, 364, 92),
         Control::Airplane => about(264, 364, 92),
         Control::Previous => about(428, 380, 80),
@@ -127,8 +131,8 @@ pub fn area(control: Control) -> Rect {
 pub fn control(x: i32, y: i32) -> Option<Control> {
     use Control::*;
     let single = [
-        Settings, Edit, More, Network, Data, Airplane, Previous, Play, Next, Music, Vibrate, Mute,
-        Disturb, Volume, Brightness,
+        Settings, Edit, More, Wifi, Network, Data, Airplane, Previous, Play, Next, Music, Vibrate,
+        Mute, Disturb, Volume, Brightness,
     ];
     let tiles = TILES.iter().map(|t| t.0);
     single
@@ -182,7 +186,7 @@ fn link(status: &Status) -> Link {
         Link::Wifi(reach, online)
     } else if online {
         Link::Wired
-    } else if status.radio {
+    } else if status.radio.is_some() || status.modes.airplane || status.modes.wired == Some(false) {
         Link::None
     } else {
         Link::Unplugged
@@ -253,6 +257,14 @@ pub fn status(canvas: &mut Canvas, fonts: &Fonts, theme: &Theme, status: &Status
         Link::Wired | Link::Unplugged => network_icon(canvas, x, down() + sized(9), colour),
         Link::None => {}
     }
+    if status.modes.airplane {
+        // In the link's place, or beside it if Wi-Fi was switched on again.
+        let left = if link == Link::None { 0 } else { sized(46) };
+        let (width, height) = canvas.size();
+        let mut ink = Ink::new(width, height);
+        let centre = (x + sized(13) - left, down() + sized(22));
+        Symbol::Airplane.draw(canvas, &mut ink, centre, sized(32), theme.text);
+    }
     if warned {
         canvas.text(
             &fonts.semibold,
@@ -303,23 +315,31 @@ fn write(
     canvas.text(font, text, across(x), sized(y), sizedf(size), rgb);
 }
 
+/// What the network's card says: the kind, and which or how it is.
+fn described(status: &Status) -> (&str, &str) {
+    match (&status.wifi, &status.address, status.radio) {
+        (Some(wifi), _, _) => ("Wi-Fi", wifi),
+        (None, Some(address), _) => ("Ethernet", address),
+        (None, None, Some(true)) => ("Wi-Fi", "Not connected"),
+        _ if status.modes.airplane => ("Network", "Airplane mode"),
+        (None, None, Some(false)) => ("Wi-Fi", "Off"),
+        _ if status.modes.wired == Some(false) => ("Ethernet", "Off"),
+        _ => ("Network", "Not connected"),
+    }
+}
+
 /// The network and the music, each a card with round buttons on it.
 fn cards(canvas: &mut Canvas, fonts: &Fonts, ink: &mut Ink, theme: &Theme, status: &Status) {
-    let online = status.address.is_some();
     quick::card(canvas, theme, connections());
     quick::disc(
         canvas,
         ink,
         theme,
-        about(108, 230, 92),
+        area(Control::Wifi),
         Symbol::Wifi,
-        status.wifi.is_some(),
+        status.radio == Some(true),
     );
-    let (name, detail) = match (&status.wifi, &status.address) {
-        (Some(wifi), _) => ("Wi-Fi", wifi.as_str()),
-        (None, Some(address)) => ("Ethernet", address.as_str()),
-        (None, None) => ("Network", "Not connected"),
-    };
+    let (name, detail) = described(status);
     write(canvas, &fonts.semibold, name, (172, 202), 28.0, theme.text);
     let detail: String = detail.chars().take(13).collect();
     write(
@@ -337,7 +357,7 @@ fn cards(canvas: &mut Canvas, fonts: &Fonts, ink: &mut Ink, theme: &Theme, statu
         theme,
         area(Control::Data),
         Symbol::Data,
-        online,
+        status.modes.wired_on(),
     );
     quick::disc(
         canvas,
@@ -345,7 +365,7 @@ fn cards(canvas: &mut Canvas, fonts: &Fonts, ink: &mut Ink, theme: &Theme, statu
         theme,
         area(Control::Airplane),
         Symbol::Airplane,
-        false,
+        status.modes.airplane,
     );
 
     quick::card(canvas, theme, music());
@@ -517,7 +537,11 @@ mod tests {
             time: String::new(),
             date: String::new(),
             address: None,
-            radio: false,
+            radio: None,
+            modes: network::Modes {
+                airplane: false,
+                wired: Some(true),
+            },
             wifi: None,
             signal: 0,
             battery: None,
@@ -533,7 +557,14 @@ mod tests {
         status.address = None;
         status.signal = -80;
         assert_eq!(link(&status), Link::Wifi(1, false));
-        (status.wifi, status.radio) = (None, true);
+        (status.wifi, status.radio) = (None, Some(false));
         assert_eq!(link(&status), Link::None);
+        assert_eq!(described(&status), ("Wi-Fi", "Off"));
+        status.modes.airplane = true;
+        assert_eq!(described(&status), ("Network", "Airplane mode"));
+        (status.radio, status.modes.airplane) = (None, false);
+        status.modes.wired = Some(false);
+        assert_eq!(link(&status), Link::None);
+        assert_eq!(described(&status), ("Ethernet", "Off"));
     }
 }

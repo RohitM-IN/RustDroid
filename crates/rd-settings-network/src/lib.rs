@@ -1,6 +1,6 @@
 //! Network & internet.
 
-use rd_interfaces::network::{Interface, Wifi};
+use rd_interfaces::network::{Interface, Modes, Wifi};
 use rd_settings_kit::{Control, Entry, Error, Icon, Outcome, Panel, Row, Section, group};
 
 mod add;
@@ -13,7 +13,7 @@ pub const ENTRY: Entry = Entry {
     title: "Network & internet",
     icon: Icon::Network,
     route: "network",
-    keywords: "wifi ethernet connection",
+    keywords: "wifi ethernet connection airplane",
 };
 
 #[cfg(target_os = "linux")]
@@ -67,9 +67,11 @@ pub fn open(rest: &str) -> Option<Box<dyn Panel>> {
 }
 
 /// The wired network's row, if there is a wired interface. With simulated Wi-Fi there is none.
-fn ethernet(interfaces: &[Interface]) -> Option<Row> {
+fn ethernet(interfaces: &[Interface], modes: Option<Modes>) -> Option<Row> {
     let wired = interfaces.iter().find(|i| i.name == "eth0")?;
+    let switched_off = modes.is_some_and(|m| !m.wired_on());
     let state = match (&wired.address, wired.up) {
+        _ if switched_off => "Off",
         (Some(_), true) => "Connected",
         (None, true) => "No address",
         _ => "Off",
@@ -85,6 +87,7 @@ fn ethernet(interfaces: &[Interface]) -> Option<Row> {
 struct Network {
     interfaces: Vec<Interface>,
     wifi: Option<Wifi>,
+    modes: Option<Modes>,
 }
 
 impl Panel for Network {
@@ -99,6 +102,7 @@ impl Panel for Network {
 
     fn load(&mut self) -> Result<(), Error> {
         self.interfaces = interfaces()?;
+        self.modes = wifi::modes()?;
         // The page still has the wired network to show when Wi-Fi does not answer.
         self.wifi = wifi::status().unwrap_or_else(|e| {
             println!("[SETTINGS] Wi-Fi: {e}");
@@ -117,11 +121,18 @@ impl Panel for Network {
             sections.extend(group(vec![switch]));
             sections.extend(wifi::sections(wifi));
         }
-        if let Some(row) = ethernet(&self.interfaces) {
+        if let Some(row) = ethernet(&self.interfaces, self.modes) {
             sections.extend(group(vec![row]));
         }
         if sections.is_empty() {
             sections = group(vec![Row::new("No network hardware", "")]);
+        }
+        if let Some(modes) = self.modes {
+            let switch = Row::new("Airplane mode", "")
+                .control(Control::Switch(modes.airplane))
+                .found_by("flight")
+                .does(if modes.airplane { "land" } else { "airplane" });
+            sections.extend(group(vec![switch]));
         }
         sections
     }
@@ -130,6 +141,7 @@ impl Panel for Network {
         match command {
             "on" | "off" => wifi::enable(command == "on")?,
             "scan" => wifi::scan()?,
+            "airplane" | "land" => wifi::set_airplane(command == "airplane")?,
             _ => {
                 if let Some(ssid) = command.strip_prefix("join/") {
                     wifi::join(ssid)?;

@@ -11,8 +11,8 @@ fn main() -> std::io::Result<()> {
     use rd_hal_services::wifi::Supplicant;
     use rd_hal_services::{Current, allow, hardware_error, keep_connected, keep_network};
     use rd_interfaces::network::{
-        ActiveProxy, Add, Configure, Disconnect, Enable, Forget, Interfaces, Join, Manual, NAME,
-        ReadSetup, Saved, Scan, Setup, Status, Using, Wifi,
+        ActiveProxy, Add, Configure, Disconnect, Enable, EnableWired, Forget, Interfaces, Join,
+        Manual, NAME, ReadModes, ReadSetup, Saved, Scan, SetAirplane, Setup, Status, Using, Wifi,
     };
     use rd_interfaces::permissions::{INTERNET, NETWORK_STATE};
     use rd_ipc_core::{CallError, Method, dispatch};
@@ -80,10 +80,13 @@ fn main() -> std::io::Result<()> {
     };
 
     let mut links = vec![(WIRED, Current::default())];
-    let wired = setup.clone();
+    let wired = setups.clone();
     keep_connected(WIRED, links[0].1.clone(), move || {
-        Ok(Some((None, wired(None).manual)))
+        let setups = wired.lock().unwrap_or_else(PoisonError::into_inner);
+        let on = setups.wired_enabled() && !setups.airplane();
+        Ok(on.then(|| (None, setups.get(None).manual)))
     });
+    let has_wired = Path::new("/sys/class/net").join(WIRED).exists();
     if wireless {
         let current = Current::default();
         links.push((WIRELESS, current.clone()));
@@ -127,7 +130,31 @@ fn main() -> std::io::Result<()> {
                 .as_ref()
                 .ok_or_else(|| CallError::Failed("there is no Wi-Fi".into()))
         };
+        // Puts the radio as what is kept says.
+        let switch_radio = |on: bool| match supplicant.as_ref() {
+            Some(radio) if on => radio.reconnect().map_err(hardware_error),
+            Some(radio) => radio.disconnect().map_err(hardware_error),
+            None => Ok(()),
+        };
         match request.method {
+            ReadModes::ID => dispatch::<ReadModes>(request, |()| {
+                let setups = setups.lock().unwrap_or_else(PoisonError::into_inner);
+                Ok(rd_interfaces::network::Modes {
+                    airplane: setups.airplane(),
+                    wired: has_wired.then(|| setups.wired_enabled()),
+                })
+            }),
+            SetAirplane::ID => dispatch::<SetAirplane>(request, |on| {
+                println!("[NETD] airplane mode {}", if on { "on" } else { "off" });
+                let mut setups = setups.lock().unwrap_or_else(PoisonError::into_inner);
+                setups.set_airplane(on).map_err(hardware_error)?;
+                switch_radio(setups.wifi_enabled())
+            }),
+            EnableWired::ID => dispatch::<EnableWired>(request, |on| {
+                println!("[NETD] wired network {}", if on { "on" } else { "off" });
+                let mut setups = setups.lock().unwrap_or_else(PoisonError::into_inner);
+                setups.enable_wired(on).map_err(hardware_error)
+            }),
             Status::ID => dispatch::<Status>(request, |()| {
                 let enabled = setups
                     .lock()
@@ -148,13 +175,8 @@ fn main() -> std::io::Result<()> {
             }),
             Enable::ID => dispatch::<Enable>(request, |on| {
                 println!("[NETD] Wi-Fi {}", if on { "on" } else { "off" });
-                let radio = radio()?;
-                let switched = if on {
-                    radio.reconnect()
-                } else {
-                    radio.disconnect()
-                };
-                switched.map_err(hardware_error)?;
+                radio()?;
+                switch_radio(on)?;
                 let mut setups = setups.lock().unwrap_or_else(PoisonError::into_inner);
                 setups.enable_wifi(on).map_err(hardware_error)
             }),

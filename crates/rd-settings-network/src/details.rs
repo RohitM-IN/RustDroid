@@ -1,8 +1,8 @@
 //! What a connected network is using, and the wired network's page.
 
 use crate::wifi;
-use rd_interfaces::network::Manual;
-use rd_settings_kit::{Error, Panel, Row, Section, group};
+use rd_interfaces::network::{Manual, Modes};
+use rd_settings_kit::{Control, Error, Outcome, Panel, Row, Section, group};
 use std::net::Ipv4Addr;
 
 /// The hardware address of an interface, if there is such a one.
@@ -43,6 +43,7 @@ pub fn rows(using: Option<&Manual>, mac: Option<&str>) -> Vec<Row> {
 pub struct Wired {
     using: Option<Manual>,
     mac: Option<String>,
+    modes: Option<Modes>,
 }
 
 impl Panel for Wired {
@@ -57,6 +58,7 @@ impl Panel for Wired {
     fn load(&mut self) -> Result<(), Error> {
         self.using = wifi::using(None)?;
         self.mac = mac("eth0")?;
+        self.modes = wifi::modes()?;
         Ok(())
     }
 
@@ -66,13 +68,31 @@ impl Panel for Wired {
         } else {
             "Not connected"
         };
-        let mut sections = group(vec![
-            Row::new(state, ""),
-            Row::new("IP and proxy", "Edit").opens("network/ip"),
-        ]);
+        let mut top = vec![Row::new(state, "")];
+        match self.modes {
+            Some(modes) if modes.airplane => {
+                top.push(Row::new("Off in airplane mode", ""));
+            }
+            Some(Modes {
+                wired: Some(on), ..
+            }) => {
+                let switch = Row::new("Use this network", "As mobile data in quick settings")
+                    .control(Control::Switch(on))
+                    .does(if on { "off" } else { "on" });
+                top.push(switch);
+            }
+            _ => {}
+        }
+        top.push(Row::new("IP and proxy", "Edit").opens("network/ip"));
+        let mut sections = group(top);
         let about = rows(self.using.as_ref(), self.mac.as_deref());
         sections.push(Section::new("Network details", about));
         sections
+    }
+
+    fn act(&mut self, command: &str) -> Result<Outcome, Error> {
+        wifi::enable_wired(command == "on")?;
+        Ok(Outcome::Stay)
     }
 }
 

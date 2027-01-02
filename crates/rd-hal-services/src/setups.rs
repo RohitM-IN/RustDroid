@@ -11,6 +11,13 @@ struct Kept {
     #[serde(default)]
     wifi_off: bool,
     #[serde(default)]
+    airplane: bool,
+    /// Whether Wi-Fi was switched on again since airplane mode was.
+    #[serde(default)]
+    airplane_wifi: bool,
+    #[serde(default)]
+    wired_off: bool,
+    #[serde(default)]
     wired: Setup,
     #[serde(default)]
     wifi: BTreeMap<String, Setup>,
@@ -29,12 +36,44 @@ impl Setups {
         Self { file, kept }
     }
 
+    /// Whether the Wi-Fi radio is to be on.
     pub fn wifi_enabled(&self) -> bool {
-        !self.kept.wifi_off
+        if self.kept.airplane {
+            self.kept.airplane_wifi
+        } else {
+            !self.kept.wifi_off
+        }
     }
 
+    /// In airplane mode too, and what is chosen there stays after it. Switching off what
+    /// airplane mode had already switched off is not a choice, so does not.
     pub fn enable_wifi(&mut self, on: bool) -> io::Result<()> {
-        self.kept.wifi_off = !on;
+        if on != self.wifi_enabled() {
+            self.kept.wifi_off = !on;
+            self.kept.airplane_wifi = on && self.kept.airplane;
+        }
+        self.save()
+    }
+
+    pub fn airplane(&self) -> bool {
+        self.kept.airplane
+    }
+
+    pub fn set_airplane(&mut self, on: bool) -> io::Result<()> {
+        if on != self.kept.airplane {
+            self.kept.airplane = on;
+            self.kept.airplane_wifi = false;
+        }
+        self.save()
+    }
+
+    /// Whether the user wants the wired network.
+    pub fn wired_enabled(&self) -> bool {
+        !self.kept.wired_off
+    }
+
+    pub fn enable_wired(&mut self, on: bool) -> io::Result<()> {
+        self.kept.wired_off = !on;
         self.save()
     }
 
@@ -76,6 +115,36 @@ impl Setups {
 mod tests {
     use super::*;
     use rd_interfaces::network::{Manual, Proxy};
+
+    #[test]
+    fn airplane_mode_switches_wifi_off_and_back() {
+        let file = std::env::temp_dir().join(format!("rd-airplane-{}.toml", std::process::id()));
+        let _ = std::fs::remove_file(&file);
+        let mut setups = Setups::open(file.clone());
+        setups.set_airplane(true).unwrap();
+        assert!(!setups.wifi_enabled());
+        assert!(Setups::open(file.clone()).airplane());
+        setups.set_airplane(false).unwrap();
+        assert!(setups.wifi_enabled());
+
+        // Switched on again during it, and off again: off afterwards.
+        setups.set_airplane(true).unwrap();
+        setups.enable_wifi(true).unwrap();
+        assert!(Setups::open(file.clone()).wifi_enabled());
+        setups.enable_wifi(false).unwrap();
+        setups.set_airplane(false).unwrap();
+        assert!(!setups.wifi_enabled());
+
+        // Off before it, and left alone: off afterwards. Switched on during it: on.
+        setups.set_airplane(true).unwrap();
+        setups.set_airplane(false).unwrap();
+        assert!(!setups.wifi_enabled());
+        setups.set_airplane(true).unwrap();
+        setups.enable_wifi(true).unwrap();
+        setups.set_airplane(false).unwrap();
+        assert!(setups.wifi_enabled());
+        std::fs::remove_file(file).unwrap();
+    }
 
     #[test]
     fn what_is_set_is_there_after_a_restart() {
