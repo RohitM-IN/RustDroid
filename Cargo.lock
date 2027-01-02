@@ -1182,6 +1182,7 @@ name = "rd-sdk"
 version = "0.5.0"
 dependencies = [
  "rd-common",
+ "rd-http",
  "rd-interfaces",
  "rd-ipc-core",
  "rd-picture",
@@ -1336,6 +1337,7 @@ dependencies = [
 name = "rd-themes"
 version = "0.5.0"
 dependencies = [
+ "rd-http",
  "rd-interfaces",
  "rd-launcher",
  "rd-package",

@@ -135,7 +135,13 @@ An application whose manifest says `internet = true` may use the network, throug
 `std::net`. As on Android, it is given at install without asking. The user can turn it off in
 Settings, on the application's page or under Privacy, which stops the application so that it takes
 effect. Calls that wait for the network stop the screen, so keep them short or on a thread of
-their own. There is no encrypted connection (TLS) in the SDK: bring a library for it. Without the
+their own.
+
+To fetch from the web, `rd_sdk::fetch(address, limit)` takes an `https` or `http` address, goes
+through the network's proxy if it has one, follows redirects (never from HTTPS to HTTP) and
+gives back the whole body. A server is trusted if its certificate leads to an authority Mozilla
+trusts. It sends only a plain request for the address: for anything else, use `std::net` and a
+library. Without the
 network, whether never asked for or turned off, making a network socket fails with "permission
 denied".
 

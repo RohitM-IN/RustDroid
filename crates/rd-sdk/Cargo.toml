@@ -8,6 +8,7 @@ license.workspace = true
 workspace = true
 
 [dependencies]
+rd-http.workspace = true
 rd-ui.workspace = true
 rd-interfaces.workspace = true
 rd-picture.workspace = true

@@ -1906,6 +1906,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "graviola"
+version = "0.4.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a6544c0fd153728df3d9b4e9ff0137db211bd2922dc42fa818b86b19960ef12f"
+dependencies = [
+ "cfg-if",
+ "getrandom 0.4.4",
+]
+
+[[package]]
 name = "gstreamer"
 version = "0.25.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4729,6 +4739,16 @@ name = "rd-common"
 version = "0.5.0"
 
 [[package]]
+name = "rd-http"
+version = "0.5.0"
+dependencies = [
+ "rd-interfaces",
+ "rustls",
+ "rustls-graviola",
+ "webpki-roots",
+]
+
+[[package]]
 name = "rd-interfaces"
 version = "0.5.0"
 dependencies = [
@@ -4768,6 +4788,7 @@ name = "rd-sdk"
 version = "0.5.0"
 dependencies = [
  "rd-common",
+ "rd-http",
  "rd-interfaces",
  "rd-ipc-core",
  "rd-picture",
@@ -5056,6 +5077,16 @@ dependencies = [
  "rustls-webpki",
  "subtle",
  "zeroize",
+]
+
+[[package]]
+name = "rustls-graviola"
+version = "0.4.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "79daba81c4eb8e5ff0cd7288a6b04ea571a5a8ecbc04e2f5d3361955b0293893"
+dependencies = [
+ "graviola",
+ "rustls",
 ]
 
 [[package]]

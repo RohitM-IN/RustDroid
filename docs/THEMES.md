@@ -185,7 +185,9 @@ about = "A theme and its icons, as an app"
 ```
 
 `scripts/theme-server.sh` serves [themes/store](../themes/store/) and packs the theme apps among
-the examples. The device asks the server named by the `themes.store` setting.
+the examples. The device asks the server named by the `themes.store` setting: `host:port`, or an
+address with a folder, reached by HTTPS unless it starts `http://`. The emulator's setting does,
+as that script serves plain HTTP.
 
 ## How it works inside
 
@@ -207,8 +209,9 @@ any package with a program.
 
 ## Not yet
 
-- HTTPS. Over plain HTTP someone on the network can change what is offered; it must still pass
-  the rules, but a theme app's developer is not checked against anything on first install.
+- A store on the internet. Whoever runs it, or a store set with `http://` and anyone on its
+  network, chooses what is offered: it must still pass the rules, but a theme app's developer is
+  not checked against anything on first install.
 - Picture wallpapers, PNG icon art, and gradients in icons.
 - A store that lists a pack without downloading it: each one offered is fetched whole.
 - Downloadable fonts, and Always On Display.

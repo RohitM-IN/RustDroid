@@ -116,7 +116,7 @@ To do:
       network refusing its password now asks for it again
 6. [x] Network time, as secure connections are refused when the clock is wrong. Asked of
       `pool.ntp.org`, and switched off in Settings under Date & time
-7. [ ] Secure connections (HTTPS) for applications in the SDK and for the Theme Store
+7. [x] Secure connections (HTTPS) for applications in the SDK and for the Theme Store
 8. [ ] Downloads: carried on in the background, with progress in a notification
 
 Not decided, and holding nothing up: how an application is verified. The internet is meant to be on
@@ -217,7 +217,7 @@ Picking files:
 
 Theme Store:
 
-- [ ] HTTPS, and a store that is not on the computer running the emulator
+- [ ] A store that is not on the computer running the emulator
 - [ ] Downloadable fonts, and Always On Display with its own tab
 - [ ] A standard list of icon names (`mail`, `maps`, `bank`, `shopping` and so on), so that
   packs and applications use the same words

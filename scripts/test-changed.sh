@@ -31,7 +31,7 @@ boots_of() {
         rd-notes) echo "hardware-apps hardware-background" ;;
         rd-sketch) echo "hardware-look hardware-apps" ;;
         rd-info) echo "hardware-permissions" ;;
-        rd-themes) echo "hardware-look" ;;
+        rd-themes | rd-http) echo "hardware-look" ;;
         rd-settings | rd-settings-kit) echo "hardware-look hardware-permissions hardware-system lock" ;;
         rd-settings-privacy) echo "hardware-permissions lock" ;;
         rd-settings*) echo "hardware-look hardware-permissions hardware-system" ;;

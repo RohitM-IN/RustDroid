@@ -1,19 +1,17 @@
 //! The store: files on a web server, listed in `index.toml`. Looks are data and checked as any
 //! other file is; theme apps are signed packages that the package service checks, and that it
-//! takes from here only if they hold no program. So plain HTTP is enough to fetch them.
+//! takes from here only if they hold no program.
+//!
+//! The store is reached by HTTPS unless its address says `http://`, over which someone on the
+//! network could change what is offered.
 
 use crate::catalogue::{File, MOST, Source};
+use rd_interfaces::network::Proxy;
 use rd_ui::look::{self, LOOK_LIMIT};
 use serde::Deserialize;
 use std::fs;
-use std::io::{Read, Write};
-use std::net::{TcpStream, ToSocketAddrs};
 use std::path::Path;
-use std::time::Duration;
 
-const PATIENCE: Duration = Duration::from_secs(5);
-/// Headers and all, for a file of text.
-const REPLY_LIMIT: usize = LOOK_LIMIT + 4096;
 /// The largest theme app taken.
 const APP_LIMIT: usize = 16 << 20;
 
@@ -45,77 +43,36 @@ pub struct Offer {
     pub featured: Vec<String>,
 }
 
-/// The body of a reply, if it says all is well.
-fn body(mut reply: Vec<u8>) -> Result<Vec<u8>, String> {
-    let at = reply
-        .windows(4)
-        .position(|four| four == b"\r\n\r\n")
-        .ok_or("the reply is cut short")?;
-    let status = reply[..at].split(|&b| b == b' ').nth(1).unwrap_or_default();
-    if !status.starts_with(b"200") {
-        let status = String::from_utf8_lossy(status);
-        return Err(format!("the server answered {status}"));
-    }
-    Ok(reply.split_off(at + 4))
-}
-
-/// The proxy to reach `host:port` through, as `host:port`, if the network has one for it.
+/// The network's proxy, if it has one.
 #[cfg(target_os = "linux")]
-fn through(server: &str) -> Option<String> {
+fn proxy() -> Option<Proxy> {
     use rd_interfaces::network::{ActiveProxy, NAME};
     let mut network = rd_service::connect(NAME).ok()?;
-    let proxy = network.invoke::<ActiveProxy>(&()).ok()??;
-    let host = server.rsplit_once(':').map_or(server, |(host, _)| host);
-    proxy
-        .used_for(host)
-        .then(|| format!("{}:{}", proxy.host, proxy.port))
+    network.invoke::<ActiveProxy>(&()).ok()?
 }
 
 #[cfg(not(target_os = "linux"))]
-fn through(_server: &str) -> Option<String> {
+fn proxy() -> Option<Proxy> {
     None
 }
 
-/// Fetches `file` from `server`, which is `host:port`, taking at most `limit` bytes.
-fn get(server: &str, file: &str, limit: usize) -> Result<Vec<u8>, String> {
-    get_through(through(server), server, file, limit)
+/// Where `file` is in the store at `server`: `host:port` or an address starting `https://` or
+/// `http://`, either of them with a folder after it if need be.
+fn address(server: &str, file: &str) -> String {
+    let server = server.trim_end_matches('/');
+    match server.contains("://") {
+        true => format!("{server}/{file}"),
+        false => format!("https://{server}/{file}"),
+    }
 }
 
-fn get_through(
-    proxy: Option<String>,
-    server: &str,
-    file: &str,
-    limit: usize,
-) -> Result<Vec<u8>, String> {
-    let fail = |error: std::io::Error| error.to_string();
-    let address = proxy
-        .as_deref()
-        .unwrap_or(server)
-        .to_socket_addrs()
-        .map_err(fail)?
-        .next()
-        .ok_or("the server has no address")?;
-    let mut stream = TcpStream::connect_timeout(&address, PATIENCE).map_err(fail)?;
-    stream.set_read_timeout(Some(PATIENCE)).map_err(fail)?;
-    stream.set_write_timeout(Some(PATIENCE)).map_err(fail)?;
-    // HTTP 1.0 has the server send the body whole and close.
-    // A proxy is asked for the whole address.
-    let origin = proxy.map_or_else(String::new, |_| format!("http://{server}"));
-    let request = format!("GET {origin}/{file} HTTP/1.0\r\nHost: {server}\r\n\r\n");
-    stream.write_all(request.as_bytes()).map_err(fail)?;
-    let mut reply = Vec::new();
-    stream
-        .take(limit as u64 + 1)
-        .read_to_end(&mut reply)
-        .map_err(fail)?;
-    if reply.len() > limit {
-        return Err("the reply is too large".into());
-    }
-    body(reply)
+/// Fetches `file` from the store, taking at most `limit` bytes of it.
+fn get(server: &str, file: &str, limit: usize) -> Result<Vec<u8>, String> {
+    rd_http::get(&address(server, file), proxy().as_ref(), limit)
 }
 
 fn text(server: &str, file: &str) -> Result<String, String> {
-    String::from_utf8(get(server, file, REPLY_LIMIT)?).map_err(|_| "it is not text".to_owned())
+    String::from_utf8(get(server, file, LOOK_LIMIT)?).map_err(|_| "it is not text".to_owned())
 }
 
 /// Everything the store offers. A file that breaks the rules is left out and said.
@@ -166,31 +123,29 @@ pub fn remove(folder: &Path, id: &str) -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::{Read, Write};
     use std::net::TcpListener;
 
     const EMBER: &str = include_str!("../../../themes/store/ember.rdtheme");
 
     #[test]
-    fn a_proxy_is_asked_for_the_whole_address() {
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        let proxy = listener.local_addr().unwrap().to_string();
-        let asked = std::thread::spawn(move || {
-            let (mut stream, _) = listener.accept().unwrap();
-            let mut request = [0; 256];
-            let length = stream.read(&mut request).unwrap();
-            stream.write_all(b"HTTP/1.0 200 OK\r\n\r\nyes").unwrap();
-            String::from_utf8_lossy(&request[..length]).into_owned()
-        });
-        let got = get_through(Some(proxy), "store.test:8000", "index.toml", 100);
-        assert_eq!(got.unwrap(), b"yes");
-        let request = asked.join().unwrap();
-        assert!(request.starts_with("GET http://store.test:8000/index.toml HTTP/1.0\r\n"));
+    fn a_store_without_a_scheme_is_reached_by_https() {
+        let at = |server| address(server, "index.toml");
+        assert_eq!(at("store.test"), "https://store.test/index.toml");
+        assert_eq!(
+            at("store.test:8000/looks/"),
+            "https://store.test:8000/looks/index.toml"
+        );
+        assert_eq!(
+            at("http://10.0.2.2:8088"),
+            "http://10.0.2.2:8088/index.toml"
+        );
     }
 
     #[test]
     fn what_a_server_lists_is_fetched_and_checked() {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        let server = listener.local_addr().unwrap().to_string();
+        let server = format!("http://{}", listener.local_addr().unwrap());
         std::thread::spawn(move || {
             for stream in listener.incoming() {
                 let mut stream = stream.unwrap();
