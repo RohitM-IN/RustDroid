@@ -320,6 +320,22 @@ applications are Rust programs built on `rd_sdk`, and there is no React Native p
 | 4 | Bridges to the system APIs, under the same permissions as Rust applications. [Craby](https://github.com/leegeunhyeok/craby), which makes bindings for native modules in Rust, is a candidate, not yet tried |
 | 5 | Packaging and developer tools, so that a React Native project builds into a package |
 
+## Augmented reality
+
+Asked for, and not scheduled. It is not part of AOSP, so it is not counted in the percentages:
+Android phones get it from ARCore, which is Google's and closed, so RustDroid cannot ship it and
+would need its own. It rests on things not yet built:
+
+| Step | Contents | Comes with |
+|---|---|---|
+| 1 | Camera, with the time of each frame | 0.11 |
+| 2 | Gyroscope and accelerometer, calibrated and timed against the camera | 0.11 |
+| 3 | GPU drawing | 0.10 |
+| 4 | Tracking where the phone is, from both, and finding flat surfaces | New work, the hardest part |
+| 5 | An API for applications to draw into the scene | SDK |
+
+None of it can be judged in QEMU, which has no camera moving through a room.
+
 ## Quick settings: buttons still to implement
 
 The panel is laid out as a phone's is. These are drawn, and only say "Work in progress":
