@@ -74,7 +74,7 @@ its drivers, firmware, and probably a browser engine.
 |---|---|
 | List of network interfaces | Done |
 | Internet for applications, network setup | Partly: applications that ask get the network; address, name servers and proxy set in Settings (IPv4 only) |
-| Wi-Fi | Partly: simulated; open, WPA2 and WPA3 networks, hidden ones too, in Settings. More settings 0.8 |
+| Wi-Fi | Partly: simulated; open, WPA2 and WPA3 networks, hidden ones too, in Settings |
 | Bluetooth, location, telephony and SMS | 0.11 |
 | Sensors | Partly: accelerometer, light and proximity, replayed from a real phone; nothing acts on them yet |
 | Fingerprint and face unlock | 0.11; face not scheduled |

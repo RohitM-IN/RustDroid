@@ -8,10 +8,10 @@ Where RustDroid stands, what is next, and what is left. As of 2 January 2027.
 | Target | By effort | By feature count |
 |---|---|---|
 | **Matching AOSP, the end goal** | **about 14%** | under 45% |
-| 1.0, a phone usable every day | about 35% | 57% |
+| 1.0, a phone usable every day | about 37% | 57% |
 
 AOSP `███░░░░░░░░░░░░░░░░░` 14%\
-1.0&nbsp; `███████░░░░░░░░░░░░░` 35%
+1.0&nbsp; `███████░░░░░░░░░░░░░` 37%
 
 ### By effort
 
@@ -24,7 +24,7 @@ more likely too high than too low.
 | Boot, init, services and IPC | 8 | 90% |
 | Compositor, input, home screen and system bars | 10 | 75% |
 | Application platform, sandbox, SDK and toolkit | 12 | 70% |
-| Services for applications | 10 | 60% |
+| Services for applications | 10 | 65% |
 | Included applications | 8 | 60% |
 | Network | 6 | 70% |
 | Browser | 8 | 30% |
@@ -32,10 +32,10 @@ more likely too high than too low.
 | GPU drawing | 8 | 0% |
 | Camera, Bluetooth, telephony, location, fingerprint | 20 | 0% |
 | Encryption, verified boot and updates | 8 | 20% |
-| Recent apps, developer tool, backup and reset | 6 | 50% |
+| Recent apps, developer tool, backup and reset | 6 | 80% |
 | Accessibility and languages | 8 | 5% |
 | Stability and security review | 6 | 10% |
-| **Total to 1.0** | **138** | **35%** |
+| **Total to 1.0** | **138** | **37%** |
 
 | Needed for AOSP as well | Size | Done |
 |---|---|---|
@@ -82,7 +82,7 @@ Android applications, are one row each. Update the table when a row of FEATURES.
 | 0.6 | Mobile hardware | ARM64, display, touch, Wi-Fi, audio, sensors, power | Done, simulated |
 | 0.7 | System services for applications | Alarms, notifications, saved state, media library, file picker, clipboard, keyboard, audio focus, background work | Done |
 | **0.8** | **Network** | Internet permission, network setup, Wi-Fi settings, network time, HTTPS, downloads | Done, simulated |
-| 0.9 | Daily use and developers | `adb`-like tool, logs, recent apps, status bar, media controls, default apps, screenshots, backup, reset, initial setup | In progress: 13 of 14 |
+| 0.9 | Daily use and developers | `adb`-like tool, logs, recent apps, status bar, media controls, default apps, screenshots, backup, reset, initial setup | In progress: 12 of 14, and initial setup but for restoring |
 | 0.10 | Real device | A first phone, GPU drawing, memory limits, lock screen, encrypted data, verified boot, updates | |
 | 0.11 | Phone hardware | Sensors, location, recording, camera, Bluetooth, telephony, fingerprint | |
 | 1.0 | Usable as a daily phone | Languages, accessibility, browser, stability and security review | Browser started early |
@@ -148,10 +148,14 @@ Tools first, as they make everything after them quicker to build.
 - [x] A screen to install packages: Settings > Apps, from downloads or the SD card, showing
       what it will have first
 - [x] Screenshots: power and volume down, or the Print Screen key, kept in the shared folder
-- [ ] Backup and restore
+- [ ] Backup and restore. Planned: one file on the SD card or in the shared folder, encrypted with
+      a passphrase the user types (forgotten, the backup cannot be restored), holding what apps
+      have saved, shared files, settings, permissions and saved networks; restored from Settings or
+      in setup. Installed packages are not kept, so an app's data returns once it is installed
+      again
 - [x] Factory reset: About phone > Erase all data, after the PIN if there is one; the SD card is
       kept
-- [ ] Initial setup, below
+- [ ] Initial setup, below: done but for restoring a backup
 
 #### Initial setup (important)
 
@@ -259,6 +263,25 @@ Notifications, permissions and applications:
 - [ ] Buttons are not offered on the lock screen
 - [ ] Permissions cover only the network list and storage figures
 - [ ] Only Calculator, Notes and Files save their state, and only until restart
+
+Default apps and installing packages:
+
+- [ ] A default is kept for files only, by ending and by the app that sends them
+- [ ] A developer is shown as not verified, until how apps are verified is decided
+- [ ] A package cannot be opened from Files or from its download; it is found under Settings > Apps,
+      no more than two folders deep
+
+Screenshots:
+
+- [ ] An app cannot keep its screen out of a screenshot or of recent applications
+- [ ] Power and volume down have only been sent by QEMU
+
+Setup and factory reset:
+
+- [ ] A country sets the time zone only, not formats or Wi-Fi channels
+- [ ] Joining Wi-Fi and setting a PIN from within setup have no boot test
+- [ ] A reset removes files without overwriting them, so they could be recovered from the flash
+      until data is encrypted (0.10)
 
 Picking files:
 
