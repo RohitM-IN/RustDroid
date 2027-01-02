@@ -26,6 +26,30 @@ On ordinary Linux the part below Telephony is usually
 [ModemManager](https://www.freedesktop.org/software/ModemManager/api/latest/ref-dbus.html), which
 has objects for modems, voice, calls, SIMs and messages. It needs D-Bus and brings a lot with it.
 
+## A call, step by step
+
+From Telecom's timeline of a test call on a current Android phone, over IMS (calls over LTE or
+Wi-Fi). Times are from the moment the call was made.
+
+| At | State | What happened |
+|---|---|---|
+| 0.0 s | Created | The dialer asked for a call, on a SIM |
+| 0.0 s | Connecting | Telecom chose the telephony service; sound went to the earpiece |
+| 0.6 s | Dialling | The network was ringing the other end |
+| 10.0 s | Active | Answered. Only now could it be put on hold |
+| 32.9 s, 34.0 s | On hold | Asked for, and in force 1.1 s later |
+| 40.6 s, 41.8 s | Active | Resumed, 1.2 s after asking |
+| 47.5 s, 48.0 s | Disconnected | Hung up, with the cause: this end or the other |
+
+What this asks of `rd-telephonyd`:
+
+- A request and its result are apart in time, so there are states for connecting and
+  disconnecting, and the screen must not claim a hold before the network confirms it.
+- What a call can do (hold, mute) changes during it, and is reported, not assumed.
+- Every ending carries a cause.
+- An incoming call is checked before it rings: blocked numbers, Do Not Disturb, and any screening
+  application.
+
 ## What to build here
 
 | Part | Android's | Does |
