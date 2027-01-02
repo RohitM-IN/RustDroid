@@ -83,6 +83,7 @@ for file in "${FILES[@]}"; do
             ;;
         board/*) BOOTS+=(restart hardware-look) ;;
         scripts/hardware.py) read -ra of <<<"$HARDWARE"; BOOTS+=("${of[@]}") ;;
+        scripts/wifi-again.py) BOOTS+=(wifi) ;;
         scripts/*-test.py) name=${file#scripts/}; BOOTS+=("${name%-test.py}") ;;
         # The harness itself: one boot shows that it still works.
         scripts/* | Cargo.toml | Cargo.lock) HOST=1; BOOTS+=(restart) ;;

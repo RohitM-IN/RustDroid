@@ -233,6 +233,13 @@ impl Page {
         let mut found = self.wifi.iter().flat_map(|w| &w.networks);
         found.find(|n| n.ssid == self.ssid)
     }
+
+    /// Whether a password is to be typed: none is kept, or the one kept did not work.
+    fn asks(&self) -> bool {
+        self.found().is_some_and(|n| {
+            n.security != Security::Open && !self.connected() && (!self.saved || n.refused)
+        })
+    }
 }
 
 impl Panel for Page {
@@ -275,7 +282,8 @@ impl Panel for Page {
             rows.push(Row::new("Forget", detail).does("forget"));
             let setup = format!("network/ip/{}", self.ssid);
             rows.push(Row::new("IP and proxy", "Edit").opens(setup));
-        } else if secured {
+        }
+        if self.asks() {
             let detail = if self.refused {
                 "A password is 8 to 63 characters"
             } else {
@@ -297,8 +305,7 @@ impl Panel for Page {
     }
 
     fn prompt(&self) -> Option<&'static str> {
-        let secured = self.found().is_some_and(|n| n.security != Security::Open);
-        (secured && !self.saved && !self.connected()).then_some("Password")
+        self.asks().then_some("Password")
     }
 
     fn enter(&mut self, text: &str) -> Result<Outcome, Error> {
@@ -322,5 +329,38 @@ impl Panel for Page {
     /// Choosing a network is not a setting to search for.
     fn searchable(&self) -> bool {
         false
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_password_that_did_not_work_is_asked_for_again() {
+        let mut page = Page::new("Home");
+        let mut network = Access {
+            ssid: "Home".into(),
+            signal: -50,
+            security: Security::Wpa2,
+            saved: true,
+            refused: false,
+        };
+        let show = |page: &mut Page, network: &Access| {
+            page.wifi = Some(Wifi {
+                enabled: true,
+                connected: None,
+                networks: vec![network.clone()],
+            });
+        };
+        page.saved = true;
+        show(&mut page, &network);
+        assert_eq!(page.prompt(), None);
+        network.refused = true;
+        show(&mut page, &network);
+        assert_eq!(page.prompt(), Some("Password"));
+        network.security = Security::Open;
+        show(&mut page, &network);
+        assert_eq!(page.prompt(), None);
     }
 }

@@ -151,6 +151,7 @@ mod control {
 
     pub struct Supplicant {
         socket: PathBuf,
+        refusals: std::cell::RefCell<super::Refusals>,
     }
 
     impl Supplicant {
@@ -171,6 +172,7 @@ mod control {
             }
             Ok(Self {
                 socket: Path::new(SOCKETS).join(interface),
+                refusals: Default::default(),
             })
         }
 
@@ -198,7 +200,8 @@ mod control {
 
         pub fn status(&self) -> io::Result<Wifi> {
             let scan = self.ask("SCAN_RESULTS")?;
-            let found = wifi(&self.ask("STATUS")?, &scan, &self.ask("LIST_NETWORKS")?);
+            let mut found = wifi(&self.ask("STATUS")?, &scan, &self.ask("LIST_NETWORKS")?);
+            self.refusals.borrow_mut().mark(&mut found);
             // Nothing has been looked for yet; it is ready for the next time of asking.
             if found.networks.is_empty() {
                 self.scan()?;
@@ -274,6 +277,7 @@ mod control {
             if security != Security::Open && !password.is_some_and(acceptable) {
                 return Err(io::Error::other("a password is 8 to 63 characters"));
             }
+            self.refusals.borrow_mut().clear(ssid);
             if let Some(id) = self.number(ssid)? {
                 self.tell(&format!("REMOVE_NETWORK {id}"))?;
             }
@@ -299,12 +303,37 @@ mod control {
         }
 
         pub fn forget(&self, ssid: &str) -> io::Result<()> {
+            self.refusals.borrow_mut().clear(ssid);
             if let Some(id) = self.number(ssid)? {
                 self.tell(&format!("REMOVE_NETWORK {id}"))?;
                 self.tell("SAVE_CONFIG")?;
             }
             Ok(())
         }
+    }
+}
+
+/// The networks whose passwords did not work. `wpa_supplicant` says so only while it holds off
+/// from one, which it does in turns, so it is remembered.
+#[derive(Default)]
+pub struct Refusals(std::collections::HashSet<String>);
+
+impl Refusals {
+    /// Adds what is said now, drops what has since been joined, and marks the rest.
+    pub fn mark(&mut self, wifi: &mut Wifi) {
+        let said = wifi.networks.iter().filter(|n| n.refused);
+        self.0.extend(said.map(|n| n.ssid.clone()));
+        if let Some(joined) = &wifi.connected {
+            self.0.remove(joined);
+        }
+        for network in &mut wifi.networks {
+            network.refused = self.0.contains(&network.ssid);
+        }
+    }
+
+    /// The network has been forgotten, or given another password.
+    pub fn clear(&mut self, ssid: &str) {
+        self.0.remove(ssid);
     }
 }
 
@@ -319,6 +348,28 @@ mod tests {
         assert!(wifi("", scan, list).networks[0].refused);
         let list = "header\n0\tHome\tany\t\n";
         assert!(!wifi("", scan, list).networks[0].refused);
+    }
+
+    #[test]
+    fn a_refusal_is_remembered_until_the_password_changes() {
+        let scan = "header\naa\t2412\t-30\t[WPA2-PSK-CCMP][ESS]\tHome\n";
+        let marked = |refusals: &mut Refusals, status: &str, list: &str| {
+            let mut found = wifi(status, scan, list);
+            refusals.mark(&mut found);
+            found.networks[0].refused
+        };
+        let (off, quiet) = (
+            "header\n0\tHome\tany\t[TEMP-DISABLED]\n",
+            "header\n0\tHome\tany\t\n",
+        );
+        let mut refusals = Refusals::default();
+        assert!(marked(&mut refusals, "", off));
+        assert!(marked(&mut refusals, "", quiet));
+        refusals.clear("Home");
+        assert!(!marked(&mut refusals, "", quiet));
+        assert!(marked(&mut refusals, "", off));
+        let joined = "ssid=Home\nwpa_state=COMPLETED\n";
+        assert!(!marked(&mut refusals, joined, quiet));
     }
 
     #[test]

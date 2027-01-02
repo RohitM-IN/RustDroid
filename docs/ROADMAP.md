@@ -111,7 +111,8 @@ To do:
 3. [x] The right icon in the status bar over Wi-Fi, which shows the wired network's too
 4. [x] Airplane mode, and network switches in quick settings that switch something. With no modem,
       the emulator's wired network stands in for mobile data, and airplane mode switches it off too
-5. [ ] Tests for a wrong password, forgetting a network and joining again after a restart
+5. [x] Tests for a wrong password, forgetting a network and joining again after a restart. A
+      network refusing its password now asks for it again
 6. [ ] Network time, as secure connections are refused when the clock is wrong
 7. [ ] Secure connections (HTTPS) for applications in the SDK and for the Theme Store
 8. [ ] Downloads: carried on in the background, with progress in a notification

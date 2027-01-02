@@ -22,6 +22,20 @@ time.sleep(8)
 save("wifi-networks")
 tap(360, 416, "[SETTINGS] page: RustDroid")
 time.sleep(2)
+for _ in range(9):
+    click(*KEYS["s"])
+    time.sleep(0.4)
+tap(*ENTER, "[NETD] joining RustDroid")
+# It is tried a few times before it is given up on.
+time.sleep(25)
+save("wifi-refused")
+if count("[NETD] wlan0: 10.0.2.15/24"):
+    qmp.fail("joined with the wrong password")
+# Choosing it now opens its page, which asks again.
+tap(360, 416, "[SETTINGS] page: RustDroid")
+time.sleep(3)
+save("wifi-asked-again")
+print("[PASS] a wrong password is refused and asked for again")
 for letter in "rustdroid":
     click(*KEYS[letter])
     time.sleep(0.4)

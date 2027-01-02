@@ -18,7 +18,7 @@ case $MODE in
     music)    DURATION=150; ARGS=(); EXPECTED=0 ;;
     touch)    DURATION=150; ARGS=(); EXPECTED=0 ;;
     lock)     DURATION=150; ARGS=(); EXPECTED=0 ;;
-    wifi)     DURATION=260; ARGS=(); EXPECTED=0; export RD_WIFI=1 ;;
+    wifi)     DURATION=360; ARGS=(); EXPECTED=0; export RD_WIFI=1 ;;
     browser)  DURATION=200; ARGS=(); EXPECTED=0 ;;
     audio)    DURATION=90;  ARGS=(--test audio); EXPECTED=0 ;;
     *) echo "usage: $0 [restart|shutdown|persist|hardware[-part]|sdk|gallery|audio|browser|music|touch|lock|wifi|soak]"; exit 2 ;;
@@ -126,6 +126,15 @@ if [[ $MODE == hardware-* || $MODE == sdk || $MODE == gallery || $MODE == music 
     QEMU=$!
     "scripts/$MODE-test.py" "$LOG" "/tmp/rd-qmp-$MODE" || { kill "$QEMU"; fail "$MODE"; }
     wait "$QEMU" || STATUS=$?
+    # A second boot on the same disk: the network kept is joined with nothing touched.
+    if [[ $MODE == wifi ]] && ((STATUS == 0)); then
+        cp "$LOG" dist/qemu-wifi-first.log
+        rm -f "$LOG"
+        timeout "$DURATION" scripts/qemu.sh </dev/null >"$LOG" 2>&1 &
+        QEMU=$!
+        scripts/wifi-again.py "$LOG" "/tmp/rd-qmp-$MODE" || { kill "$QEMU"; fail "$MODE after a restart"; }
+        wait "$QEMU" || STATUS=$?
+    fi
 else
     timeout "$DURATION" scripts/qemu.sh "${ARGS[@]}" </dev/null >"$LOG" 2>&1 || STATUS=$?
 fi
