@@ -223,7 +223,7 @@ impl Screen {
         let shown = Shown {
             title: &self.title,
             back: !home,
-            search: home && !searching,
+            search: home && !searching && !matches!(page, Page::Panel(p) if !p.searchable()),
             field,
             dropped: self.dropped.as_deref(),
         };
@@ -386,6 +386,10 @@ impl Screen {
         config.invoke::<config::Set>(&(key, String::new()))?;
         self.reset()?;
         let page = open(&route)?;
+        // Setup stands alone: there is no way back from it into the rest.
+        if route == "setup" {
+            self.path.clear();
+        }
         self.push(page)
     }
 

@@ -58,6 +58,9 @@ pub fn open(route: &str) -> Option<Box<dyn Panel>> {
     if route == ROOT {
         return Some(Box::<Home>::default());
     }
+    if route == "setup" {
+        return Some(Box::<crate::setup::Setup>::default());
+    }
     let (name, rest) = route.split_once('/').unwrap_or((route, ""));
     let section = SECTIONS.iter().find(|s| s.entry.route == name)?;
     (section.open)(rest)

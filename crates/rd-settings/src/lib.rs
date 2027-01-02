@@ -12,6 +12,7 @@
 mod about;
 mod erase;
 mod reports;
+mod setup;
 pub use rd_ui::scroll;
 pub mod search;
 pub mod sections;

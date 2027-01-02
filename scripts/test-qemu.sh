@@ -66,6 +66,7 @@ if [[ $MODE == bridge ]]; then
     export RD_CRASH=dist/crash.rdpkg
     RD_PACKAGE=$RD_CRASH RD_KEY="$(mktemp -u)" scripts/app.sh examples/crash >>dist/bridge-app.log 2>&1
 fi
+export RD_SETUP=skip
 export RD_BROWSER_DISK=none
 [[ $MODE == browser ]] && RD_BROWSER_DISK=dist/rustdroid-browser.img
 [[ $MODE != browser || -f $RD_BROWSER_DISK ]] || { echo "[FAIL] No browser: run scripts/build.sh"; exit 1; }
@@ -164,7 +165,8 @@ if [[ $MODE == hardware-* || $MODE == sdk || $MODE == gallery || $MODE == downlo
     if [[ $MODE == reset ]] && ((STATUS == 0)); then
         cp "$LOG" dist/qemu-reset-first.log
         rm -f "$LOG"
-        timeout "$DURATION" scripts/qemu.sh </dev/null >"$LOG" 2>&1 &
+        # As a new device: setup is gone through.
+        RD_SETUP=run timeout "$DURATION" scripts/qemu.sh </dev/null >"$LOG" 2>&1 &
         QEMU=$!
         scripts/reset-again.py "$LOG" "/tmp/rd-qmp-$MODE" || { kill "$QEMU"; fail "$MODE after restart"; }
         wait "$QEMU" || STATUS=$?

@@ -24,6 +24,10 @@ pub const BRIGHTNESS: &str = "screen.brightness";
 pub const MUTED: &str = "notifications.muted";
 pub const DO_NOT_DISTURB: &str = "notifications.disturb";
 
+/// "yes" once setup has been finished, and the country or region chosen in it.
+pub const SETUP_DONE: &str = "setup.done";
+pub const REGION: &str = "device.region";
+
 /// The applications files are opened with without asking.
 pub const DEFAULT_APPS: &str = "apps.defaults";
 

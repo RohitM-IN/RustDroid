@@ -158,16 +158,18 @@ Tools first, as they make everything after them quicker to build.
 What a new or reset device walks through before the home screen, as Android's setup wizard does. It
 comes last in 0.9, as it uses Wi-Fi (0.8), backup and factory reset. The steps, in the order shown:
 
-1. [ ] Language: only English until 1.0
-2. [ ] Country or region, which sets time zone, formats and later Wi-Fi channels
-3. [ ] Join Wi-Fi
-4. [ ] Date, time and time zone, filled in from the network
-5. [ ] Check for a system update: the step is there but skipped internally for now, until updates
+1. [x] Language: only English until 1.0
+2. [x] Country or region, which sets time zone, formats and later Wi-Fi channels
+3. [x] Join Wi-Fi
+4. [x] Date, time and time zone, filled in from the network
+5. [x] Check for a system update: the step is there but skipped internally for now, until updates
        work on a device (0.10)
 6. [ ] Restore from a backup
-7. [ ] Set a screen lock
+7. [x] Set a screen lock
 
 Steps that can wait can be skipped, and setup is shown only once.
+Done but for restoring, which waits for backups: the launcher opens it until it has been
+finished.
 
 ### 0.10: real device
 

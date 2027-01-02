@@ -83,6 +83,22 @@ impl Screen {
     }
 }
 
+/// Opens setup on a device that has not finished it. A test of something else says to skip it,
+/// on the kernel's command line.
+fn set_up() -> Result<(), rd_service::Error> {
+    let skipped = std::fs::read_to_string("/proc/cmdline")
+        .is_ok_and(|line| line.split_whitespace().any(|word| word == "rd.setup=skip"));
+    let done = connect(config::NAME)?.invoke::<config::Get>(&config::SETUP_DONE.into())?;
+    if skipped || done.is_some() {
+        return Ok(());
+    }
+    let route = (config::SETTINGS_ROUTE.into(), "setup".into());
+    connect(config::NAME)?.invoke::<config::Set>(&route)?;
+    connect(rd_interfaces::apps::NAME)?
+        .invoke::<rd_interfaces::apps::Open>(&rd_interfaces::apps::SETTINGS.into())?;
+    Ok(())
+}
+
 pub fn session() -> Result<Infallible, Error> {
     let fonts = Fonts::load()?;
     let (width, height) = screen_size();
@@ -120,6 +136,9 @@ pub fn session() -> Result<Infallible, Error> {
     screen.draw(&mut canvas);
     window.show(&canvas)?;
     println!("[LAUNCHER] shown");
+    if let Err(error) = set_up() {
+        println!("[LAUNCHER] cannot open setup: {error}");
+    }
 
     let mut frame = Instant::now();
     let mut was_open = false;

@@ -34,6 +34,8 @@ elif [[ $RD_ARCH == aarch64 ]]; then
     CMDLINE+=" mac80211_hwsim.radios=0"
 fi
 # The time server to ask in place of the public one, as `host:port`.
+# A test of anything but setup itself starts past it.
+[[ ${RD_SETUP:-} != skip ]] || CMDLINE+=" rd.setup=skip"
 [[ -z ${RD_NTP:-} ]] || CMDLINE+=" rd.ntp=$RD_NTP"
 (($#)) && CMDLINE+=" -- $*"
 
