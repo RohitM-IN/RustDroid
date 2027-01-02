@@ -20,6 +20,10 @@ pub const SETTINGS_ROUTE: &str = "settings.route";
 /// How bright the screen is, in percent. Full if unset.
 pub const BRIGHTNESS: &str = "screen.brightness";
 
+/// Whether notifications make no sound, and whether they are also not to pop up: "on" if so.
+pub const MUTED: &str = "notifications.muted";
+pub const DO_NOT_DISTURB: &str = "notifications.disturb";
+
 methods!("rustdroid.config" version 1 {
     Get = 0 (String) -> Option<String>;
     Set = 1 ((String, String)) -> ();

@@ -1,7 +1,9 @@
 //! The bars as running windows: what they show and what touching them does.
 
+use crate::alerts::Alerts;
+use crate::chime;
 use crate::recents::{self, Card, Done, Recents};
-use crate::view::{self, Control, Status, Waiting};
+use crate::view::{self, Control, Spot, Status, Waiting};
 use rd_buffer::Buffer;
 use rd_interfaces::device::sized;
 use rd_interfaces::window::{Event, Placement, bar_height, status_height};
@@ -30,6 +32,8 @@ const LOOK: Duration = Duration::from_secs(3);
 const MESSAGE: Duration = Duration::from_secs(2);
 /// How long a finger swiping up stays still to ask for the recent applications.
 const HOLD: Duration = Duration::from_millis(300);
+/// How long a notification that arrives stays on screen.
+const POP_UP: Duration = Duration::from_secs(5);
 /// How long the volume shows after a key has changed it.
 const LOUDNESS: Duration = Duration::from_secs(2);
 /// How far a press of a volume key goes, in percent.
@@ -139,7 +143,39 @@ fn waiting(list: &[notifications::Notification]) -> Vec<Waiting> {
     found
 }
 
+/// Whether a switch kept in the configuration is on.
+fn kept_on(key: &str) -> bool {
+    let kept = connect(config::NAME).and_then(|mut c| Ok(c.invoke::<config::Get>(&key.into())?));
+    kept.ok().flatten().is_some_and(|value| value == "on")
+}
+
+fn keep_on(key: &str, on: bool) -> Result<(), Error> {
+    let value = if on { "on" } else { "" };
+    connect(config::NAME)?.invoke::<config::Set>(&(key.into(), value.into()))?;
+    Ok(())
+}
+
+/// Plays the sound of a notification, under or over whatever else is playing.
+fn sound() -> Result<(), Box<dyn std::error::Error>> {
+    let file = chime::file();
+    let buffer = Buffer::new(file.len() as u32 / 4, 1)?;
+    buffer.write(&file)?;
+    let play = (String::from("Notification"), audio::Over::Lower);
+    connect(audio::NAME)?.invoke_with_files::<audio::PlayOver>(&play, &[buffer.as_fd()])?;
+    println!("[BAR] notification sound");
+    Ok(())
+}
+
+/// A notification that has just arrived, on screen for a while.
+struct PopUp {
+    window: Window,
+    notice: notifications::Notification,
+    since: Instant,
+}
+
 struct Bars {
+    alerts: Alerts,
+    pop_up: Option<PopUp>,
     fonts: Fonts,
     theme: Theme,
     offset: i32,
@@ -197,6 +233,8 @@ impl Bars {
         let brightness = brightness();
         set_brightness(brightness)?;
         Ok(Self {
+            alerts: Alerts::default(),
+            pop_up: None,
             fonts: Fonts::load()?,
             backdrop: view::backdrop(&theme),
             theme,
@@ -219,6 +257,8 @@ impl Bars {
                 waiting: Vec::new(),
                 alarm: alarm_set(),
                 brightness,
+                muted: kept_on(config::MUTED),
+                quiet: kept_on(config::DO_NOT_DISTURB),
             },
             looked: Instant::now(),
             top: open(0, 0, screen_size().0, status_height())?,
@@ -265,7 +305,7 @@ impl Bars {
             .message
             .filter(|(_, put)| put.elapsed() < MESSAGE)
             .map(|(text, _)| text);
-        self.scroll = self.scroll.min(view::furthest(self.notices.list.len()));
+        self.scroll = self.scroll.min(view::furthest(&self.notices.list));
         let now = (status, self.notices.list.clone(), self.scroll, message);
         if self.drawn.as_ref() == Some(&now) {
             return Ok(());
@@ -300,6 +340,8 @@ impl Bars {
         self.message = None;
         self.scroll = 0;
         self.scrolling = None;
+        // It is on the panel too.
+        self.put_pop_up_away()?;
         self.draw()
     }
 
@@ -470,6 +512,21 @@ impl Bars {
                 connect(lock::NAME)?.invoke::<lock::Lock>(&())?;
                 self.close_panel();
             }
+            Control::Mute => {
+                self.status.muted = !self.status.muted;
+                keep_on(config::MUTED, self.status.muted)?;
+                println!("[BAR] muted = {}", self.status.muted);
+            }
+            Control::Disturb => {
+                self.status.quiet = !self.status.quiet;
+                keep_on(config::DO_NOT_DISTURB, self.status.quiet)?;
+                println!("[BAR] do not disturb = {}", self.status.quiet);
+                self.say(if self.status.quiet {
+                    "Do not disturb is on"
+                } else {
+                    "Do not disturb is off"
+                });
+            }
             // Followed as the finger moves.
             Control::Volume | Control::Brightness => {}
             // Shown, but with nothing behind them yet; docs/ROADMAP.md lists them.
@@ -478,8 +535,6 @@ impl Bars {
             | Control::Previous
             | Control::Next
             | Control::Vibrate
-            | Control::Mute
-            | Control::Disturb
             | Control::Bluetooth
             | Control::Rotate
             | Control::Flashlight
@@ -566,22 +621,35 @@ impl Bars {
         Ok(())
     }
 
-    /// A tap on a notification opens its application, or on its cross only takes it away.
+    /// A tap on a notification in the panel.
     fn choose_notice(&mut self, x: i32, y: i32) -> Result<(), Box<dyn std::error::Error>> {
         let list = &self.notices.list;
-        let Some((at, crossed)) = view::notice_at(list.len(), self.scroll, x, y) else {
+        let Some((at, spot)) = view::notice_at(list, self.scroll, x, y) else {
             return Ok(());
         };
-        let notice = &list[at];
-        let (uid, id, app) = (notice.uid, notice.id, notice.app.clone());
-        let ongoing = notice.ongoing;
-        if !crossed {
+        let notice = list[at].clone();
+        self.use_notice(&notice, spot)
+    }
+
+    /// Opens its application, presses one of its buttons, or on its cross only takes it away.
+    fn use_notice(
+        &mut self,
+        notice: &notifications::Notification,
+        spot: Spot,
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let (uid, id) = (notice.uid, notice.id);
+        if spot != Spot::Cross {
             self.close_panel();
-            connect(apps::NAME)?.invoke::<apps::Open>(&app)?;
+            // Told first, so that the application finds it as it comes on screen.
+            if let Spot::Button(at) = spot {
+                connect(notifications::NAME)?.invoke::<notifications::Act>(&(uid, id, at))?;
+                println!("[BAR] button {at} of {}", notice.app);
+            }
+            connect(apps::NAME)?.invoke::<apps::Open>(&notice.app)?;
         }
-        match ongoing {
+        match notice.ongoing {
             // Only a download is shown as going on by another than its application.
-            true if uid == ids::DOWNLOADS && crossed => {
+            true if uid == ids::DOWNLOADS && spot == Spot::Cross => {
                 connect(downloads::NAME)?.invoke::<downloads::Cancel>(&id)?;
             }
             true => {}
@@ -592,8 +660,86 @@ impl Bars {
         Ok(())
     }
 
+    /// Sounds and shows a notification that has just arrived, unless the user has asked not
+    /// to be, or its application is on screen to say it itself.
+    fn announce(&mut self) -> Result<(), Box<dyn std::error::Error>> {
+        let Some(new) = self.alerts.arrived(&self.notices.list, Instant::now()) else {
+            return Ok(());
+        };
+        if self.status.quiet {
+            return Ok(());
+        }
+        let notice = new.clone();
+        if !self.status.muted
+            && let Err(error) = sound()
+        {
+            println!("[BAR] no sound: {error}");
+        }
+        if self.panel.is_some() || current().as_ref() == Some(&notice.app) {
+            return Ok(());
+        }
+        self.put_pop_up_away()?;
+        let area = view::pop_up(&notice);
+        let mut window = open(area.x, area.y, area.width, area.height)?;
+        let mut canvas = Canvas::new(area.width, area.height);
+        view::popped(&mut canvas, &self.fonts, &self.theme, &notice);
+        window.show(&canvas)?;
+        println!("[BAR] popped up: {}", notice.app);
+        self.pop_up = Some(PopUp {
+            window,
+            notice,
+            since: Instant::now(),
+        });
+        Ok(())
+    }
+
+    fn put_pop_up_away(&mut self) -> Result<(), Error> {
+        if let Some(pop_up) = self.pop_up.take() {
+            pop_up.window.close()?;
+        }
+        Ok(())
+    }
+
+    /// A finger lifted from the pop-up: a swipe up puts it away, a tap uses it.
+    fn pop_up_released(&mut self, x: i32, y: i32) -> Result<(), Box<dyn std::error::Error>> {
+        let Some(pop_up) = &self.pop_up else {
+            return Ok(());
+        };
+        let notice = pop_up.notice.clone();
+        if self.from - y > slop() {
+            println!("[BAR] pop-up put away");
+        } else {
+            // It has no cross: a tap anywhere but a button opens.
+            let area = view::pop_up(&notice);
+            let within = rd_ui::Rect::new(0, 0, area.width, area.height);
+            let spot = match view::spot(&notice, within, x, y) {
+                Spot::Cross => Spot::Body,
+                spot => spot,
+            };
+            self.use_notice(&notice, spot)?;
+        }
+        self.put_pop_up_away()?;
+        Ok(())
+    }
+
     fn handle(&mut self, event: Event) -> Result<(), Box<dyn std::error::Error>> {
         match event {
+            Event::Button {
+                surface,
+                x,
+                y,
+                pressed,
+            } if self
+                .pop_up
+                .as_ref()
+                .is_some_and(|p| p.window.id() == surface) =>
+            {
+                if pressed {
+                    self.from = y;
+                } else {
+                    self.pop_up_released(x, y)?;
+                }
+            }
             Event::Volume { up, .. } => self.step_volume(up)?,
             Event::Restyle { .. } => {
                 self.theme = theme::current()?;
@@ -656,7 +802,7 @@ impl Bars {
                         .into_iter()
                         .find(|&control| view::area(control).contains(x, y));
                     let scrolls =
-                        view::furthest(self.notices.list.len()) > 0 && view::list().contains(x, y);
+                        view::furthest(&self.notices.list) > 0 && view::list().contains(x, y);
                     if pressed && let Some(control) = slider {
                         self.sliding = Some(control);
                         self.slide_to(control, y)?;
@@ -697,7 +843,7 @@ impl Bars {
                 } else if let Some(control) = self.sliding {
                     self.slide_to(control, y)?;
                 } else if let Some(began) = self.scrolling {
-                    let most = view::furthest(self.notices.list.len()) as i32;
+                    let most = view::furthest(&self.notices.list) as i32;
                     self.scroll = (began as i32 + self.from - y).clamp(0, most) as u32;
                 } else if let Some((_, sheet)) = &mut self.panel {
                     sheet.drag(y);
@@ -735,6 +881,21 @@ impl Bars {
             }
             if self.notices.refresh() {
                 self.status.waiting = waiting(&self.notices.list);
+                // A failure to pop up must not take the bars down.
+                if let Err(error) = self.announce() {
+                    println!("[BAR] cannot announce: {error}");
+                }
+            }
+            let stale = |p: &PopUp| {
+                p.since.elapsed() >= POP_UP
+                    || !self
+                        .notices
+                        .list
+                        .iter()
+                        .any(|n| (n.uid, n.id) == (p.notice.uid, p.notice.id))
+            };
+            if self.pop_up.as_ref().is_some_and(stale) {
+                self.put_pop_up_away()?;
             }
             if self.looked.elapsed() >= LOOK {
                 self.look_at_network();

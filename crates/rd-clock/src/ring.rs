@@ -1,5 +1,6 @@
 //! What ringing is: a notification, and a sound made here.
 
+use crate::store::TIMER_ID;
 use rd_sdk::Device;
 
 /// Samples a second, one byte each.
@@ -65,7 +66,11 @@ fn file(sound: Sound) -> Vec<u8> {
 /// Rings for the timer or for an alarm, whose number with the system is `id`.
 pub(super) fn ring(device: &mut Device, id: u32, title: &str, text: &str, sound: Sound) {
     // Seen on the lock screen and in the panel, should the sound be missed.
-    device.notify(id, title, text);
+    if id == TIMER_ID {
+        device.notify_with(id, title, text, &["Restart"]);
+    } else {
+        device.notify(id, title, text);
+    }
     // Kept in the directory only this application can write to.
     let storage = device.storage();
     if storage.write("ring.wav", &file(sound)).is_ok() {

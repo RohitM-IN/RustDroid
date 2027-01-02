@@ -11,6 +11,32 @@ pub fn card_height() -> u32 {
 pub fn card_step() -> u32 {
     sized(144)
 }
+/// How tall the row of buttons under a notification is.
+fn buttons() -> u32 {
+    sized(76)
+}
+
+/// How tall a notification's card is with its buttons.
+pub fn full_height(notice: &Notification) -> u32 {
+    card_height()
+        + if notice.actions.is_empty() {
+            0
+        } else {
+            buttons()
+        }
+}
+
+/// Where the button at this place is on a card in `area` with `count` of them.
+pub fn button(area: Rect, count: usize, at: usize) -> Rect {
+    let count = count.max(1) as u32;
+    let width = area.width.saturating_sub(sized(48)) / count;
+    Rect::new(
+        area.x + sized(24) + at as u32 * width,
+        area.y + card_height(),
+        width.saturating_sub(sized(12)),
+        sized(60),
+    )
+}
 
 /// `text`, cut short with an ellipsis if it is wider than `most`.
 pub(crate) fn fitted(font: &crate::Font, text: &str, size: f32, most: u32) -> String {
@@ -22,7 +48,8 @@ pub(crate) fn fitted(font: &crate::Font, text: &str, size: f32, most: u32) -> St
     format!("{short}...")
 }
 
-/// A card in `area`, leaving `clear` pixels free at its right.
+/// A card in `area`, leaving `clear` pixels free at its right. Its buttons are drawn if
+/// `area` is [`full_height`].
 pub fn card(
     canvas: &mut Canvas,
     fonts: &Fonts,
@@ -62,6 +89,25 @@ pub fn card(
     for (font, text, down, size, colour) in lines {
         let text = fitted(font, text, size, most);
         canvas.text(font, &text, x, area.y + down, size, colour);
+    }
+    if area.height >= full_height(notice) {
+        for (at, label) in notice.actions.iter().enumerate() {
+            let place = button(area, notice.actions.len(), at);
+            let size = sizedf(24.0);
+            let label = fitted(&fonts.semibold, label, size, place.width);
+            let middle = place.x + place.width / 2;
+            canvas.round(place, sizedf(30.0), theme.muted, 40);
+            let top = place.y + sized(14);
+            crate::centred(
+                canvas,
+                &fonts.semibold,
+                &label,
+                middle,
+                top,
+                size,
+                theme.accent,
+            );
+        }
     }
     if let Some(percent) = notice.progress {
         let track = Rect::new(x, area.y + sized(116), most, sized(6));

@@ -55,6 +55,8 @@ pub(super) struct Clock {
     pub(super) timer: Run,
     /// How long the timer was set for; nought while there is none.
     pub(super) set: Duration,
+    /// How long it was last set for, which "Restart" sets it for again.
+    pub(super) last: Duration,
     /// The timer's hours, minutes and seconds, as next to be started.
     pub(super) wheels: [Wheel; 3],
     pub(super) alarms: Vec<Alarm>,
@@ -91,6 +93,7 @@ impl Default for Clock {
             laps: Vec::new(),
             timer: Run::default(),
             set: Duration::ZERO,
+            last: Duration::ZERO,
             wheels: [Wheel::new(0, 100), Wheel::new(5, 60), Wheel::new(0, 60)],
             alarms: Vec::new(),
             settings: Settings::default(),
@@ -217,10 +220,20 @@ impl Clock {
 
     fn start_timer(&mut self, length: Duration, now: Duration) {
         if !length.is_zero() {
-            self.set = length;
+            (self.set, self.last) = (length, length);
             self.timer = Run::default();
             self.timer.toggle(now);
             println!("[CLOCK] timer {}", span(length));
+        }
+    }
+
+    /// A button of the timer's notification: it starts the same timer again.
+    pub(super) fn pressed(&mut self, id: u32, now: Duration) {
+        if id == TIMER_ID && !self.last.is_zero() {
+            println!("[CLOCK] timer restarted");
+            self.tab = TIMER;
+            self.ringing = self.ringing.filter(|&ringing| ringing != id);
+            self.start_timer(self.last, now);
         }
     }
 

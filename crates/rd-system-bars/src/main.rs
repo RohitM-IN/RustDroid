@@ -2,6 +2,10 @@
 //! Home bar along the bottom. The compositor keeps them above every application, so that there
 //! is always a way home that nothing can cover or imitate.
 
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+mod alerts;
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+mod chime;
 #[cfg(target_os = "linux")]
 mod recents;
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]

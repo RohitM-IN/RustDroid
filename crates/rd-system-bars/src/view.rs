@@ -35,6 +35,9 @@ pub struct Status {
     pub alarm: bool,
     /// How bright the screen is, in percent.
     pub brightness: u8,
+    /// Whether notifications are kept silent, and whether also out of the way.
+    pub muted: bool,
+    pub quiet: bool,
 }
 
 /// An application with a notification.
@@ -169,26 +172,59 @@ pub fn list() -> Rect {
     Rect::new(across(36), top, sized(648), height)
 }
 
-/// How far a list of this many notifications scrolls.
-pub fn furthest(count: usize) -> u32 {
-    let step = notices::card_step();
-    let gap = step - notices::card_height();
-    let all = (count as u32 * step).saturating_sub(gap);
+/// Where each card of the list starts below its top, and how tall it is.
+fn places(shown: &[Notification]) -> impl Iterator<Item = (u32, u32)> {
+    let gap = notices::card_step() - notices::card_height();
+    shown.iter().scan(0, move |top, notice| {
+        let place = (*top, notices::full_height(notice));
+        *top += place.1 + gap;
+        Some(place)
+    })
+}
+
+/// How far the list scrolls.
+pub fn furthest(shown: &[Notification]) -> u32 {
+    let all = places(shown).last().map_or(0, |(top, height)| top + height);
     all.saturating_sub(list().height)
 }
 
-/// The notification at this place, in a list of `count` scrolled by `scroll`, and whether the
-/// place is on its cross.
-pub fn notice_at(count: usize, scroll: u32, x: i32, y: i32) -> Option<(usize, bool)> {
+/// What of a notification's card a place is on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Spot {
+    Body,
+    Cross,
+    /// A button, by its place.
+    Button(u8),
+}
+
+/// What of the card in `area` is at this place.
+pub fn spot(notice: &Notification, area: Rect, x: i32, y: i32) -> Spot {
+    let count = notice.actions.len();
+    let pressed = (0..count).find(|&at| notices::button(area, count, at).contains(x, y));
+    if let Some(at) = pressed {
+        Spot::Button(at as u8)
+    } else if x >= (area.x + area.width - cross()) as i32
+        && y < (area.y + notices::card_height()) as i32
+    {
+        Spot::Cross
+    } else {
+        Spot::Body
+    }
+}
+
+/// The notification at this place, in a list scrolled by `scroll`, and what of it.
+pub fn notice_at(shown: &[Notification], scroll: u32, x: i32, y: i32) -> Option<(usize, Spot)> {
     let list = list();
     if !list.contains(x, y) {
         return None;
     }
     let down = y as u32 - list.y + scroll;
-    let at = (down / notices::card_step()) as usize;
-    let on_card = down % notices::card_step() < notices::card_height();
-    let crossed = x >= (list.x + list.width - cross()) as i32;
-    (on_card && at < count).then_some((at, crossed))
+    let (at, (top, height)) = places(shown)
+        .enumerate()
+        .find(|(_, (top, height))| (*top..top + height).contains(&down))?;
+    // The card as it lies, measured from where its top would be.
+    let area = Rect::new(list.x, 0, list.width, height);
+    Some((at, spot(&shown[at], area, x, (down - top) as i32)))
 }
 
 /// The list, scrolled by `scroll`.
@@ -200,14 +236,13 @@ fn notifications(
     scroll: u32,
 ) {
     let list = list();
-    let (step, height) = (notices::card_step(), notices::card_height());
     let end = list.y + list.height;
     // Drawn on a copy, of which only the list's rows are taken, so that cards partly out of
     // the list are cut off at its edges.
     let mut under = canvas.clone();
-    for (at, notice) in shown.iter().enumerate() {
-        let top = (list.y + at as u32 * step).saturating_sub(scroll);
-        if top + height <= list.y || top >= end {
+    for (notice, (down, height)) in shown.iter().zip(places(shown)) {
+        let top = (list.y + down).saturating_sub(scroll);
+        if list.y + down + height <= list.y + scroll || top >= end {
             continue;
         }
         let area = Rect::new(list.x, top, list.width, height);
@@ -225,6 +260,23 @@ fn notifications(
         );
     }
     canvas.blit(&under, 0, 0, list.y, end);
+}
+
+/// Where a notification pops up, under the status bar.
+pub fn pop_up(notice: &Notification) -> Rect {
+    let height = notices::full_height(notice);
+    Rect::new(across(36), status_height() + sized(8), sized(648), height)
+}
+
+/// A notification popping up, on a canvas the size of [`pop_up`].
+pub fn popped(canvas: &mut Canvas, fonts: &Fonts, theme: &Theme, notice: &Notification) {
+    let (width, height) = canvas.size();
+    let area = Rect::new(0, 0, width, height);
+    let round = sizedf(40.0);
+    canvas.round(area, round, theme.bottom, 255);
+    notices::card(canvas, fonts, theme, area, 0, notice);
+    // Nothing outside the card: what is beneath shows round its corners.
+    canvas.veil(area, round, 0);
 }
 
 /// An alarm clock, `sized(26)` across, about a point.
@@ -365,6 +417,13 @@ pub fn status(canvas: &mut Canvas, fonts: &Fonts, theme: &Theme, status: &Status
         let mut ink = Ink::new(width, height);
         let centre = (x + sized(13) - left, down() + sized(22));
         Symbol::Airplane.draw(canvas, &mut ink, centre, sized(32), theme.text);
+    }
+    if status.quiet {
+        // Beside the icons of those waiting.
+        let centre = (after + sized(16), status_height() / 2);
+        let (width, height) = canvas.size();
+        let mut ink = Ink::new(width, height);
+        Symbol::Moon.draw(canvas, &mut ink, centre, sized(28), theme.text);
     }
     if status.alarm {
         // Left of what the network shows.
@@ -554,11 +613,19 @@ fn sound(canvas: &mut Canvas, fonts: &Fonts, ink: &mut Ink, theme: &Theme, statu
         (Control::Vibrate, Symbol::Vibrate),
         (Control::Mute, Symbol::Mute),
     ] {
-        quick::disc(canvas, ink, theme, area(control), symbol, false);
+        let on = control == Control::Mute && status.muted;
+        quick::disc(canvas, ink, theme, area(control), symbol, on);
     }
     canvas.round(part(191, 482, 3, 44), sizedf(1.5), theme.text, 40);
     quick::card(canvas, theme, area(Control::Disturb));
-    quick::disc(canvas, ink, theme, about(94, 630, 84), Symbol::Moon, false);
+    quick::disc(
+        canvas,
+        ink,
+        theme,
+        about(94, 630, 84),
+        Symbol::Moon,
+        status.quiet,
+    );
     write(
         canvas,
         &fonts.semibold,
@@ -651,6 +718,8 @@ mod tests {
             waiting: Vec::new(),
             alarm: false,
             brightness: 100,
+            muted: false,
+            quiet: false,
         };
         assert_eq!(link(&status), Link::Unplugged);
         status.address = Some("10.0.2.15".into());
@@ -673,18 +742,36 @@ mod tests {
     }
 
     #[test]
-    fn a_long_list_scrolls_to_its_last_notification() {
+    fn a_long_list_scrolls_and_its_buttons_are_found() {
+        let notice = |actions: &[&str]| Notification {
+            app: "a".into(),
+            name: "A".into(),
+            uid: 1,
+            id: 1,
+            title: String::new(),
+            text: String::new(),
+            ongoing: false,
+            progress: None,
+            actions: actions.iter().map(|&a| a.into()).collect(),
+        };
         let (list, step) = (list(), notices::card_step());
-        assert_eq!(furthest(0), 0);
-        assert_eq!(furthest(2), 0);
-        let most = furthest(5);
+        let five = vec![notice(&[]); 5];
+        assert_eq!(furthest(&[]), 0);
+        assert_eq!(furthest(&five[..2]), 0);
+        let most = furthest(&five);
         assert!(most > 0);
         let (x, cross_x) = (list.x as i32 + 1, (list.x + list.width) as i32 - 1);
         let y = list.y as i32 + 1;
-        assert_eq!(notice_at(5, 0, x, y), Some((0, false)));
-        assert_eq!(notice_at(5, step, cross_x, y), Some((1, true)));
+        assert_eq!(notice_at(&five, 0, x, y), Some((0, Spot::Body)));
+        assert_eq!(notice_at(&five, step, cross_x, y), Some((1, Spot::Cross)));
         let bottom = (list.y + list.height) as i32 - 1;
-        assert!(notice_at(5, most, x, bottom).is_none_or(|(at, _)| at == 4));
-        assert_eq!(notice_at(5, 0, x, list.y as i32 - 1), None);
+        assert!(notice_at(&five, most, x, bottom).is_none_or(|(at, _)| at == 4));
+        assert_eq!(notice_at(&five, 0, x, list.y as i32 - 1), None);
+
+        let with = [notice(&["Yes", "No"])];
+        let area = Rect::new(list.x, list.y, list.width, notices::full_height(&with[0]));
+        let second = notices::button(area, 2, 1);
+        let (x, y) = (second.x as i32 + 1, second.y as i32 + 1);
+        assert_eq!(notice_at(&with, 0, x, y), Some((0, Spot::Button(1))));
     }
 }

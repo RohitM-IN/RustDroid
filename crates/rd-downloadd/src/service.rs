@@ -106,6 +106,7 @@ fn tell(entry: &Entry) {
     };
     let ongoing = entry.ended.is_none();
     let notice = Notification {
+        actions: Vec::new(),
         app: entry.app.clone(),
         name: entry.app_name.clone(),
         uid: ids::DOWNLOADS,

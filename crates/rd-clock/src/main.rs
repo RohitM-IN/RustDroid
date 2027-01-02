@@ -95,6 +95,13 @@ impl App for Clock {
         }
         // Nothing counts as kept yet, so the alarms are set again should they have been lost.
         self.refresh(device);
+        self.take_buttons(device);
+    }
+
+    fn visibility(&mut self, visible: bool, device: &mut Device) {
+        if visible {
+            self.take_buttons(device);
+        }
     }
 
     fn update(&mut self, message: Message, device: &mut Device) {
@@ -116,6 +123,20 @@ impl App for Clock {
         // Asked only where it shows: a running stopwatch comes here many times a second.
         if self.tab != STOPWATCH {
             self.zone = offset();
+        }
+        self.refresh(device);
+    }
+}
+
+impl Clock {
+    /// Does what was pressed on its notifications.
+    fn take_buttons(&mut self, device: &mut Device) {
+        let pressed = device.pressed_actions();
+        if pressed.is_empty() {
+            return;
+        }
+        for (id, _) in pressed {
+            self.pressed(id, since_1970());
         }
         self.refresh(device);
     }

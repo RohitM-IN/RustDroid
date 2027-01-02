@@ -2,7 +2,8 @@
 
 use crate::notices::Notices;
 use rd_interfaces::notifications::{
-    Block, Blocked, Cancel, Dismiss, List, NAME, Notification, Post, PostFor, Watch,
+    Act, Block, Blocked, Cancel, Dismiss, List, NAME, Notification, Post, PostFor, PostWith,
+    TakeActions, Watch,
 };
 use rd_interfaces::{ids, packages};
 use rd_ipc_core::{CallError, Method, dispatch};
@@ -60,6 +61,35 @@ fn tidy(notices: &Mutex<Notices>, changes: &Changes) {
     }
 }
 
+/// Shows an application's own: its ID for it, the title, the text and the buttons.
+fn post(
+    notices: &Mutex<Notices>,
+    changes: &Changes,
+    uid: u32,
+    (id, title, text, actions): (u32, String, String, Vec<String>),
+) -> Result<(), CallError> {
+    let found = installed()?.into_iter().find(|a| a.uid == uid);
+    let app = found.ok_or(CallError::PermissionDenied)?;
+    let new = Notification {
+        app: app.id,
+        name: app.name,
+        uid,
+        id,
+        title,
+        text,
+        ongoing: false,
+        progress: None,
+        actions,
+    };
+    let name = new.app.clone();
+    if !locked(notices).post(new) {
+        return Err(CallError::Failed("not shown".into()));
+    }
+    println!("[NOTIFY] posted by {name}");
+    changes.changed();
+    Ok(())
+}
+
 pub fn run() -> io::Result<()> {
     let notices = match fs::read_to_string(BLOCKED) {
         Ok(text) => Notices::parse(&text),
@@ -80,26 +110,14 @@ pub fn run() -> io::Result<()> {
         // An application's own, told apart by the user the kernel reports.
         if request.method == Post::ID {
             return dispatch::<Post>(request, |(id, title, text)| {
-                let found = installed()?.into_iter().find(|a| a.uid == uid);
-                let app = found.ok_or(CallError::PermissionDenied)?;
-                let new = Notification {
-                    app: app.id,
-                    name: app.name,
-                    uid,
-                    id,
-                    title,
-                    ongoing: false,
-                    progress: None,
-                    text,
-                };
-                let name = new.app.clone();
-                if !locked(&notices).post(new) {
-                    return Err(CallError::Failed("not shown".into()));
-                }
-                println!("[NOTIFY] posted by {name}");
-                changes.changed();
-                Ok(())
+                post(&notices, &changes, uid, (id, title, text, Vec::new()))
             });
+        }
+        if request.method == PostWith::ID {
+            return dispatch::<PostWith>(request, |new| post(&notices, &changes, uid, new));
+        }
+        if request.method == TakeActions::ID {
+            return dispatch::<TakeActions>(request, |()| Ok(locked(&notices).take_pressed(uid)));
         }
         if request.method == PostFor::ID {
             return dispatch::<PostFor>(request, |new| {
@@ -132,6 +150,12 @@ pub fn run() -> io::Result<()> {
             List::ID => dispatch::<List>(request, |()| Ok(locked(&notices).list().to_vec())),
             Dismiss::ID => dispatch::<Dismiss>(request, |(of, id)| {
                 if locked(&notices).remove(of, id) {
+                    changes.changed();
+                }
+                Ok(())
+            }),
+            Act::ID => dispatch::<Act>(request, |(of, id, action)| {
+                if locked(&notices).act(of, id, action) {
                     changes.changed();
                 }
                 Ok(())

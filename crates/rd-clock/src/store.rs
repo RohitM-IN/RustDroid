@@ -22,10 +22,11 @@ impl Clock {
         let set_alarms: Vec<_> = self.alarms.iter().map(alarms::write).collect();
         let cities: Vec<_> = self.cities.iter().map(|&c| CITIES[c].0).collect();
         format!(
-            "{}\n{} {}\n{}\n{} {}\n{}\n{}\n",
+            "{}\n{} {} {}\n{}\n{} {}\n{}\n{}\n",
             run(&self.stopwatch),
             run(&self.timer),
             ms(self.set),
+            ms(self.last),
             laps.join(" "),
             self.planned,
             set_alarms.join(" "),
@@ -48,6 +49,7 @@ impl Clock {
         let timer = words(line());
         self.timer = run(&timer);
         self.set = timer.get(2).and_then(|w| ms(w)).unwrap_or_default();
+        self.last = timer.get(3).and_then(|w| ms(w)).unwrap_or_default();
         self.laps = words(line())
             .iter()
             .filter_map(|w| ms(w))

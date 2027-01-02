@@ -82,7 +82,7 @@ Android applications, are one row each. Update the table when a row of FEATURES.
 | 0.6 | Mobile hardware | ARM64, display, touch, Wi-Fi, audio, sensors, power | Done, simulated |
 | 0.7 | System services for applications | Alarms, notifications, saved state, media library, file picker, clipboard, keyboard, audio focus, background work | Done |
 | **0.8** | **Network** | Internet permission, network setup, Wi-Fi settings, network time, HTTPS, downloads | Done, simulated |
-| 0.9 | Daily use and developers | `adb`-like tool, logs, recent apps, status bar, media controls, default apps, screenshots, backup, reset, initial setup | In progress: 5 of 14 |
+| 0.9 | Daily use and developers | `adb`-like tool, logs, recent apps, status bar, media controls, default apps, screenshots, backup, reset, initial setup | In progress: 6 of 14 |
 | 0.10 | Real device | A first phone, GPU drawing, memory limits, lock screen, encrypted data, verified boot, updates | |
 | 0.11 | Phone hardware | Sensors, location, recording, camera, Bluetooth, telephony, fingerprint | |
 | 1.0 | Usable as a daily phone | Languages, accessibility, browser, stability and security review | Browser started early |
@@ -139,7 +139,7 @@ Tools first, as they make everything after them quicker to build.
       notifications and alarms. The [buttons left](#quick-settings-buttons-still-to-implement) come
       with what they switch
 - [x] [Look and feel](#look-and-feel-brought-forward): ripple, page transitions, swipe up to go home
-- [ ] Notifications with sound, buttons and pop-ups
+- [x] Notifications with sound, buttons and pop-ups, with "Do Not Disturb" and "Mute"
 - [ ] Media controls
 - [ ] Share and "Open with", finished
 - [ ] Default apps
@@ -241,7 +241,10 @@ Downloads:
 
 Notifications, permissions and applications:
 
-- [ ] Notifications have no sound, buttons or pop-up
+- [ ] A button on a notification always opens its application; none acts without that
+- [ ] There is one notification sound; applications cannot choose it or rank their
+      notifications, and "Do Not Disturb" lets no application through
+- [ ] Buttons are not offered on the lock screen
 - [ ] Permissions cover only the network list and storage figures
 - [ ] Only Calculator, Notes and Files save their state, and only until restart
 
@@ -377,13 +380,11 @@ The panel is laid out as a phone's is. These are drawn, and only say "Work in pr
 
 - [ ] Edit (rearrange the buttons) and More
 - [ ] Previous and next track
-- [ ] Vibrate and mute
-- [ ] Do Not Disturb
+- [ ] Vibrate
 - [ ] Bluetooth, Auto-rotate, Flashlight, Location and Hotspot
 
-Wi-Fi, mobile data, airplane mode and the brightness do something. Vibrate, mute and Do Not
-Disturb come with notification sounds, the track buttons with media controls, and the rest with
-their hardware.
+Wi-Fi, mobile data, airplane mode, the brightness, Mute and Do Not Disturb do something. The
+track buttons come with media controls, and the rest, vibrate among them, with their hardware.
 
 ## Look and feel: brought forward
 

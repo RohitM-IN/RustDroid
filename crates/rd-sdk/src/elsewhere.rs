@@ -33,6 +33,14 @@ impl Device {
         None
     }
 
+    pub fn notify_with(&mut self, _: u32, _: &str, _: &str, _: &[&str]) -> bool {
+        false
+    }
+
+    pub fn pressed_actions(&mut self) -> Vec<(u32, usize)> {
+        Vec::new()
+    }
+
     pub fn notify(&mut self, _id: u32, _title: &str, _text: &str) -> bool {
         false
     }

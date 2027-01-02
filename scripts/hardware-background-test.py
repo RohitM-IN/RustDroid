@@ -60,6 +60,24 @@ panel()
 if not card(CARD_ROW):
     fail("the notification is not in the panel")
 save("panel-notification")
+# "Do Not Disturb" and "Mute" are switched on and off again.
+for x, y, name in ((180, 630, "do not disturb"), (276, 504, "muted")):
+    click(x, y)
+    wait_for(f"{name} on", logged(f"[BAR] {name} = true"))
+    save(f"panel-{name.split()[-1]}")
+    time.sleep(2.5)
+    click(x, y)
+    wait_for(f"{name} off", logged(f"[BAR] {name} = false"))
+    time.sleep(2.5)
+# "Do Not Disturb" and "Mute" are switched on and off again.
+for x, y, name in ((180, 630, "do not disturb"), (276, 504, "muted")):
+    click(x, y)
+    wait_for(f"{name} on", logged(f"[BAR] {name} = true"))
+    save(f"panel-{name.split()[-1]}")
+    time.sleep(2.5)
+    click(x, y)
+    wait_for(f"{name} off", logged(f"[BAR] {name} = false"))
+    time.sleep(2.5)
 # The brightness slider dims the screen, and brings it back.
 def light():
     """How light the round button of Settings, at the top of the panel, is."""
@@ -85,6 +103,24 @@ tap(*HANDLE, "[APPS] home")
 panel()
 if card(CARD_ROW):
     fail("a tapped notification stayed")
+tap(*HANDLE, "[APPS] home")
+
+# The timer's button, which starts it again from the panel.
+ring_timer()
+panel()
+save("notification-button")
+rung = count("[CLOCK] time is up")
+restarted = count("[CLOCK] timer restarted")
+click(360, CARD_ROW + 96)
+wait_for("the timer again", lambda: count("[CLOCK] timer restarted") > restarted)
+wait_for("it to ring again", lambda: count("[CLOCK] time is up") > rung)
+time.sleep(3)
+tap(360, 1264, "[CLOCK] stopped")
+tap(*HANDLE, "[APPS] home")
+# It popped up or did not, as the Clock was or was not on screen by then.
+panel()
+click(*CROSS)
+wait_for("the notification to go", lambda: not card(CARD_ROW))
 tap(*HANDLE, "[APPS] home")
 
 # Three letters, then copied and pasted with the keys on the symbols page.

@@ -19,9 +19,14 @@ pub struct Notification {
     pub ongoing: bool,
     /// How far that has got, of 100.
     pub progress: Option<u8>,
+    /// What its buttons say. Pressing one opens the application and tells it which.
+    pub actions: Vec<String>,
 }
 
-methods!("rustdroid.notifications" version 2 {
+/// The most buttons a notification has.
+pub const ACTIONS: usize = 3;
+
+methods!("rustdroid.notifications" version 3 {
     // Shows one, replacing the caller's of the same ID: the ID, the title and the text.
     Post = 0 ((u32, String, String)) -> ();
     // Takes back the caller's own.
@@ -37,4 +42,10 @@ methods!("rustdroid.notifications" version 2 {
     Watch = 6 (()) -> u64;
     // The download service alone: one it shows for the application it downloads for.
     PostFor = 7 (Notification) -> ();
+    // As `Post`, with buttons.
+    PostWith = 8 ((u32, String, String, Vec<String>)) -> ();
+    // The user pressed a button: of the one with this user and ID, which takes it away.
+    Act = 9 ((u32, u32, u8)) -> ();
+    // The buttons pressed on the caller's own since it last asked: the ID and which.
+    TakeActions = 10 (()) -> Vec<(u32, u8)>;
 });
