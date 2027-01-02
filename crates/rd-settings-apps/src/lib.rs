@@ -1,5 +1,6 @@
 //! Apps: what is installed, and what can be done to each.
 
+use rd_interfaces::config::DefaultApp;
 use rd_interfaces::packages::Installed;
 use rd_interfaces::permissions::{AppPermissions, Choice, INTERNET, State};
 use rd_settings_kit::{
@@ -18,8 +19,22 @@ pub const ENTRY: Entry = Entry {
 #[cfg(target_os = "linux")]
 mod system {
     use super::*;
+    use rd_interfaces::config::{self, DefaultApp};
     use rd_interfaces::{apps, notifications, packages, permissions};
     use rd_service::connect;
+
+    pub fn defaults() -> Vec<DefaultApp> {
+        let key = config::DEFAULT_APPS.to_owned();
+        let kept = connect(config::NAME).and_then(|mut c| Ok(c.invoke::<config::Get>(&key)?));
+        DefaultApp::read(&kept.ok().flatten().unwrap_or_default())
+    }
+
+    pub fn keep_defaults(all: &[DefaultApp]) -> Result<(), Error> {
+        let args = (config::DEFAULT_APPS.to_owned(), DefaultApp::write(all));
+        connect(config::NAME)?.invoke::<config::Set>(&args)?;
+        println!("[SETTINGS] default apps: {}", all.len());
+        Ok(())
+    }
 
     pub fn installed() -> Result<Vec<Installed>, Error> {
         Ok(connect(packages::NAME)?.invoke::<packages::List>(&())?)
@@ -71,6 +86,14 @@ mod system {
 #[cfg(not(target_os = "linux"))]
 mod system {
     use super::*;
+
+    pub fn defaults() -> Vec<DefaultApp> {
+        Vec::new()
+    }
+
+    pub fn keep_defaults(_all: &[DefaultApp]) -> Result<(), Error> {
+        Ok(())
+    }
 
     pub fn installed() -> Result<Vec<Installed>, Error> {
         Ok(Vec::new())
@@ -124,6 +147,8 @@ pub fn open(rest: &str) -> Option<Box<dyn Panel>> {
 #[derive(Default)]
 struct List {
     apps: Vec<Installed>,
+    /// What files are opened with without asking.
+    defaults: Vec<DefaultApp>,
 }
 
 impl Panel for List {
@@ -133,6 +158,7 @@ impl Panel for List {
 
     fn load(&mut self) -> Result<(), Error> {
         self.apps = system::installed()?;
+        self.defaults = system::defaults();
         Ok(())
     }
 
@@ -142,7 +168,38 @@ impl Panel for List {
                 .icon(Icon::App(AppIcon::of(&a.id, &a.icon)))
                 .opens(format!("apps/{}", a.id))
         });
-        group(rows.collect())
+        let mut sections = group(rows.collect());
+        // Last, so that the applications stay where they are.
+        if !self.defaults.is_empty() {
+            sections.push(Section::new("Default apps", self.default_rows()));
+        }
+        sections
+    }
+
+    fn act(&mut self, command: &str) -> Result<Outcome, Error> {
+        if let Some(at) = command.strip_prefix("default ")
+            && let Ok(at) = at.parse::<usize>()
+            && at < self.defaults.len()
+        {
+            self.defaults.remove(at);
+            system::keep_defaults(&self.defaults)?;
+        }
+        Ok(Outcome::Stay)
+    }
+}
+
+impl List {
+    fn default_rows(&self) -> Vec<Row> {
+        let name = |id: &str| {
+            let found = self.apps.iter().find(|a| a.id == id);
+            found.map_or_else(|| id.to_owned(), |a| a.name.clone())
+        };
+        let rows = self.defaults.iter().enumerate().map(|(at, d)| {
+            let title = format!(".{} files from {}", d.ending, name(&d.from));
+            let opens = format!("Open with {}. Tap to be asked again", name(&d.to));
+            Row::new(title, opens).does(format!("default {at}"))
+        });
+        rows.collect()
     }
 }
 

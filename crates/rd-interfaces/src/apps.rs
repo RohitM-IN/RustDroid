@@ -56,7 +56,7 @@ pub struct RecentApp {
     pub uid: u32,
 }
 
-methods!("rustdroid.apps" version 13 {
+methods!("rustdroid.apps" version 14 {
     Open = 0 (String) -> ();
     Home = 1 (()) -> ();
     List = 2 (()) -> Vec<App>;
@@ -97,4 +97,9 @@ methods!("rustdroid.apps" version 13 {
     Forget = 18 (String) -> ();
     // Copies the file `TakeFile` gave with no path into the empty file sent with the call.
     CopyFile = 19 (()) -> ();
+    // The application the one on screen always opens files such as this with, if the user
+    // has chosen one. By the file's name.
+    DefaultFor = 20 (String) -> Option<String>;
+    // Keeps that choice: the ID of one `FileTargets` lists, and the file's name.
+    SetDefault = 21 ((String, String)) -> ();
 });

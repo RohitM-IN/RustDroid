@@ -20,14 +20,14 @@ impl Files {
             if !self.read_only() {
                 options.push("Compress to zip");
             }
-            if let Some(item) = only.filter(|_| one) {
-                if item.folder {
-                    options.push(if self.favourites.contains(&item.path) {
-                        "Remove from favourites"
-                    } else {
-                        "Add to favourites"
-                    });
-                }
+            if let Some(item) = only.filter(|_| one)
+                && item.folder
+            {
+                options.push(if self.favourites.contains(&item.path) {
+                    "Remove from favourites"
+                } else {
+                    "Add to favourites"
+                });
             }
             return options;
         }

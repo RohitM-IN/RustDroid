@@ -70,7 +70,7 @@ impl<A: App> Session<'_, A> {
     /// While "Share with" is up, the application is not touched or typed into. `None` for an
     /// event that is still the application's.
     fn handle_sharing(&mut self, event: &Event) -> Option<bool> {
-        let sheet = self.sharing.as_ref()?;
+        let sheet = self.sharing.as_mut()?;
         match *event {
             Event::Button {
                 x,

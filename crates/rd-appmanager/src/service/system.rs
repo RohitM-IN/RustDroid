@@ -2,6 +2,7 @@
 
 use crate::apps::Apps;
 use rd_interfaces::apps::system_uid;
+use rd_interfaces::config::{self, DefaultApp};
 use rd_interfaces::window::{SetForeground, SetOverLock};
 use rd_interfaces::{init, packages, time, window};
 use rd_ipc_local::Client;
@@ -15,6 +16,18 @@ pub(super) fn init_process() -> Result<Client, Error> {
 
 pub(super) fn installed() -> Result<Vec<packages::Installed>, Error> {
     Ok(connect(packages::NAME)?.invoke::<packages::List>(&())?)
+}
+
+pub(super) fn default_apps() -> Result<Vec<DefaultApp>, Error> {
+    let key = config::DEFAULT_APPS.to_owned();
+    let kept = connect(config::NAME)?.invoke::<config::Get>(&key)?;
+    Ok(DefaultApp::read(&kept.unwrap_or_default()))
+}
+
+pub(super) fn keep_default_apps(all: &[DefaultApp]) -> Result<(), Error> {
+    let args = (config::DEFAULT_APPS.to_owned(), DefaultApp::write(all));
+    connect(config::NAME)?.invoke::<config::Set>(&args)?;
+    Ok(())
 }
 
 pub(super) fn show(apps: &Apps) -> Result<(), Error> {

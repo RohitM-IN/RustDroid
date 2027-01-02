@@ -298,6 +298,10 @@ one with no `file_types` takes any file. Neither needs `shared_files`. The one c
 `device.opened()`: the file itself where both have `shared_files`, and otherwise a copy in its
 own storage, kept until the next one, so writing to it changes nothing of the sender's.
 
+The user may choose "Always" on that sheet. The choice is for files of that ending from that
+application only, so that no application decides who is given another's files. It is listed, and
+forgotten, under "Default apps" at the end of Settings > Apps.
+
 `device.pick(&["txt"])` puts up the system's file picker, and `device.save_to("name.txt", bytes)`
 asks where to keep a file. `App::update` then finds how it went in `device.chosen()`: for a file
 opened, the path of a copy in the application's own storage, kept until the next one. Neither

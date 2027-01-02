@@ -1,11 +1,13 @@
 //! Passing a file or text from the application on screen to another, which it opens.
 
 use super::library::{file_targets, shares, text_targets};
-use super::system::open;
+use super::system::{default_apps, keep_default_apps, open};
 use crate::apps::{Apps, Handover};
 use rd_interfaces::apps::{
-    CopyFile, FileTargets, OpenFile, Opening, STATE, SendText, TakeFile, TakeText, TextTargets,
+    CopyFile, DefaultFor, FileTargets, OpenFile, Opening, STATE, SendText, SetDefault, TakeFile,
+    TakeText, TextTargets,
 };
+use rd_interfaces::config::DefaultApp;
 use rd_ipc_core::{CallError, Method, Request, dispatch};
 use rd_service::Error;
 use std::fs::File;
@@ -30,6 +32,14 @@ fn name_of(path: &str) -> Option<&str> {
     let name = path.rsplit('/').next()?;
     let plain = !matches!(name, "" | "." | "..") && name.len() <= 255;
     (plain && !name.chars().any(char::is_control)).then_some(name)
+}
+
+/// The ending of a name, as defaults are kept by it. None for one that has none to go by.
+fn ending(name: &str) -> Option<String> {
+    let (_, ending) = name.rsplit_once('.')?;
+    let plain =
+        (1..=16).contains(&ending.len()) && ending.bytes().all(|b| b.is_ascii_alphanumeric());
+    plain.then(|| ending.to_ascii_lowercase())
 }
 
 /// A regular file sent with a call: a pipe or a device could be read or written for ever.
@@ -65,6 +75,8 @@ pub(super) fn handles(method: u16) -> bool {
         TakeText::ID,
         FileTargets::ID,
         CopyFile::ID,
+        DefaultFor::ID,
+        SetDefault::ID,
     ]
     .contains(&method)
 }
@@ -105,6 +117,35 @@ pub(super) fn call(
                 waiting.copy.put(id.to_owned(), passed);
             }
             Ok(Some(opening))
+        }),
+        DefaultFor::ID => dispatch::<DefaultFor>(request, |name| {
+            let (Some(from), Some(ending)) = (apps.foreground(), ending(&name)) else {
+                return Ok(None);
+            };
+            let all = default_apps().map_err(failed)?;
+            let chosen = all
+                .into_iter()
+                .find(|d| d.from == from && d.ending == ending);
+            // Not one that has since been removed.
+            let takers = file_targets(Some(from), &name);
+            Ok(chosen
+                .map(|d| d.to)
+                .filter(|to| takers.iter().any(|a| &a.id == to)))
+        }),
+        SetDefault::ID => dispatch::<SetDefault>(request, |(to, name)| {
+            let from = apps.foreground().map(str::to_owned);
+            let takers = file_targets(from.as_deref(), &name);
+            let (Some(from), Some(ending)) = (from, ending(&name)) else {
+                return Err(CallError::InvalidArguments);
+            };
+            if !takers.iter().any(|a| a.id == to) {
+                return Err(CallError::PermissionDenied);
+            }
+            let mut all = default_apps().map_err(failed)?;
+            all.retain(|d| d.from != from || d.ending != ending);
+            println!("[APPS] {ending} files from {from} open with {to}");
+            all.push(DefaultApp { from, ending, to });
+            keep_default_apps(&all).map_err(failed)
         }),
         TextTargets::ID => {
             dispatch::<TextTargets>(request, |()| Ok(text_targets(apps.foreground())))
@@ -151,7 +192,15 @@ pub(super) fn copy(
 
 #[cfg(test)]
 mod tests {
-    use super::name_of;
+    use super::{ending, name_of};
+
+    #[test]
+    fn a_default_is_kept_by_a_plain_ending() {
+        assert_eq!(ending("a.b.TXT").as_deref(), Some("txt"));
+        for name in ["txt", "a.", "a.b c"] {
+            assert_eq!(ending(name), None, "{name}");
+        }
+    }
 
     #[test]
     fn only_a_plain_name_is_passed_on() {
