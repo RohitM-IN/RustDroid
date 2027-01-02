@@ -133,7 +133,7 @@ by default only for verified ones; until then it is on for every application tha
 Tools first, as they make everything after them quicker to build.
 
 - [x] An `adb`-like developer tool, [`rdb`](BUILDING.md#the-developer-tool)
-- [ ] A reader for logs and crash reports, on that tool and on the device
+- [x] A reader for logs and crash reports, on that tool and on the device (About phone)
 - [ ] Recent apps
 - [ ] A fuller status bar and [quick settings](#quick-settings-buttons-still-to-implement)
 - [ ] [Look and feel](#look-and-feel-brought-forward): ripple, page transitions, swipe up to go home
@@ -209,7 +209,9 @@ Developer tool:
 
 - [ ] A computer is not asked to be trusted, as Android asks: needed before a real device (0.10)
 - [ ] No shell, screenshots or forwarding of ports
-- [ ] What an application prints does not reach the log
+- [ ] What an application prints does not reach the log, so a crash report says how it ended and
+      not why
+- [ ] The pages on the device cannot be filtered, shared or cleared, and list the newest 100
 - [ ] Not run from Windows itself
 
 Downloads:

@@ -54,8 +54,10 @@ pub fn summary() -> String {
 }
 
 pub fn open(rest: &str) -> Option<Box<dyn Panel>> {
-    rest.is_empty()
-        .then(|| Box::<About>::default() as Box<dyn Panel>)
+    if rest.is_empty() {
+        return Some(Box::<About>::default());
+    }
+    crate::reports::open(rest)
 }
 
 #[derive(Default)]
@@ -87,7 +89,15 @@ impl Panel for About {
             .does("debugging");
         vec![
             Section::new("Device", rows),
-            Section::new("Developer", vec![debug]),
+            Section::new(
+                "Developer",
+                vec![
+                    debug,
+                    Row::new("Crash reports", "What ended when it should not have")
+                        .opens("about/crashes"),
+                    Row::new("System log", "What programs have noted").opens("about/log"),
+                ],
+            ),
         ]
     }
 

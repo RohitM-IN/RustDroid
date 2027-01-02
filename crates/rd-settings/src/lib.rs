@@ -10,6 +10,7 @@
 //! - [`scroll`]: how a list keeps moving after a flick.
 
 mod about;
+mod reports;
 pub use rd_ui::scroll;
 pub mod search;
 pub mod sections;

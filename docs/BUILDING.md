@@ -179,6 +179,8 @@ cargo run -p rd-debug --bin rdb -- -s 127.0.0.1:5555 list
 | `logcat`, `logcat -f`, `crashes` | Reads the log, follows it, and lists what ended when it should not have |
 | `ls`, `push FILE [PATH]`, `pull PATH [FILE]` | Lists and copies shared files |
 
+Settings > About phone shows the same log and crash reports on the device.
+
 The log holds what programs send to the log service. What they print goes to the console only.
 There is no shell.
 
