@@ -10,6 +10,8 @@ const BUTTON: u16 = 272;
 const FIRST_BUTTON: u16 = 256;
 const VOLUME_DOWN: u16 = 114;
 const VOLUME_UP: u16 = 115;
+const POWER: u16 = 116;
+const PRINT_SCREEN: u16 = 99;
 const NEXT_SONG: u16 = 163;
 const PLAY_PAUSE: u16 = 164;
 const PREVIOUS_SONG: u16 = 165;
@@ -69,6 +71,8 @@ pub struct Manager {
     fingers: BTreeMap<u8, Option<u32>>,
     /// The finger that acts as the pointer: the one that came down first.
     primary: Option<u8>,
+    /// The power button is down, which with volume down takes a screenshot.
+    power: bool,
     /// Whether swiping in from a side goes back.
     back_gesture: bool,
     /// Where a finger landed at a side, while its press is kept back.
@@ -126,6 +130,7 @@ impl Manager {
             touching: false,
             fingers: BTreeMap::new(),
             primary: None,
+            power: false,
             back_gesture: false,
             edge: None,
             events: HashMap::new(),

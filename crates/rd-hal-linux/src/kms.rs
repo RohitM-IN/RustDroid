@@ -294,6 +294,33 @@ fn darken(frame: &mut [u8], info: DisplayInfo, area: Placement, dim: u8) {
     }
 }
 
+/// Draws everything in a frame into memory of the screen's size, four bytes a pixel and no
+/// padding, with no pointer and at full light.
+pub fn compose(frame: &Frame, width: u32, height: u32) -> Vec<u8> {
+    let info = DisplayInfo {
+        width,
+        height,
+        stride: width * 4,
+    };
+    let area = screen(info);
+    let mut pixels = vec![0; width as usize * height as usize * 4];
+    paint(&mut pixels, info, area, frame.background);
+    draw_layers(&mut pixels, info, area, &frame.layers);
+    pixels
+}
+
+fn draw_layers(pixels: &mut [u8], info: DisplayInfo, area: Placement, layers: &[Layer]) {
+    for layer in layers {
+        let length = u64::from(layer.width) * u64::from(layer.height) * 4;
+        if layer.pixels.len() as u64 == length {
+            match layer.effect {
+                Some(effect) => blit_moved(pixels, info, area, layer, effect),
+                None => blit(pixels, info, area, layer),
+            }
+        }
+    }
+}
+
 impl DisplayHal for Kms {
     fn info(&self) -> io::Result<DisplayInfo> {
         Ok(self.info)
@@ -319,17 +346,7 @@ impl DisplayHal for Kms {
                 if !hidden {
                     paint(&mut pixels, self.info, area, frame.background);
                 }
-                for layer in &frame.layers {
-                    let length = u64::from(layer.width) * u64::from(layer.height) * 4;
-                    if layer.pixels.len() as u64 == length {
-                        match layer.effect {
-                            Some(effect) => {
-                                blit_moved(&mut pixels, self.info, area, layer, effect);
-                            }
-                            None => blit(&mut pixels, self.info, area, layer),
-                        }
-                    }
-                }
+                draw_layers(&mut pixels, self.info, area, &frame.layers);
                 // With the area just drawn: one drawn again is painted afresh first.
                 darken(&mut pixels, self.info, area, frame.dim);
             }

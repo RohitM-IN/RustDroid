@@ -2,4 +2,6 @@ name = "rd-indexd"
 exec = "/usr/bin/rd-indexd"
 uid = 920
 sandbox = "indexd"
+# In the shared files' group, to look into the folders others make there.
+shared_files = true
 after = ["rd-logd"]

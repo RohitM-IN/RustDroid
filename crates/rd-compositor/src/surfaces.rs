@@ -172,6 +172,14 @@ impl Manager {
     pub fn frame(&mut self) -> Frame {
         Frame {
             damage: std::mem::take(&mut self.damage),
+            ..self.all()
+        }
+    }
+
+    /// Everything on screen now, with nothing said of what changed.
+    pub fn all(&self) -> Frame {
+        Frame {
+            damage: Vec::new(),
             background: self.background,
             dim: self.dim,
             layers: self

@@ -8,6 +8,8 @@ mod alerts;
 mod chime;
 #[cfg(target_os = "linux")]
 mod recents;
+#[cfg(target_os = "linux")]
+mod screenshot;
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 mod view;
 

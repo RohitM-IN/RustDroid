@@ -80,5 +80,32 @@ time.sleep(1)
 recents(0)
 save("recents-empty")
 tap(*HANDLE, "[APPS] home")
+
+
+def screenshot_keys(keys, name):
+    """Presses the keys together, and waits for the picture to be kept."""
+    command("send-key", keys=[{"type": "qcode", "data": key} for key in keys])
+    wait_for(name, logged(f"[BAR] screenshot /data/shared/Screenshots/{name}"))
+    time.sleep(0.5)
+
+
+# Power and volume down, as on a phone, and the key a keyboard has.
+screenshot_keys(["power", "volumedown"], "Screenshot 1.png")
+wait_for("it to be said", logged("[BAR] popped up: com.rustdroid.files"))
+time.sleep(1)
+save("screenshot-said")
+time.sleep(6)
+screenshot_keys(["print"], "Screenshot 2.png")
+if logged("[BAR] volume = ")():
+    qmp.fail("the volume was changed by the screenshot keys")
+# It is there to be seen, as any picture.
+tap(441, 764, "[APPS] opened com.rustdroid.files")
+time.sleep(1.5)
+tap(360, 748, "[FILES] place: Shared")
+tap(192, 400, "[FILES] folder Screenshots")
+tap(192, 400, "[FILES] opened Screenshot 1.png")
+time.sleep(1.5)
+save("screenshot-opened")
+tap(*HANDLE, "[APPS] home")
 print("[PASS] recent applications are shown, opened and removed")
 command("quit")

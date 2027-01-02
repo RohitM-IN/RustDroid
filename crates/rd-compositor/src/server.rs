@@ -7,8 +7,8 @@ use rd_hal::{DisplayHal, InputHal, InputSource};
 use rd_hal_linux::{Evdev, Kms};
 use rd_interfaces::manager::Lookup;
 use rd_interfaces::window::{
-    Commit, Copy, Create, Destroy, Event, Info, Lift, NAME, NextEvents, Paste, Placement, Poll,
-    Ready, Restyle, SetBrightness, SetForeground, SetOverLock, Shift, Snapshot, Type, Typing,
+    Capture, Commit, Copy, Create, Destroy, Event, Info, Lift, NAME, NextEvents, Paste, Placement,
+    Poll, Ready, Restyle, SetBrightness, SetForeground, SetOverLock, Shift, Snapshot, Type, Typing,
 };
 use rd_interfaces::{apps, config, ids, log, network, packages, permissions, storage};
 use rd_ipc_core::{CallError, Method, dispatch};
@@ -236,6 +236,18 @@ fn snapshot(shared: &Shared, uid: u32, size: (u32, u32), file: OwnedFd) -> Resul
     Ok(true)
 }
 
+/// Draws everything on screen into a buffer the caller sent.
+fn capture(shared: &Shared, file: OwnedFd) -> Result<(), CallError> {
+    let (frame, (width, height)) = {
+        let state = shared.lock();
+        (state.manager.all(), state.manager.screen())
+    };
+    // Drawn without holding the lock, which takes a while.
+    Buffer::from_fd(file, width, height)
+        .and_then(|buffer| buffer.write(&rd_hal_linux::compose(&frame, width, height)))
+        .map_err(|_| CallError::InvalidArguments)
+}
+
 /// A client's waiting events. Waits a while if there are none.
 fn next_events(shared: &Shared, owner: Owner) -> Vec<Event> {
     // Shorter than the client's timeout.
@@ -375,6 +387,14 @@ pub fn run() -> io::Result<()> {
                     shared.changed.notify_all();
                 }
                 Ok(())
+            }),
+            // The whole screen, so to the system bar alone.
+            Capture::ID => dispatch::<Capture>(request, |()| {
+                if owner.uid != ids::BAR {
+                    return Err(CallError::PermissionDenied);
+                }
+                let file = files.pop().ok_or(CallError::InvalidArguments)?;
+                capture(&shared, file)
             }),
             // Shows what is in another's window, so to the system bar alone.
             Snapshot::ID => dispatch::<Snapshot>(request, |(uid, width, height)| {

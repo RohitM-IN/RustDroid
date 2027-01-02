@@ -1,4 +1,6 @@
 name = "rd-system-bars"
 exec = "/usr/bin/rd-system-bars"
 uid = 914
+# Screenshots are kept in the shared folder.
+shared_files = true
 after = ["rd-appmanager", "rd-configd"]

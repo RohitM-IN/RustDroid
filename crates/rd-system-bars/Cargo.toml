@@ -8,6 +8,7 @@ license.workspace = true
 workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
+png.workspace = true
 rd-buffer.workspace = true
 rd-interfaces.workspace = true
 rd-service.workspace = true

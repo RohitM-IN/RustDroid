@@ -1,13 +1,21 @@
 //! Where pointer and keys go, and the events clients collect.
 
 use crate::{
-    BACK_AFTER, BACKLOG, BUTTON, EDGE, FIRST_BUTTON, Manager, NEXT_SONG, Owner, PLAY_PAUSE,
-    PREVIOUS_SONG, QUEUE, Surface, VOLUME_DOWN, VOLUME_UP,
+    BACK_AFTER, BACKLOG, BUTTON, EDGE, FIRST_BUTTON, Manager, NEXT_SONG, Owner, PLAY_PAUSE, POWER,
+    PREVIOUS_SONG, PRINT_SCREEN, QUEUE, Surface, VOLUME_DOWN, VOLUME_UP,
 };
 use rd_hal::{InputEvent, POINTER_SIZE};
 use rd_interfaces::window::{Event, MediaKey, Phase, Placement, keyboard_headroom};
 
 impl Manager {
+    /// Asks the system bar to take one.
+    fn ask_for_screenshot(&mut self) {
+        let bar = |s: &&Surface| Some(s.owner.uid) == self.bar;
+        if let Some(surface) = self.surfaces.iter().find(bar).map(|s| s.id) {
+            self.send(surface, Event::Screenshot { surface });
+        }
+    }
+
     pub(crate) fn send(&mut self, id: u32, event: Event) {
         let Some(surface) = self.surfaces.iter().find(|s| s.id == id) else {
             return;
@@ -292,6 +300,29 @@ impl Manager {
             } if value != 2 => {
                 self.button(value == 1);
                 true
+            }
+            InputEvent::Key { code: POWER, value } => {
+                self.power = value != 0;
+                false
+            }
+            // Power and volume down together, as on Android, or the key a keyboard has for it.
+            InputEvent::Key {
+                code: PRINT_SCREEN,
+                value,
+            } => {
+                if value == 1 {
+                    self.ask_for_screenshot();
+                }
+                false
+            }
+            InputEvent::Key {
+                code: VOLUME_DOWN,
+                value,
+            } if self.power => {
+                if value == 1 {
+                    self.ask_for_screenshot();
+                }
+                false
             }
             // The system's, so no application hears them. A held key goes on stepping.
             InputEvent::Key {

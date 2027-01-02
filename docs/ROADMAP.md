@@ -8,7 +8,7 @@ Where RustDroid stands, what is next, and what is left. As of 2 January 2027.
 | Target | By effort | By feature count |
 |---|---|---|
 | **Matching AOSP, the end goal** | **about 14%** | under 45% |
-| 1.0, a phone usable every day | about 35% | 54% |
+| 1.0, a phone usable every day | about 35% | 56% |
 
 AOSP `███░░░░░░░░░░░░░░░░░` 14%\
 1.0&nbsp; `███████░░░░░░░░░░░░░` 35%
@@ -56,13 +56,13 @@ sum of size times share, over the sum of sizes. React Native is not part of AOSP
 
 | Area | Done | Partly | Not started | Complete |
 |---|---|---|---|---|
-| Applications | 5 | 5 | 1 | 68% |
+| Applications | 6 | 5 | 0 | 77% |
 | Files and media | 4 | 3 | 2 | 61% |
 | System | 1 | 5 | 1 | 50% |
 | Screen and input | 2 | 6 | 1 | 56% |
 | Network and devices | 1 | 3 | 2 | 42% |
 | Security, care and reach | 0 | 3 | 2 | 30% |
-| **All, to 1.0** | **13** | **25** | **9** | **54%** |
+| **All, to 1.0** | **14** | **25** | **8** | **56%** |
 
 Each row of [FEATURES.md](FEATURES.md) counts once, "Done" as 1, "Partly" as a half and anything
 else as nothing. The figure to 1.0 leaves out the 8 rows marked "Later" or "Not scheduled"; the
@@ -82,7 +82,7 @@ Android applications, are one row each. Update the table when a row of FEATURES.
 | 0.6 | Mobile hardware | ARM64, display, touch, Wi-Fi, audio, sensors, power | Done, simulated |
 | 0.7 | System services for applications | Alarms, notifications, saved state, media library, file picker, clipboard, keyboard, audio focus, background work | Done |
 | **0.8** | **Network** | Internet permission, network setup, Wi-Fi settings, network time, HTTPS, downloads | Done, simulated |
-| 0.9 | Daily use and developers | `adb`-like tool, logs, recent apps, status bar, media controls, default apps, screenshots, backup, reset, initial setup | In progress: 10 of 14 |
+| 0.9 | Daily use and developers | `adb`-like tool, logs, recent apps, status bar, media controls, default apps, screenshots, backup, reset, initial setup | In progress: 11 of 14 |
 | 0.10 | Real device | A first phone, GPU drawing, memory limits, lock screen, encrypted data, verified boot, updates | |
 | 0.11 | Phone hardware | Sensors, location, recording, camera, Bluetooth, telephony, fingerprint | |
 | 1.0 | Usable as a daily phone | Languages, accessibility, browser, stability and security review | Browser started early |
@@ -147,7 +147,7 @@ Tools first, as they make everything after them quicker to build.
 - [x] Default apps: "Always" on "Open with", listed and forgotten in Settings
 - [x] A screen to install packages: Settings > Apps, from downloads or the SD card, showing
       what it will have first
-- [ ] Screenshots
+- [x] Screenshots: power and volume down, or the Print Screen key, kept in the shared folder
 - [ ] Backup and restore
 - [ ] Factory reset
 - [ ] Initial setup, below

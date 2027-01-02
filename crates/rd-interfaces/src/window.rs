@@ -130,6 +130,10 @@ pub enum Event {
         surface: u32,
         key: MediaKey,
     },
+    /// The keys for a screenshot were pressed. Only the system bar hears it.
+    Screenshot {
+        surface: u32,
+    },
     /// A volume key was pressed. Only the system bar hears it, whatever is on screen.
     Volume {
         surface: u32,
@@ -175,7 +179,7 @@ pub enum MediaKey {
     Previous,
 }
 
-methods!("rustdroid.window" version 20 {
+methods!("rustdroid.window" version 21 {
     // Screen width and height.
     Info = 0 (()) -> (u32, u32);
     Create = 1 (Placement) -> u32;
@@ -214,4 +218,7 @@ methods!("rustdroid.window" version 20 {
     // How many pixels a finger swiping up to go home has come, which draws the application on
     // screen smaller and higher with it; zero puts it back. Only the system bar may say.
     Lift = 17 (u32) -> ();
+    // Draws everything on screen, without the pointer or any dimming, into the buffer of the
+    // screen's size sent with the call. Only the system bar may.
+    Capture = 18 (()) -> ();
 });

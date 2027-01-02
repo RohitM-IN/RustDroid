@@ -12,7 +12,7 @@ mod power;
 pub use audio::AlsaAudio;
 pub use iio::Iio;
 pub use input::Evdev;
-pub use kms::Kms;
+pub use kms::{Kms, compose};
 pub use power::SysfsPower;
 
 use nix::sys::statvfs::statvfs;

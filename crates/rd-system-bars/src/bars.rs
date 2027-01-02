@@ -3,9 +3,11 @@
 use crate::alerts::Alerts;
 use crate::chime;
 use crate::recents::{self, Card, Done, Recents};
+use crate::screenshot;
 use crate::view::{self, Control, Spot, Status, Waiting};
 use rd_buffer::Buffer;
 use rd_interfaces::device::sized;
+use rd_interfaces::notifications::Notification;
 use rd_interfaces::window::{Event, MediaKey, Placement, bar_height, status_height};
 use rd_interfaces::{
     apps, audio, config, downloads, ids, lock, network, notifications, power, time as clock, window,
@@ -18,6 +20,7 @@ use rd_ui::theme::{self, Theme};
 use rd_ui::{Canvas, Fonts, Window, screen_size, time};
 use std::convert::Infallible;
 use std::os::fd::AsFd;
+use std::path::Path;
 use std::time::{Duration, Instant};
 
 /// A finger that moves no further than this has tapped.
@@ -401,6 +404,44 @@ impl Bars {
 
     /// A volume key: the volume goes a step, and shows for a while unless the panel, which
     /// has a slider of its own, is down.
+    fn take_screenshot(&mut self) {
+        let taken = connect(window::NAME)
+            .and_then(|mut compositor| screenshot::take(&mut compositor, screen_size()));
+        match taken {
+            Ok(path) => {
+                println!("[BAR] screenshot {}", path.display());
+                self.say("Screenshot saved");
+                if let Err(error) = self.show_taken(&path) {
+                    println!("[BAR] cannot say so: {error}");
+                }
+            }
+            Err(error) => {
+                println!("[BAR] cannot take a screenshot: {error}");
+                self.say("Screenshot failed");
+            }
+        }
+    }
+
+    /// Says so over whatever is on screen, as a notification pops up; a tap opens Files. With
+    /// the panel down, the panel says it.
+    fn show_taken(&mut self, path: &Path) -> Result<(), Error> {
+        if self.panel.is_some() {
+            return Ok(());
+        }
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
+        self.show_pop_up(Notification {
+            app: "com.rustdroid.files".into(),
+            name: "Screenshot".into(),
+            uid: 0,
+            id: 0,
+            title: "Screenshot saved".into(),
+            text: name.into_owned(),
+            ongoing: false,
+            progress: None,
+            actions: Vec::new(),
+        })
+    }
+
     fn step_volume(&mut self, up: bool) -> Result<(), Error> {
         let Some(mut now) = playback() else {
             return Ok(());
@@ -689,6 +730,11 @@ impl Bars {
         if self.panel.is_some() || current().as_ref() == Some(&notice.app) {
             return Ok(());
         }
+        self.show_pop_up(notice)?;
+        Ok(())
+    }
+
+    fn show_pop_up(&mut self, notice: Notification) -> Result<(), Error> {
         self.put_pop_up_away()?;
         let area = view::pop_up(&notice);
         let mut window = open(area.x, area.y, area.width, area.height)?;
@@ -751,6 +797,7 @@ impl Bars {
                     self.pop_up_released(x, y)?;
                 }
             }
+            Event::Screenshot { .. } => self.take_screenshot(),
             Event::Volume { up, .. } => self.step_volume(up)?,
             Event::Media { key, .. } => match key {
                 MediaKey::PlayPause => self.play_or_pause()?,

@@ -1347,6 +1347,7 @@ dependencies = [
 name = "rd-system-bars"
 version = "0.5.0"
 dependencies = [
+ "png",
  "rd-buffer",
  "rd-interfaces",
  "rd-service",
