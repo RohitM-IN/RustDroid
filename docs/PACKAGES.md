@@ -225,6 +225,19 @@ wrap; titles are one line, cut short if long. A page with another title or `key`
 
 A game or a drawing application implements `rd_sdk::App` instead and draws for itself.
 
+## Downloads
+
+For a file the user keeps, `Device::download(url, name)` has the system fetch it into the shared
+`Download` folder, as Android's `DownloadManager` does. It carries on when the application is
+closed and after a restart, waits while there is no network, and asks for only the rest of a
+file that was cut off, if the server allows. A notification shows how far it has got, and its
+cross stops it. A file of the same name is not replaced: the new one is numbered.
+
+It needs `internet = true`, and not `shared_files`: an application without that cannot read the
+file back. `Device::downloads` lists this application's, and `Device::cancel_download` stops or
+forgets one. An application may have 16 unfinished. [examples/download](../examples/download/)
+is a sample.
+
 ## Looks
 
 The user may also ask for larger text or high contrast, which applications get without doing

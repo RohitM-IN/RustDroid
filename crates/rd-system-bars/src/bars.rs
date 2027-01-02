@@ -3,7 +3,7 @@
 use crate::view::{self, Control, Status};
 use rd_interfaces::device::sized;
 use rd_interfaces::window::{Event, Placement, bar_height, status_height};
-use rd_interfaces::{apps, audio, lock, network, notifications, power};
+use rd_interfaces::{apps, audio, downloads, ids, lock, network, notifications, power};
 use rd_service::{Error, connect};
 use rd_ui::notices::Notices;
 use rd_ui::quick;
@@ -394,12 +394,22 @@ impl Bars {
             return Ok(());
         };
         let (uid, id, app) = (notice.uid, notice.id, notice.app.clone());
+        let ongoing = notice.ongoing;
         let area = view::card(at);
         if x < (area.x + area.width - view::cross()) as i32 {
             self.close_panel();
             connect(apps::NAME)?.invoke::<apps::Open>(&app)?;
         }
-        connect(notifications::NAME)?.invoke::<notifications::Dismiss>(&(uid, id))?;
+        match ongoing {
+            // Only a download is shown as going on by another than its application.
+            true if uid == ids::DOWNLOADS && x >= (area.x + area.width - view::cross()) as i32 => {
+                connect(downloads::NAME)?.invoke::<downloads::Cancel>(&id)?;
+            }
+            true => {}
+            false => {
+                connect(notifications::NAME)?.invoke::<notifications::Dismiss>(&(uid, id))?;
+            }
+        }
         Ok(())
     }
 

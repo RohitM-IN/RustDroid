@@ -15,9 +15,13 @@ pub struct Notification {
     pub id: u32,
     pub title: String,
     pub text: String,
+    /// It tells of something still going on, which its cross stops rather than dismisses.
+    pub ongoing: bool,
+    /// How far that has got, of 100.
+    pub progress: Option<u8>,
 }
 
-methods!("rustdroid.notifications" version 1 {
+methods!("rustdroid.notifications" version 2 {
     // Shows one, replacing the caller's of the same ID: the ID, the title and the text.
     Post = 0 ((u32, String, String)) -> ();
     // Takes back the caller's own.
@@ -31,4 +35,6 @@ methods!("rustdroid.notifications" version 1 {
     Blocked = 5 (String) -> bool;
     // A number that differs after every change. Subscribed to.
     Watch = 6 (()) -> u64;
+    // The download service alone: one it shows for the application it downloads for.
+    PostFor = 7 (Notification) -> ();
 });

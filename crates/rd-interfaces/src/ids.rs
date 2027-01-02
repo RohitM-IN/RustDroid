@@ -31,6 +31,7 @@ pub const POWER: u32 = 926;
 pub const SENSORS: u32 = 927;
 pub const MEDIA: u32 = 928;
 pub const PICKER: u32 = 929;
+pub const DOWNLOADS: u32 = 930;
 /// The group of the folder applications share.
 pub const SHARED_FILES: u32 = 950;
 /// Applications that are part of the system: always running, and only shown or hidden.
@@ -66,6 +67,7 @@ pub fn owner(name: &str) -> Option<u32> {
         super::notifications::NAME => Some(NOTIFICATIONS),
         super::permissions::NAME => Some(PERMISSIONS),
         super::picker::NAME => Some(PICKER),
+        super::downloads::NAME => Some(DOWNLOADS),
         _ => None,
     }
 }

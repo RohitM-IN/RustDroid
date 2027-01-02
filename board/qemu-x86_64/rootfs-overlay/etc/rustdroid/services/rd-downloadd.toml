@@ -1,0 +1,7 @@
+name = "rd-downloadd"
+exec = "/usr/bin/rd-downloadd"
+uid = 930
+sandbox = "downloadd"
+data = true
+shared_files = true
+after = ["rd-packaged", "rd-permissiond", "rd-notifyd"]

@@ -81,7 +81,7 @@ Android applications, are one row each. Update the table when a row of FEATURES.
 | 0.5 | Application platform | Native runtime, lifecycle, package manager, permissions | Done |
 | 0.6 | Mobile hardware | ARM64, display, touch, Wi-Fi, audio, sensors, power | Done, simulated |
 | 0.7 | System services for applications | Alarms, notifications, saved state, media library, file picker, clipboard, keyboard, audio focus, background work | Done |
-| **0.8** | **Network** | Internet permission, network setup, Wi-Fi settings, network time, HTTPS, downloads | **In progress** |
+| **0.8** | **Network** | Internet permission, network setup, Wi-Fi settings, network time, HTTPS, downloads | Done, simulated |
 | 0.9 | Daily use and developers | `adb`-like tool, logs, recent apps, status bar, media controls, default apps, screenshots, backup, reset, initial setup | |
 | 0.10 | Real device | A first phone, GPU drawing, memory limits, lock screen, encrypted data, verified boot, updates | |
 | 0.11 | Phone hardware | Sensors, location, recording, camera, Bluetooth, telephony, fingerprint | |
@@ -92,7 +92,7 @@ Android applications, are one row each. Update the table when a row of FEATURES.
 
 Versions after 0.8 are an order of work, not a promise of dates, and will change as we learn.
 
-## Now: 0.8, network
+## 0.8, network
 
 In the order to do them. Each builds on those above it.
 
@@ -117,7 +117,8 @@ To do:
 6. [x] Network time, as secure connections are refused when the clock is wrong. Asked of
       `pool.ntp.org`, and switched off in Settings under Date & time
 7. [x] Secure connections (HTTPS) for applications in the SDK and for the Theme Store
-8. [ ] Downloads: carried on in the background, with progress in a notification
+8. [x] Downloads: carried on in the background, with progress in a notification, whose cross
+       stops them
 
 Not decided, and holding nothing up: how an application is verified. The internet is meant to be on
 by default only for verified ones; until then it is on for every application that asks.
@@ -203,6 +204,13 @@ and sandboxes, the ARM64 build, and the light theme put right.
 
 Before the merge into `main` on 1 January 2027 the whole suite and the ROM flashing test passed, and
 on ARM64 the build and the `restart`, `shutdown`, `hardware-permissions` and `wifi` boot tests.
+
+Downloads:
+
+- [ ] Nothing lists them for the user, or offers a failed one again
+- [ ] The browser does not use them
+- [ ] Carrying on after a restart, and stopping when an application is uninstalled or loses
+      the network, have no boot test
 
 Notifications, permissions and applications:
 

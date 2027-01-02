@@ -63,6 +63,15 @@ pub fn card(
         let text = fitted(font, text, size, most);
         canvas.text(font, &text, x, area.y + down, size, colour);
     }
+    if let Some(percent) = notice.progress {
+        let track = Rect::new(x, area.y + sized(116), most, sized(6));
+        let done = most * u32::from(percent.min(100)) / 100;
+        canvas.round(track, sizedf(3.0), theme.muted, 60);
+        if done > 0 {
+            let done = Rect::new(track.x, track.y, done, track.height);
+            canvas.round(done, sizedf(3.0), theme.accent, 255);
+        }
+    }
 }
 
 /// What the notification service has, asked again only when it says it has changed.

@@ -87,6 +87,13 @@ fn profile(name: &str) -> Option<Profile> {
             sees_others: true,
             ..closed
         },
+        // Fetches for applications, into the folder they share.
+        "downloadd" => Profile {
+            read: &["/etc"],
+            write: &["/run/rd", "/data/shared", "/data/rd-downloadd"],
+            network: true,
+            ..closed
+        },
         // Talks to a theme store, and keeps what is downloaded from it.
         "themes" => Profile {
             // Packages carry looks, and files to import are on shared storage.

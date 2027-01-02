@@ -42,7 +42,8 @@ impl Notices {
     /// `false` if it is not shown: the application is turned off, or has too many.
     pub fn post(&mut self, mut new: Notification) -> bool {
         let same = |n: &Notification| n.uid == new.uid && n.id == new.id;
-        let others = self.shown.iter().filter(|n| n.uid == new.uid && !same(n));
+        let mine = |n: &&Notification| n.uid == new.uid && n.app == new.app;
+        let others = self.shown.iter().filter(|n| mine(n) && !same(n));
         if self.blocked.contains(&new.app) || others.count() >= PER_APP {
             return false;
         }
@@ -91,6 +92,8 @@ mod tests {
             id,
             title: "a\nb".into(),
             text: "x".repeat(TEXT + 1),
+            ongoing: false,
+            progress: None,
         }
     }
 

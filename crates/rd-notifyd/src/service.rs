@@ -2,7 +2,7 @@
 
 use crate::notices::Notices;
 use rd_interfaces::notifications::{
-    Block, Blocked, Cancel, Dismiss, List, NAME, Notification, Post, Watch,
+    Block, Blocked, Cancel, Dismiss, List, NAME, Notification, Post, PostFor, Watch,
 };
 use rd_interfaces::{ids, packages};
 use rd_ipc_core::{CallError, Method, dispatch};
@@ -50,7 +50,10 @@ fn tidy(notices: &Mutex<Notices>, changes: &Changes) {
             continue;
         }
         let Ok(there) = installed() else { continue };
-        let kept = |n: &Notification| there.iter().any(|a| a.uid == n.uid && a.id == n.app);
+        let kept = |n: &Notification| {
+            let by = |uid| uid == n.uid || n.uid == ids::DOWNLOADS;
+            there.iter().any(|a| a.id == n.app && by(a.uid))
+        };
         if locked(notices).retain(kept) {
             changes.changed();
         }
@@ -85,6 +88,8 @@ pub fn run() -> io::Result<()> {
                     uid,
                     id,
                     title,
+                    ongoing: false,
+                    progress: None,
                     text,
                 };
                 let name = new.app.clone();
@@ -93,6 +98,18 @@ pub fn run() -> io::Result<()> {
                 }
                 println!("[NOTIFY] posted by {name}");
                 changes.changed();
+                Ok(())
+            });
+        }
+        if request.method == PostFor::ID {
+            return dispatch::<PostFor>(request, |new| {
+                if uid != ids::DOWNLOADS {
+                    return Err(CallError::PermissionDenied);
+                }
+                // Under its own user, so that no number meets one of the application's.
+                if locked(&notices).post(Notification { uid, ..new }) {
+                    changes.changed();
+                }
                 Ok(())
             });
         }

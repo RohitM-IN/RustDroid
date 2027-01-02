@@ -1,0 +1,5 @@
+id = "com.example.download"
+name = "Download"
+version = 1
+permissions = []
+internet = true

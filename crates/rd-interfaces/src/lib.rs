@@ -25,6 +25,7 @@ pub mod audio;
 pub mod boot;
 pub mod config;
 pub mod device;
+pub mod downloads;
 pub mod events;
 pub mod hello;
 pub mod ids;

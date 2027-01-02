@@ -81,6 +81,18 @@ impl Device {
         None
     }
 
+    pub fn download(&mut self, _url: &str, _name: &str) -> Option<u32> {
+        None
+    }
+
+    pub fn downloads(&mut self) -> Option<Vec<crate::Download>> {
+        None
+    }
+
+    pub fn cancel_download(&mut self, _id: u32) -> bool {
+        false
+    }
+
     pub fn proxy(&mut self) -> Option<crate::Proxy> {
         None
     }

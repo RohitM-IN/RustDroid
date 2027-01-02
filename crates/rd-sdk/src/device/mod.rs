@@ -3,6 +3,7 @@
 
 mod alarms;
 mod audio;
+mod downloads;
 mod exchange;
 mod files;
 mod index;

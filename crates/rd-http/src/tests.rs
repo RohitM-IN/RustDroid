@@ -169,3 +169,29 @@ fn a_real_site_is_trusted() {
     let got = get("https://example.com/", None, 1 << 20).unwrap();
     assert!(!got.is_empty());
 }
+
+#[test]
+fn the_rest_of_something_is_asked_for_and_read() {
+    let (port, asked) = serve(vec![
+        "HTTP/1.0 206 Partial\r\nContent-Length: 2\r\nContent-Range: bytes 3-4/5\r\n\r\nlo",
+    ]);
+    let roots = Arc::new(RootCertStore::empty());
+    let address = format!("http://127.0.0.1:{port}/");
+    let mut reply = request(&address, None, &roots, Some((3, "\"v1\"")), None).unwrap();
+    assert_eq!((reply.from, reply.size), (3, Some(5)));
+    let mut body = String::new();
+    reply.body.read_to_string(&mut body).unwrap();
+    assert_eq!(body, "lo");
+    let asked = asked.join().unwrap();
+    assert!(asked[0].contains("Range: bytes=3-\r\nIf-Range: \"v1\"\r\n"));
+}
+
+#[test]
+fn what_will_not_change_is_told_from_what_may() {
+    let (port, _) = serve(vec!["HTTP/1.0 404 No\r\n\r\n", "HTTP/1.0 503 Busy\r\n\r\n"]);
+    let roots = Arc::new(RootCertStore::empty());
+    let address = format!("http://127.0.0.1:{port}/");
+    let failed = |address: &str| request(address, None, &roots, None, None).err();
+    assert!(matches!(failed(&address), Some(Failure::Refused(_))));
+    assert!(matches!(failed(&address), Some(Failure::Broken(_))));
+}

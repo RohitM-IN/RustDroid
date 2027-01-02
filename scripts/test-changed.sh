@@ -31,7 +31,9 @@ boots_of() {
         rd-notes) echo "hardware-apps hardware-background" ;;
         rd-sketch) echo "hardware-look hardware-apps" ;;
         rd-info) echo "hardware-permissions" ;;
-        rd-themes | rd-http) echo "hardware-look" ;;
+        rd-themes) echo "hardware-look" ;;
+        rd-http) echo "hardware-look download" ;;
+        rd-downloadd | downloadd) echo "download" ;;
         rd-settings | rd-settings-kit) echo "hardware-look hardware-permissions hardware-system lock" ;;
         rd-settings-privacy) echo "hardware-permissions lock" ;;
         rd-settings*) echo "hardware-look hardware-permissions hardware-system" ;;
@@ -75,6 +77,7 @@ for file in "${FILES[@]}"; do
             ;;
         examples/tally/*) HOST=1 EXAMPLES+=(tally); BOOTS+=(sdk) ;;
         examples/gallery/*) HOST=1 EXAMPLES+=(gallery); BOOTS+=(gallery) ;;
+        examples/download/*) HOST=1 EXAMPLES+=(download); BOOTS+=(download) ;;
         examples/*) HOST=1; name=${file#examples/}; EXAMPLES+=("${name%%/*}") ;;
         board/*/services/*.toml)
             service=$(basename "$file" .toml)
@@ -96,7 +99,7 @@ once() { (($# == 0)) || printf '%s\n' "$@" | sort -u; }
 mapfile -t CRATES < <(for c in $(once ${CRATES[@]+"${CRATES[@]}"}); do [[ ! -f crates/$c/Cargo.toml ]] || echo "$c"; done)
 mapfile -t EXAMPLES < <(once ${EXAMPLES[@]+"${EXAMPLES[@]}"})
 mapfile -t BOOTS < <(for b in $(once ${BOOTS[@]+"${BOOTS[@]}"}); do
-    [[ $b != hardware-* && $b != sdk && $b != gallery && $b != music && $b != touch && $b != browser && $b != lock ]] || [[ -f scripts/$b-test.py ]] || continue
+    [[ $b != hardware-* && $b != sdk && $b != gallery && $b != download && $b != music && $b != touch && $b != browser && $b != lock ]] || [[ -f scripts/$b-test.py ]] || continue
     echo "$b"
 done)
 
