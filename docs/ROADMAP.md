@@ -88,6 +88,7 @@ Android applications, are one row each. Update the table when a row of FEATURES.
 | 1.0 | Usable as a daily phone | Languages, accessibility, browser, stability and security review | Browser started early |
 | Later | [AOSP parity](#aosp-parity-the-end-goal) | Android applications, and the rest of what AOSP does | |
 | Later | [React Native](#react-native-applications) | Applications written with React Native | |
+| Later | [Augmented reality](#augmented-reality) | Placing things in the camera's view of the room |
 
 Versions after 0.8 are an order of work, not a promise of dates, and will change as we learn.
 

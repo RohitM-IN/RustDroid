@@ -44,18 +44,23 @@ dial, `ATA` to answer, `ATH` to hang up, `RING` and `+CLIP` for an incoming call
 SIM's PIN, `+COPS` and `+CSQ` for operator and signal. Boot tests tell it to ring, to refuse, to
 drop the signal or to take the SIM out.
 
-A real phone most likely needs a second backend, as many modems speak QMI or MBIM and not AT.
+A real phone most likely needs a second backend, as many modems speak QMI or MBIM and not AT. A
+Qualcomm one needs QMI.
 
 ## Steps
 
 | Step | Contents | Needs a phone |
 |---|---|---|
 | 1 | Contacts service and the Contacts application, with the permission | No |
-| 2 | Simulated modem, `rd-telephonyd`: SIM, PIN, operator, signal in the status bar | No |
+| 2 | Simulated modem, `rd-telephonyd`: two SIM slots, PIN, operator, signal in the status bar | No |
 | 3 | Calls: dial, answer, reject, hang up, hold; ringing over the lock screen; missed call notification; call log | No |
 | 4 | Phone application; contact names on calls; airplane mode switches the modem off; mobile data becomes the modem's | No |
-| 5 | Emergency calls, SMS, two SIMs | No |
+| 5 | Emergency calls, SMS | No |
 | 6 | A real modem and real call sound | Yes |
+
+Two SIMs are in the design from the start: every call, message and signal belongs to a slot. A
+current Qualcomm phone, looked at for reference, runs a separate radio interface for each, and
+carries calls over LTE through Qualcomm's own closed services.
 
 ## What simulation will not show
 
