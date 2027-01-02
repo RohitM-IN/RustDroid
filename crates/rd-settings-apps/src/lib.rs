@@ -1,5 +1,7 @@
 //! Apps: what is installed, and what can be done to each.
 
+mod install;
+
 use rd_interfaces::config::DefaultApp;
 use rd_interfaces::packages::Installed;
 use rd_interfaces::permissions::{AppPermissions, Choice, INTERNET, State};
@@ -13,7 +15,7 @@ pub const ENTRY: Entry = Entry {
     title: "Apps",
     icon: Icon::Apps,
     route: "apps",
-    keywords: "uninstall force stop",
+    keywords: "uninstall force stop install package",
 };
 
 #[cfg(target_os = "linux")]
@@ -22,6 +24,10 @@ mod system {
     use rd_interfaces::config::{self, DefaultApp};
     use rd_interfaces::{apps, notifications, packages, permissions};
     use rd_service::connect;
+    use rustix::fs::{MemfdFlags, memfd_create};
+    use std::fs::File;
+    use std::io::Write;
+    use std::os::fd::AsFd;
 
     pub fn defaults() -> Vec<DefaultApp> {
         let key = config::DEFAULT_APPS.to_owned();
@@ -67,6 +73,16 @@ mod system {
         let args = (id.to_owned(), blocked);
         connect(notifications::NAME)?.invoke::<notifications::Block>(&args)?;
         println!("[SETTINGS] notifications of {id} blocked: {blocked}");
+        Ok(())
+    }
+
+    pub fn install(package: &[u8]) -> Result<(), Error> {
+        // Memory of its own, which nothing else can change on the way.
+        let mut file = File::from(memfd_create("package", MemfdFlags::CLOEXEC)?);
+        file.write_all(package)?;
+        let installed = connect(packages::NAME)?
+            .invoke_with_files::<packages::Install>(&(), &[file.as_fd()])?;
+        println!("[SETTINGS] installed {}", installed.id);
         Ok(())
     }
 
@@ -119,6 +135,10 @@ mod system {
         Ok(())
     }
 
+    pub fn install(_package: &[u8]) -> Result<(), Error> {
+        Ok(())
+    }
+
     pub fn stop(_id: &str) -> Result<(), Error> {
         Ok(())
     }
@@ -134,7 +154,12 @@ pub fn summary() -> String {
 
 /// `""` is the list, and an application's ID its page.
 pub fn open(rest: &str) -> Option<Box<dyn Panel>> {
-    Some(if rest.is_empty() {
+    // An application's ID has a dot in it, so these are not taken for one.
+    Some(if rest == "install" {
+        Box::<install::Packages>::default()
+    } else if let Some(path) = rest.strip_prefix("install/") {
+        Box::new(install::Package::new(path))
+    } else if rest.is_empty() {
         Box::<List>::default()
     } else {
         Box::new(App {
@@ -169,6 +194,10 @@ impl Panel for List {
                 .opens(format!("apps/{}", a.id))
         });
         let mut sections = group(rows.collect());
+        let install = Row::new("Install a package", "From downloads or the SD card")
+            .icon(Icon::Apps)
+            .opens("apps/install");
+        sections.push(Section::new("", vec![install]));
         // Last, so that the applications stay where they are.
         if !self.defaults.is_empty() {
             sections.push(Section::new("Default apps", self.default_rows()));

@@ -24,7 +24,7 @@ its drivers, firmware, and probably a browser engine.
 | Feature | Status |
 |---|---|
 | Signed packages: install, update, remove | Done |
-| A screen to install packages | 0.9 |
+| A screen to install packages | Done: developers are not yet verified |
 | Lifecycle: foreground, background, stopped | Done |
 | Saved state | Partly: Calculator, Notes and Files; kept until restart |
 | Permissions, asked when first used | Partly: network list and storage figures only |

@@ -1,4 +1,6 @@
 name = "rd-settings"
 exec = "/usr/bin/rd-settings"
 uid = 911
+# To find packages to install.
+shared_files = true
 after = ["rd-launcher", "rd-netd", "rd-storaged"]

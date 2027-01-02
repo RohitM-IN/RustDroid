@@ -1254,9 +1254,11 @@ name = "rd-settings-apps"
 version = "0.5.0"
 dependencies = [
  "rd-interfaces",
+ "rd-package",
  "rd-service",
  "rd-settings-kit",
  "rd-ui",
+ "rustix",
 ]
 
 [[package]]

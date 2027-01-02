@@ -122,6 +122,11 @@ open(sys.argv[1], "wb").write(b"ID3\x03\0\0" + size + tags + sound)
     true
 fi
 
+# A package on the card, to be installed from Settings.
+if [[ $MODE == gallery ]]; then
+    RD_PACKAGE="$RD_SD_FILES/tally.rdpkg" RD_KEY="$(mktemp -u)" scripts/app.sh examples/tally >dist/gallery-app.log 2>&1
+fi
+
 fail() { echo "[FAIL] $1"; tail -n 60 "$LOG"; exit 1; }
 count() { grep -Fc -- "$1" "$LOG" || true; }
 starts() { count "[SUPERVISOR] Started $1 "; }

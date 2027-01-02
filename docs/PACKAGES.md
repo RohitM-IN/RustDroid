@@ -65,8 +65,11 @@ valid signature identifies the developer and does not make the contents trustwor
 ## Installing
 
 `rd-packaged` serves `rustdroid.packages`. Only Settings (or root) may install and remove. Settings
-can uninstall; there is no screen for installing. Applications built into the image cannot be
-removed.
+uninstalls, and installs from Settings > Apps > "Install a package", which lists the `.rdpkg` files
+in the shared folder and on the SD card. It shows what the application will have before anything is
+installed, and installs the bytes it showed. A signature says that updates come from the same key,
+not who holds it, so the developer is shown as not verified. Applications built into the image
+cannot be removed.
 
 - Each application is kept in `/data/apps/<id>/`, readable by all and writable only by the service.
 - It gets a user ID from 10100, kept across updates and never given to another application.
@@ -119,7 +122,7 @@ The container sees only this repository, so the application's directory has to b
 The first build makes a developer key, `dist/developer.key` (`RD_KEY` names another). Move it
 somewhere safe for anything you give to others.
 
-`run` attaches the package to that boot, as there is no screen for installing. It stays installed
+`run` attaches the package to that boot, so nothing has to be tapped. It stays installed
 on the data partition afterwards. Running it again replaces it, even at the same version; a lower
 version or a different key is refused.
 
