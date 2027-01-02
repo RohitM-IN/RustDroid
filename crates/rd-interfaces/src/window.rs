@@ -162,7 +162,7 @@ pub fn keyboard_headroom() -> u32 {
 /// The most characters the clipboard keeps.
 pub const CLIPBOARD: usize = 4096;
 
-methods!("rustdroid.window" version 16 {
+methods!("rustdroid.window" version 17 {
     // Screen width and height.
     Info = 0 (()) -> (u32, u32);
     Create = 1 (Placement) -> u32;
@@ -193,4 +193,7 @@ methods!("rustdroid.window" version 16 {
     // Lets the application on screen, by its user, lie over the lock screen, or ends that.
     // Only the application manager may say.
     SetOverLock = 14 (Option<u32>) -> ();
+    // Draws the application of this user, as it was last seen, at this size into the buffer
+    // sent with the call. `false` if there is no picture of it. Only the system bar may.
+    Snapshot = 15 ((u32, u32, u32)) -> bool;
 });

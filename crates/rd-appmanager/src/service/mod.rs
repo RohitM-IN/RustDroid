@@ -12,8 +12,8 @@ mod system;
 use crate::apps::Apps;
 use handover::Waiting;
 use rd_interfaces::apps::{
-    CLOCK, Current, Home, List, NAME, OnScreen, Open, OverLock, Run, STATE, SaveState, Size, Stop,
-    TakeState,
+    CLOCK, Current, Forget, Home, List, NAME, OnScreen, Open, OverLock, Recent, Run, STATE,
+    SaveState, Size, Stop, TakeState,
 };
 use rd_interfaces::{ids, init};
 use rd_ipc_core::{CallError, Method, dispatch};
@@ -98,6 +98,26 @@ pub fn run() -> io::Result<()> {
             Current::ID => {
                 dispatch::<Current>(request, |()| Ok(apps.foreground().map(str::to_owned)))
             }
+            Recent::ID => dispatch::<Recent>(request, |()| {
+                let all = library::all().map_err(failed)?;
+                let recent = apps.recent().into_iter();
+                Ok(recent
+                    .filter_map(|(id, uid)| {
+                        let app = all.iter().find(|a| a.id == id)?.clone();
+                        Some(rd_interfaces::apps::RecentApp { app, uid })
+                    })
+                    .collect())
+            }),
+            Forget::ID => dispatch::<Forget>(request, |id| {
+                if rd_interfaces::apps::system_uid(&id).is_none() {
+                    init_process()
+                        .and_then(|mut i| Ok(i.invoke::<init::Stop>(&id)?))
+                        .map_err(failed)?;
+                }
+                apps.forget(&id);
+                println!("[APPS] forgot {id}");
+                Ok(())
+            }),
             Size::ID => dispatch::<Size>(request, |id| {
                 init_process()
                     .and_then(|mut i| Ok(i.invoke::<init::Size>(&id)?))

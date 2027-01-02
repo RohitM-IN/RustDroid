@@ -6,6 +6,8 @@ use std::time::{Duration, Instant};
 
 /// An application left this long in the background is stopped.
 pub const BACKGROUND_LIMIT: Duration = Duration::from_secs(5 * 60);
+/// How many used lately are remembered.
+const RECENT: usize = 8;
 
 struct App {
     uid: u32,
@@ -41,6 +43,8 @@ pub struct Apps {
     /// What each was showing when it left the screen. Outlives the program, not a restart of
     /// the device.
     saved: BTreeMap<String, Vec<u8>>,
+    /// The applications used lately, the last one first.
+    recent: Vec<String>,
     /// An application stopped sooner than the others, for the boot test.
     soon: Option<(String, Duration)>,
 }
@@ -69,6 +73,9 @@ impl Apps {
             self.running.insert(id.into(), App { uid, left: None });
         }
         self.foreground = Some(id.into());
+        self.recent.retain(|other| other != id);
+        self.recent.insert(0, id.into());
+        self.recent.truncate(RECENT);
     }
 
     /// An application, which is running as `uid`, has been started to work in the background.
@@ -108,6 +115,23 @@ impl Apps {
         self.saved.remove(id)
     }
 
+    /// The applications used lately, the last one first, and the user of each that is running.
+    pub fn recent(&self) -> Vec<(String, u32)> {
+        let uid = |id: &String| system_uid(id).or_else(|| self.running.get(id).map(|a| a.uid));
+        let each = self.recent.iter();
+        each.map(|id| (id.clone(), uid(id).unwrap_or(0))).collect()
+    }
+
+    /// Takes one off the list, and out of what is running and saved.
+    pub fn forget(&mut self, id: &str) {
+        self.recent.retain(|other| other != id);
+        self.running.remove(id);
+        self.saved.remove(id);
+        if self.foreground.as_deref() == Some(id) {
+            self.foreground = None;
+        }
+    }
+
     /// Takes in what is really running and installed, and returns what should be stopped.
     pub fn reconcile(
         &mut self,
@@ -118,6 +142,8 @@ impl Apps {
         // Those that exited by themselves.
         self.running.retain(|id, _| running.contains(id));
         self.saved.retain(|id, _| installed.contains(id));
+        let there = |id: &String| system_uid(id).is_some() || installed.contains(id);
+        self.recent.retain(there);
         let expired = |id: &String, app: &App| {
             let limit = match &self.soon {
                 Some((soon, after)) if soon == id => *after,
@@ -169,6 +195,24 @@ mod tests {
         assert!(apps.reconcile(&both, &both, now).is_empty());
         let later = now + BACKGROUND_LIMIT;
         assert_eq!(apps.reconcile(&both, &both, later), both);
+    }
+
+    #[test]
+    fn those_used_lately_are_listed_until_forgotten() {
+        let now = Instant::now();
+        let mut apps = Apps::default();
+        apps.open("a.a", 10_100, now);
+        apps.open("b.b", 10_101, now);
+        apps.open("a.a", 10_100, now);
+        let listed = [("a.a".to_owned(), 10_100), ("b.b".to_owned(), 10_101)];
+        assert_eq!(apps.recent(), listed);
+        // One that has ended is still listed, with no user to take a picture of.
+        apps.reconcile(&ids_of(&["a.a"]), &ids_of(&["a.a", "b.b"]), now);
+        assert_eq!(apps.recent()[1], ("b.b".to_owned(), 0));
+        apps.forget("a.a");
+        assert_eq!(apps.foreground(), None);
+        apps.reconcile(&[], &[], now);
+        assert!(apps.recent().is_empty());
     }
 
     #[test]

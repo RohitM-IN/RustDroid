@@ -23,8 +23,9 @@ case $MODE in
     time)     DURATION=60; ARGS=(); export RD_NTP=10.0.2.2:12300 ;;
     download) DURATION=150; ARGS=(); EXPECTED=0 ;;
     bridge)   DURATION=200; ARGS=(); EXPECTED=0 ;;
+    recents)  DURATION=150; ARGS=(); EXPECTED=0 ;;
 audio)    DURATION=90;  ARGS=(--test audio); EXPECTED=0 ;;
-    *) echo "usage: $0 [restart|shutdown|persist|hardware[-part]|sdk|gallery|audio|browser|music|touch|lock|wifi|time|download|bridge|soak]"; exit 2 ;;
+    *) echo "usage: $0 [restart|shutdown|persist|hardware[-part]|sdk|gallery|audio|browser|music|touch|lock|wifi|time|download|bridge|recents|soak]"; exit 2 ;;
 esac
 LOG="dist/qemu-$MODE.log"
 export RD_CONTROL="dist/qemu-$MODE.control"
@@ -146,7 +147,7 @@ fi
 
 echo "[TEST] $MODE: running QEMU for up to ${DURATION}s"
 STATUS=0
-if [[ $MODE == hardware-* || $MODE == sdk || $MODE == gallery || $MODE == download || $MODE == bridge || $MODE == music || $MODE == touch || $MODE == browser || $MODE == lock || $MODE == wifi ]]; then
+if [[ $MODE == hardware-* || $MODE == sdk || $MODE == gallery || $MODE == download || $MODE == bridge || $MODE == recents || $MODE == music || $MODE == touch || $MODE == browser || $MODE == lock || $MODE == wifi ]]; then
     export RD_QMP="unix:/tmp/rd-qmp-$MODE,server,nowait"
     rm -f "$LOG"
     BOOT=(scripts/qemu.sh)
@@ -197,7 +198,7 @@ LINK=eth0
 (($(count "uid 901)") >= 1)) || fail "services not unprivileged"
 
 # These run long enough for the boot to be judged; the others power off first.
-if [[ $MODE == restart || $MODE == hardware-* || $MODE == sdk || $MODE == gallery || $MODE == download || $MODE == bridge || $MODE == music || $MODE == touch || $MODE == browser || $MODE == wifi || $MODE == soak ]]; then
+if [[ $MODE == restart || $MODE == hardware-* || $MODE == sdk || $MODE == gallery || $MODE == download || $MODE == bridge || $MODE == recents || $MODE == music || $MODE == touch || $MODE == browser || $MODE == wifi || $MODE == soak ]]; then
     (($(count "[BOOT] Successful") == 1)) || fail "the boot did not succeed"
     grep -Fq '"event":"boot_success"' "$RD_CONTROL" || fail "the host was not told"
 fi

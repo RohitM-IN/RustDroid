@@ -8,7 +8,7 @@ use rd_hal_linux::{Evdev, Kms};
 use rd_interfaces::manager::Lookup;
 use rd_interfaces::window::{
     Commit, Copy, Create, Destroy, Event, Info, NAME, NextEvents, Paste, Placement, Poll, Ready,
-    Restyle, SetForeground, SetOverLock, Shift, Type, Typing,
+    Restyle, SetForeground, SetOverLock, Shift, Snapshot, Type, Typing,
 };
 use rd_interfaces::{apps, config, ids, log, network, packages, permissions, storage};
 use rd_ipc_core::{CallError, Method, dispatch};
@@ -195,6 +195,47 @@ fn commit(
     Ok(())
 }
 
+/// A picture at another size, each pixel the mean of four from where it came.
+fn shrunk(pixels: &[u8], from: (u32, u32), to: (u32, u32)) -> Vec<u8> {
+    let places = |at: u32, size: u32, full: u32| {
+        [1, 3].map(|quarter| ((at * 4 + quarter) * full / (size * 4)) as usize)
+    };
+    let mut small = vec![0; to.0 as usize * to.1 as usize * 4];
+    for (at, target) in small.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+        let (x, y) = (at as u32 % to.0, at as u32 / to.0);
+        let rows = places(y, to.1, from.1);
+        let columns = places(x, to.0, from.0);
+        for (channel, target) in target.iter_mut().enumerate() {
+            let sum: u32 = rows
+                .iter()
+                .flat_map(|row| columns.map(|column| row * from.0 as usize + column))
+                .map(|pixel| u32::from(pixels[pixel * 4 + channel]))
+                .sum();
+            *target = (sum / 4) as u8;
+        }
+    }
+    small
+}
+
+/// Draws the picture of an application into a buffer the caller sent.
+fn snapshot(shared: &Shared, uid: u32, size: (u32, u32), file: OwnedFd) -> Result<bool, CallError> {
+    let (found, screen) = {
+        let state = shared.lock();
+        (state.manager.picture(uid), state.manager.screen())
+    };
+    if size.0 == 0 || size.1 == 0 || size.0 > screen.0 || size.1 > screen.1 {
+        return Err(CallError::InvalidArguments);
+    }
+    let Some((pixels, from)) = found else {
+        return Ok(false);
+    };
+    // Scaled without holding the lock, which takes a while.
+    Buffer::from_fd(file, size.0, size.1)
+        .and_then(|buffer| buffer.write(&shrunk(&pixels, from, size)))
+        .map_err(|_| CallError::InvalidArguments)?;
+    Ok(true)
+}
+
 /// A client's waiting events. Waits a while if there are none.
 fn next_events(shared: &Shared, owner: Owner) -> Vec<Event> {
     // Shorter than the client's timeout.
@@ -312,6 +353,14 @@ pub fn run() -> io::Result<()> {
                     shared.changed.notify_all();
                 }
                 Ok(())
+            }),
+            // Shows what is in another's window, so to the system bar alone.
+            Snapshot::ID => dispatch::<Snapshot>(request, |(uid, width, height)| {
+                if owner.uid != ids::BAR {
+                    return Err(CallError::PermissionDenied);
+                }
+                let file = files.pop().ok_or(CallError::InvalidArguments)?;
+                snapshot(&shared, uid, (width, height), file)
             }),
             Shift::ID => dispatch::<Shift>(request, |(id, down)| {
                 if !ids::is_system(owner.uid) {

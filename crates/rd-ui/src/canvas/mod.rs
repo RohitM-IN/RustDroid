@@ -74,6 +74,15 @@ impl Canvas {
         }
     }
 
+    /// A picture made elsewhere. `None` if the pixels are not as many as the size takes.
+    pub fn from_pixels(width: u32, height: u32, pixels: Vec<u8>) -> Option<Self> {
+        (pixels.len() == width as usize * height as usize * 4).then_some(Self {
+            width,
+            height,
+            pixels,
+        })
+    }
+
     pub fn size(&self) -> (u32, u32) {
         (self.width, self.height)
     }

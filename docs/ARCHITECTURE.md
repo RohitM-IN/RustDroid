@@ -131,7 +131,8 @@ fingers go to the window it pressed. The keyboard takes two thumbs, and applicat
 closes, at up to 60 frames a second. A system window can also be slid, which is how the panel
 follows a finger. Drags in `rd-sdk` applications carry on after the finger lifts.
 
-**Gestures:** swiping up on the Home bar goes home. Swiping in from either side sends the window
+**Gestures:** a tap or quick swipe up on the Home bar goes home, and swiping up and holding shows the
+recent applications. Swiping in from either side sends the window
 under the finger `Back`; the compositor holds a press at a side until it knows which it is.
 Swiping down from the status bar pulls out the panel, and swiping up unlocks the lock screen.
 
@@ -157,6 +158,10 @@ presses there go to what is beneath.
 the window being typed into or pressed last may read or write it, and none while locked. The
 keyboard's copy and paste keys are on its symbols page. There is no text selection, so copy takes
 the whole field.
+
+**Recent apps:** `rd-appmanager` keeps which applications were used, newest first. A swipe up
+from the Home bar and holding has `rd-system-bars` show them, each with a picture the compositor draws of its
+last window into a buffer. Only the system bar may ask for one.
 
 **Notifications:** an application posts to `rd-notifyd`, which takes its ID and name from what is
 installed. The panel and the lock screen list them and the status bar shows a dot. Settings turns

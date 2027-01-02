@@ -134,7 +134,7 @@ Tools first, as they make everything after them quicker to build.
 
 - [x] An `adb`-like developer tool, [`rdb`](BUILDING.md#the-developer-tool)
 - [x] A reader for logs and crash reports, on that tool and on the device (About phone)
-- [ ] Recent apps
+- [x] Recent apps: swipe up from the Home bar and hold
 - [ ] A fuller status bar and [quick settings](#quick-settings-buttons-still-to-implement)
 - [ ] [Look and feel](#look-and-feel-brought-forward): ripple, page transitions, swipe up to go home
 - [ ] Notifications with sound, buttons and pop-ups
@@ -204,6 +204,13 @@ and sandboxes, the ARM64 build, and the light theme put right.
 
 Before the merge into `main` on 1 January 2027 the whole suite and the ROM flashing test passed, and
 on ARM64 the build and the `restart`, `shutdown`, `hardware-permissions` and `wifi` boot tests.
+
+Recent apps:
+
+- [ ] The overview opens when the finger is lifted, and does not follow it up as Android does
+- [ ] The list and the pictures are lost at a restart, and an application stopped for being long
+      in the background has no picture
+- [ ] A card cannot be pinned, split with another or have its text copied
 
 Developer tool:
 

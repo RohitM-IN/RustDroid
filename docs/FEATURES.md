@@ -44,7 +44,7 @@ its drivers, firmware, and probably a browser engine.
 | Windows, system bars, dialogs | Partly: one application at a time |
 | Touch | Done: several fingers |
 | Gestures | Partly: home, back, the panel and unlock |
-| Recent applications | 0.9 |
+| Recent applications | Partly: swipe up from the Home bar and hold for pictures of those used lately, to open or remove; not kept across a restart |
 | Status bar and quick settings | Partly: time, network and a few settings |
 | Keyboard | Partly: one for the system; English only, no suggestions |
 | Clipboard | Partly: text only |

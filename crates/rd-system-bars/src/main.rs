@@ -3,6 +3,8 @@
 //! is always a way home that nothing can cover or imitate.
 
 #[cfg(target_os = "linux")]
+mod recents;
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 mod view;
 
 #[cfg(target_os = "linux")]

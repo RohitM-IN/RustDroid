@@ -7,6 +7,9 @@ use rd_interfaces::window::Placement;
 use rd_ipc_core::CallError;
 use std::sync::Arc;
 
+/// A window's pixels, and its width and height.
+pub type Picture = (Arc<Vec<u8>>, (u32, u32));
+
 impl Manager {
     pub fn create(&mut self, owner: Owner, at: Placement) -> Result<u32, CallError> {
         let (width, height) = self.screen;
@@ -108,6 +111,16 @@ impl Manager {
             self.transition(id, false);
         }
         Ok(())
+    }
+
+    /// The pixels of the largest window a user has, whether shown or not, and its size.
+    pub fn picture(&self, uid: u32) -> Option<Picture> {
+        let mine = self.surfaces.iter().filter(|s| s.owner.uid == uid);
+        let largest = mine
+            .filter_map(|s| Some((s.pixels.as_ref()?, s.at)))
+            .max_by_key(|(_, at)| u64::from(at.width) * u64::from(at.height))?;
+        let (pixels, at) = largest;
+        Some((Arc::clone(pixels), (at.width, at.height)))
     }
 
     pub fn destroy(&mut self, owner: Owner, id: u32) -> Result<(), CallError> {

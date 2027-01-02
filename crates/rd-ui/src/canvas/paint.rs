@@ -103,6 +103,26 @@ impl Canvas {
         }
     }
 
+    /// Lays `from` with rounded corners at a place that may be partly off the canvas.
+    pub fn card_at(&mut self, from: &Canvas, (left, top): (i32, i32), radius: f32) {
+        let (width, height) = from.size();
+        let whole = Rect::new(0, 0, width, height);
+        let (canvas_width, canvas_height) = self.size();
+        let shown = |at: i32, length: u32, most: u32| {
+            let first = at.clamp(0, most as i32) as u32;
+            let last = at.saturating_add(length as i32).clamp(0, most as i32) as u32;
+            (first, last - first)
+        };
+        let (x, across) = shown(left, width, canvas_width);
+        let (y, down) = shown(top, height, canvas_height);
+        self.each(Rect::new(x, y, across, down), |canvas, x, y| {
+            let at = ((x as i32 - left) as u32, (y as i32 - top) as u32);
+            let edge = distance(whole, radius, at.0 as f32 + 0.5, at.1 as f32 + 0.5);
+            let colour = from.colour_at(at.0, at.1);
+            canvas.paint(x.into(), y.into(), colour, level(0.5 - edge));
+        });
+    }
+
     /// A rounded rectangle shading from the top colour to the bottom one.
     /// Lays `from`, its top left corner at that of `area`, within the rounded `area`.
     pub fn rounded(&mut self, from: &Canvas, area: Rect, radius: f32) {

@@ -40,10 +40,11 @@ boots_of() {
         rd-settings*) echo "hardware-look hardware-permissions hardware-system" ;;
         rd-launcher) echo "hardware-look hardware-system" ;;
         rd-lockscreen | rd-keyboard) echo "hardware-look hardware-background lock" ;;
-        rd-system-bars | rd-notifyd) echo "hardware-look hardware-background" ;;
+        rd-notifyd) echo "hardware-look hardware-background" ;;
+        rd-system-bars) echo "hardware-look hardware-background recents" ;;
+        rd-appmanager) echo "hardware-permissions hardware-background recents" ;;
         rd-dialog | rd-permissiond) echo "hardware-permissions sdk" ;;
         rd-picker) echo "hardware-apps" ;;
-        rd-appmanager) echo "hardware-permissions hardware-background" ;;
         rd-timed) echo "hardware-system time" ;;
         rd-indexd) echo "music hardware-apps" ;;
         rd-package | rd-packaged | rd-sandbox) echo "sdk persist hardware-permissions" ;;
@@ -100,7 +101,7 @@ once() { (($# == 0)) || printf '%s\n' "$@" | sort -u; }
 mapfile -t CRATES < <(for c in $(once ${CRATES[@]+"${CRATES[@]}"}); do [[ ! -f crates/$c/Cargo.toml ]] || echo "$c"; done)
 mapfile -t EXAMPLES < <(once ${EXAMPLES[@]+"${EXAMPLES[@]}"})
 mapfile -t BOOTS < <(for b in $(once ${BOOTS[@]+"${BOOTS[@]}"}); do
-    [[ $b != hardware-* && $b != sdk && $b != gallery && $b != download && $b != bridge && $b != music && $b != touch && $b != browser && $b != lock ]] || [[ -f scripts/$b-test.py ]] || continue
+    [[ $b != hardware-* && $b != sdk && $b != gallery && $b != download && $b != bridge && $b != recents && $b != music && $b != touch && $b != browser && $b != lock ]] || [[ -f scripts/$b-test.py ]] || continue
     echo "$b"
 done)
 

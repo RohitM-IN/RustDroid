@@ -38,7 +38,15 @@ pub struct App {
     pub removable: bool,
 }
 
-methods!("rustdroid.apps" version 11 {
+/// An application used lately.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RecentApp {
+    pub app: App,
+    /// The user it runs as, or 0 if it is no longer running.
+    pub uid: u32,
+}
+
+methods!("rustdroid.apps" version 12 {
     Open = 0 (String) -> ();
     Home = 1 (()) -> ();
     List = 2 (()) -> Vec<App>;
@@ -74,4 +82,8 @@ methods!("rustdroid.apps" version 11 {
     Run = 15 (String) -> ();
     // Whether the calling application is the one on screen.
     OnScreen = 16 (()) -> bool;
+    // The applications used lately, the last one first.
+    Recent = 17 (()) -> Vec<RecentApp>;
+    // Takes one off that list, as the user does, and ends it. Unlike `Stop`, its alarms stay.
+    Forget = 18 (String) -> ();
 });

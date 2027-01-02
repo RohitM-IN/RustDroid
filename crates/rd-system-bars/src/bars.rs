@@ -1,9 +1,11 @@
 //! The bars as running windows: what they show and what touching them does.
 
+use crate::recents::{self, Card, Done, Recents};
 use crate::view::{self, Control, Status};
+use rd_buffer::Buffer;
 use rd_interfaces::device::sized;
 use rd_interfaces::window::{Event, Placement, bar_height, status_height};
-use rd_interfaces::{apps, audio, downloads, ids, lock, network, notifications, power};
+use rd_interfaces::{apps, audio, downloads, ids, lock, network, notifications, power, window};
 use rd_service::{Error, connect};
 use rd_ui::notices::Notices;
 use rd_ui::quick;
@@ -11,6 +13,7 @@ use rd_ui::sheet::Sheet;
 use rd_ui::theme::{self, Theme};
 use rd_ui::{Canvas, Fonts, Window, screen_size, time};
 use std::convert::Infallible;
+use std::os::fd::AsFd;
 use std::time::{Duration, Instant};
 
 /// A finger that moves no further than this has tapped.
@@ -23,6 +26,8 @@ const FRAME: Duration = Duration::from_millis(16);
 const LOOK: Duration = Duration::from_secs(3);
 /// How long a message stays.
 const MESSAGE: Duration = Duration::from_secs(2);
+/// How long a finger swiping up stays still to ask for the recent applications.
+const HOLD: Duration = Duration::from_millis(300);
 /// How long the volume shows after a key has changed it.
 const LOUDNESS: Duration = Duration::from_secs(2);
 /// How far a press of a volume key goes, in percent.
@@ -57,6 +62,26 @@ fn joined(wifi: Option<&network::Wifi>) -> (Option<String>, i32) {
     let mut networks = wifi.into_iter().flat_map(|w| &w.networks);
     let found = networks.find(|n| Some(&n.ssid) == name.as_ref());
     (name, found.map_or(0, |n| n.signal))
+}
+
+/// The application on screen.
+fn current() -> Option<String> {
+    connect(apps::NAME)
+        .and_then(|mut a| Ok(a.invoke::<apps::Current>(&())?))
+        .ok()?
+}
+
+/// The compositor's picture of the application of this user, at this size.
+fn picture(
+    compositor: &mut rd_service::Client,
+    uid: u32,
+    (width, height): (u32, u32),
+) -> Option<Canvas> {
+    let buffer = Buffer::new(width, height).ok()?;
+    let drawn = compositor
+        .invoke_with_files::<window::Snapshot>(&(uid, width, height), &[buffer.as_fd()])
+        .ok()?;
+    Canvas::from_pixels(width, height, drawn.then(|| buffer.read().ok())??)
 }
 
 fn battery() -> Option<power::Battery> {
@@ -97,6 +122,10 @@ struct Bars {
         Option<&'static str>,
     )>,
     notices: Notices,
+    /// Where a finger swiping up from the Home bar last came to, and since when it has stayed.
+    rested: (i32, Instant),
+    /// The overview of recent applications, while it is up.
+    recents: Option<(Window, Recents)>,
 }
 
 fn open(x: u32, y: u32, width: u32, height: u32) -> Result<Window, Error> {
@@ -148,6 +177,8 @@ impl Bars {
             from: 0,
             pressed: false,
             notices: Notices::default(),
+            recents: None,
+            rested: (0, Instant::now()),
         })
     }
 
@@ -384,6 +415,80 @@ impl Bars {
         Ok(())
     }
 
+    /// Takes the application off the screen and shows those used lately.
+    fn show_recents(&mut self) -> Result<(), Box<dyn std::error::Error>> {
+        self.close_panel();
+        connect(apps::NAME)?.invoke::<apps::Home>(&())?;
+        let found = connect(apps::NAME)?.invoke::<apps::Recent>(&())?;
+        let mut pictures = connect(window::NAME)?;
+        let (width, height) = recents::card_size();
+        let cards = found.into_iter().map(|recent| {
+            let picture = (recent.uid != 0)
+                .then(|| picture(&mut pictures, recent.uid, (width, height)))
+                .flatten();
+            Card {
+                id: recent.app.id,
+                name: recent.app.name,
+                icon: recent.app.icon,
+                picture,
+            }
+        });
+        let overview = Recents::new(cards.collect());
+        println!("[RECENTS] shown {}", overview.cards.len());
+        if self.recents.is_none() {
+            let (width, height) = recents::area();
+            self.recents = Some((open(0, status_height(), width, height)?, overview));
+        }
+        self.draw_recents()?;
+        Ok(())
+    }
+
+    fn draw_recents(&mut self) -> Result<(), Error> {
+        let Some((window, overview)) = &mut self.recents else {
+            return Ok(());
+        };
+        let (width, height) = recents::area();
+        let mut canvas = Canvas::new(width, height);
+        overview.draw(&mut canvas, &self.fonts, &self.theme, &self.backdrop);
+        window.show(&canvas)
+    }
+
+    fn close_recents(&mut self) -> Result<(), Error> {
+        if let Some((window, _)) = self.recents.take() {
+            window.close()?;
+            println!("[RECENTS] closed");
+        }
+        Ok(())
+    }
+
+    /// What a finger lifted from the overview has asked for.
+    fn recents_done(&mut self, done: Done) -> Result<(), Box<dyn std::error::Error>> {
+        match done {
+            Done::Nothing => self.draw_recents()?,
+            Done::Leave => self.close_recents()?,
+            Done::Open(id) => {
+                connect(apps::NAME)?.invoke::<apps::Open>(&id)?;
+                self.close_recents()?;
+            }
+            Done::Remove(id) => {
+                connect(apps::NAME)?.invoke::<apps::Forget>(&id)?;
+                println!("[RECENTS] removed {id}");
+                self.draw_recents()?;
+            }
+            Done::Clear => {
+                let all = self.recents.as_ref().map_or_else(Vec::new, |(_, o)| {
+                    o.cards.iter().map(|card| card.id.clone()).collect()
+                });
+                for id in all {
+                    connect(apps::NAME)?.invoke::<apps::Forget>(&id)?;
+                }
+                println!("[RECENTS] cleared");
+                self.close_recents()?;
+            }
+        }
+        Ok(())
+    }
+
     /// A tap on a notification opens its application, or on its cross only takes it away.
     fn choose_notice(&mut self, x: i32, y: i32) -> Result<(), Box<dyn std::error::Error>> {
         let shown = self.notices.list.iter().take(view::CARDS);
@@ -430,12 +535,30 @@ impl Bars {
             } => {
                 if pressed {
                     self.from = y;
+                    self.rested = (y, Instant::now());
                 }
                 if surface == self.bottom.id() {
                     self.pressed = pressed;
                     if !pressed {
-                        self.close_panel();
-                        connect(apps::NAME)?.invoke::<apps::Home>(&())?;
+                        // Swiped up and held there, it asks for those used lately. A tap or a
+                        // quick swipe goes home.
+                        let up = self.from - y > bar_height() as i32;
+                        if up && self.rested.1.elapsed() >= HOLD {
+                            self.show_recents()?;
+                        } else {
+                            self.close_recents()?;
+                            self.close_panel();
+                            connect(apps::NAME)?.invoke::<apps::Home>(&())?;
+                        }
+                    }
+                } else if let Some((window, overview)) = &mut self.recents
+                    && window.id() == surface
+                {
+                    if pressed {
+                        overview.press((x, y));
+                    } else {
+                        let done = overview.release((x, y));
+                        self.recents_done(done)?;
                     }
                 } else if surface == self.top.id() {
                     if pressed && self.panel.is_none() {
@@ -467,8 +590,16 @@ impl Bars {
                     }
                 }
             }
-            Event::Motion { y, .. } => {
-                if self.sliding {
+            Event::Motion { surface, x, y } => {
+                if surface == self.bottom.id() && (y - self.rested.0).abs() > slop() {
+                    self.rested = (y, Instant::now());
+                }
+                if let Some((window, overview)) = &mut self.recents
+                    && window.id() == surface
+                {
+                    overview.drag((x, y));
+                    self.draw_recents()?;
+                } else if self.sliding {
                     self.slide_volume(y)?;
                 } else if let Some((_, sheet)) = &mut self.panel {
                     sheet.drag(y);
@@ -496,6 +627,9 @@ impl Bars {
                 self.handle(event)?;
             }
             self.slide()?;
+            if self.recents.is_some() && current().is_some() {
+                self.close_recents()?;
+            }
             self.put_volume_away()?;
             (self.status.time, self.status.date) = time::now(self.offset);
             if self.panel.is_some() {
