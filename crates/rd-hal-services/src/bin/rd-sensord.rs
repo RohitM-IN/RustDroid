@@ -16,7 +16,7 @@ fn main() -> std::io::Result<()> {
             let found = sensors.read().map_err(hardware_error)?;
             let recorded = found.is_empty();
             let readings = if recorded {
-                recording::at(started.elapsed().as_secs())
+                recording::at(started.elapsed().as_millis())
             } else {
                 found
             };

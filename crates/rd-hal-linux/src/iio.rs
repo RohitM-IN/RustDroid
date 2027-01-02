@@ -2,7 +2,7 @@
 
 use crate::attribute;
 use rd_hal::SensorHal;
-use rd_interfaces::sensors::{Kind, Reading};
+use rd_interfaces::sensors::{Kind, Reading, proximity};
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -66,6 +66,15 @@ impl SensorHal for Iio {
                     values: vec![light],
                 });
             }
+            // The figure grows as something comes nearer, by a measure of the chip's own, so
+            // it says something only where the device gives the level that counts as near.
+            let raw = number(&path, "in_proximity_raw");
+            if let Some((raw, level)) = raw.zip(number(&path, "in_proximity_nearlevel")) {
+                readings.push(Reading {
+                    kind: Kind::Proximity,
+                    values: vec![proximity(raw >= level)],
+                });
+            }
         }
         Ok(readings)
     }
@@ -86,11 +95,14 @@ mod tests {
                 ("iio:device0/in_accel_z_raw", "100\n"),
                 ("iio:device0/in_accel_scale", "0.1\n"),
                 ("iio:device1/in_illuminance_input", "250\n"),
+                ("iio:device2/in_proximity_raw", "900\n"),
+                ("iio:device2/in_proximity_nearlevel", "500\n"),
             ],
         );
         let mut found = Iio { sysfs }.read().unwrap();
-        found.sort_by_key(|r| r.values.len());
+        found.sort_by_key(|r| (r.values.len(), r.kind != Kind::Light));
         assert_eq!(found[0].values, [250_000]);
-        assert_eq!(found[1].values, [0, -200, 10_000]);
+        assert_eq!(found[1].values, [proximity(true)]);
+        assert_eq!(found[2].values, [0, -200, 10_000]);
     }
 }

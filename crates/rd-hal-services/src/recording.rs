@@ -1,30 +1,49 @@
-//! What is reported where there is no sensor: a device lying flat that is picked up, held and
-//! put down again, over and over.
+//! What is reported where there is no sensor: what a real phone's sensors measured as it was
+//! held, turned, covered and set down, over and over.
 
-use rd_interfaces::sensors::{Kind, Reading};
+use rd_interfaces::sensors::{Kind, Reading, proximity};
 
-/// Each a second long: acceleration x, y and z, then light, all in thousandths.
-const SECONDS: [[i32; 4]; 8] = [
-    [0, 0, 9_807, 320_000],
-    [0, 0, 9_807, 320_000],
-    [120, 2_900, 9_370, 305_000],
-    [210, 6_100, 7_680, 290_000],
-    [180, 6_900, 6_970, 285_000],
-    [150, 6_800, 7_060, 285_000],
-    [80, 3_400, 9_200, 300_000],
-    [0, 0, 9_807, 320_000],
-];
+const RECORDED: &str = include_str!("recording.csv");
+/// How long each line lasts, in milliseconds.
+const STEP: u128 = 100;
 
-pub fn at(second: u64) -> Vec<Reading> {
-    let [x, y, z, light] = SECONDS[(second % SECONDS.len() as u64) as usize];
+/// Acceleration x, y and z, light, and whether something was near.
+fn lines() -> impl Iterator<Item = [i32; 5]> {
+    let data = RECORDED.lines().filter(|line| !line.starts_with('#'));
+    data.filter_map(|line| {
+        let mut fields = line.split(',').map(str::parse);
+        let mut values = [0; 5];
+        for value in &mut values {
+            *value = fields.next()?.ok()?;
+        }
+        Some(values)
+    })
+}
+
+/// The readings so many milliseconds after the start.
+pub fn at(milliseconds: u128) -> Vec<Reading> {
+    let count = lines().count().max(1) as u128;
+    let line = lines().nth((milliseconds / STEP % count) as usize);
+    let [x, y, z, light, near] = line.unwrap_or_default();
+    let reading = |kind, values| Reading { kind, values };
     vec![
-        Reading {
-            kind: Kind::Accelerometer,
-            values: vec![x, y, z],
-        },
-        Reading {
-            kind: Kind::Light,
-            values: vec![light],
-        },
+        reading(Kind::Accelerometer, vec![x, y, z]),
+        reading(Kind::Light, vec![light]),
+        reading(Kind::Proximity, vec![proximity(near != 0)]),
     ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_recording_is_whole_and_goes_round() {
+        let data = RECORDED.lines().filter(|line| !line.starts_with('#'));
+        assert_eq!(lines().count(), data.count());
+        assert!(lines().count() > 400);
+        assert!(lines().any(|l| l[4] == 1) && lines().any(|l| l[4] == 0));
+        let round = lines().count() as u128 * STEP;
+        assert_eq!(at(round + 5), at(0));
+    }
 }

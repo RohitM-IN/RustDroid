@@ -81,7 +81,7 @@ in `/run/rd`, and clients look names up there.
 | `rustdroid.init` (socket `init.sock`) | `Start`, `Stop`, `Running` |
 | `rustdroid.packages` | `Install` (with the package file), `Remove`, `List` |
 
-Definitions are in `crates/rd-interfaces`; `window` is at version 14, `apps` at 9, `packages` at 6, `network` at 7, `events` and `permissions` at 3,
+Definitions are in `crates/rd-interfaces`; `window` is at version 14, `apps` at 9, `packages` at 6, `network` at 7, `sensors` at 2, `events` and `permissions` at 3,
 `init` at 2, the rest at 1.
 
 `NextEvents` holds the call for up to a second until there is an event. A surface belongs to the

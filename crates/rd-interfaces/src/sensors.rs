@@ -10,6 +10,16 @@ pub enum Kind {
     Accelerometer,
     /// One value, in thousandths of a lux.
     Light,
+    /// One value, in thousandths of a centimetre, that says only near or far: see [`proximity`].
+    Proximity,
+}
+
+/// How far a sensor that sees nothing near says it is.
+const FAR: i32 = 5_000;
+
+/// The value of a proximity reading, as Android phones report it: nothing, or five centimetres.
+pub fn proximity(near: bool) -> i32 {
+    if near { 0 } else { FAR }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -25,6 +35,6 @@ pub struct Readings {
     pub recorded: bool,
 }
 
-methods!("rustdroid.sensors" version 1 {
+methods!("rustdroid.sensors" version 2 {
     Read = 0 (()) -> Readings;
 });
