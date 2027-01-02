@@ -1,17 +1,17 @@
 # Roadmap
 
-Where RustDroid stands, what is next, and what is left. As of 1 January 2027.
+Where RustDroid stands, what is next, and what is left. As of 2 January 2027.
 [FEATURES.md](FEATURES.md) compares what there is with Android, feature by feature.
 
 ## Progress
 
 | Target | By effort | By feature count |
 |---|---|---|
-| **Matching AOSP, the end goal** | **about 12%** | under 42% |
-| 1.0, a phone usable every day | about 31% | 51% |
+| **Matching AOSP, the end goal** | **about 14%** | under 45% |
+| 1.0, a phone usable every day | about 35% | 52% |
 
-AOSP `██░░░░░░░░░░░░░░░░░░` 12%\
-1.0&nbsp; `██████░░░░░░░░░░░░░░` 31%
+AOSP `███░░░░░░░░░░░░░░░░░` 14%\
+1.0&nbsp; `███████░░░░░░░░░░░░░` 35%
 
 ### By effort
 
@@ -22,20 +22,20 @@ more likely too high than too low.
 | Needed for 1.0 | Size | Done |
 |---|---|---|
 | Boot, init, services and IPC | 8 | 90% |
-| Compositor, input, home screen and system bars | 10 | 70% |
+| Compositor, input, home screen and system bars | 10 | 75% |
 | Application platform, sandbox, SDK and toolkit | 12 | 70% |
 | Services for applications | 10 | 60% |
 | Included applications | 8 | 60% |
-| Network | 6 | 40% |
+| Network | 6 | 70% |
 | Browser | 8 | 30% |
 | A real phone and its drivers | 20 | 10% |
 | GPU drawing | 8 | 0% |
 | Camera, Bluetooth, telephony, location, fingerprint | 20 | 0% |
 | Encryption, verified boot and updates | 8 | 20% |
-| Recent apps, developer tool, backup and reset | 6 | 10% |
+| Recent apps, developer tool, backup and reset | 6 | 50% |
 | Accessibility and languages | 8 | 5% |
 | Stability and security review | 6 | 10% |
-| **Total to 1.0** | **138** | **31%** |
+| **Total to 1.0** | **138** | **35%** |
 
 | Needed for AOSP as well | Size | Done |
 |---|---|---|
@@ -47,7 +47,7 @@ more likely too high than too low.
 | SELinux-like policy and face unlock | 8 | 0% |
 | Several users and work profile | 6 | 0% |
 | A stable platform API | 5 | 0% |
-| **Total to AOSP, with the above** | **349** | **12%** |
+| **Total to AOSP, with the above** | **349** | **14%** |
 
 Change the sizes or shares as work shows them to be wrong, and work the totals out again as the
 sum of size times share, over the sum of sizes. React Native is not part of AOSP and is not counted.
@@ -56,16 +56,16 @@ sum of size times share, over the sum of sizes. React Native is not part of AOSP
 
 | Area | Done | Partly | Not started | Complete |
 |---|---|---|---|---|
-| Applications | 4 | 5 | 2 | 59% |
+| Applications | 4 | 6 | 1 | 64% |
 | Files and media | 4 | 2 | 3 | 56% |
 | System | 1 | 5 | 1 | 50% |
-| Screen and input | 2 | 5 | 2 | 50% |
-| Network and devices | 1 | 3 | 1 | 50% |
+| Screen and input | 2 | 6 | 1 | 56% |
+| Network and devices | 1 | 3 | 2 | 42% |
 | Security, care and reach | 0 | 3 | 2 | 30% |
-| **All, to 1.0** | **12** | **23** | **11** | **51%** |
+| **All, to 1.0** | **12** | **25** | **10** | **52%** |
 
 Each row of [FEATURES.md](FEATURES.md) counts once, "Done" as 1, "Partly" as a half and anything
-else as nothing. The figure to 1.0 leaves out the 9 rows marked "Later" or "Not scheduled"; the
+else as nothing. The figure to 1.0 leaves out the 8 rows marked "Later" or "Not scheduled"; the
 AOSP one counts them. It reads higher than effort does because the largest jobs, such as running
 Android applications, are one row each. Update the table when a row of FEATURES.md changes.
 
@@ -82,7 +82,7 @@ Android applications, are one row each. Update the table when a row of FEATURES.
 | 0.6 | Mobile hardware | ARM64, display, touch, Wi-Fi, audio, sensors, power | Done, simulated |
 | 0.7 | System services for applications | Alarms, notifications, saved state, media library, file picker, clipboard, keyboard, audio focus, background work | Done |
 | **0.8** | **Network** | Internet permission, network setup, Wi-Fi settings, network time, HTTPS, downloads | Done, simulated |
-| 0.9 | Daily use and developers | `adb`-like tool, logs, recent apps, status bar, media controls, default apps, screenshots, backup, reset, initial setup | |
+| 0.9 | Daily use and developers | `adb`-like tool, logs, recent apps, status bar, media controls, default apps, screenshots, backup, reset, initial setup | In progress: 4 of 14 |
 | 0.10 | Real device | A first phone, GPU drawing, memory limits, lock screen, encrypted data, verified boot, updates | |
 | 0.11 | Phone hardware | Sensors, location, recording, camera, Bluetooth, telephony, fingerprint | |
 | 1.0 | Usable as a daily phone | Languages, accessibility, browser, stability and security review | Browser started early |
@@ -417,7 +417,7 @@ that needs it, in this order. Those in a group depend on the groups above.
 
 Running today: supervision, service manager, log, configuration, events, compositor, packages,
 application manager, permissions, time, storage and network information, audio, file index, media library,
-file picker,
+file picker, downloads, the debugging bridge,
 boot health,
 push delivery, alarms, kept logs and crash records.
 
