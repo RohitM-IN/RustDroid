@@ -42,7 +42,7 @@ boots_of() {
         rd-lockscreen | rd-keyboard) echo "hardware-look hardware-background lock" ;;
         rd-notifyd) echo "hardware-look hardware-background" ;;
         rd-system-bars) echo "hardware-look hardware-background recents" ;;
-        rd-appmanager) echo "hardware-permissions hardware-background recents" ;;
+        rd-appmanager) echo "hardware-permissions hardware-background recents reset" ;;
         rd-dialog | rd-permissiond) echo "hardware-permissions sdk" ;;
         rd-picker) echo "hardware-apps" ;;
         rd-timed) echo "hardware-system time" ;;
@@ -51,13 +51,13 @@ boots_of() {
         rd-sdk) echo "sdk music hardware-apps" ;;
         rd-ui) echo "hardware-look hardware-apps music" ;;
         rd-compositor | rd-buffer | rd-hal | rd-hal-linux | rd-platform-*) echo "restart touch hardware-look" ;;
-        rd-init | rd-service | rd-ipc-* | rd-common | rd-system-services) echo "restart shutdown persist" ;;
+        rd-init | rd-service | rd-ipc-* | rd-common | rd-system-services) echo "restart shutdown persist reset" ;;
         rd-interfaces) echo "restart" ;;
         rd-probe | rd-hello-service) echo "restart persist" ;;
         # Run on the host; scripts/flash-test.sh tries them on a machine.
         rd-rom | rd-vm | rd-health) echo "" ;;
         # A crate not listed yet: better too much than nothing.
-        *) echo "restart sdk gallery music touch lock wifi time browser audio persist shutdown $HARDWARE" ;;
+        *) echo "reset restart sdk gallery music touch lock wifi time browser audio persist shutdown $HARDWARE" ;;
     esac
 }
 
@@ -102,7 +102,7 @@ once() { (($# == 0)) || printf '%s\n' "$@" | sort -u; }
 mapfile -t CRATES < <(for c in $(once ${CRATES[@]+"${CRATES[@]}"}); do [[ ! -f crates/$c/Cargo.toml ]] || echo "$c"; done)
 mapfile -t EXAMPLES < <(once ${EXAMPLES[@]+"${EXAMPLES[@]}"})
 mapfile -t BOOTS < <(for b in $(once ${BOOTS[@]+"${BOOTS[@]}"}); do
-    [[ $b != hardware-* && $b != sdk && $b != gallery && $b != download && $b != bridge && $b != recents && $b != music && $b != touch && $b != browser && $b != lock ]] || [[ -f scripts/$b-test.py ]] || continue
+    [[ $b != hardware-* && $b != sdk && $b != gallery && $b != download && $b != bridge && $b != recents && $b != reset && $b != music && $b != touch && $b != browser && $b != lock ]] || [[ -f scripts/$b-test.py ]] || continue
     echo "$b"
 done)
 

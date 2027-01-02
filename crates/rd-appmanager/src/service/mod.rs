@@ -12,8 +12,8 @@ mod system;
 use crate::apps::Apps;
 use handover::Waiting;
 use rd_interfaces::apps::{
-    CLOCK, CopyFile, Current, Forget, Home, List, NAME, OnScreen, Open, OverLock, Recent, Run,
-    STATE, SaveState, Size, Stop, TakeState,
+    CLOCK, CopyFile, Current, Erase, Forget, Home, List, NAME, OnScreen, Open, OverLock, Recent,
+    Run, STATE, SaveState, Size, Stop, TakeState,
 };
 use rd_interfaces::{ids, init};
 use rd_ipc_core::{CallError, Method, dispatch};
@@ -90,6 +90,15 @@ pub fn run() -> io::Result<()> {
                 work(&mut apps, &id).map_err(failed)?;
                 println!("[APPS] started {id} in the background");
                 Ok(())
+            }),
+            Erase::ID => dispatch::<Erase>(request, |()| {
+                if peer.uid != ids::SETTINGS {
+                    return Err(CallError::PermissionDenied);
+                }
+                println!("[APPS] erasing the device");
+                init_process()
+                    .and_then(|mut init| Ok(init.invoke::<init::Erase>(&())?))
+                    .map_err(failed)
             }),
             OnScreen::ID => dispatch::<OnScreen>(request, |()| Ok(front)),
             OverLock::ID => dispatch::<OverLock>(request, |on| {

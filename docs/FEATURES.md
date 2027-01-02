@@ -86,7 +86,7 @@ its drivers, firmware, and probably a browser engine.
 |---|---|
 | Lock screen, encrypted data | Partly: swipe or PIN to unlock; data is not encrypted; the rest in 0.10 |
 | SELinux-like policy | Not scheduled |
-| Backup, restore, factory reset | 0.9 |
+| Backup, restore, factory reset | Partly: factory reset; backup and restore 0.9 |
 | Developer tool like `adb`, logs, crash reports | Partly: `rdb` installs, starts, copies files and reads logs and crashes, which Settings shows too; no shell |
 | Accessibility | Partly: larger text and high contrast; no screen reader (1.0) |
 | Other languages, scripts and input methods | 1.0 |

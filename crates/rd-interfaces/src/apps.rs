@@ -56,7 +56,7 @@ pub struct RecentApp {
     pub uid: u32,
 }
 
-methods!("rustdroid.apps" version 14 {
+methods!("rustdroid.apps" version 15 {
     Open = 0 (String) -> ();
     Home = 1 (()) -> ();
     List = 2 (()) -> Vec<App>;
@@ -102,4 +102,7 @@ methods!("rustdroid.apps" version 14 {
     DefaultFor = 20 (String) -> Option<String>;
     // Keeps that choice: the ID of one `FileTargets` lists, and the file's name.
     SetDefault = 21 ((String, String)) -> ();
+    // Factory reset: everything on the device is erased, and it restarts. The SD card is left
+    // alone. Only Settings may.
+    Erase = 22 (()) -> ();
 });

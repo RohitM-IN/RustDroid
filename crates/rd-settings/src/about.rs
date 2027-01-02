@@ -57,6 +57,9 @@ pub fn open(rest: &str) -> Option<Box<dyn Panel>> {
     if rest.is_empty() {
         return Some(Box::<About>::default());
     }
+    if rest == "erase" {
+        return Some(Box::<crate::erase::Erase>::default());
+    }
     crate::reports::open(rest)
 }
 
@@ -96,6 +99,14 @@ impl Panel for About {
                     Row::new("Crash reports", "What ended when it should not have")
                         .opens("about/crashes"),
                     Row::new("System log", "What programs have noted").opens("about/log"),
+                ],
+            ),
+            Section::new(
+                "Reset",
+                vec![
+                    Row::new("Erase all data", "Factory reset")
+                        .found_by("wipe factory reset")
+                        .opens("about/erase"),
                 ],
             ),
         ]

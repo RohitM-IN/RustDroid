@@ -3,7 +3,7 @@
 
 use crate::supervisor::Supervisor;
 use rd_interfaces::ids;
-use rd_interfaces::init::{Running, SOCKET, Size, Start, Stop};
+use rd_interfaces::init::{Erase, Running, SOCKET, Size, Start, Stop};
 use rd_ipc_core::{CallError, Method, Request, dispatch};
 use rd_ipc_local::{Limits, Server};
 use rd_platform_api::Platform;
@@ -73,7 +73,8 @@ fn installed(id: &str) -> Option<u32> {
     (uid >= ids::FIRST_INSTALLED).then_some(uid)
 }
 
-pub fn handle(supervisor: &mut Supervisor<impl Platform>, call: Call) {
+/// Returns whether the device is to restart, to be erased.
+pub fn handle(supervisor: &mut Supervisor<impl Platform>, call: Call) -> bool {
     let failed = |e: io::Error| CallError::Failed(e.to_string());
     let request = &call.request;
     let result = match request.method {
@@ -88,10 +89,15 @@ pub fn handle(supervisor: &mut Supervisor<impl Platform>, call: Call) {
             let own = |root: &str| size(&std::path::Path::new(root).join(&id));
             Ok((own(APPS), own(APP_DATA)))
         }),
+        Erase::ID => dispatch::<Erase>(request, |()| {
+            crate::erase::ask(std::path::Path::new(crate::erase::DATA)).map_err(failed)
+        }),
         _ => dispatch::<Running>(request, |()| Ok(supervisor.running_apps())),
     };
+    let erase = request.method == Erase::ID && result.is_ok();
     // The caller may have given up.
     let _ = call.reply.send(result);
+    erase
 }
 
 #[cfg(test)]

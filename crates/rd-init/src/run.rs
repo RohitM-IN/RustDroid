@@ -14,17 +14,20 @@ use std::time::{Duration, Instant};
 
 /// One turn of looking after the services. Waits for a call from the application manager, so
 /// that one is answered at once.
-fn supervise(supervisor: &mut Supervisor<Linux>, calls: Option<&Receiver<Call>>) {
+fn supervise(supervisor: &mut Supervisor<Linux>, calls: Option<&Receiver<Call>>) -> bool {
     let wait = Duration::from_millis(100);
     match calls.map(|c| c.recv_timeout(wait)) {
         Some(Ok(call)) => {
             supervisor.tick(Instant::now());
-            control::handle(supervisor, call);
+            if control::handle(supervisor, call) {
+                return true;
+            }
         }
         Some(Err(RecvTimeoutError::Timeout)) => {}
         _ => std::thread::sleep(wait),
     }
     supervisor.tick(Instant::now());
+    false
 }
 
 fn shut_down(supervisor: &mut Supervisor<Linux>, action: PowerAction, mounted: &[String]) {
@@ -53,6 +56,12 @@ pub fn run() -> ! {
     // What has to be unmounted again, what is mounted inside first.
     let mut mounted = Vec::new();
     if boot::mount_data() {
+        // Before anything is made in it or reads it.
+        match crate::erase::finish(std::path::Path::new(crate::erase::DATA)) {
+            Ok(true) => println!("[BOOT] Data erased"),
+            Ok(false) => {}
+            Err(e) => println!("[ERROR] Cannot erase the data partition: {e}"),
+        }
         boot::create_data_directories(&services);
         mounted = boot::program_directories(&services);
         mounted.push("/data".into());
@@ -77,7 +86,9 @@ pub fn run() -> ! {
     loop {
         let action = match requested.swap(0, Ordering::SeqCst) as i32 {
             0 => {
-                supervise(&mut supervisor, calls.as_ref());
+                if supervise(&mut supervisor, calls.as_ref()) {
+                    shut_down(&mut supervisor, PowerAction::Reboot, &mounted);
+                }
                 for crash in supervisor.take_crashes() {
                     // Dropped if the log service is far behind: init waits for no one.
                     let _ = crashes.try_send(crash);

@@ -8,6 +8,7 @@ mod boot;
 mod config;
 #[cfg(target_os = "linux")]
 mod control;
+mod erase;
 #[cfg(target_os = "linux")]
 mod report;
 #[cfg(target_os = "linux")]
