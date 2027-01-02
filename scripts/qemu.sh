@@ -33,6 +33,8 @@ elif [[ $RD_ARCH == aarch64 ]]; then
     # The x86-64 kernel has this built in.
     CMDLINE+=" mac80211_hwsim.radios=0"
 fi
+# The time server to ask in place of the public one, as `host:port`.
+[[ -z ${RD_NTP:-} ]] || CMDLINE+=" rd.ntp=$RD_NTP"
 (($#)) && CMDLINE+=" -- $*"
 
 # The data partition keeps its contents between boots; delete the file to reset it.

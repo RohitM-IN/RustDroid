@@ -41,7 +41,7 @@ boots_of() {
         rd-dialog | rd-permissiond) echo "hardware-permissions sdk" ;;
         rd-picker) echo "hardware-apps" ;;
         rd-appmanager) echo "hardware-permissions hardware-background" ;;
-        rd-timed) echo "hardware-system" ;;
+        rd-timed) echo "hardware-system time" ;;
         rd-indexd) echo "music hardware-apps" ;;
         rd-package | rd-packaged | rd-sandbox) echo "sdk persist hardware-permissions" ;;
         rd-sdk) echo "sdk music hardware-apps" ;;
@@ -53,7 +53,7 @@ boots_of() {
         # Run on the host; scripts/flash-test.sh tries them on a machine.
         rd-rom | rd-vm | rd-health) echo "" ;;
         # A crate not listed yet: better too much than nothing.
-        *) echo "restart sdk gallery music touch lock wifi browser audio persist shutdown $HARDWARE" ;;
+        *) echo "restart sdk gallery music touch lock wifi time browser audio persist shutdown $HARDWARE" ;;
     esac
 }
 
@@ -84,6 +84,7 @@ for file in "${FILES[@]}"; do
         board/*) BOOTS+=(restart hardware-look) ;;
         scripts/hardware.py) read -ra of <<<"$HARDWARE"; BOOTS+=("${of[@]}") ;;
         scripts/wifi-again.py) BOOTS+=(wifi) ;;
+        scripts/ntp-server.py) BOOTS+=(time) ;;
         scripts/*-test.py) name=${file#scripts/}; BOOTS+=("${name%-test.py}") ;;
         # The harness itself: one boot shows that it still works.
         scripts/* | Cargo.toml | Cargo.lock) HOST=1; BOOTS+=(restart) ;;

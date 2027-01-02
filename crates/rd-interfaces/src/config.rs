@@ -8,6 +8,8 @@ pub const NAME: &str = "rustdroid.config";
 pub const THEME: &str = "ui.theme";
 /// Minutes the local time is ahead of UTC. Applications may read it too.
 pub const TIME_OFFSET: &str = "time.offset";
+/// `off` if the clock is not to be set by the network.
+pub const TIME_AUTOMATIC: &str = "time.automatic";
 /// The IDs of the applications put in the dock, in order, separated by commas.
 pub const DOCK: &str = "home.dock";
 /// The page Settings goes to when it is next shown; empty for none.

@@ -50,7 +50,7 @@ for so_far, key in (("z", (154, 1216)), ("zo", (603, 1028)), ("zon", (498, 1216)
     tap(*key, f"[SETTINGS] search: {so_far} (")
 tap(652, 1312, "[SETTINGS] page: Date & time")
 save("settings-time")
-tap(360, 764, "[SETTINGS] zone = UTC")
+tap(360, 896, "[SETTINGS] zone = UTC")
 save("settings-time-new-york")
 tap(*HANDLE, "[SETTINGS] closed")
 

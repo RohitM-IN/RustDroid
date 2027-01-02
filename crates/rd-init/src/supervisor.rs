@@ -145,7 +145,7 @@ impl<P: Platform> Supervisor<P> {
                 uid: spec.uid,
                 gid,
             };
-            if spec.network_admin {
+            if spec.network_admin || spec.clock_admin {
                 launch.args.extend([spec.uid.to_string(), gid.to_string()]);
                 (launch.uid, launch.gid) = (0, 0);
             }

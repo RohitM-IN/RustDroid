@@ -42,6 +42,7 @@ pub fn open(rest: &str) -> Option<Box<dyn Panel>> {
 
 #[derive(Default)]
 struct Time {
+    automatic: bool,
     offset: i32,
     now: (String, String),
 }
@@ -58,12 +59,39 @@ fn choose(_offset: i32) -> Result<(), Error> {
     Ok(())
 }
 
+#[cfg(target_os = "linux")]
+fn automatic() -> Result<bool, Error> {
+    use rd_interfaces::config::{Get, NAME, TIME_AUTOMATIC};
+    let set = rd_service::connect(NAME)?.invoke::<Get>(&TIME_AUTOMATIC.into())?;
+    Ok(set.as_deref() != Some("off"))
+}
+
+#[cfg(target_os = "linux")]
+fn set_automatic(on: bool) -> Result<(), Error> {
+    use rd_interfaces::config::{NAME, Set, TIME_AUTOMATIC};
+    let value = if on { "on" } else { "off" };
+    rd_service::connect(NAME)?.invoke::<Set>(&(TIME_AUTOMATIC.into(), value.into()))?;
+    println!("[SETTINGS] time from the network = {value}");
+    Ok(())
+}
+
+#[cfg(not(target_os = "linux"))]
+fn automatic() -> Result<bool, Error> {
+    Ok(true)
+}
+
+#[cfg(not(target_os = "linux"))]
+fn set_automatic(_on: bool) -> Result<(), Error> {
+    Ok(())
+}
+
 impl Panel for Time {
     fn title(&self) -> String {
         ENTRY.title.into()
     }
 
     fn load(&mut self) -> Result<(), Error> {
+        self.automatic = automatic()?;
         self.offset = time::offset();
         self.now = time::now(self.offset);
         Ok(())
@@ -71,7 +99,11 @@ impl Panel for Time {
 
     fn sections(&self) -> Vec<Section> {
         let (at, date) = &self.now;
-        let mut sections = group(vec![Row::new(at, date.as_str())]);
+        let switch = Row::new("Set time automatically", "From the network")
+            .control(Control::Switch(self.automatic))
+            .found_by("network ntp sync")
+            .does("automatic");
+        let mut sections = group(vec![Row::new(at, date.as_str()), switch]);
         let zones = ZONES.iter().map(|&(offset, place)| {
             Row::new(place, time::offset_name(offset))
                 .control(Control::Radio(offset == self.offset))
@@ -82,7 +114,9 @@ impl Panel for Time {
     }
 
     fn act(&mut self, command: &str) -> Result<Outcome, Error> {
-        if let Ok(offset) = command.parse() {
+        if command == "automatic" {
+            set_automatic(!self.automatic)?;
+        } else if let Ok(offset) = command.parse() {
             choose(offset)?;
         }
         Ok(Outcome::Stay)

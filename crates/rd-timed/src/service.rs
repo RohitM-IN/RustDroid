@@ -193,6 +193,7 @@ pub fn run() -> io::Result<()> {
     // A version that a restarted service will not repeat.
     let changes = Changes::new(now());
 
+    thread::spawn(crate::clock::keep);
     let (ringing, told) = (Arc::clone(&store), changes.clone());
     thread::spawn(move || {
         loop {

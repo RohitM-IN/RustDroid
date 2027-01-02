@@ -20,8 +20,9 @@ case $MODE in
     lock)     DURATION=150; ARGS=(); EXPECTED=0 ;;
     wifi)     DURATION=360; ARGS=(); EXPECTED=0; export RD_WIFI=1 ;;
     browser)  DURATION=200; ARGS=(); EXPECTED=0 ;;
-    audio)    DURATION=90;  ARGS=(--test audio); EXPECTED=0 ;;
-    *) echo "usage: $0 [restart|shutdown|persist|hardware[-part]|sdk|gallery|audio|browser|music|touch|lock|wifi|soak]"; exit 2 ;;
+    time)     DURATION=60; ARGS=(); export RD_NTP=10.0.2.2:12300 ;;
+audio)    DURATION=90;  ARGS=(--test audio); EXPECTED=0 ;;
+    *) echo "usage: $0 [restart|shutdown|persist|hardware[-part]|sdk|gallery|audio|browser|music|touch|lock|wifi|time|soak]"; exit 2 ;;
 esac
 LOG="dist/qemu-$MODE.log"
 export RD_CONTROL="dist/qemu-$MODE.control"
@@ -38,6 +39,12 @@ if [[ $MODE == hardware-look ]]; then
         grep -q "serving on port" dist/theme-server.log && break
         sleep 1
     done
+fi
+# The time server is on this computer too.
+if [[ $MODE == time ]]; then
+    export RD_RESTRICT=off
+    scripts/ntp-server.py 12300 400 >"dist/ntp-server.log" 2>&1 &
+    trap "kill $! 2>/dev/null" EXIT
 fi
 export RD_BROWSER_DISK=none
 [[ $MODE == browser ]] && RD_BROWSER_DISK=dist/rustdroid-browser.img
@@ -173,6 +180,10 @@ fi
 # Every service of the image; each has a file named after it.
 mapfile -t SERVICES < <(cd board/qemu-x86_64/rootfs-overlay/etc/rustdroid/services && ls *.toml | sed 's/\.toml$//')
 case $MODE in
+    time)
+        # The server is 400 days, 34 560 000 seconds, ahead of this computer.
+        grep -Eq "\[TIME\] clock set from the network, moved 345[0-9]{5} s" "$LOG" || fail "the clock was not set"
+        ;;
     restart)
         (($(starts rd-hello-service) >= 2)) || fail "hello service was not restarted"
         (($(starts rd-servicemanager) >= 2)) || fail "service manager was not restarted"

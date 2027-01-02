@@ -16,6 +16,9 @@ pub struct ServiceSpec {
     /// the network. Only for a program that does that before anything else.
     #[serde(default)]
     pub network_admin: bool,
+    /// The same, for the right to set the clock.
+    #[serde(default)]
+    pub clock_admin: bool,
     /// Device nodes, or directories of them, handed to the service before it starts.
     #[serde(default)]
     pub devices: Vec<String>,

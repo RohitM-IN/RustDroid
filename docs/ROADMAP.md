@@ -113,7 +113,8 @@ To do:
       the emulator's wired network stands in for mobile data, and airplane mode switches it off too
 5. [x] Tests for a wrong password, forgetting a network and joining again after a restart. A
       network refusing its password now asks for it again
-6. [ ] Network time, as secure connections are refused when the clock is wrong
+6. [x] Network time, as secure connections are refused when the clock is wrong. Asked of
+      `pool.ntp.org`, and switched off in Settings under Date & time
 7. [ ] Secure connections (HTTPS) for applications in the SDK and for the Theme Store
 8. [ ] Downloads: carried on in the background, with progress in a notification
 

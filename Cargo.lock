@@ -1297,9 +1297,11 @@ dependencies = [
 name = "rd-timed"
 version = "0.5.0"
 dependencies = [
+ "nix 0.30.1",
  "rd-interfaces",
  "rd-ipc-core",
  "rd-service",
+ "rustix",
 ]
 
 [[package]]

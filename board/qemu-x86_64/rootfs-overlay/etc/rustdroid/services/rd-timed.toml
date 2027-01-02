@@ -1,5 +1,6 @@
 name = "rd-timed"
 exec = "/usr/bin/rd-timed"
 uid = 921
+clock_admin = true
 data = true
 after = ["rd-packaged", "rd-appmanager"]
