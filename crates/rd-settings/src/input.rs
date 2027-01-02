@@ -194,7 +194,8 @@ fn handle(screen: &mut Screen, touch: &mut Touch, event: Event) -> Result<(), Er
         | Event::Finger { .. }
         | Event::Typed { .. }
         | Event::Layout { .. }
-        | Event::Volume { .. } => {}
+        | Event::Volume { .. }
+        | Event::Media { .. } => {}
     }
     Ok(())
 }

@@ -54,8 +54,14 @@ impl Music {
             Message::Toggle => self.toggle(device),
             Message::Previous => self.back_one(device),
             Message::Next => self.skip(1, device),
-            Message::Shuffle => self.shuffle = !self.shuffle,
-            Message::Repeat => self.repeat = !self.repeat,
+            Message::Shuffle => {
+                self.shuffle = !self.shuffle;
+                self.hand_on(device);
+            }
+            Message::Repeat => {
+                self.repeat = !self.repeat;
+                device.repeat(self.repeat);
+            }
             Message::Seek(at) if self.heard.duration_ms > 0 => self.seeking = Some(at),
             Message::Seek(_) => {}
             Message::Seeked => {
@@ -80,6 +86,7 @@ impl Music {
         self.current = Some(at);
         self.seeking = None;
         self.refused = !device.play(&track.path, &track.title);
+        self.hand_on(device);
         println!("[MUSIC] play {}: {}", at + 1, !self.refused);
         self.look(device);
     }
@@ -93,9 +100,7 @@ impl Music {
     /// Any track of the queue but the current one.
     fn any_other(&mut self) -> usize {
         // Xorshift, which is random enough to pick a song.
-        self.random ^= self.random << 13;
-        self.random ^= self.random >> 7;
-        self.random ^= self.random << 17;
+        self.draw();
         let others = self.queue.len().saturating_sub(1).max(1) as u64;
         let by = 1 + (self.random % others) as usize;
         let from = self.place().unwrap_or(0);
@@ -131,6 +136,70 @@ impl Music {
             self.look(device);
         } else {
             self.skip(-1, device);
+        }
+    }
+
+    /// The next of the numbers that shuffling goes by.
+    fn draw(&mut self) -> u64 {
+        self.random ^= self.random << 13;
+        self.random ^= self.random >> 7;
+        self.random ^= self.random << 17;
+        self.random
+    }
+
+    /// Queues with the system what comes before and after the song playing, so that it goes
+    /// through them with Music stopped.
+    pub(super) fn hand_on(&mut self, device: &mut Device) {
+        device.clear_queue();
+        device.repeat(self.repeat);
+        let Some(current) = self.current else {
+            return;
+        };
+        let (before, after) = self.around(current);
+        for (list, later) in [(before, false), (after, true)] {
+            for at in list {
+                if let Some(track) = self.tracks.get(at) {
+                    device.queue(&track.path, &track.title, later);
+                }
+            }
+        }
+    }
+
+    /// The songs to go before this one, in playing order, and those to follow it.
+    fn around(&mut self, current: usize) -> (Vec<usize>, Vec<usize>) {
+        let count = self.queue.len();
+        let Some(place) = self.queue.iter().position(|&at| at == current) else {
+            return (Vec::new(), Vec::new());
+        };
+        // Round the list, and no song twice.
+        let along = |by: usize| self.queue[(place + by) % count];
+        if self.shuffle {
+            let mut rest: Vec<usize> = (1..count).map(along).collect();
+            let mut after = Vec::new();
+            while !rest.is_empty() && after.len() < QUEUED_AFTER {
+                let pick = self.draw() as usize % rest.len();
+                after.push(rest.swap_remove(pick));
+            }
+            return (Vec::new(), after);
+        }
+        let after = (1..count).take(QUEUED_AFTER).map(along).collect();
+        let back = QUEUED_BEFORE.min(count - 1);
+        let before = (count - back..count).map(along).collect();
+        (before, after)
+    }
+
+    /// Follows the system, which may have gone on to another song by itself.
+    pub(super) fn follow(&mut self, device: &mut Device) {
+        let playing = |at: usize| self.tracks.get(at).map(|t| t.title.as_str());
+        let title = self.heard.title.as_str();
+        if title.is_empty() || self.current.and_then(playing) == Some(title) {
+            return;
+        }
+        if let Some(found) = self.tracks.iter().position(|t| t.title == title) {
+            self.current = Some(found);
+            self.seeking = None;
+            println!("[MUSIC] on to {}", found + 1);
+            self.hand_on(device);
         }
     }
 

@@ -3,8 +3,9 @@
 use crate::sound::Sound;
 use rd_hal::{AudioHal, AudioOut};
 use rd_interfaces::audio::{Over, Playback};
+use std::collections::VecDeque;
 use std::fs::File;
-use std::io;
+use std::io::{self, Seek};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::Duration;
@@ -17,6 +18,12 @@ const FADE: u64 = 1024;
 const MAX_TITLE: usize = 100;
 /// How much of its level, in two fifths, a sound keeps while another is played over it.
 const LOWERED: u16 = 2;
+/// The most sounds queued to go before what is playing, and after it. Each is a file held
+/// open.
+const BEFORE: usize = 8;
+const AFTER: usize = 24;
+/// Going back this far in, in seconds, starts the sound again instead.
+const BEGUN: u64 = 3;
 
 struct Track {
     title: String,
@@ -29,6 +36,14 @@ struct Track {
     playing: bool,
     /// Played over another, which comes back when this is done.
     over: bool,
+    /// Its file, to queue it again.
+    file: File,
+}
+
+/// A sound waiting in the queue.
+struct Queued {
+    title: String,
+    file: File,
 }
 
 /// A short sound mixed into the track, which is lowered for as long as it lasts.
@@ -54,6 +69,11 @@ struct State {
     moves: u64,
     /// Frames handed over and not yet heard, when last looked.
     delay: u64,
+    /// What goes before the track, the nearest last, and after it, the nearest first.
+    before: Vec<Queued>,
+    after: VecDeque<Queued>,
+    /// Whether the track starts again when it ends.
+    repeat: bool,
 }
 
 struct Shared {
@@ -96,7 +116,10 @@ fn give_back(state: &mut State) {
     state.delay = 0;
 }
 
-fn load(title: &str, file: File) -> io::Result<Track> {
+fn load(title: &str, mut file: File) -> io::Result<Track> {
+    // One queued again has been read before.
+    file.rewind()?;
+    let kept = file.try_clone()?;
     let sound = Sound::open(file)?;
     let (rate, frames) = (sound.rate, sound.frames);
     let title: String = title
@@ -112,7 +135,49 @@ fn load(title: &str, file: File) -> io::Result<Track> {
         next: 0,
         playing: true,
         over: false,
+        file: kept,
     })
+}
+
+/// Moves along the queue: what is playing joins the other side of it, and the nearest on
+/// this one takes its place. One that cannot be read is passed over. `false` at the end.
+fn step(state: &mut State, forward: bool) -> bool {
+    loop {
+        let next = if forward {
+            state.after.pop_front()
+        } else {
+            state.before.pop()
+        };
+        let Some(next) = next else {
+            return false;
+        };
+        let track = match load(&next.title, next.file) {
+            Ok(track) => track,
+            Err(e) => {
+                println!("[AUDIO] cannot play {}: {e}", next.title);
+                continue;
+            }
+        };
+        println!("[AUDIO] playing {} from the queue", track.title);
+        if let Some(left) = state.track.replace(track) {
+            let left = Queued {
+                title: left.title,
+                file: left.file,
+            };
+            if forward {
+                state.before.push(left);
+                if state.before.len() > BEFORE {
+                    state.before.remove(0);
+                }
+            } else {
+                state.after.push_front(left);
+                state.after.truncate(AFTER);
+            }
+        }
+        state.mixed = None;
+        moved(state);
+        return true;
+    }
 }
 
 impl Player {
@@ -127,6 +192,9 @@ impl Player {
                 flushed: 0,
                 moves: 0,
                 delay: 0,
+                before: Vec::new(),
+                after: VecDeque::new(),
+                repeat: false,
             }),
             changed: Condvar::new(),
             flushed: Condvar::new(),
@@ -145,6 +213,9 @@ impl Player {
             state.held = None;
             state.mixed = None;
             state.track = Some(track);
+            state.before.clear();
+            state.after.clear();
+            state.repeat = false;
         });
         Ok(())
     }
@@ -181,6 +252,57 @@ impl Player {
             state.track = Some(track);
         });
         Ok(())
+    }
+
+    /// See the `audio` interface.
+    pub fn queue(&self, title: &str, file: File, after: bool) {
+        let queued = Queued {
+            title: title.to_owned(),
+            file,
+        };
+        self.0.change(|state| {
+            if !after {
+                state.before.push(queued);
+                if state.before.len() > BEFORE {
+                    state.before.remove(0);
+                }
+            } else if state.after.len() < AFTER {
+                state.after.push_back(queued);
+            }
+        });
+    }
+
+    pub fn clear_queue(&self) {
+        self.0.change(|state| {
+            state.before.clear();
+            state.after.clear();
+        });
+    }
+
+    pub fn repeat(&self, repeat: bool) {
+        self.0.change(|state| state.repeat = repeat);
+    }
+
+    pub fn skip(&self, forward: bool) {
+        self.0.change(|state| {
+            // What is played over another, as an alarm, is not part of the queue.
+            if over(state) {
+                return;
+            }
+            let Some(track) = &state.track else {
+                return;
+            };
+            let begun = track.next > BEGUN * u64::from(track.rate);
+            if !forward && (begun || state.before.is_empty()) {
+                moved(state);
+                if let Some(track) = &mut state.track {
+                    (track.next, track.playing) = (0, true);
+                }
+            } else {
+                step(state, forward);
+            }
+        });
+        self.settle();
     }
 
     /// Waits for the thread to have silenced the device, so that the position is settled.
@@ -250,6 +372,8 @@ impl Player {
         let Some(track) = &state.track else {
             return Playback {
                 volume: state.volume,
+                previous: !state.before.is_empty(),
+                next: !state.after.is_empty(),
                 ..Playback::default()
             };
         };
@@ -260,6 +384,8 @@ impl Player {
             duration_ms: ms(track.frames),
             playing: track.playing,
             volume: state.volume,
+            previous: !state.before.is_empty(),
+            next: !state.after.is_empty(),
         }
     }
 }
@@ -448,6 +574,20 @@ impl<'a> Feeder<'a> {
             }
         }
         let changed = self.seen != state.changes;
+        // At the end of one not played over another, it starts again or the next follows.
+        if matches!(played, Ok(0)) && !changed && !over(&state) && state.track.is_some() {
+            if state.repeat {
+                if let Some(track) = &mut state.track {
+                    track.next = 0;
+                }
+                state.delay = 0;
+                return;
+            }
+            if step(&mut state, true) {
+                self.level = 0;
+                return;
+            }
+        }
         let Some(track) = &mut state.track else {
             return;
         };
@@ -649,5 +789,28 @@ mod tests {
         player.stop();
         let status = player.status();
         assert_eq!((status.title.as_str(), status.playing), ("music", true));
+    }
+
+    #[test]
+    fn what_is_queued_follows_and_can_be_gone_back_to() {
+        let (player, _) = playing("queue");
+        let short = |name: &str| level(&format!("queue-{name}"), 4000, 1000);
+        player.queue("second", short("second"), true);
+        player.queue("third", level("queue-third", 80_000, 1000), true);
+        let status = player.status();
+        assert_eq!((status.previous, status.next), (false, true));
+        player.skip(true);
+        assert_eq!(player.status().title, "second");
+        // It ends by itself, and the next follows.
+        let third = until(&player, |s| s.title == "third");
+        assert!(third.playing && third.previous && !third.next);
+        player.skip(false);
+        assert_eq!(player.status().title, "second");
+        // There is none before the first to go back to, so it starts again.
+        player.skip(false);
+        assert_eq!(player.status().title, "music");
+        player.skip(false);
+        assert_eq!(player.status().title, "music");
+        assert!(player.status().playing);
     }
 }

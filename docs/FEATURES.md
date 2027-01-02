@@ -63,7 +63,7 @@ its drivers, firmware, and probably a browser engine.
 | File picker | Partly: "Open" and "Save to" one file, copied; no multiple files, folders or lasting access |
 | Sound playback | Done: common formats |
 | Audio focus | Done: sound waits for an alarm, or is lowered under a short sound |
-| Media controls | 0.9 |
+| Media controls | Partly: previous, play and next in the panel, on the lock screen and from media keys; no cover art or slider there |
 | Sound recording | 0.11 |
 | Video | Not scheduled |
 | Camera | 0.11 |

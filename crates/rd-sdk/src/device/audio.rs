@@ -40,6 +40,27 @@ impl Device {
         call_with::<audio::Play>(&title.to_owned(), &[file.as_fd()]).is_ok()
     }
 
+    /// Queues a sound file to follow what is playing, or with `after` false to go before
+    /// it. The system goes through the queue by itself, also while the application is
+    /// stopped, and has it skipped from the panel and the lock screen. [`Device::play`]
+    /// forgets it. `false` if it cannot be queued.
+    pub fn queue(&mut self, path: &Path, title: &str, after: bool) -> bool {
+        let Ok(file) = File::open(path) else {
+            return false;
+        };
+        call_with::<audio::Queue>(&(title.to_owned(), after), &[file.as_fd()]).is_ok()
+    }
+
+    /// Forgets what is queued.
+    pub fn clear_queue(&mut self) {
+        let _ = call::<audio::ClearQueue>(&());
+    }
+
+    /// Plays what is playing again and again, or no longer does.
+    pub fn repeat(&mut self, repeat: bool) {
+        let _ = call::<audio::Repeat>(&repeat);
+    }
+
     /// Rings a sound file: what is playing waits for it, and then carries on. For what must be
     /// heard, such as an alarm. `false` if it cannot be played.
     pub fn ring(&mut self, path: &Path, title: &str) -> bool {

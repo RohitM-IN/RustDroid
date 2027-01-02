@@ -125,6 +125,11 @@ pub enum Event {
         surface: u32,
         keys: Keys,
     },
+    /// A key that works what is playing. Only the system bar hears it, as with volume.
+    Media {
+        surface: u32,
+        key: MediaKey,
+    },
     /// A volume key was pressed. Only the system bar hears it, whatever is on screen.
     Volume {
         surface: u32,
@@ -162,7 +167,15 @@ pub fn keyboard_headroom() -> u32 {
 /// The most characters the clipboard keeps.
 pub const CLIPBOARD: usize = 4096;
 
-methods!("rustdroid.window" version 19 {
+/// The media keys of a keyboard or a headset.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum MediaKey {
+    PlayPause,
+    Next,
+    Previous,
+}
+
+methods!("rustdroid.window" version 20 {
     // Screen width and height.
     Info = 0 (()) -> (u32, u32);
     Create = 1 (Placement) -> u32;

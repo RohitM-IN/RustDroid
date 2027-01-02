@@ -8,7 +8,7 @@ Where RustDroid stands, what is next, and what is left. As of 2 January 2027.
 | Target | By effort | By feature count |
 |---|---|---|
 | **Matching AOSP, the end goal** | **about 14%** | under 45% |
-| 1.0, a phone usable every day | about 35% | 52% |
+| 1.0, a phone usable every day | about 35% | 53% |
 
 AOSP `███░░░░░░░░░░░░░░░░░` 14%\
 1.0&nbsp; `███████░░░░░░░░░░░░░` 35%
@@ -57,12 +57,12 @@ sum of size times share, over the sum of sizes. React Native is not part of AOSP
 | Area | Done | Partly | Not started | Complete |
 |---|---|---|---|---|
 | Applications | 4 | 6 | 1 | 64% |
-| Files and media | 4 | 2 | 3 | 56% |
+| Files and media | 4 | 3 | 2 | 61% |
 | System | 1 | 5 | 1 | 50% |
 | Screen and input | 2 | 6 | 1 | 56% |
 | Network and devices | 1 | 3 | 2 | 42% |
 | Security, care and reach | 0 | 3 | 2 | 30% |
-| **All, to 1.0** | **12** | **25** | **10** | **52%** |
+| **All, to 1.0** | **12** | **26** | **9** | **53%** |
 
 Each row of [FEATURES.md](FEATURES.md) counts once, "Done" as 1, "Partly" as a half and anything
 else as nothing. The figure to 1.0 leaves out the 8 rows marked "Later" or "Not scheduled"; the
@@ -82,7 +82,7 @@ Android applications, are one row each. Update the table when a row of FEATURES.
 | 0.6 | Mobile hardware | ARM64, display, touch, Wi-Fi, audio, sensors, power | Done, simulated |
 | 0.7 | System services for applications | Alarms, notifications, saved state, media library, file picker, clipboard, keyboard, audio focus, background work | Done |
 | **0.8** | **Network** | Internet permission, network setup, Wi-Fi settings, network time, HTTPS, downloads | Done, simulated |
-| 0.9 | Daily use and developers | `adb`-like tool, logs, recent apps, status bar, media controls, default apps, screenshots, backup, reset, initial setup | In progress: 6 of 14 |
+| 0.9 | Daily use and developers | `adb`-like tool, logs, recent apps, status bar, media controls, default apps, screenshots, backup, reset, initial setup | In progress: 7 of 14 |
 | 0.10 | Real device | A first phone, GPU drawing, memory limits, lock screen, encrypted data, verified boot, updates | |
 | 0.11 | Phone hardware | Sensors, location, recording, camera, Bluetooth, telephony, fingerprint | |
 | 1.0 | Usable as a daily phone | Languages, accessibility, browser, stability and security review | Browser started early |
@@ -140,7 +140,8 @@ Tools first, as they make everything after them quicker to build.
       with what they switch
 - [x] [Look and feel](#look-and-feel-brought-forward): ripple, page transitions, swipe up to go home
 - [x] Notifications with sound, buttons and pop-ups, with "Do Not Disturb" and "Mute"
-- [ ] Media controls
+- [x] Media controls: previous, play and next in the panel, on the lock screen and from media
+      keys, with songs that follow on while Music is stopped
 - [ ] Share and "Open with", finished
 - [ ] Default apps
 - [ ] A screen to install packages
@@ -213,6 +214,12 @@ Status bar and quick settings:
 - [ ] Scrolling the notifications has no boot test, and a list that scrolls cannot be swiped
       closed by its cards
 - [ ] A notification shows as its application's icon, not one of its own
+
+Media controls:
+
+- [ ] Only 24 songs are queued ahead and 8 behind, so with Music stopped that is as far as it goes
+- [ ] The players in the panel and on the lock screen have no cover art or slider
+- [ ] A headset's buttons have not been tried; only a keyboard's media keys in QEMU
 
 Recent apps:
 
@@ -379,12 +386,11 @@ None of it can be judged in QEMU, which has no camera moving through a room.
 The panel is laid out as a phone's is. These are drawn, and only say "Work in progress":
 
 - [ ] Edit (rearrange the buttons) and More
-- [ ] Previous and next track
 - [ ] Vibrate
 - [ ] Bluetooth, Auto-rotate, Flashlight, Location and Hotspot
 
-Wi-Fi, mobile data, airplane mode, the brightness, Mute and Do Not Disturb do something. The
-track buttons come with media controls, and the rest, vibrate among them, with their hardware.
+Wi-Fi, mobile data, airplane mode, the brightness, Mute, Do Not Disturb and the track buttons
+do something. The rest, vibrate among them, come with their hardware.
 
 ## Look and feel: brought forward
 

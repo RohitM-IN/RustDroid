@@ -3,6 +3,7 @@
 use crate::pin::Pin;
 use crate::ripple::Ripple;
 use crate::view::{self, Key};
+use rd_interfaces::audio::{self, Playback};
 use rd_interfaces::lock::{Answer, PIN_DIGITS};
 use rd_interfaces::window::{Event, Placement};
 use rd_service::Error;
@@ -17,6 +18,28 @@ use std::time::{Duration, Instant};
 fn slop() -> i32 {
     rd_interfaces::device::sized(20) as i32
 }
+/// What is playing, if there is something to go on with: a sound that has ended, as an
+/// alarm, is not.
+fn playback() -> Option<Playback> {
+    let found =
+        rd_service::connect(audio::NAME).and_then(|mut a| Ok(a.invoke::<audio::Status>(&())?));
+    found
+        .ok()
+        .filter(|p| !p.title.is_empty() && (p.playing || p.position_ms < p.duration_ms))
+}
+
+/// Does what a button of the player says.
+fn work(media: view::Media, playing: &Playback) -> Result<(), Error> {
+    let mut service = rd_service::connect(audio::NAME)?;
+    match media {
+        view::Media::Toggle => service.invoke::<audio::Pause>(&playing.playing)?,
+        view::Media::Next => service.invoke::<audio::Skip>(&true)?,
+        view::Media::Previous => service.invoke::<audio::Skip>(&false)?,
+    }
+    println!("[LOCK] music {media:?}");
+    Ok(())
+}
+
 /// Between pictures while something moves.
 const FRAME: Duration = Duration::from_millis(16);
 
@@ -38,6 +61,8 @@ struct Screen {
     from: (i32, i32),
     ripple: Option<Ripple>,
     notices: Notices,
+    /// What is playing, as the player shows it: its title, and whether it goes on.
+    playing: Option<Playback>,
     /// What the picture shows, so that it is drawn again only when that changes.
     drawn: Option<(String, Theme)>,
     /// The keypad, once swiped up, on a device with a PIN.
@@ -105,7 +130,10 @@ impl Screen {
                 let digits = entry.typed.len();
                 view::keypad(&mut canvas, &self.fonts, &self.theme, digits, &entry.said);
             }
-            None => view::lock(&mut canvas, &self.fonts, &self.theme, when, list),
+            None => {
+                let playing = self.playing.as_ref();
+                view::lock(&mut canvas, &self.fonts, &self.theme, when, list, playing);
+            }
         }
         if let Some(ripple) = &self.ripple {
             ripple.draw(&mut canvas, self.theme.text);
@@ -133,6 +161,11 @@ impl Screen {
                     if let Some(key) = view::key_at(x, y) {
                         self.press(key, pin)?;
                     }
+                    return Ok(());
+                }
+                // A button of the player does its work, and starts no swipe.
+                if let (Some(media), Some(playing)) = (view::media_at(x, y), &self.playing) {
+                    work(media, playing)?;
                     return Ok(());
                 }
                 self.ripple = Some(Ripple::new(x, y));
@@ -190,6 +223,7 @@ pub fn show(pin: &Mutex<Pin>) -> Result<(), Error> {
         from: (0, 0),
         ripple: None,
         notices: Notices::default(),
+        playing: playback(),
         drawn: None,
         entry: None,
         secured: pin.lock().unwrap_or_else(PoisonError::into_inner).set_up(),
@@ -215,6 +249,13 @@ pub fn show(pin: &Mutex<Pin>) -> Result<(), Error> {
         if screen.notices.refresh() {
             screen.drawn = None;
         }
+        // How far it has got is not shown.
+        let shown = |p: &Playback| (p.title.clone(), p.playing);
+        let playing = playback();
+        if playing.as_ref().map(shown) != screen.playing.as_ref().map(shown) {
+            screen.drawn = None;
+        }
+        screen.playing = playing;
         screen.draw()?;
     }
     screen.window.close()?;

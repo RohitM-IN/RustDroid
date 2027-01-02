@@ -4,7 +4,10 @@
 fn main() -> std::io::Result<()> {
     use rd_hal_linux::AlsaAudio;
     use rd_hal_services::{Player, Sound, hardware_error};
-    use rd_interfaces::audio::{NAME, Pause, Play, PlayOver, Probe, Seek, SetVolume, Status, Stop};
+    use rd_interfaces::audio::{
+        ClearQueue, NAME, Pause, Play, PlayOver, Probe, Queue, Repeat, Seek, SetVolume, Skip,
+        Status, Stop,
+    };
     use rd_ipc_core::{CallError, Method, dispatch};
 
     // Every application may play sound, as on a phone. The latest request wins, and one made
@@ -20,6 +23,23 @@ fn main() -> std::io::Result<()> {
             player
                 .play_over(&title, file.into(), over)
                 .map_err(hardware_error)
+        }),
+        Queue::ID => dispatch::<Queue>(request, |(title, after)| {
+            let file = files.pop().ok_or(CallError::InvalidArguments)?;
+            player.queue(&title, file.into(), after);
+            Ok(())
+        }),
+        ClearQueue::ID => dispatch::<ClearQueue>(request, |()| {
+            player.clear_queue();
+            Ok(())
+        }),
+        Skip::ID => dispatch::<Skip>(request, |forward| {
+            player.skip(forward);
+            Ok(())
+        }),
+        Repeat::ID => dispatch::<Repeat>(request, |repeat| {
+            player.repeat(repeat);
+            Ok(())
         }),
         Pause::ID => dispatch::<Pause>(request, |pause| {
             player.pause(pause);

@@ -1,11 +1,11 @@
 //! Where pointer and keys go, and the events clients collect.
 
 use crate::{
-    BACK_AFTER, BACKLOG, BUTTON, EDGE, FIRST_BUTTON, Manager, Owner, QUEUE, Surface, VOLUME_DOWN,
-    VOLUME_UP,
+    BACK_AFTER, BACKLOG, BUTTON, EDGE, FIRST_BUTTON, Manager, NEXT_SONG, Owner, PLAY_PAUSE,
+    PREVIOUS_SONG, QUEUE, Surface, VOLUME_DOWN, VOLUME_UP,
 };
 use rd_hal::{InputEvent, POINTER_SIZE};
-use rd_interfaces::window::{Event, Phase, Placement, keyboard_headroom};
+use rd_interfaces::window::{Event, MediaKey, Phase, Placement, keyboard_headroom};
 
 impl Manager {
     pub(crate) fn send(&mut self, id: u32, event: Event) {
@@ -304,6 +304,23 @@ impl Manager {
                 {
                     let up = code == VOLUME_UP;
                     self.send(surface, Event::Volume { surface, up });
+                }
+                false
+            }
+            InputEvent::Key {
+                code: code @ (NEXT_SONG | PLAY_PAUSE | PREVIOUS_SONG),
+                value,
+            } => {
+                let bar = |s: &&Surface| Some(s.owner.uid) == self.bar;
+                if let Some(surface) = self.surfaces.iter().find(bar).map(|s| s.id)
+                    && value == 1
+                {
+                    let key = match code {
+                        NEXT_SONG => MediaKey::Next,
+                        PREVIOUS_SONG => MediaKey::Previous,
+                        _ => MediaKey::PlayPause,
+                    };
+                    self.send(surface, Event::Media { surface, key });
                 }
                 false
             }

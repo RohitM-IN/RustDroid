@@ -58,6 +58,7 @@ impl App for Music {
         let heard = device.playback().unwrap_or_default();
         let ended = self.ended(&heard);
         self.heard(heard);
+        self.follow(device);
         if ended {
             if self.repeat {
                 self.play(self.current.unwrap_or(0), device);

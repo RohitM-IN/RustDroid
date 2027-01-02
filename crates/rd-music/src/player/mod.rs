@@ -25,6 +25,9 @@ const PULL: u32 = 260;
 
 /// And this far across moves to the next song, or the one before.
 const ACROSS: u32 = 140;
+/// How many songs are queued with the system to go before the one playing, and after it.
+const QUEUED_BEFORE: usize = 8;
+const QUEUED_AFTER: usize = 24;
 
 /// The cover art asked for, by where the track is: `None` for one that has none.
 pub type Covers = Rc<HashMap<PathBuf, Option<Rc<Picture>>>>;

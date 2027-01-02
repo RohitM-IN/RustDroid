@@ -167,6 +167,10 @@ tells the compositor how far it has come, and the application on screen is drawn
 unless its application is on screen. A button pressed is kept by `rd-notifyd` for the
 application, which is opened and asks for it.
 
+**Media controls:** `rd-audiod` keeps a short queue of the files an application hands it, and
+goes through them itself, so the next song follows with the application stopped. The panel, the
+lock screen and the media keys ask it to skip.
+
 **Recent apps:** `rd-appmanager` keeps which applications were used, newest first. A swipe up
 from the Home bar and holding has `rd-system-bars` show them, each with a picture the compositor draws of its
 last window into a buffer. Only the system bar may ask for one.

@@ -159,6 +159,14 @@ impl Device {
 
     pub fn set_volume(&mut self, _volume: u8) {}
 
+    pub fn queue(&mut self, _: &std::path::Path, _: &str, _: bool) -> bool {
+        false
+    }
+
+    pub fn clear_queue(&mut self) {}
+
+    pub fn repeat(&mut self, _: bool) {}
+
     pub fn playback(&mut self) -> Option<crate::Playback> {
         None
     }

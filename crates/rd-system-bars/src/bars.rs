@@ -6,7 +6,7 @@ use crate::recents::{self, Card, Done, Recents};
 use crate::view::{self, Control, Spot, Status, Waiting};
 use rd_buffer::Buffer;
 use rd_interfaces::device::sized;
-use rd_interfaces::window::{Event, Placement, bar_height, status_height};
+use rd_interfaces::window::{Event, MediaKey, Placement, bar_height, status_height};
 use rd_interfaces::{
     apps, audio, config, downloads, ids, lock, network, notifications, power, time as clock, window,
 };
@@ -455,6 +455,17 @@ impl Bars {
         Ok(())
     }
 
+    /// Goes on to the next queued, or back.
+    fn skip(&mut self, forward: bool) -> Result<(), Error> {
+        connect(audio::NAME)?.invoke::<audio::Skip>(&forward)?;
+        println!(
+            "[BAR] music skipped {}",
+            if forward { "on" } else { "back" }
+        );
+        self.status.playback = playback();
+        Ok(())
+    }
+
     fn say(&mut self, message: &'static str) {
         self.message = Some((message, Instant::now()));
     }
@@ -507,6 +518,8 @@ impl Bars {
             Control::Music => self.open_app("com.rustdroid.music")?,
             Control::Calculator => self.open_app("com.rustdroid.calculator")?,
             Control::Play => self.play_or_pause()?,
+            Control::Previous => self.skip(false)?,
+            Control::Next => self.skip(true)?,
             Control::Dark => theme::choose(self.theme.with_light(!self.theme.is_light()))?,
             Control::Lock => {
                 connect(lock::NAME)?.invoke::<lock::Lock>(&())?;
@@ -532,8 +545,6 @@ impl Bars {
             // Shown, but with nothing behind them yet; docs/ROADMAP.md lists them.
             Control::Edit
             | Control::More
-            | Control::Previous
-            | Control::Next
             | Control::Vibrate
             | Control::Bluetooth
             | Control::Rotate
@@ -741,6 +752,11 @@ impl Bars {
                 }
             }
             Event::Volume { up, .. } => self.step_volume(up)?,
+            Event::Media { key, .. } => match key {
+                MediaKey::PlayPause => self.play_or_pause()?,
+                MediaKey::Next => self.skip(true)?,
+                MediaKey::Previous => self.skip(false)?,
+            },
             Event::Restyle { .. } => {
                 self.theme = theme::current()?;
                 self.backdrop = view::backdrop(&self.theme);

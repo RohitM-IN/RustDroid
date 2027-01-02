@@ -10,6 +10,9 @@ const BUTTON: u16 = 272;
 const FIRST_BUTTON: u16 = 256;
 const VOLUME_DOWN: u16 = 114;
 const VOLUME_UP: u16 = 115;
+const NEXT_SONG: u16 = 163;
+const PLAY_PAUSE: u16 = 164;
+const PREVIOUS_SONG: u16 = 165;
 const SURFACES_PER_USER: usize = 6;
 const SURFACES: usize = 16;
 /// Applications get fewer each, and together leave room for the system.

@@ -245,7 +245,8 @@ impl Screen {
             | Event::Key { .. }
             | Event::Finger { .. }
             | Event::Layout { .. }
-            | Event::Volume { .. } => {}
+            | Event::Volume { .. }
+            | Event::Media { .. } => {}
         }
         Ok(())
     }

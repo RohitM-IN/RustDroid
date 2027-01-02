@@ -15,6 +15,9 @@ pub struct Playback {
     pub playing: bool,
     /// Percent.
     pub volume: u8,
+    /// Whether there is one queued before what is playing, and one after it.
+    pub previous: bool,
+    pub next: bool,
 }
 
 /// What a sound played over another does to it.
@@ -26,7 +29,7 @@ pub enum Over {
     Lower,
 }
 
-methods!("rustdroid.audio" version 1 {
+methods!("rustdroid.audio" version 2 {
     // Plays the sound file sent with the call, under this title.
     Play = 0 (String) -> ();
     Pause = 1 (bool) -> ();
@@ -39,4 +42,15 @@ methods!("rustdroid.audio" version 1 {
     Probe = 6 (()) -> u64;
     // Plays the sound file sent with the call over what is playing, which carries on after it.
     PlayOver = 7 ((String, Over)) -> ();
+    // Queues the sound file sent with the call, under this title, to follow what is playing
+    // if `true`, and to go before it if not. Those before are sent in playing order. The
+    // service goes through them itself, so they play on while the application is stopped.
+    Queue = 8 ((String, bool)) -> ();
+    // Forgets what is queued, as playing something also does.
+    ClearQueue = 9 (()) -> ();
+    // Goes on to the next queued if `true`. If not, back to the start of what is playing,
+    // or to the one before if that has hardly begun.
+    Skip = 10 (bool) -> ();
+    // Plays what is playing again and again, until something else is played.
+    Repeat = 11 (bool) -> ();
 });
