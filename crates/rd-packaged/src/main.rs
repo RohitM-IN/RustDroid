@@ -90,7 +90,8 @@ mod linux {
         let store = store.map(Mutex::new);
         let own_uid = std::fs::metadata("/proc/self")?.uid();
 
-        // Applications are refused. Of the system, only settings may change what is installed.
+        // Applications are refused. Of the system, only settings and the debugging service may
+        // change what is installed.
         rd_service::publish_to_apps(NAME, move |peer, request, mut files| {
             if !rd_service::is_system(peer.uid) {
                 return Err(CallError::PermissionDenied);
@@ -101,7 +102,7 @@ mod linux {
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner);
             let may_change = || {
-                if [0, ids::SETTINGS, own_uid].contains(&peer.uid) {
+                if [0, ids::SETTINGS, ids::DEBUG, own_uid].contains(&peer.uid) {
                     Ok(())
                 } else {
                     Err(CallError::PermissionDenied)

@@ -3,7 +3,7 @@
 use crate::config::{self, ServiceSpec};
 use crate::supervisor::SERVICE_GROUP;
 use rd_common::{OS_NAME, OS_VERSION};
-use rd_interfaces::boot::{DEVICE, PORT};
+use rd_interfaces::boot::{DEBUG_DEVICE, DEBUG_PORT, DEVICE, PORT};
 use rd_interfaces::ids;
 use rd_platform_api::Platform;
 use rd_platform_linux::Linux;
@@ -107,24 +107,33 @@ pub fn create_runtime_directory() {
     }
 }
 
-/// Links the serial port to the host, if the machine has one, to where `rd-health` looks.
-pub fn link_control_port() {
+/// Links the serial ports to the host, if the machine has any, to where the services that use
+/// them look.
+pub fn link_ports() {
     // Ports appear a moment after their device, so a machine that has one is waited for.
     let has_serial = fs::read_dir("/sys/bus/virtio/drivers/virtio_console").is_ok_and(|bound| {
         let mut names = bound.flatten().map(|entry| entry.file_name());
         names.any(|name| name.to_string_lossy().starts_with("virtio"))
     });
     for _ in 0..if has_serial { 100 } else { 0 } {
-        let ports = fs::read_dir("/sys/class/virtio-ports")
+        let ports: Vec<_> = fs::read_dir("/sys/class/virtio-ports")
             .into_iter()
-            .flatten();
-        let found = ports.flatten().find(|port| {
-            fs::read_to_string(port.path().join("name")).is_ok_and(|name| name.trim() == PORT)
-        });
-        if let Some(port) = found {
-            let node = Path::new("/dev").join(port.file_name());
-            if let Err(e) = symlink(node, DEVICE) {
-                println!("[ERROR] Cannot link the port to the host: {e}");
+            .flatten()
+            .flatten()
+            .map(|port| {
+                let name = fs::read_to_string(port.path().join("name")).unwrap_or_default();
+                (name.trim().to_owned(), port.file_name())
+            })
+            .collect();
+        // The ports of one device are named together: the boot's is in every machine with any.
+        if ports.iter().any(|(name, _)| name == PORT) {
+            let links = [(PORT, DEVICE), (DEBUG_PORT, DEBUG_DEVICE)];
+            for (wanted, link) in links {
+                if let Some((_, node)) = ports.iter().find(|(name, _)| name == wanted)
+                    && let Err(e) = symlink(Path::new("/dev").join(node), link)
+                {
+                    println!("[ERROR] Cannot link the port to the host: {e}");
+                }
             }
             return;
         }

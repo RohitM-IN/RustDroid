@@ -2,7 +2,8 @@
 # Builds and packs an application, and optionally boots RustDroid with it installed.
 # Usage: app.sh DIRECTORY [run [rd-init arguments]]
 set -euo pipefail
-# The package is signed with RD_KEY (default dist/developer.key, made if missing).
+# The package is written to RD_PACKAGE (default dist/NAME.rdpkg) and signed with RD_KEY (default
+# dist/developer.key, made if missing).
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
@@ -18,7 +19,7 @@ if [[ $RD_ARCH != x86_64 ]]; then
 fi
 KEY=${RD_KEY:-dist/developer.key}
 NAME=$(basename "$(realpath "$APP")")
-PACKAGE="dist/$NAME.rdpkg"
+PACKAGE=${RD_PACKAGE:-dist/$NAME.rdpkg}
 STAGE=$(mktemp -d)
 trap 'rm -rf "$STAGE"' EXIT
 

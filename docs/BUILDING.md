@@ -158,6 +158,34 @@ docker login
 docker push rohitmin/rustdroid-dev:prebuilt
 ```
 
+## The developer tool
+
+`rdb` does for RustDroid what `adb` does for Android. It talks to a running system over a virtual
+serial port, which like a cable reaches only the computer running the emulator.
+
+```sh
+# In the container that runs the emulator (`docker ps` names it).
+docker exec -it CONTAINER cargo run -q -p rd-debug --bin rdb -- list
+# Or from the computer itself, with Rust installed: publish the port when starting.
+docker compose run --rm -e RD_DEBUG=tcp:0.0.0.0:5555 --publish 127.0.0.1:5555:5555 dev scripts/qemu.sh
+cargo run -p rd-debug --bin rdb -- -s 127.0.0.1:5555 list
+```
+
+| Command | Does |
+|---|---|
+| `info` | Says what the device runs |
+| `list`, `install FILE`, `uninstall ID` | Lists, installs or updates, and removes applications |
+| `start ID`, `stop ID` | Opens one, or forces it to stop |
+| `logcat`, `logcat -f`, `crashes` | Reads the log, follows it, and lists what ended when it should not have |
+| `ls`, `push FILE [PATH]`, `pull PATH [FILE]` | Lists and copies shared files |
+
+The log holds what programs send to the log service. What they print goes to the console only.
+There is no shell.
+
+It works only while **Settings > About phone > Debugging** is on. It is off unless the system's
+configuration says otherwise, which the emulator's does. Whoever reaches the port then is not
+asked to prove anything, so publish it to `127.0.0.1` only. `RD_DEBUG=none` leaves the port out.
+
 ## Disk space
 
 Build the image with `scripts/image.sh`, run on this computer. It builds and then removes the

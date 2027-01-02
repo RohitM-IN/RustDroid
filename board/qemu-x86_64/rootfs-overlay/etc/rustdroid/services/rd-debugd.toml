@@ -1,0 +1,8 @@
+name = "rd-debugd"
+exec = "/usr/bin/rd-debugd"
+uid = 931
+sandbox = "debugd"
+data = true
+shared_files = true
+devices = ["/dev/rd-debug"]
+after = ["rd-configd", "rd-packaged", "rd-appmanager", "rd-logd"]

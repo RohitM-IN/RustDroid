@@ -32,6 +32,7 @@ pub const SENSORS: u32 = 927;
 pub const MEDIA: u32 = 928;
 pub const PICKER: u32 = 929;
 pub const DOWNLOADS: u32 = 930;
+pub const DEBUG: u32 = 931;
 /// The group of the folder applications share.
 pub const SHARED_FILES: u32 = 950;
 /// Applications that are part of the system: always running, and only shown or hidden.

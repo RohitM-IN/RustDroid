@@ -54,6 +54,7 @@ QEMU x86-64
             ├── rd-timed             opens applications at the times they asked for
             ├── rd-notifyd           keeps what applications have to tell the user
             ├── rd-downloadd         downloads files for applications
+            ├── rd-debugd            does what the developer tool asks
             ├── rd-audiod          plays sound files
             ├── rd-hello-service   example service
             ├── rd-launcher        home screen
@@ -93,6 +94,7 @@ Each crate has a `README.md` saying what is in it.
 | `rd-timed` | Alarms and background work: opens or starts an application when what it asked for is due |
 | `rd-notifyd` | Notifications, which the user can turn off for each application |
 | `rd-downloadd` | Fetches files into the shared `Download` folder and shows how far each has got |
+| `rd-debugd` | Serves the developer tool, `rdb`, over a serial port to the computer, while debugging is on |
 | `rd-package` | Application package format and `rd-pack` ([PACKAGES.md](PACKAGES.md)) |
 | `rd-rom` | The `.rdrom` format and `rd-rom` |
 | `rd-vm` | Virtual devices with two system slots, and `rdvm` |

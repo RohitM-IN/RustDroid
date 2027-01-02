@@ -45,7 +45,7 @@ pub fn run() -> ! {
     boot::banner();
     let requested = boot::catch_signals();
     boot::mount_filesystems();
-    boot::link_control_port();
+    boot::link_ports();
     let services = boot::load_services();
     boot::create_runtime_directory();
     boot::start_wifi_router();

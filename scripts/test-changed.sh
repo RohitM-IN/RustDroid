@@ -34,6 +34,7 @@ boots_of() {
         rd-themes) echo "hardware-look" ;;
         rd-http) echo "hardware-look download" ;;
         rd-downloadd | downloadd) echo "download" ;;
+        rd-debug | rd-debugd | debugd) echo "bridge" ;;
         rd-settings | rd-settings-kit) echo "hardware-look hardware-permissions hardware-system lock" ;;
         rd-settings-privacy) echo "hardware-permissions lock" ;;
         rd-settings*) echo "hardware-look hardware-permissions hardware-system" ;;
@@ -99,7 +100,7 @@ once() { (($# == 0)) || printf '%s\n' "$@" | sort -u; }
 mapfile -t CRATES < <(for c in $(once ${CRATES[@]+"${CRATES[@]}"}); do [[ ! -f crates/$c/Cargo.toml ]] || echo "$c"; done)
 mapfile -t EXAMPLES < <(once ${EXAMPLES[@]+"${EXAMPLES[@]}"})
 mapfile -t BOOTS < <(for b in $(once ${BOOTS[@]+"${BOOTS[@]}"}); do
-    [[ $b != hardware-* && $b != sdk && $b != gallery && $b != download && $b != music && $b != touch && $b != browser && $b != lock ]] || [[ -f scripts/$b-test.py ]] || continue
+    [[ $b != hardware-* && $b != sdk && $b != gallery && $b != download && $b != bridge && $b != music && $b != touch && $b != browser && $b != lock ]] || [[ -f scripts/$b-test.py ]] || continue
     echo "$b"
 done)
 

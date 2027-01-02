@@ -10,6 +10,8 @@ pub const THEME: &str = "ui.theme";
 pub const TIME_OFFSET: &str = "time.offset";
 /// `off` if the clock is not to be set by the network.
 pub const TIME_AUTOMATIC: &str = "time.automatic";
+/// `on` while the developer tool may be used.
+pub const DEBUGGING: &str = "debug.bridge";
 /// The IDs of the applications put in the dock, in order, separated by commas.
 pub const DOCK: &str = "home.dock";
 /// The page Settings goes to when it is next shown; empty for none.

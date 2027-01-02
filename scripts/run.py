@@ -125,6 +125,8 @@ def native(qemu, run, options):
         arguments = ROOT / "dist" / "qemu.args"
         settings = {
             "RD_ARGS": "dist/qemu.args",
+            # No port for the developer tool unless asked for, as tcp:127.0.0.1:5555.
+            "RD_DEBUG": os.environ.get("RD_DEBUG", "none"),
             # Windows' own virtualisation where it is on, else emulation.
             "RD_ACCEL": "whpx tcg" if windows else "kvm tcg",
             # Unlike gtk, its window can be as narrow as a phone.

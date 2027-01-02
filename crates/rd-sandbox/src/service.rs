@@ -87,6 +87,12 @@ fn profile(name: &str) -> Option<Profile> {
             sees_others: true,
             ..closed
         },
+        // Does what the developer tool asks over the serial port to the computer.
+        "debugd" => Profile {
+            read: &["/dev/rd-debug"],
+            write: &["/run/rd", "/data/shared", "/data/rd-debugd"],
+            ..closed
+        },
         // Fetches for applications, into the folder they share.
         "downloadd" => Profile {
             read: &["/etc"],

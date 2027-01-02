@@ -113,6 +113,19 @@ SCREEN=(-display none)
 # `RD_QMP` opens a control socket, used by the hardware test.
 [[ -n ${RD_QMP:-} ]] && SCREEN+=(-qmp "$RD_QMP")
 
+# The port the developer tool, `rdb`, talks over: `unix:PATH`, `tcp:HOST:PORT` or `none`. Only
+# this computer is to reach it. Each data disk has a socket of its own.
+DEBUG=()
+RD_DEBUG=${RD_DEBUG:-unix:/tmp/rd-debug-$(basename "$DATA" .img).sock}
+case $RD_DEBUG in
+    none) ;;
+    unix:*) DEBUG=(-chardev "socket,id=debug,path=${RD_DEBUG#unix:},server=on,wait=off") ;;
+    tcp:*:*) at=${RD_DEBUG#tcp:}
+        DEBUG=(-chardev "socket,id=debug,host=${at%:*},port=${at##*:},server=on,wait=off") ;;
+    *) echo "RD_DEBUG is unix:PATH, tcp:HOST:PORT or none, not $RD_DEBUG"; exit 2 ;;
+esac
+((${#DEBUG[@]} == 0)) || DEBUG+=(-device virtserialport,chardev=debug,name=org.rustdroid.debug)
+
 ACCEL=()
 for accel in ${RD_ACCEL:-$ACCELS}; do ACCEL+=(-accel "$accel"); done
 
@@ -132,6 +145,7 @@ ARGS=(-machine "$MACHINE" "${ACCEL[@]}" -cpu "$CPU" -smp 2 -m "${RD_MEMORY:-$MEM
     -audiodev "$AUDIO" -device virtio-sound-pci,audiodev=audio
     -device virtio-serial-pci -chardev "file,id=control,path=$CONTROL"
     -device virtserialport,chardev=control,name=org.rustdroid.control
+    ${DEBUG[@]+"${DEBUG[@]}"}
     -vga none -device virtio-gpu-pci,xres=$(model screen.width),yres=$(model screen.height) -nic "user,model=virtio-net-pci,restrict=${RD_RESTRICT:-off}"
     "${SCREEN[@]}" -serial stdio -monitor none -no-reboot)
 

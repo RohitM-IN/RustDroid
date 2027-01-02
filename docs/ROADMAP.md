@@ -132,7 +132,7 @@ by default only for verified ones; until then it is on for every application tha
 
 Tools first, as they make everything after them quicker to build.
 
-- [ ] An `adb`-like developer tool
+- [x] An `adb`-like developer tool, [`rdb`](BUILDING.md#the-developer-tool)
 - [ ] A reader for logs and crash reports, on that tool and on the device
 - [ ] Recent apps
 - [ ] A fuller status bar and [quick settings](#quick-settings-buttons-still-to-implement)
@@ -204,6 +204,13 @@ and sandboxes, the ARM64 build, and the light theme put right.
 
 Before the merge into `main` on 1 January 2027 the whole suite and the ROM flashing test passed, and
 on ARM64 the build and the `restart`, `shutdown`, `hardware-permissions` and `wifi` boot tests.
+
+Developer tool:
+
+- [ ] A computer is not asked to be trusted, as Android asks: needed before a real device (0.10)
+- [ ] No shell, screenshots or forwarding of ports
+- [ ] What an application prints does not reach the log
+- [ ] Not run from Windows itself
 
 Downloads:
 

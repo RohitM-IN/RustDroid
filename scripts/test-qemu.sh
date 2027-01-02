@@ -22,8 +22,9 @@ case $MODE in
     browser)  DURATION=200; ARGS=(); EXPECTED=0 ;;
     time)     DURATION=60; ARGS=(); export RD_NTP=10.0.2.2:12300 ;;
     download) DURATION=150; ARGS=(); EXPECTED=0 ;;
+    bridge)   DURATION=200; ARGS=(); EXPECTED=0 ;;
 audio)    DURATION=90;  ARGS=(--test audio); EXPECTED=0 ;;
-    *) echo "usage: $0 [restart|shutdown|persist|hardware[-part]|sdk|gallery|audio|browser|music|touch|lock|wifi|time|download|soak]"; exit 2 ;;
+    *) echo "usage: $0 [restart|shutdown|persist|hardware[-part]|sdk|gallery|audio|browser|music|touch|lock|wifi|time|download|bridge|soak]"; exit 2 ;;
 esac
 LOG="dist/qemu-$MODE.log"
 export RD_CONTROL="dist/qemu-$MODE.control"
@@ -52,6 +53,13 @@ if [[ $MODE == download ]]; then
     export RD_RESTRICT=off
     scripts/download-server.py 8089 >"dist/download-server.log" 2>&1 &
     trap "kill $! 2>/dev/null" EXIT
+fi
+# The developer tool test builds the tool, and an application for it to install.
+if [[ $MODE == bridge ]]; then
+    export RDB_DEVICE=/tmp/rd-debug-test-bridge.sock RD_APP=dist/bridge.rdpkg
+    cargo build -q --release --locked -p rd-debug --bin rdb
+    RD_PACKAGE=$RD_APP RD_KEY="$(mktemp -u)" scripts/app.sh examples/tally >dist/bridge-app.log 2>&1
+    export RDB=${CARGO_TARGET_DIR:-target}/release/rdb
 fi
 export RD_BROWSER_DISK=none
 [[ $MODE == browser ]] && RD_BROWSER_DISK=dist/rustdroid-browser.img
@@ -129,7 +137,7 @@ fi
 
 echo "[TEST] $MODE: running QEMU for up to ${DURATION}s"
 STATUS=0
-if [[ $MODE == hardware-* || $MODE == sdk || $MODE == gallery || $MODE == download || $MODE == music || $MODE == touch || $MODE == browser || $MODE == lock || $MODE == wifi ]]; then
+if [[ $MODE == hardware-* || $MODE == sdk || $MODE == gallery || $MODE == download || $MODE == bridge || $MODE == music || $MODE == touch || $MODE == browser || $MODE == lock || $MODE == wifi ]]; then
     export RD_QMP="unix:/tmp/rd-qmp-$MODE,server,nowait"
     rm -f "$LOG"
     BOOT=(scripts/qemu.sh)
@@ -180,7 +188,7 @@ LINK=eth0
 (($(count "uid 901)") >= 1)) || fail "services not unprivileged"
 
 # These run long enough for the boot to be judged; the others power off first.
-if [[ $MODE == restart || $MODE == hardware-* || $MODE == sdk || $MODE == gallery || $MODE == download || $MODE == music || $MODE == touch || $MODE == browser || $MODE == wifi || $MODE == soak ]]; then
+if [[ $MODE == restart || $MODE == hardware-* || $MODE == sdk || $MODE == gallery || $MODE == download || $MODE == bridge || $MODE == music || $MODE == touch || $MODE == browser || $MODE == wifi || $MODE == soak ]]; then
     (($(count "[BOOT] Successful") == 1)) || fail "the boot did not succeed"
     grep -Fq '"event":"boot_success"' "$RD_CONTROL" || fail "the host was not told"
 fi

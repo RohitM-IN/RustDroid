@@ -1,0 +1,69 @@
+#!/usr/bin/env python3
+"""Drives the system with the developer tool, `rdb`, as someone at a computer would.
+Usage: bridge-test.py LOG QMP-SOCKET, with RDB the tool and RD_APP a package to install."""
+import os
+import subprocess
+import sys
+import tempfile
+import time
+
+import qmp
+from qmp import command, drag, logged, save, tap, wait_for
+
+qmp.connect(sys.argv[1], sys.argv[2])
+
+
+def rdb(*arguments, fails=False):
+    ran = subprocess.run([os.environ["RDB"], *arguments], capture_output=True, text=True, timeout=60)
+    if (ran.returncode != 0) != fails:
+        qmp.fail(f"rdb {' '.join(arguments)}: {ran.returncode} {ran.stdout}{ran.stderr}")
+    return ran.stdout + ran.stderr
+
+
+def expect(text, found):
+    if text not in found:
+        qmp.fail(f"expected {text!r} in {found!r}")
+
+
+wait_for("the system", logged("[BOOT] Successful"))
+expect("RustDroid", rdb("info"))
+expect("Installed com.example.tally 1", rdb("install", os.environ["RD_APP"]))
+expect("com.example.tally  1  Tally", rdb("list"))
+rdb("start", "com.example.tally")
+wait_for("the application", logged("[TALLY] opened"))
+rdb("stop", "com.example.tally")
+
+# Two whole messages' worth and a little, there and back.
+folder = tempfile.mkdtemp()
+sent, received = os.path.join(folder, "sent.bin"), os.path.join(folder, "received.bin")
+with open(sent, "wb") as file:
+    file.write(bytes(range(256)) * 400)
+rdb("push", sent)
+expect("102400  sent.bin", rdb("ls"))
+rdb("pull", "sent.bin", received)
+with open(sent, "rb") as first, open(received, "rb") as second:
+    if first.read() != second.read():
+        qmp.fail("the file came back different")
+rdb("push", sent, "../outside", fails=True)
+rdb("pull", "/etc/passwd", received, fails=True)
+
+expect("uid=", rdb("logcat"))
+rdb("crashes")
+rdb("uninstall", "com.example.tally")
+if "com.example.tally" in rdb("list"):
+    qmp.fail("the application is still listed")
+
+# Switched off in Settings, the device does nothing it is asked.
+rdb("start", "settings")
+time.sleep(2)
+for _ in range(3):
+    drag([(360, 1150 - 90 * step) for step in range(11)])
+    time.sleep(1.5)
+time.sleep(2)
+tap(360, 1204, "[SETTINGS] page: About phone")
+time.sleep(1.5)
+save("bridge-about")
+tap(360, 712, "[SETTINGS] debugging = off")
+expect("switched off", rdb("list", fails=True))
+print("[PASS] the developer tool installs, runs, copies and reads, until switched off")
+command("quit")

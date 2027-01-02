@@ -12,7 +12,7 @@ scripts/build.sh
 echo "[TIME] built after ${SECONDS}s"
 
 BOOTS=(hardware-look hardware-permissions hardware-apps hardware-system hardware-background
-    sdk gallery download browser music touch lock wifi time restart persist audio shutdown)
+    sdk gallery download bridge browser music touch lock wifi time restart persist audio shutdown)
 STATUS=0
 scripts/boot-all.sh "${BOOTS[@]}" || STATUS=$?
 echo "[TIME] finished after ${SECONDS}s"
