@@ -50,6 +50,25 @@ What this asks of `rd-telephonyd`:
 - An incoming call is checked before it rings: blocked numbers, Do Not Disturb, and any screening
   application.
 
+## An incoming call, and a switch to video
+
+From a second test call on the same phone. Times are from when the call reached the phone.
+
+| At | State | What happened |
+|---|---|---|
+| 0.0 s | Created | The telephony service reported a call |
+| 0.1 s to 1.2 s | Checks | Do Not Disturb, blocked numbers, then a screening application, which took most of it |
+| 1.2 s | Ringing | Ringer and flash started |
+| 11.1 s, 11.3 s | Answered, active | Answer was pressed; sound in the earpiece |
+| 32.1 s to 38.0 s | Held and resumed | About 0.6 s each way |
+| 43.2 s | Video asked for | The call went on as audio while the other end decided |
+| 53.2 s | Video | Accepted 10 s later; sound moved to the speaker by itself |
+| 74.7 s to 83.8 s | Held and resumed | Hold works in a video call too |
+| 87.5 s, 87.9 s | Disconnected | Hung up on this phone |
+
+Video calling is a request the other end accepts or refuses, not a new call. It needs the camera,
+video codecs and IMS, so it comes after voice calls. The call state should leave room for it.
+
 ## What to build here
 
 | Part | Android's | Does |
