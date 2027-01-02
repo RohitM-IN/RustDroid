@@ -1,0 +1,16 @@
+[package]
+name = "rd-http"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+rd-interfaces.workspace = true
+# Without `ring` or `aws-lc`, which are C: nothing in userspace needs a C compiler.
+rustls = { version = "0.23", default-features = false, features = ["std", "tls12"] }
+rustls-graviola = "0.4"
+# The certificate authorities Mozilla trusts, built in.
+webpki-roots = "1"

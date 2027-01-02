@@ -37,6 +37,7 @@ rd-hal = { path = "crates/rd-hal" }
 rd-hal-linux = { path = "crates/rd-hal-linux" }
 rd-hal-services = { path = "crates/rd-hal-services" }
 rd-interfaces = { path = "crates/rd-interfaces" }
+rd-http = { path = "crates/rd-http" }
 rd-ipc-local = { path = "crates/rd-ipc-local" }
 rd-service = { path = "crates/rd-service" }
 rd-system-services = { path = "crates/rd-system-services" }
