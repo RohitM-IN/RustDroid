@@ -3,7 +3,8 @@
 use rd_interfaces::network::Setup;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use std::io;
+use std::fs::File;
+use std::io::{self, Write};
 use std::path::PathBuf;
 
 #[derive(Default, Serialize, Deserialize)]
@@ -102,12 +103,20 @@ impl Setups {
         self.save()
     }
 
-    /// Replaces the file in one step, so that it is never read half written.
+    /// Replaces the file in one step, so that it is never read half written, and has it on the
+    /// disk before returning, so that losing power does not bring back what was switched off.
     fn save(&self) -> io::Result<()> {
         let text = toml::to_string(&self.kept).map_err(io::Error::other)?;
         let new = self.file.with_extension("new");
-        std::fs::write(&new, text)?;
-        std::fs::rename(new, &self.file)
+        let mut file = File::create(&new)?;
+        file.write_all(text.as_bytes())?;
+        file.sync_all()?;
+        std::fs::rename(new, &self.file)?;
+        // The new name is the folder's to keep.
+        match self.file.parent() {
+            Some(folder) if cfg!(unix) => File::open(folder)?.sync_all(),
+            _ => Ok(()),
+        }
     }
 }
 
