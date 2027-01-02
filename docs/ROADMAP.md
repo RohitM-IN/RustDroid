@@ -82,7 +82,7 @@ Android applications, are one row each. Update the table when a row of FEATURES.
 | 0.6 | Mobile hardware | ARM64, display, touch, Wi-Fi, audio, sensors, power | Done, simulated |
 | 0.7 | System services for applications | Alarms, notifications, saved state, media library, file picker, clipboard, keyboard, audio focus, background work | Done |
 | **0.8** | **Network** | Internet permission, network setup, Wi-Fi settings, network time, HTTPS, downloads | Done, simulated |
-| 0.9 | Daily use and developers | `adb`-like tool, logs, recent apps, status bar, media controls, default apps, screenshots, backup, reset, initial setup | In progress: 4 of 14 |
+| 0.9 | Daily use and developers | `adb`-like tool, logs, recent apps, status bar, media controls, default apps, screenshots, backup, reset, initial setup | In progress: 5 of 14 |
 | 0.10 | Real device | A first phone, GPU drawing, memory limits, lock screen, encrypted data, verified boot, updates | |
 | 0.11 | Phone hardware | Sensors, location, recording, camera, Bluetooth, telephony, fingerprint | |
 | 1.0 | Usable as a daily phone | Languages, accessibility, browser, stability and security review | Browser started early |
@@ -138,7 +138,7 @@ Tools first, as they make everything after them quicker to build.
 - [x] A fuller status bar and quick settings: brightness, every notification, and icons for
       notifications and alarms. The [buttons left](#quick-settings-buttons-still-to-implement) come
       with what they switch
-- [ ] [Look and feel](#look-and-feel-brought-forward): ripple, page transitions, swipe up to go home
+- [x] [Look and feel](#look-and-feel-brought-forward): ripple, page transitions, swipe up to go home
 - [ ] Notifications with sound, buttons and pop-ups
 - [ ] Media controls
 - [ ] Share and "Open with", finished
@@ -391,17 +391,15 @@ Done: a status bar with a pull-down panel of quick settings, apps animating as t
 close, the panel following the finger, and lists in applications carrying on after a flick.
 How it feels has not been judged by eye yet.
 
-Done since, not yet tried: in applications written with the design system, a highlight under the
-finger (not yet on tiles) and pages sliding in (from the right, going back too).
+Also done: a ripple under the finger in Settings and in applications written with the design
+system; pages that give way to one another in Settings, on the way in and back; applications
+growing out of the icon tapped and shrinking back to it; the stretch at the end of a list; and the
+application on screen coming up with a finger that swipes up to go home. Still to do, and to
+judge by eye on a real screen:
 
-Next, to feel closer to Android, in this order:
-
-1. A press highlight or ripple on whatever is tapped. Settings and the launcher highlight what is
-   pressed; the design system has a ripple, not yet tried.
-2. Pages sliding in and out within Settings and Files.
-3. Applications opening out of the icon that was tapped.
-4. A stretch at the end of a list. Done in the design system, not yet tried.
-5. Swiping up to go home, following the finger.
+- [ ] In applications the page left does not move as the next comes in, as it does in Settings
+- [ ] An application opened from the drawer grows from where it was tapped there, and one from a
+      notification or recent applications from its middle
 
 Done, brought forward from v0.10: a basic lock screen, shown at start and from the panel, swiped
 up to unlock, with a ripple under the finger. A PIN can be set; passwords and patterns are not offered.

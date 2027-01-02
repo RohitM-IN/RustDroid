@@ -185,9 +185,11 @@ impl Manager {
                     let moving = self.transitions.iter().find(|t| t.surface == s.id);
                     let effect = moving
                         .map(|t| t.effect())
+                        .or_else(|| self.lifted(s.owner.uid).map(|pose| pose.effect(255)))
                         .or((s.shift != 0).then_some(Effect {
                             opacity: 255,
                             scale: 1000,
+                            right: 0,
                             down: s.shift,
                         }));
                     s.pixels.as_ref().map(|pixels| Layer {

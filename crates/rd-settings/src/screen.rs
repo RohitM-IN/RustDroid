@@ -64,6 +64,25 @@ const LONGEST_PASSWORD: usize = 63;
 /// As long as the name of a host may be.
 const LONGEST_TYPED: usize = 253;
 
+/// How many pictures a page takes to give way to another, and a ripple to spread.
+const FRAMES: u32 = 12;
+
+/// The page being left, while the next one comes in.
+struct Turn {
+    left: Canvas,
+    /// Pictures made so far.
+    drawn: u32,
+    back: bool,
+}
+
+impl Turn {
+    /// How far it has got, of 1000: quickly at first, slowing into place.
+    fn so_far(&self) -> u32 {
+        let to_go = FRAMES.saturating_sub(self.drawn);
+        1000 - 1000 * to_go * to_go / (FRAMES * FRAMES)
+    }
+}
+
 pub struct Screen {
     fonts: Fonts,
     pub window: Window,
@@ -87,6 +106,10 @@ pub struct Screen {
     pub scroll: u32,
     /// The block lit up under a finger.
     pub pressed: Option<(usize, usize)>,
+    /// Where the finger on it is, and how far its ripple has spread.
+    finger: (i32, i32),
+    spread: u32,
+    turn: Option<Turn>,
 }
 
 impl Screen {
@@ -113,6 +136,9 @@ impl Screen {
             dropped: None,
             scroll: 0,
             pressed: None,
+            finger: (0, 0),
+            spread: 0,
+            turn: None,
         };
         // Drawn before it is first opened, so that opening shows it at once.
         screen.reset()?;
@@ -243,13 +269,63 @@ impl Screen {
         };
         // The box is the first block, and always the one typed into.
         let focus = typing.then_some(0);
-        lay(&self.shown, &self.fonts, self.theme, self.scroll, typing)
-            .cursor(caret)
-            .draw(&mut screen, focus, self.pressed, &mut self.pictures);
-        self.window.show(&self.canvas)?;
+        let layout = lay(&self.shown, &self.fonts, self.theme, self.scroll, typing).cursor(caret);
+        layout.draw(&mut screen, focus, self.pressed, &mut self.pictures);
+        if let Some(pressed) = self.pressed {
+            layout.ripple(
+                &mut screen,
+                pressed,
+                self.finger,
+                self.spread * 1000 / FRAMES,
+            );
+        }
+        match &self.turn {
+            Some(turn) => {
+                let (width, height) = self.canvas.size();
+                let mut between = Canvas::new(width, height);
+                between.pass(&turn.left, &self.canvas, turn.so_far(), turn.back);
+                self.window.show(&between)?;
+            }
+            None => self.window.show(&self.canvas)?,
+        }
         let digits = matches!(self.path.last(), Some((Page::Panel(p), _)) if p.digits());
         let keys = if digits { Keys::Number } else { Keys::Text };
         self.window.typing_with(typing.then_some(keys))
+    }
+
+    /// A finger has landed: what it is on lights up, and ripples while it stays.
+    pub fn press(&mut self, x: i32, y: i32) -> Result<(), Error> {
+        self.pressed = self.touched(x, y);
+        (self.finger, self.spread) = ((x, y), 0);
+        self.show()
+    }
+
+    /// Whether anything is moving by itself.
+    pub fn moving(&self) -> bool {
+        self.turn.is_some() || self.pressed.is_some() && self.spread < FRAMES
+    }
+
+    /// Draws the next picture of what is moving.
+    pub fn animate(&mut self) -> Result<(), Error> {
+        if self.pressed.is_some() {
+            self.spread = (self.spread + 1).min(FRAMES);
+        }
+        if let Some(turn) = &mut self.turn {
+            turn.drawn += 1;
+            if turn.drawn >= FRAMES {
+                self.turn = None;
+            }
+        }
+        self.show()
+    }
+
+    /// Keeps what is on screen, to be left as the next page comes in.
+    fn leave(&mut self, back: bool) {
+        self.turn = Some(Turn {
+            left: self.canvas.clone(),
+            drawn: 0,
+            back,
+        });
     }
 
     pub fn scroll_to(&mut self, to: u32) -> Result<(), Error> {
@@ -268,6 +344,7 @@ impl Screen {
         if let Some((_, scroll)) = self.path.last_mut() {
             *scroll = self.scroll;
         }
+        self.leave(false);
         self.path.push((page, 0));
         if self.prompting() {
             self.clear_typed();
@@ -289,6 +366,8 @@ impl Screen {
         }
         self.dropped = None;
         // The page left is dropped, with everything it read.
+        self.pressed = None;
+        self.leave(true);
         self.path.pop();
         self.scroll = self.path.last().map_or(0, |(_, scroll)| *scroll);
         self.refresh()?;
@@ -330,6 +409,7 @@ impl Screen {
         self.dropped = None;
         self.clear_typed();
         self.scroll = 0;
+        self.turn = None;
         self.arrange()
     }
 
@@ -469,7 +549,7 @@ impl Screen {
     }
 
     /// What lights up under a finger: only what does something when chosen.
-    pub fn touched(&self, x: i32, y: i32) -> Option<(usize, usize)> {
+    fn touched(&self, x: i32, y: i32) -> Option<(usize, usize)> {
         self.lay().touched(x, y)
     }
 }

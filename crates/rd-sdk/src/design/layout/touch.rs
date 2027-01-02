@@ -198,6 +198,29 @@ impl<M: Clone> Layout<'_, M> {
         }
     }
 
+    /// Draws a ripple, `spread` of 1000 of the way, from under a finger at `(x, y)` across
+    /// what it [`touched`](Self::touched).
+    pub fn ripple(
+        &self,
+        screen: &mut crate::Screen,
+        (at, row): (usize, usize),
+        (x, y): (i32, i32),
+        spread: u32,
+    ) {
+        if spread == 0 {
+            return;
+        }
+        let area = self.pressed(at, row);
+        let reach = (u64::from(area.width) * u64::from(spread.min(1000)) / 1000) as i32;
+        let left = (x - reach).max(area.x as i32) as u32;
+        let right = (x + reach).clamp(left as i32, (area.x + area.width) as i32) as u32;
+        let top = (y - reach).max(area.y as i32) as u32;
+        let bottom = (y + reach).clamp(top as i32, (area.y + area.height) as i32) as u32;
+        let shown = crate::Rect::new(left, top, right - left, bottom - top);
+        let round = crate::sized(24) as f32;
+        screen.canvas.round(shown, round, screen.theme.text, 24);
+    }
+
     /// What under a finger would answer a tap, to be drawn as pressed: a block, and the row
     /// of it if it is a list.
     pub fn touched(&self, x: i32, y: i32) -> Option<(usize, usize)> {

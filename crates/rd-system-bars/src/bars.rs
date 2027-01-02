@@ -172,6 +172,8 @@ struct Bars {
     notices: Notices,
     /// Where a finger swiping up from the Home bar last came to, and since when it has stayed.
     rested: (i32, Instant),
+    /// Whether the application on screen has been lifted by a finger on the Home bar.
+    lifting: bool,
     /// The overview of recent applications, while it is up.
     recents: Option<(Window, Recents)>,
 }
@@ -232,6 +234,7 @@ impl Bars {
             pressed: false,
             notices: Notices::default(),
             recents: None,
+            lifting: false,
             rested: (0, Instant::now()),
         })
     }
@@ -621,6 +624,10 @@ impl Bars {
                             self.close_panel();
                             connect(apps::NAME)?.invoke::<apps::Home>(&())?;
                         }
+                        // After going home, which shrinks it away from where the finger had it.
+                        if std::mem::take(&mut self.lifting) {
+                            connect(window::NAME)?.invoke::<window::Lift>(&0)?;
+                        }
                     }
                 } else if let Some((window, overview)) = &mut self.recents
                     && window.id() == surface
@@ -676,6 +683,11 @@ impl Bars {
             Event::Motion { surface, x, y } => {
                 if surface == self.bottom.id() && (y - self.rested.0).abs() > slop() {
                     self.rested = (y, Instant::now());
+                }
+                let up = (self.from - y).max(0);
+                if surface == self.bottom.id() && self.pressed && (self.lifting || up > slop()) {
+                    self.lifting = true;
+                    connect(window::NAME)?.invoke::<window::Lift>(&(up as u32))?;
                 }
                 if let Some((window, overview)) = &mut self.recents
                     && window.id() == surface

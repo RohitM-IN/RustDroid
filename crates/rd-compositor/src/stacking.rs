@@ -4,13 +4,17 @@ use crate::Manager;
 use rd_interfaces::ids;
 use rd_interfaces::window::Event;
 
+/// Whether windows of this user are an application's, shown only while it is on screen.
+pub(crate) fn application(uid: u32) -> bool {
+    uid >= ids::FIRST_APP || ids::SYSTEM_APPS.contains(&uid)
+}
+
 impl Manager {
     pub(crate) fn shown(&self, uid: u32) -> bool {
         if Some(uid) == self.keyboard {
             return self.keyboard_up;
         }
-        let application = uid >= ids::FIRST_APP || ids::SYSTEM_APPS.contains(&uid);
-        !self.managed || !application || self.foreground == Some(uid)
+        !self.managed || !application(uid) || self.foreground == Some(uid)
     }
 
     /// Home at the bottom, then others, the foreground application, the keyboard, the dialog and picker,
@@ -84,6 +88,13 @@ impl Manager {
             .map(|s| (s.id, self.shown(s.owner.uid)))
             .collect();
         let was_covered = self.foreground.is_some();
+        // Pressed on the home screen just before, it was opened from there.
+        if let Some(uid) = uid {
+            match self.pressed_home.take() {
+                Some(at) => self.origins.insert(uid, at),
+                None => self.origins.remove(&uid),
+            };
+        }
         self.foreground = uid;
         // What was let over the lock screen stays only while it is on screen.
         self.over_lock = self.over_lock.filter(|&over| self.foreground == Some(over));
@@ -104,6 +115,8 @@ impl Manager {
             self.send(surface, Event::Visible { surface, visible });
             self.transition(surface, !visible);
         }
+        // Where a finger had it has been taken up by the transition.
+        self.lift = 0;
         self.restack();
         // The home screen is told when applications cover it and when they leave.
         let covered = self.foreground.is_some();

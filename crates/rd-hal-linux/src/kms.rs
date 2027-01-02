@@ -186,7 +186,7 @@ fn blit_moved(frame: &mut [u8], info: DisplayInfo, area: Placement, layer: &Laye
     let scale = i64::from(effect.scale.max(1));
     let size = |full: u32| i64::from(full) * scale / 1000;
     let (width, height) = (size(layer.width), size(layer.height));
-    let left = i64::from(layer.x) + (i64::from(layer.width) - width) / 2;
+    let left = i64::from(layer.x) + (i64::from(layer.width) - width) / 2 + i64::from(effect.right);
     let top = i64::from(layer.y) + (i64::from(layer.height) - height) / 2 + i64::from(effect.down);
     let Some(area) = area.intersect(&screen(info)) else {
         return;
@@ -440,6 +440,7 @@ mod tests {
         let effect = |opacity, scale, down| Effect {
             opacity,
             scale,
+            right: 0,
             down,
         };
         let drawn = |effect| {

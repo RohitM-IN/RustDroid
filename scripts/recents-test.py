@@ -5,7 +5,7 @@ import sys
 import time
 
 import qmp
-from qmp import HANDLE, button, command, count, drag, logged, position, save, tap, wait_for
+from qmp import HANDLE, button, command, count, drag, logged, pixel, position, save, screenshot, tap, wait_for
 
 qmp.connect(sys.argv[1], sys.argv[2])
 
@@ -35,7 +35,23 @@ time.sleep(1.5)
 
 # A quick swipe goes home, as a tap does.
 homes = count("[APPS] home")
-drag([HANDLE, (360, 1200), (360, 1000)])
+# The application comes up with the finger, smaller, and shows home around it.
+def dots():
+    """The pixels down the left edge, apart from the bars."""
+    pixels = screenshot()[2]
+    return [pixel(pixels, 6, row) for row in range(200, 1200, 10)]
+before = dots()
+position(*HANDLE)
+button(True)
+for at in ((360, 1200), (360, 900)):
+    time.sleep(0.1)
+    position(*at)
+time.sleep(0.5)
+save("home-lifted")
+if dots() == before:
+    qmp.fail("the application did not follow the finger")
+position(360, 820)
+button(False)
 wait_for("the home screen", lambda: count("[APPS] home") > homes)
 time.sleep(1)
 if count("[RECENTS] shown"):

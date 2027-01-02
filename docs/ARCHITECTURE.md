@@ -159,6 +159,10 @@ the window being typed into or pressed last may read or write it, and none while
 keyboard's copy and paste keys are on its symbols page. There is no text selection, so copy takes
 the whole field.
 
+**Movement:** the compositor grows an application out of the place on the home screen last
+pressed and shrinks it back there. While a finger swipes up from the Home bar, `rd-system-bars`
+tells the compositor how far it has come, and the application on screen is drawn with it.
+
 **Recent apps:** `rd-appmanager` keeps which applications were used, newest first. A swipe up
 from the Home bar and holding has `rd-system-bars` show them, each with a picture the compositor draws of its
 last window into a buffer. Only the system bar may ask for one.

@@ -41,6 +41,11 @@ impl Touch {
     /// Waits for something to happen. While the list is moving, moves it on instead of
     /// waiting.
     fn events(&mut self, screen: &mut Screen) -> Result<Vec<Event>, Error> {
+        if self.fling.is_none() && screen.moving() {
+            std::thread::sleep(FRAME);
+            screen.animate()?;
+            return screen.window.poll_events();
+        }
         let Some((fling, at)) = &mut self.fling else {
             // Waiting would leave a page that changes by itself as it was.
             if self.press.is_none() && screen.live() {
@@ -72,8 +77,7 @@ impl Touch {
             speed: 0.0,
         });
         if !stopped {
-            screen.pressed = screen.touched(x, y);
-            screen.show()?;
+            screen.press(x, y)?;
         }
         Ok(())
     }

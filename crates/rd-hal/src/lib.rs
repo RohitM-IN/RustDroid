@@ -36,6 +36,8 @@ pub struct Effect {
     pub opacity: u8,
     /// Its size about its centre, in thousandths.
     pub scale: u16,
+    /// Pixels right of its place, or left if negative.
+    pub right: i32,
     /// Pixels below its place, or above if negative.
     pub down: i32,
 }

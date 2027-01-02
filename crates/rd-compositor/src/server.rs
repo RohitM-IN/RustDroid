@@ -7,8 +7,8 @@ use rd_hal::{DisplayHal, InputHal, InputSource};
 use rd_hal_linux::{Evdev, Kms};
 use rd_interfaces::manager::Lookup;
 use rd_interfaces::window::{
-    Commit, Copy, Create, Destroy, Event, Info, NAME, NextEvents, Paste, Placement, Poll, Ready,
-    Restyle, SetBrightness, SetForeground, SetOverLock, Shift, Snapshot, Type, Typing,
+    Commit, Copy, Create, Destroy, Event, Info, Lift, NAME, NextEvents, Paste, Placement, Poll,
+    Ready, Restyle, SetBrightness, SetForeground, SetOverLock, Shift, Snapshot, Type, Typing,
 };
 use rd_interfaces::{apps, config, ids, log, network, packages, permissions, storage};
 use rd_ipc_core::{CallError, Method, dispatch};
@@ -324,6 +324,17 @@ pub fn run() -> io::Result<()> {
                 }
                 let mut state = shared.lock();
                 if state.manager.set_brightness(percent) {
+                    state.dirty = true;
+                    shared.changed.notify_all();
+                }
+                Ok(())
+            }),
+            Lift::ID => dispatch::<Lift>(request, |by| {
+                if owner.uid != ids::BAR {
+                    return Err(CallError::PermissionDenied);
+                }
+                let mut state = shared.lock();
+                if state.manager.lift(by) {
                     state.dirty = true;
                     shared.changed.notify_all();
                 }

@@ -100,19 +100,11 @@ impl<A: App> Host<A> {
         // What is pressed ripples out from under the finger.
         let spread = self.motion.ripple();
         if let Some((x, y)) = self.finger
-            && spread > 0
-            && let Some((at, row)) = layout.touched(x, y)
+            && let Some(touched) = layout.touched(x, y)
         {
-            let area = layout.pressed(at, row);
-            let reach = (u64::from(area.width) * u64::from(spread) / 1000) as i32;
-            let left = (x - reach).max(area.x as i32) as u32;
-            let right = (x + reach).clamp(left as i32, (area.x + area.width) as i32) as u32;
-            let top = (y - reach).max(area.y as i32) as u32;
-            let bottom = (y + reach).clamp(top as i32, (area.y + area.height) as i32) as u32;
-            let shown = Rect::new(left, top, right - left, bottom - top);
-            let round = crate::sized(24) as f32;
-            screen.canvas.round(shown, round, screen.theme.text, 24);
+            layout.ripple(screen, touched, (x, y), spread);
         }
+
         self.pulled(screen, page);
     }
 

@@ -90,6 +90,11 @@ impl Manager {
                 self.focus_on(under);
             }
             self.grab = under;
+            let home = self
+                .surfaces
+                .iter()
+                .any(|s| Some(s.id) == under && Some(s.owner.uid) == self.home);
+            self.pressed_home = home.then_some((x, y));
             // A press at a side is kept back until it is clear whether it goes back.
             let side = x < EDGE || x >= self.screen.0.saturating_sub(EDGE);
             if self.back_gesture && side && under.is_some_and(|id| self.goes_back(id)) {

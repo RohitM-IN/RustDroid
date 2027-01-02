@@ -100,6 +100,12 @@ pub struct Manager {
     /// Whether applications animate as they come and go.
     animated: bool,
     transitions: Vec<motion::Transition>,
+    /// Where the home screen was last pressed, if nothing else has been since.
+    pressed_home: Option<(u32, u32)>,
+    /// Where on the home screen each application was opened from, by its user.
+    origins: HashMap<u32, (u32, u32)>,
+    /// How far a finger swiping up to go home has come.
+    lift: u32,
 }
 
 impl Manager {
@@ -134,6 +140,9 @@ impl Manager {
             foreground: None,
             animated: false,
             transitions: Vec::new(),
+            pressed_home: None,
+            origins: HashMap::new(),
+            lift: 0,
             damage: vec![Placement {
                 x: 0,
                 y: 0,

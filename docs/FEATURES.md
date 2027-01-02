@@ -43,7 +43,7 @@ its drivers, firmware, and probably a browser engine.
 |---|---|
 | Windows, system bars, dialogs | Partly: one application at a time |
 | Touch | Done: several fingers |
-| Gestures | Partly: home, back, the panel and unlock |
+| Gestures | Partly: home (the application follows the finger), recent applications, back, the panel and unlock |
 | Recent applications | Partly: swipe up from the Home bar and hold for pictures of those used lately, to open or remove; not kept across a restart |
 | Status bar and quick settings | Partly: time, network, battery, notifications and alarms; network, brightness, theme and lock from the panel |
 | Keyboard | Partly: one for the system; English only, no suggestions |

@@ -517,3 +517,38 @@ fn a_dimmed_screen_is_redrawn_and_never_black() {
     assert!(m.set_brightness(50));
     assert_eq!(m.frame().dim, 108);
 }
+
+#[test]
+fn an_application_opens_from_the_icon_pressed_and_follows_a_finger_home() {
+    let home = Owner {
+        pid: 9,
+        uid: ids::LAUNCHER,
+    };
+    let mut m = Manager::new(100, 100, 0)
+        .with_home(ids::LAUNCHER)
+        .with_apps()
+        .with_transitions();
+    window(&mut m, home, 0);
+    let _a = window(&mut m, A, 0);
+    m.input(InputEvent::Pointer { x: 0, y: 0 });
+    m.button(true);
+    m.button(false);
+    m.set_foreground(Some(A.uid));
+    let opening = m.frame().layers[1].effect.unwrap();
+    // The window's centre is at 30, 50, and it starts where the finger was.
+    assert_eq!(
+        (opening.scale, opening.right, opening.down),
+        (160, -30, -50)
+    );
+    m.step(1.0);
+
+    assert!(m.lift(50));
+    let lifted = m.frame().layers[1].effect.unwrap();
+    assert_eq!((lifted.scale, lifted.down, lifted.opacity), (700, -25, 255));
+    m.set_foreground(None);
+    // It shrinks away from there, and back to the icon.
+    assert_eq!(m.frame().layers[1].effect.unwrap().scale, 700);
+    m.step(1.0);
+    assert_eq!(m.frame().layers.len(), 1);
+    assert!(!m.lift(10));
+}

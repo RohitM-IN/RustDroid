@@ -210,6 +210,31 @@ impl Canvas {
         }
     }
 
+    /// One page of the same size giving way to another, `so_far` of 1000 of the way. Going
+    /// on, `new` comes in from the right over `old`, which gives way more slowly; going
+    /// `back`, `old` leaves to the right and uncovers `new`.
+    pub fn pass(&mut self, old: &Canvas, new: &Canvas, so_far: u32, back: bool) {
+        let (width, height) = (self.width, self.height);
+        if old.size() != (width, height) || new.size() != (width, height) {
+            return;
+        }
+        let far = width * so_far.min(1000) / 1000;
+        // The page on top, where its left edge is, the one under it and how far left it is.
+        let (top, left, under, shift) = if back {
+            (old, far, new, (width - far) / 4)
+        } else {
+            (new, width - far, old, far / 4)
+        };
+        let row = width as usize * 4;
+        let (left, shift) = (left as usize * 4, shift as usize * 4);
+        for y in 0..height as usize {
+            let line = y * row..(y + 1) * row;
+            let target = &mut self.pixels[line.clone()];
+            target[..left].copy_from_slice(&under.pixels[line.clone()][shift..shift + left]);
+            target[left..].copy_from_slice(&top.pixels[line][..row - left]);
+        }
+    }
+
     /// The colour of a pixel on the canvas.
     pub fn colour_at(&self, x: u32, y: u32) -> u32 {
         let at = (y as usize * self.width as usize + x as usize) * 4;
@@ -254,5 +279,30 @@ impl Canvas {
             }
             pen += glyph.advance_width;
         }
+    }
+}
+
+#[cfg(test)]
+mod passing {
+    use super::*;
+
+    #[test]
+    fn one_page_gives_way_to_another_either_way() {
+        let page = |rgb| {
+            let mut canvas = Canvas::new(8, 1);
+            canvas.fill(Rect::new(0, 0, 8, 1), rgb);
+            canvas
+        };
+        let (old, new) = (page(1), page(2));
+        let seen = |so_far, back| {
+            let mut canvas = Canvas::new(8, 1);
+            canvas.pass(&old, &new, so_far, back);
+            (0..8).map(|x| canvas.colour_at(x, 0)).collect::<Vec<_>>()
+        };
+        assert_eq!(seen(0, false), [1; 8]);
+        assert_eq!(seen(500, false), [1, 1, 1, 1, 2, 2, 2, 2]);
+        assert_eq!(seen(500, true), [2, 2, 2, 2, 1, 1, 1, 1]);
+        assert_eq!(seen(1000, false), [2; 8]);
+        assert_eq!(seen(1000, true), [2; 8]);
     }
 }
