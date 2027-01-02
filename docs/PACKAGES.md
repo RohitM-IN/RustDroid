@@ -292,8 +292,11 @@ and is listed in `Look`; applications do not change.
 `takes_text = true`; the one chosen is opened and reads `device.received_text()`. Only the
 application on screen can share, and at most 16 KiB.
 
-`device.open_with(path)` is the same for a shared file, listing those whose manifest says
-`takes_files = true`. Both the sender and the one chosen need `shared_files`.
+`device.open_with(path)` does the same with a file, listing the applications whose manifest says
+`takes_files = true` and whose `file_types`, such as `["txt", "md"]`, hold the file's ending;
+one with no `file_types` takes any file. Neither needs `shared_files`. The one chosen reads
+`device.opened()`: the file itself where both have `shared_files`, and otherwise a copy in its
+own storage, kept until the next one, so writing to it changes nothing of the sender's.
 
 `device.pick(&["txt"])` puts up the system's file picker, and `device.save_to("name.txt", bytes)`
 asks where to keep a file. `App::update` then finds how it went in `device.chosen()`: for a file

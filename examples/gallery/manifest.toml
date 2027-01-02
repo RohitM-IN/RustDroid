@@ -1,4 +1,6 @@
 id = "com.example.gallery"
 name = "Gallery"
 icon = "sketch"
+takes_files = true
+file_types = ["bmp", "png"]
 version = 1

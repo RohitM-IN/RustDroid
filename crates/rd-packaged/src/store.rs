@@ -51,6 +51,7 @@ impl App {
             internet: self.manifest.internet,
             takes_text: self.manifest.takes_text,
             takes_files: self.manifest.takes_files,
+            file_types: self.manifest.file_types.clone(),
             looks_only: self.manifest.looks_only(),
         }
     }

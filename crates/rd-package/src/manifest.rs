@@ -59,9 +59,12 @@ pub struct Manifest {
     /// Whether others may hand it text, as by "Share".
     #[serde(default)]
     pub takes_text: bool,
-    /// Whether it can be opened on a file, as by "Open with". Needs `shared_files`.
+    /// Whether it can be opened on a file, as by "Open with".
     #[serde(default)]
     pub takes_files: bool,
+    /// The endings of the files it opens, such as `txt`; any file if there are none.
+    #[serde(default)]
+    pub file_types: Vec<String>,
 }
 
 /// Two or more parts joined by dots, each a lowercase letter and then letters, digits or `_`.
@@ -116,6 +119,18 @@ impl Manifest {
             || manifest.internet
             || manifest.takes_text
             || manifest.takes_files;
+        let ending = |e: &String| {
+            (1..=16).contains(&e.len())
+                && e.bytes()
+                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
+        };
+        let types = &manifest.file_types;
+        if types.len() > 32 || !types.iter().all(ending) {
+            return Err(bad("invalid file type"));
+        }
+        if !types.is_empty() && !manifest.takes_files {
+            return Err(bad("file_types needs takes_files"));
+        }
         if manifest.looks_only() && asks {
             return Err(bad("a package of looks asks for nothing"));
         }

@@ -16,17 +16,22 @@ struct App {
 }
 
 /// Something left for one application until it is on screen and asks, given once.
-#[derive(Default)]
-pub struct Handover(Option<(String, String)>);
+pub struct Handover<T = String>(Option<(String, T)>);
 
-impl Handover {
+impl<T> Default for Handover<T> {
+    fn default() -> Self {
+        Self(None)
+    }
+}
+
+impl<T> Handover<T> {
     /// Replaces whatever was waiting.
-    pub fn put(&mut self, id: String, what: String) {
+    pub fn put(&mut self, id: String, what: T) {
         self.0 = Some((id, what));
     }
 
     /// What waits for the application on screen.
-    pub fn take(&mut self, front: Option<&str>) -> Option<String> {
+    pub fn take(&mut self, front: Option<&str>) -> Option<T> {
         let (id, _) = self.0.as_ref()?;
         if front != Some(id.as_str()) {
             return None;
@@ -235,7 +240,7 @@ mod tests {
 
     #[test]
     fn what_is_handed_over_goes_once_to_the_one_it_is_for() {
-        let mut waiting = Handover::default();
+        let mut waiting: Handover = Handover::default();
         waiting.put("a.a".into(), "text".into());
         assert_eq!(waiting.take(Some("b.b")), None);
         assert_eq!(waiting.take(None), None);

@@ -38,6 +38,16 @@ pub struct App {
     pub removable: bool,
 }
 
+/// A file an application has been opened on.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Opening {
+    /// Its name, with no folder.
+    pub name: String,
+    /// Where it is, if both applications read shared files. If not, ask for a copy of it
+    /// with `CopyFile`.
+    pub path: Option<String>,
+}
+
 /// An application used lately.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RecentApp {
@@ -46,7 +56,7 @@ pub struct RecentApp {
     pub uid: u32,
 }
 
-methods!("rustdroid.apps" version 12 {
+methods!("rustdroid.apps" version 13 {
     Open = 0 (String) -> ();
     Home = 1 (()) -> ();
     List = 2 (()) -> Vec<App>;
@@ -56,11 +66,11 @@ methods!("rustdroid.apps" version 12 {
     Stop = 4 (String) -> ();
     // The bytes an application takes: itself, and what it has saved.
     Size = 5 (String) -> (u64, u64);
-    // Opens an application on a shared file: its ID and the path. Only for one of
-    // `FileTargets`.
+    // Opens an application on a file: its ID and the file's path, with the file itself sent
+    // with the call. Only to one that `FileTargets` lists.
     OpenFile = 6 ((String, String)) -> ();
     // The file the application on screen was opened on, once.
-    TakeFile = 7 (()) -> Option<String>;
+    TakeFile = 7 (()) -> Option<Opening>;
     // Keeps what the calling application was showing, until it is next started. Empty keeps
     // nothing.
     SaveState = 8 (Vec<u8>) -> ();
@@ -72,9 +82,8 @@ methods!("rustdroid.apps" version 12 {
     SendText = 11 ((String, String)) -> ();
     // The text the application on screen was opened on, once.
     TakeText = 12 (()) -> Option<String>;
-    // The applications the one on screen may have open a shared file. None unless it may read
-    // the shared files itself.
-    FileTargets = 13 (()) -> Vec<App>;
+    // The applications the one on screen may open a file of this name with.
+    FileTargets = 13 (String) -> Vec<App>;
     // Lets the calling application lie over the lock screen, or ends that. Only the Clock
     // that came with the system, while on screen, may.
     OverLock = 14 (bool) -> ();
@@ -86,4 +95,6 @@ methods!("rustdroid.apps" version 12 {
     Recent = 17 (()) -> Vec<RecentApp>;
     // Takes one off that list, as the user does, and ends it. Unlike `Stop`, its alarms stay.
     Forget = 18 (String) -> ();
+    // Copies the file `TakeFile` gave with no path into the empty file sent with the call.
+    CopyFile = 19 (()) -> ();
 });

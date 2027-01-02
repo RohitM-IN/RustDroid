@@ -28,6 +28,10 @@ impl App for Gallery {
         page.dialog(self.asked())
     }
 
+    fn tick(&mut self, device: &mut Device) {
+        self.take_opened(device);
+    }
+
     fn update(&mut self, message: Msg, _device: &mut Device) {
         let before = self.place_shown();
         self.apply(message);
@@ -40,6 +44,17 @@ impl App for Gallery {
 }
 
 impl Gallery {
+    /// Takes the file another application opened the gallery on, if there is one.
+    fn take_opened(&mut self, device: &mut Device) {
+        let Some(path) = device.opened() else {
+            return;
+        };
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
+        let bytes = std::fs::metadata(&path).map_or(0, |m| m.len());
+        println!("[GALLERY] got {name}, {bytes} bytes");
+        (self.got, self.asking) = ((name.into_owned(), bytes), Some(state::Ask::Opened));
+    }
+
     /// Where the user is: the place, and whatever is over it.
     fn place_shown(&self) -> String {
         let mut shown = match self.screen {

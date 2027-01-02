@@ -34,6 +34,15 @@ def go(place):
     shown((300, 168 + 112 * PLACES.index(place)), place)
 
 
+def hold(x, y):
+    """A finger left resting, which chooses a row."""
+    time.sleep(0.5)
+    qmp.position(x, y)
+    qmp.button(True)
+    time.sleep(1)
+    qmp.button(False)
+
+
 def page(name):
     """Opens one of the whole pages, from the top of their list."""
     # The last row is only partly on screen.
@@ -113,5 +122,30 @@ shown((360, 1200), "Floating")
 shown(BACK, "Screens")
 go("Controls")
 save("gallery-light-controls")
+tap(*HANDLE, "[APPS] home")
+# A drawing opened from Files with the gallery, which cannot read the shared folder: it is
+# given a copy.
+tap(606, 1258, "[APPS] opened com.rustdroid.sketch")
+time.sleep(1.5)
+drag([(120, 420), (600, 420)])
+click(632, 96)
+tap(360, 220, "[SKETCH] exported")
+tap(*HANDLE, "[APPS] home")
+tap(602, 764, "[APPS] opened com.rustdroid.files")
+time.sleep(1.5)
+tap(360, 748, "[FILES] place: Shared")
+time.sleep(1)
+hold(192, 400)
+time.sleep(1)
+# "More", "Open with…" third in it, and the gallery beside "Cancel": nothing else takes a
+# picture.
+click(630, 1300)
+time.sleep(1)
+click(360, 1040)
+time.sleep(1)
+save("open-with")
+tap(516, 1264, "[GALLERY] got Drawing")
+time.sleep(1)
+save("open-with-gallery")
 print("[PASS] the gallery shows every place, page and dialog, in dark and in light")
 command("quit")

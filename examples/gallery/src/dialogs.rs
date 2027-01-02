@@ -18,6 +18,9 @@ impl Gallery {
             Ask::More => popup(Msg::Cancel)
                 .choice("Edit", Msg::Cancel, Tone::Quiet)
                 .choice("Settings", Msg::Cancel, Tone::Quiet),
+            Ask::Opened => {
+                menu("Opened", cancel).text(format!("{}, {} bytes", self.got.0, self.got.1))
+            }
             Ask::Size => {
                 let mut list = popup(Msg::Cancel).under("Size");
                 for (at, name) in SIZES.into_iter().enumerate() {

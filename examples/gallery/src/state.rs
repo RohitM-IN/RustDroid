@@ -41,6 +41,8 @@ pub(crate) enum Ask {
     More,
     /// Dropped from the row of the size.
     Size,
+    /// Says what another application opened the gallery on.
+    Opened,
 }
 
 #[derive(Clone, PartialEq, Default)]
@@ -71,6 +73,8 @@ pub(crate) struct Gallery {
     pub(crate) alarm: u32,
     pub(crate) date: Option<Date>,
     pub(crate) name: String,
+    /// The name of the file opened here, and its bytes.
+    pub(crate) got: (String, u64),
     pub(crate) text: String,
     pub(crate) number: String,
     pub(crate) query: String,

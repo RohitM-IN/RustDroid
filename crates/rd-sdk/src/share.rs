@@ -6,6 +6,8 @@ use crate::design::{Hit, Layout, Page, Ruler, Tone, menu};
 use rd_interfaces::apps::{self, App};
 use rd_service::{Error, connect};
 use rd_ui::skin::Look;
+use std::fs::File;
+use std::os::fd::AsFd;
 use std::sync::{Mutex, PoisonError};
 
 /// What is being handed on.
@@ -42,7 +44,10 @@ impl Sheet {
         let found = connect(apps::NAME).and_then(|mut apps| {
             Ok(match what {
                 Handed::Text(_) => apps.invoke::<apps::TextTargets>(&())?,
-                Handed::File(_) => apps.invoke::<apps::FileTargets>(&())?,
+                Handed::File(ref path) => {
+                    let name = path.rsplit('/').next().unwrap_or_default();
+                    apps.invoke::<apps::FileTargets>(&name.to_owned())?
+                }
             })
         });
         let mut targets = found
@@ -107,7 +112,10 @@ impl Sheet {
                 apps.invoke::<apps::SendText>(&(app.id.clone(), text.clone()))?;
             }
             Handed::File(path) => {
-                apps.invoke::<apps::OpenFile>(&(app.id.clone(), path.clone()))?;
+                // Sent with the call, for one that cannot read it where it is.
+                let file = File::open(path)?;
+                let args = (app.id.clone(), path.clone());
+                apps.invoke_with_files::<apps::OpenFile>(&args, &[file.as_fd()])?;
             }
         }
         Ok(())

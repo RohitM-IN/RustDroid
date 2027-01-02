@@ -25,11 +25,13 @@ pub struct Installed {
     pub takes_text: bool,
     /// It can be opened on a shared file.
     pub takes_files: bool,
+    /// The endings of the files it opens; any if there are none.
+    pub file_types: Vec<String>,
     /// Themes and icons only: there is nothing to run.
     pub looks_only: bool,
 }
 
-methods!("rustdroid.packages" version 8 {
+methods!("rustdroid.packages" version 9 {
     // Installs or updates from the package file sent with the call.
     Install = 0 (()) -> Installed;
     Remove = 1 (String) -> ();

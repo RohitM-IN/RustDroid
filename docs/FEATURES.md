@@ -29,7 +29,7 @@ its drivers, firmware, and probably a browser engine.
 | Saved state | Partly: Calculator, Notes and Files; kept until restart |
 | Permissions, asked when first used | Partly: network list and storage figures only |
 | A user and a sandbox for each application | Done |
-| Intents, share and "Open with" | Partly: text and one file handed to another application; finished in 0.9 |
+| Intents, share and "Open with" | Done: text, or one file, handed to an application the user chooses |
 | Alarms | Done: they ring although the application is stopped |
 | Background work, wake locks | Partly: one-off and repeating work, waiting for network or power; no wake locks |
 | Notifications | Partly: title and a line of text, with sound, a pop-up and up to three buttons; turned off per application, or quietened with "Do Not Disturb". No choice of sound or ranking |

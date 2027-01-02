@@ -13,13 +13,14 @@ impl Files {
                 options.push("Rename");
             }
             options.push("Details");
+            // Any file: whoever cannot read it where it is gets a copy.
+            if one && only.as_ref().is_some_and(|item| !item.folder) {
+                options.push("Open with…");
+            }
             if !self.read_only() {
                 options.push("Compress to zip");
             }
             if let Some(item) = only.filter(|_| one) {
-                if Kind::of(&item) == Kind::Text && self.writable(&item.path) {
-                    options.push("Open with…");
-                }
                 if item.folder {
                     options.push(if self.favourites.contains(&item.path) {
                         "Remove from favourites"

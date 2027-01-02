@@ -79,6 +79,25 @@ impl Music {
         }
     }
 
+    /// Plays a file another application opened Music on.
+    pub(super) fn open_file(&mut self, path: PathBuf, device: &mut Device) {
+        let at = match self.tracks.iter().position(|t| t.path == path) {
+            Some(at) => at,
+            None => {
+                let Some(track) = library::track(path) else {
+                    return;
+                };
+                Rc::make_mut(&mut self.tracks).push(track);
+                self.tracks.len() - 1
+            }
+        };
+        (self.by_folder, self.inside) = (false, None);
+        self.queue = self.listed();
+        println!("[MUSIC] asked to open {}", self.tracks[at].title);
+        self.play(at, device);
+        self.show(true);
+    }
+
     pub(super) fn play(&mut self, at: usize, device: &mut Device) {
         let Some(track) = self.tracks.get(at) else {
             return;
@@ -264,6 +283,10 @@ impl Music {
             let path = |at: usize| self.tracks.get(at).map(|t| t.path.clone());
             let current = self.current.and_then(path);
             let queue: Vec<_> = self.queue.iter().filter_map(|&at| path(at)).collect();
+            // A copy of one opened here, which the library knows nothing of.
+            let mut tracks = tracks;
+            let own = self.tracks.iter().filter(|t| t.path.starts_with("/data"));
+            tracks.extend(own.cloned());
             let find = |path: &PathBuf| tracks.iter().position(|t: &Track| &t.path == path);
             self.current = current.as_ref().and_then(find);
             self.queue = queue.iter().filter_map(find).collect();

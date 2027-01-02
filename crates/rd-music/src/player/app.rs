@@ -41,6 +41,9 @@ impl App for Music {
     }
 
     fn tick(&mut self, device: &mut Device) {
+        if let Some(path) = device.opened() {
+            self.open_file(path, device);
+        }
         if self.consult(device) {
             self.fetch_cover(device);
         } else if let Some(track) = Rc::make_mut(&mut self.tracks).get_mut(self.probed) {

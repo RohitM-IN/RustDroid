@@ -276,6 +276,7 @@ mod tests {
                 internet: false,
                 takes_text: false,
                 takes_files: false,
+                file_types: Vec::new(),
                 looks_only: false,
             }),
             permissions: vec![(STORAGE_INFO.into(), State::Denied)],

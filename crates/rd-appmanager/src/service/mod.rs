@@ -12,8 +12,8 @@ mod system;
 use crate::apps::Apps;
 use handover::Waiting;
 use rd_interfaces::apps::{
-    CLOCK, Current, Forget, Home, List, NAME, OnScreen, Open, OverLock, Recent, Run, STATE,
-    SaveState, Size, Stop, TakeState,
+    CLOCK, CopyFile, Current, Forget, Home, List, NAME, OnScreen, Open, OverLock, Recent, Run,
+    STATE, SaveState, Size, Stop, TakeState,
 };
 use rd_interfaces::{ids, init};
 use rd_ipc_core::{CallError, Method, dispatch};
@@ -49,7 +49,7 @@ pub fn run() -> io::Result<()> {
 
     let waiting: Mutex<Waiting> = Mutex::default();
     // Applications may make one call: the one on screen may leave it.
-    rd_service::publish_to_apps(NAME, move |peer, request, _| {
+    rd_service::publish_to_apps(NAME, move |peer, request, files| {
         let mut apps = apps.lock().unwrap_or_else(PoisonError::into_inner);
         let front = apps.foreground_uid() == Some(peer.uid);
         let leaving = front && request.method == Home::ID;
@@ -68,9 +68,15 @@ pub fn run() -> io::Result<()> {
             return Err(CallError::PermissionDenied);
         }
         match request.method {
+            CopyFile::ID => {
+                let mut waiting = waiting.lock().unwrap_or_else(PoisonError::into_inner);
+                let passed = handover::to_copy(&mut waiting, apps.foreground());
+                drop((waiting, apps));
+                handover::copy(request, passed, files)
+            }
             method if handover::handles(method) => {
                 let mut waiting = waiting.lock().unwrap_or_else(PoisonError::into_inner);
-                handover::call(&mut apps, &mut waiting, request)
+                handover::call(&mut apps, &mut waiting, request, files)
             }
             Open::ID => dispatch::<Open>(request, |id| {
                 open(&mut apps, &id).map_err(failed)?;

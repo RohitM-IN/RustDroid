@@ -3,3 +3,5 @@ name = "Music"
 icon = "music"
 version = 1
 shared_files = true
+takes_files = true
+file_types = ["aac", "aif", "aiff", "caf", "flac", "m4a", "m4b", "mka", "mp1", "mp2", "mp3", "mp4", "oga", "ogg", "opus", "wav", "webm"]

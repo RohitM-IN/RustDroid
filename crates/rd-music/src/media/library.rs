@@ -47,7 +47,7 @@ fn shown(part: Option<&std::ffi::OsStr>) -> String {
 }
 
 /// The track at `path`, if its name says it is sound.
-fn track(path: PathBuf) -> Option<Track> {
+pub fn track(path: PathBuf) -> Option<Track> {
     let extension = path.extension()?.to_str()?;
     if !KINDS.iter().any(|k| extension.eq_ignore_ascii_case(k)) {
         return None;
