@@ -1,14 +1,26 @@
 //! The journal together with its files, and the limits on what goes into them.
 
 use crate::disk::Rotating;
-use rd_interfaces::log::{Exit, Kind, Level, Record};
-use rd_system_services::{Journal, Limiter, sanitize};
+use rd_interfaces::log::{Exit, Kind, Level, Record, Trace};
+use rd_system_services::{Journal, Limiter, PART, REPORT, Traces, sanitize};
 use std::path::Path;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 /// The size of one file. There are two of each history, the current and the one before.
 const LOG_FILE: usize = 256 * 1024;
 const CRASH_FILE: usize = 64 * 1024;
+
+/// The one line of a report: how it begins, the system it happened on, and the rest. Longer
+/// than a log message may be, and as safe to print.
+fn report(first: String, said: &str) -> String {
+    let line = format!(
+        "{}{PART}system {}{said}",
+        sanitize(&first),
+        env!("CARGO_PKG_VERSION")
+    );
+    let plain = line.chars().map(|c| if c.is_control() { ' ' } else { c });
+    plain.take(REPORT).collect()
+}
 
 pub struct Store {
     journal: Journal,
@@ -17,6 +29,8 @@ pub struct Store {
     crashes: Option<Rotating>,
     writers: Limiter<u32>,
     crashers: Limiter<String>,
+    /// What programs have said of themselves, in case they crash.
+    traces: Traces,
     /// Whether a failure to store has been reported, so that it is said only once.
     failed: bool,
 }
@@ -50,6 +64,7 @@ impl Store {
             crashes,
             writers: Limiter::new(100, Duration::from_millis(200)),
             crashers: Limiter::new(8, Duration::from_secs(600)),
+            traces: Traces::default(),
             failed: false,
         }
     }
@@ -66,8 +81,23 @@ impl Store {
         self.keep(Kind::Log, level, caller, message);
     }
 
+    /// Takes what a program says of itself. An error it has caught is kept at once, beside
+    /// the crashes and limited as they are.
+    pub fn note(&mut self, (uid, pid): (u32, u32), name: Option<String>, trace: Trace) {
+        let Some((kind, said)) = self.traces.add(uid, pid, trace) else {
+            return;
+        };
+        let name = name.unwrap_or_else(|| format!("uid {uid}"));
+        let Some(_) = self.crashers.admit(name.clone(), Instant::now()) else {
+            return;
+        };
+        let message = report(format!("{name} reported: {kind}"), &said);
+        self.keep(Kind::Crash, Level::Warn, (pid, uid), message);
+    }
+
     /// Keeps a crash, unless the same program has been crashing over and over.
     pub fn crashed(&mut self, exit: Exit) {
+        let said = self.traces.take(exit.uid, exit.pid);
         let Some(dropped) = self.crashers.admit(exit.name.clone(), Instant::now()) else {
             return;
         };
@@ -75,8 +105,9 @@ impl Store {
         if dropped > 0 {
             message += &format!(" ({dropped} earlier crashes not kept)");
         }
+        let message = report(message, &said);
         let caller = (exit.pid, exit.uid);
-        self.keep(Kind::Crash, Level::Error, caller, sanitize(&message));
+        self.keep(Kind::Crash, Level::Error, caller, message);
     }
 
     pub fn page(&mut self, kind: Kind, before: Option<u64>) -> Vec<Record> {

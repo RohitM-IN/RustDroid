@@ -243,7 +243,8 @@ fn line(record: &Record) -> String {
         format!("{:?}", record.level),
         record.uid,
         record.pid,
-        record.message
+        // The parts of a crash report, a line each.
+        record.message.replace(" | ", "\n    ")
     )
 }
 

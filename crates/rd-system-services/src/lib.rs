@@ -6,12 +6,14 @@ mod events;
 mod limit;
 mod log;
 mod registry;
+mod report;
 
 pub use config::Config;
 pub use events::{EVENTS_PER_REPLY, Events, MAX_EVENT_PAYLOAD};
 pub use limit::Limiter;
 pub use log::{Journal, sanitize};
 pub use registry::{Registry, may_register};
+pub use report::{PART, REPORT, Traces};
 
 use rd_interfaces::ids;
 use rd_ipc_core::CallError;

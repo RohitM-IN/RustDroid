@@ -227,7 +227,7 @@ then drops to the application's user and starts the program:
 - The tree holds only `/dev/null`, `/usr/share/rustdroid` (fonts), `/run/rd` (service sockets) and
   `/app` (the installed application), all read-only, and `/data`, the one directory it can write
   to: its own, kept on the data partition as `/data/appdata/<id>`, with nothing in it executable.
-  There is no `/proc` or `/sys`.
+  There is no `/sys`, and no `/proc` beyond a link to the program itself, by which the stack in a crash report gets its names.
 - Mount, IPC and host name namespaces of its own, and a network namespace with no interfaces in
   it. One whose manifest says `internet = true`, and whose user has not turned that off, shares
   the system's network instead, and has `/etc/hosts` and `/etc/resolv.conf`. `rd-sandbox` asks

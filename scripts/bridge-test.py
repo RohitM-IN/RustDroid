@@ -48,12 +48,21 @@ rdb("push", sent, "../outside", fails=True)
 rdb("pull", "/etc/passwd", received, fails=True)
 
 expect("uid=", rdb("logcat"))
-expect("Installed com.example.broken 1", rdb("install", os.environ["RD_BROKEN"]))
-rdb("start", "com.example.broken", fails=False)
-wait_for("the crash", logged("[SUPERVISOR] com.example.broken exited"))
+expect("Installed com.example.crash 1", rdb("install", os.environ["RD_CRASH"]))
+rdb("start", "com.example.crash")
+wait_for("the crash", logged("[SUPERVISOR] com.example.crash exited"))
 time.sleep(1)
-expect("com.example.broken exited", rdb("crashes"))
-rdb("uninstall", "com.example.broken")
+report = rdb("crashes")
+# The error it caught, and then the panic: each with the stack that led there.
+for part in ("com.example.crash reported: crash::Refused", "which Refused",
+             "cause std::io::Error TimedOut", "com.example.crash exited", "version 1",
+             "at src/main.rs:", "frame load_account (crash/src/main.rs:", "src/main.rs:"):
+    expect(part, report)
+# Neither what it printed nor the message it made while running.
+for secret in ("sk-live", "9f8e7d6c", "signed in", "cannot go on", "the server refused"):
+    if secret in report:
+        qmp.fail(f"{secret!r} is in the report: {report!r}")
+rdb("uninstall", "com.example.crash")
 rdb("uninstall", "com.example.tally")
 if "com.example.tally" in rdb("list"):
     qmp.fail("the application is still listed")

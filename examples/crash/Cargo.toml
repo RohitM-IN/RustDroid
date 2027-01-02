@@ -1,0 +1,19 @@
+# A sample application, built as anyone outside this repository would build theirs.
+[workspace]
+
+[package]
+name = "crash"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+
+[dependencies]
+rd-sdk = { path = "../../crates/rd-sdk" }
+
+[profile.release]
+lto = true
+codegen-units = 1
+# Kept for the stacks in crash reports.
+debug = "line-tables-only"
+strip = false
+panic = "abort"

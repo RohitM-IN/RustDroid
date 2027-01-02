@@ -54,7 +54,13 @@ mod linux {
     /// Reports what the sandbox leaves visible, then makes a call it does not allow.
     pub fn escape() {
         let seen: Vec<_> = [
-            "/etc", "/proc", "/sys", "/data", "/usr/bin", "/dev/vda", "/app/app",
+            "/etc",
+            "/proc/self/status",
+            "/sys",
+            "/data",
+            "/usr/bin",
+            "/dev/vda",
+            "/app/app",
         ]
         .into_iter()
         .filter(|path| std::path::Path::new(path).exists())

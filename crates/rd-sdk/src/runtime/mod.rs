@@ -197,6 +197,7 @@ fn session(app: &mut impl App, fonts: &Fonts) -> Result<Infallible, Error> {
 
 /// Shows the application until the system ends it.
 pub fn run(mut app: impl App) -> ! {
+    crate::trace::watch();
     let mut started = false;
     rd_ui::keep_running("APP", || -> Result<Infallible, Error> {
         let fonts = Fonts::load()?;

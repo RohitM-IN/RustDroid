@@ -80,6 +80,7 @@ for file in "${FILES[@]}"; do
         examples/tally/*) HOST=1 EXAMPLES+=(tally); BOOTS+=(sdk) ;;
         examples/gallery/*) HOST=1 EXAMPLES+=(gallery); BOOTS+=(gallery) ;;
         examples/download/*) HOST=1 EXAMPLES+=(download); BOOTS+=(download) ;;
+        examples/crash/*) HOST=1 EXAMPLES+=(crash); BOOTS+=(bridge) ;;
         examples/*) HOST=1; name=${file#examples/}; EXAMPLES+=("${name%%/*}") ;;
         board/*/services/*.toml)
             service=$(basename "$file" .toml)

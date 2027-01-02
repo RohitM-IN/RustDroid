@@ -61,15 +61,9 @@ if [[ $MODE == bridge ]]; then
     cargo build -q --release --locked -p rd-debug --bin rdb
     RD_PACKAGE=$RD_APP RD_KEY="$(mktemp -u)" scripts/app.sh examples/tally >dist/bridge-app.log 2>&1
     export RDB=${CARGO_TARGET_DIR:-target}/release/rdb
-    # An application that cannot be run, to have a crash to report.
-    export RD_BROKEN=dist/broken.rdpkg
-    broken=$(mktemp -d)
-    printf 'id = "com.example.broken"\nname = "Broken"\nversion = 1\npermissions = []\n' >"$broken/manifest.toml"
-    printf '\177ELF, and nothing of a program' >"$broken/app"
-    chmod +x "$broken/app"
-    rm -f /tmp/broken.key
-    cargo run -q --release --locked -p rd-package --bin rd-pack -- keygen /tmp/broken.key >>dist/bridge-app.log
-    cargo run -q --release --locked -p rd-package --bin rd-pack -- build "$broken" /tmp/broken.key "$RD_BROKEN" >>dist/bridge-app.log
+    # And one that gives up, to have a crash to report.
+    export RD_CRASH=dist/crash.rdpkg
+    RD_PACKAGE=$RD_CRASH RD_KEY="$(mktemp -u)" scripts/app.sh examples/crash >>dist/bridge-app.log 2>&1
 fi
 export RD_BROWSER_DISK=none
 [[ $MODE == browser ]] && RD_BROWSER_DISK=dist/rustdroid-browser.img

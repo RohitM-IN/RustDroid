@@ -118,6 +118,9 @@ fn confine(id: &str, uid: u32) -> Result<bool, Box<dyn Error>> {
         show("/data/rd-looks", "/looks")?;
     }
     show(&format!("/data/apps/{id}"), "/app")?;
+    // Where a program looks for itself, to name the frames of a stack in its crash report. A
+    // link to it, and no more of `/proc`.
+    link("/app/app", "/proc/self/exe")?;
     lend(&own_data(id, uid)?, "/data")?;
     // Where names are looked up. The list is replaced as the network changes, so it is linked to
     // rather than shown.

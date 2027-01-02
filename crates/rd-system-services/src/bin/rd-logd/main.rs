@@ -8,14 +8,22 @@ mod store;
 
 #[cfg(target_os = "linux")]
 fn main() -> std::io::Result<()> {
-    use rd_interfaces::log::{Crashed, NAME, Read, Write};
+    use rd_interfaces::log::{Crashed, NAME, Note, Read, Write};
     use rd_ipc_core::{CallError, Method, dispatch};
     use rd_system_services::sanitize;
     use std::sync::Mutex;
 
     let store = Mutex::new(store::Store::open(std::path::Path::new("/data/rd-logd")));
 
-    rd_service::publish(NAME, move |peer, request| match request.method {
+    // Applications may add to their own crash reports, and nothing else.
+    rd_service::publish_to_apps(NAME, move |peer, request, _| match request.method {
+        Note::ID => dispatch::<Note>(request, |trace| {
+            let caught = matches!(trace, rd_interfaces::log::Trace::Caught { .. });
+            let name = caught.then(|| application(peer.uid)).flatten();
+            lock(&store).note((peer.uid, peer.pid.unsigned_abs()), name, trace);
+            Ok(())
+        }),
+        _ if !rd_service::is_system(peer.uid) => Err(CallError::PermissionDenied),
         Crashed::ID => dispatch::<Crashed>(request, |exit| {
             if peer.uid != 0 {
                 return Err(CallError::PermissionDenied);
@@ -35,6 +43,15 @@ fn main() -> std::io::Result<()> {
             Ok(())
         }),
     })
+}
+
+/// The application that runs as `uid`, if the package service knows it.
+#[cfg(target_os = "linux")]
+fn application(uid: u32) -> Option<String> {
+    use rd_interfaces::packages::{List, NAME};
+    let mut service = rd_service::connect(NAME).ok()?;
+    let all = service.invoke::<List>(&()).ok()?;
+    all.into_iter().find(|a| a.uid == uid).map(|a| a.id)
 }
 
 #[cfg(target_os = "linux")]

@@ -238,6 +238,44 @@ file back. `Device::downloads` lists this application's, and `Device::cancel_dow
 forgets one. An application may have 16 unfinished. [examples/download](../examples/download/)
 is a sample.
 
+## Crash reports
+
+When an application panics or otherwise ends as it should not have, the system keeps a report: how
+it ended, its version, where it panicked and the stack. An error it catches and deals with is
+reported the same way:
+
+```rust,ignore
+if let Err(error) = send_request() {
+    rd_sdk::report(&error);
+}
+```
+
+That report has the error's type, which variant it was, the chain of what caused it
+(`Error::source`) and the stack where it was reported. A Rust error does not remember where it was
+made, so report it close to where it arose.
+
+A developer reads reports with [`rdb crashes`](BUILDING.md#the-developer-tool), and the user under
+Settings > About phone > Crash reports. Nothing sends them anywhere.
+
+**For a stack with names and line numbers**, the application keeps them, in its `Cargo.toml`:
+
+```toml
+[profile.release]
+debug = "line-tables-only"
+strip = false
+```
+
+A report may reach anyone, so it takes only what cannot hold a secret:
+
+- Names of types and functions, files and line numbers, which come from the compiled program.
+- A panic's message only if written in the source: `panic!("no account")` is kept,
+  `panic!("no account {name}")` and `expect` are not. An error's message is never kept, nor its data.
+- Nothing the application prints.
+
+The system also clears a panic's message of what looks like a key, an address or a long number,
+which is a second guard and cannot know every secret: write none into your source.
+[examples/crash](../examples/crash/) is a sample.
+
 ## Looks
 
 The user may also ask for larger text or high contrast, which applications get without doing

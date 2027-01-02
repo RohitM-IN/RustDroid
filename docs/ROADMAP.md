@@ -217,7 +217,9 @@ Developer tool:
 - [ ] A computer is not asked to be trusted, as Android asks: needed before a real device (0.10)
 - [ ] No shell, screenshots or forwarding of ports
 - [ ] What an application prints does not reach the log, so a crash report says how it ended and
-      not why
+      not why. An application's report has the error's type, its causes and the stack
+      ([PACKAGES.md](PACKAGES.md#crash-reports)); the system's own programs are built without names
+      and line numbers, and its services report nothing of themselves
 - [ ] The pages on the device cannot be filtered, shared or cleared, and list the newest 100
 - [ ] Not run from Windows itself
 

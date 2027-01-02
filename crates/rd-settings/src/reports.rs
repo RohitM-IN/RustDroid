@@ -31,9 +31,35 @@ fn when(time_ms: u64, minutes: i32) -> String {
     )
 }
 
-/// What ended and why, from `NAME exited: WHY`.
-fn parts(message: &str) -> (&str, &str) {
-    message.split_once(" exited: ").unwrap_or((message, ""))
+/// What ended and why, from `NAME exited: WHY` or `NAME reported: TYPE`, and then the parts of
+/// its trace.
+fn parts(message: &str) -> (&str, &str, Vec<&str>) {
+    let mut parts = message.split(" | ");
+    let first = parts.next().unwrap_or_default();
+    let (name, why) = first
+        .split_once(" exited: ")
+        .or_else(|| first.split_once(" reported: "))
+        .unwrap_or((first, ""));
+    (name, why, parts.collect())
+}
+
+/// The rows of a trace, each part of which starts with what it is.
+fn trace(parts: &[&str]) -> Vec<Row> {
+    let row = |part: &&str| {
+        let (kind, rest) = part.split_once(' ').unwrap_or((part, ""));
+        let title = match kind {
+            "version" => "App version",
+            "system" => "System version",
+            "at" => "Panicked at",
+            "said" => "Message",
+            "which" => "Error",
+            "cause" => "Caused by",
+            "frame" => "in",
+            _ => kind,
+        };
+        Row::new(title, rest)
+    };
+    parts.iter().map(row).collect()
 }
 
 /// The reason as init gives it, `Code(1)` or `Signal(11)`, in words.
@@ -77,21 +103,25 @@ struct Reports {
 
 impl Reports {
     fn report(&self, record: &Record) -> Vec<Section> {
-        let (name, why) = parts(&record.message);
-        group(vec![
-            Row::new("What ended", name),
+        let (name, why, said) = parts(&record.message);
+        let mut sections = group(vec![
+            Row::new("Application", name),
             Row::new("Why", reason(why)),
             Row::new("When", when(record.time_ms, self.offset)),
             Row::new("Process", record.pid.to_string()),
             Row::new("User", record.uid.to_string()),
-        ])
+        ]);
+        if !said.is_empty() {
+            sections.push(Section::new("Details", trace(&said)));
+        }
+        sections
     }
 
     fn row(&self, record: &Record) -> Row {
         let at = when(record.time_ms, self.offset);
         match self.kind {
             Kind::Crash => {
-                let (name, why) = parts(&record.message);
+                let (name, why, _) = parts(&record.message);
                 Row::new(name, format!("{at} · {}", reason(why)))
                     .opens(format!("about/crashes/{}", record.sequence))
             }
@@ -150,7 +180,11 @@ mod tests {
 
     #[test]
     fn a_crash_is_read() {
-        assert_eq!(parts("a.b exited: Signal(11)"), ("a.b", "Signal(11)"));
+        assert_eq!(
+            parts("a.b exited: Signal(11) | at x"),
+            ("a.b", "Signal(11)", vec!["at x"])
+        );
+        assert_eq!(parts("a.b reported: a::Error"), ("a.b", "a::Error", vec![]));
         assert_eq!(when(86_400_000 + 3_723_000, 60), "1970-01-02 02:02:03");
         assert_eq!(reason("Code(1)"), "Stopped with code 1");
         assert_eq!(reason("Signal(11)"), "Ended by signal 11");
